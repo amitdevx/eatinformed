@@ -40,7 +40,7 @@ next-env.d.ts
 .genkit/*
 .env*
 !.env.example
-!mobile/.env.example
+!v1/.env.example
 
 # firebase
 firebase-debug.log
@@ -63,12 +63,30 @@ docs/*ARCHITECTURE*
 docs/*FLOW*
 *.pdf
 
-# mobile app
-mobile/node_modules/
-mobile/.expo/
-mobile/dist/
-mobile/android/
-mobile/ios/
+# v1 (archived react native mobile app)
+v1/node_modules/
+v1/.expo/
+v1/dist/
+v1/android/
+v1/ios/
+
+# v3 (archived flutter app)
+v3/.dart_tool/
+v3/build/
+
+# main (EatInformed flutter app)
+main/.dart_tool/
+main/build/
+main/android/.gradle/
+main/android/local.properties
+main/android/key.properties
+main/android/app/debug/
+main/android/app/profile/
+main/android/app/release/
+main/packages/*/.dart_tool/
+main/packages/*/build/
+main/*.apk
+main/*.jks
 
 !docs/BACKEND_ARCHITECTURE_AUDIT.md
 !docs/MOTION_ARCHITECTURE.md
