@@ -477,7 +477,7 @@ class HomeScreen extends StatelessWidget {
                     Expanded(
                       child: PrimaryButton(
                         label: "QUICK SCAN PRODUCT",
-                        icon: PhosphorIconsBold.scan,
+                        iconData: PhosphorIconsBold.scan,
                         height: 52,
                         onTap: () => showScannerSheet(context),
                       ),

@@ -116,6 +116,8 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
     notifyListeners();
   }
 
+  void toggleShowMiniBody() => toggleMiniBody();
+
   void toggleAskCheckIn() {
     askCheckIn = !askCheckIn;
     _persist();

@@ -12,6 +12,9 @@ import '../theme/app_theme.dart';
 import 'svg_icon.dart';
 import 'ui_kit.dart';
 
+const _merged = {'abdomen': 'obliques', 'back': 'lowerback'};
+const _backView = {'trapezius', 'back', 'triceps', 'glutes', 'hamstrings', 'calves'};
+
 const _axes = [
   'whole_foods',
   'low_sugar',
@@ -148,7 +151,7 @@ class _MuscleRadarCardState extends State<MuscleRadarCard> {
               child: Center(
                 child: Icon(
                   switch (id) {
-                    'whole_foods' => PhosphorIconsFill.applePod,
+                    'whole_foods' => PhosphorIconsFill.leaf,
                     'low_sugar' => PhosphorIconsFill.drop,
                     'zero_additives' => PhosphorIconsFill.shieldCheck,
                     'micronutrients' => PhosphorIconsFill.sparkle,
