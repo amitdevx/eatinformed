@@ -67,7 +67,7 @@ class AboutScreen extends StatelessWidget {
             _sectionLabel(gc, t.whatsInside),
             const SizedBox(height: 8),
             _group(gc, [
-              (PhosphorIconsRegular.applePod, '${kExercises.length} Ingredients & Additives',
+              (PhosphorIconsRegular.leaf, '${kExercises.length} Ingredients & Additives',
                   'Every item with health risks, NOVA classification, and clean swaps.'),
               (PhosphorIconsRegular.calculator, '4 Food Health Tools', 'NOVA processing, Glycemic load, Sodium gauge, and Shelf life tracker.'),
               (PhosphorIconsRegular.shieldCheck, '100% On-Device & Private', 'Zero tracking. Your dietary profiles and grocery logs never leave your phone.'),

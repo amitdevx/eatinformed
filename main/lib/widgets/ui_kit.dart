@@ -1043,7 +1043,8 @@ class Pill extends StatelessWidget {
     required this.label,
     required this.bg,
     required this.fg,
-    required this.onTap,
+    this.onTap,
+    this.icon,
     this.hPad = 14,
     this.vPad = 8,
     this.fontSize = 13,
@@ -1051,26 +1052,38 @@ class Pill extends StatelessWidget {
   final String label;
   final Color bg;
   final Color fg;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final IconData? icon;
   final double hPad;
   final double vPad;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
+    final body = Container(
+      padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(100)),
+      child: Align(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: fontSize + 2, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Text(titleCase(label),
+                style: AppTheme.f(fontSize, weight: FontWeight.w600, color: fg)),
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return body;
     return Pressable(
       onTap: onTap,
       scale: 0.94,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(100)),
-        child: Align(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Text(titleCase(label),
-              style: AppTheme.f(fontSize, weight: FontWeight.w600, color: fg)),
-        ),
-      ),
+      child: body,
     );
   }
 }
@@ -1084,6 +1097,7 @@ class PrimaryButton extends StatelessWidget {
     this.fg,
     this.height = 52,
     this.icon,
+    this.iconData,
   });
   final String label;
   final VoidCallback? onTap;
@@ -1091,6 +1105,7 @@ class PrimaryButton extends StatelessWidget {
   final Color? fg;
   final double height;
   final List<IconPath>? icon;
+  final IconData? iconData;
 
   @override
   Widget build(BuildContext context) {
@@ -1106,7 +1121,10 @@ class PrimaryButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
+            if (iconData != null) ...[
+              Icon(iconData, size: 20, color: f),
+              const SizedBox(width: 8),
+            ] else if (icon != null) ...[
               SvgPathIcon(icon!, size: 15, color: f),
               const SizedBox(width: 9),
             ],

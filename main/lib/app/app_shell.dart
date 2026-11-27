@@ -993,7 +993,7 @@ class _NavBarState extends State<_NavBar> {
                       _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, t.progress,
                           fit.goProgress),
                       _fab(context),
-                      _item(context, 2, PhosphorIconsRegular.applePod, PhosphorIconsFill.applePod, 'Additives',
+                      _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, 'Additives',
                           fit.goExercises),
                       _item(context, 3, PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle, 'Passport',
                           fit.goSettings),
@@ -1244,7 +1244,7 @@ class _Sidebar extends StatelessWidget {
   static const _main = [
     ('home', PhosphorIconsRegular.house, PhosphorIconsFill.house),
     ('progress', PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp),
-    ('exercises', PhosphorIconsRegular.applePod, PhosphorIconsFill.applePod),
+    ('exercises', PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf),
     ('settings', PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle),
   ];
 

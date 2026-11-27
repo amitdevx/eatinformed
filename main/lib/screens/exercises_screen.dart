@@ -1414,7 +1414,7 @@ class _ZoneCard extends StatelessWidget {
       'banned_eu' => (PhosphorIconsFill.shieldWarning, gc.danger),
       'allergens' => (PhosphorIconsFill.warningOctagon, gc.danger),
       'clean_ingredients' => (PhosphorIconsFill.leaf, gc.sage),
-      _ => (PhosphorIconsFill.applePod, gc.accent),
+      _ => (PhosphorIconsFill.leaf, gc.accent),
     };
     return Center(
       child: Container(
