@@ -38,6 +38,6 @@
   ],
   "exclude": [
     "node_modules",
-    "mobile", "tests/browser", "playwright.config.ts"
+    "mobile", "v1", "v3", "main", "tests/browser", "playwright.config.ts"
   ]
 }

@@ -173,7 +173,6 @@ class MainActivity : FlutterActivity() {
         AppIconBridge.attach(this, MethodChannel(messenger, AppIconBridge.CHANNEL))
         NfcBridge.attach(this, MethodChannel(messenger, NfcBridge.CHANNEL))
         VoiceBridge.attach(this, MethodChannel(messenger, VoiceBridge.CHANNEL))
-        WearSurfaces.attach(this, MethodChannel(messenger, WearSurfaces.CHANNEL))
     }
 
     private fun currentDisplay(): android.view.Display? =

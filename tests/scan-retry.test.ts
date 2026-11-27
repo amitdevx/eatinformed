@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { awaitScanResponse } from '../mobile/src/api/scan-request';
+import { awaitScanResponse } from '../v1/src/api/scan-request';
 const pending = { response: { status: 409, data: { code: 'scan_in_progress' } } };
 
 test('a network retry waits for the original pending scan and returns its final error', async () => {
