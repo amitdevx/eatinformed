@@ -11,7 +11,7 @@ test('a network retry waits for the original pending scan and returns its final 
     if (calls === 1) throw new Error('Network Error');
     if (calls === 2) throw pending;
     throw terminal;
-  }, { now: () => now, sleep: async ms => { now += ms; } }), error => error === terminal);
+  }, { now: () => now, sleep: async (ms: number) => { now += ms; } }), error => error === terminal);
   assert.equal(calls, 3);
 });
 test('pending operation can complete successfully without creating another operation', async () => {
@@ -19,7 +19,7 @@ test('pending operation can complete successfully without creating another opera
   const result = await awaitScanResponse(async () => {
     if (++calls < 3) throw pending;
     return 'completed';
-  }, { now: () => now, sleep: async ms => { now += ms; } });
+  }, { now: () => now, sleep: async (ms: number) => { now += ms; } });
   assert.equal(result, 'completed');
   assert.equal(calls, 3);
 });
@@ -34,7 +34,7 @@ test('conflicting keys and authentication errors are terminal', async () => {
 test('pending polling obeys its overall deadline', async () => {
   let calls = 0, now = 0;
   await assert.rejects(awaitScanResponse(async () => { calls++; throw pending; }, {
-    budgetMs: 4000, now: () => now, sleep: async ms => { now += ms; },
+    budgetMs: 4000, now: () => now, sleep: async (ms: number) => { now += ms; },
   }), error => error === pending);
   assert.equal(calls, 3);
   assert.equal(now, 3000);

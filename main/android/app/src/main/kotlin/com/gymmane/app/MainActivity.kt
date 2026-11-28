@@ -133,19 +133,10 @@ class MainActivity : FlutterActivity() {
         val live = MethodChannel(messenger, "gymmane/live")
         live.setMethodCallHandler { call, result ->
             when (call.method) {
-                "update" -> {
-                    val args = call.arguments as? Map<*, *>
-                    if (args != null) LiveNotifier.update(this, args)
-                    result.success(null)
-                }
-                "end" -> {
-                    LiveNotifier.cancel(this)
-                    result.success(null)
-                }
+                "update", "end", "cancel" -> result.success(null)
                 else -> result.notImplemented()
             }
         }
-        LiveNotifier.dart = live
 
         MethodChannel(messenger, "gymmane/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -293,9 +284,7 @@ class MainActivity : FlutterActivity() {
         rotaryChannel = null
         openChannel = null
         NfcBridge.detach(this)
-        LiveNotifier.dart = null
         HealthBridge.channel = null
-        if (isFinishing) LiveNotifier.cancel(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -409,5 +398,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val SOUND_REQUEST = 7311
+        private const val OPEN_EXTRA = "gymmane_open"
     }
 }
