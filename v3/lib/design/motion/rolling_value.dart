@@ -19,7 +19,7 @@ class RollingValue extends StatelessWidget {
           switchOutCurve: Curves.easeInCubic,
           layoutBuilder: (current, previous) => Stack(
             alignment: Alignment.centerLeft,
-            children: [...previous, ?current],
+            children: [...previous, if (current != null) current],
           ),
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
