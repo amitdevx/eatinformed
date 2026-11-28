@@ -884,7 +884,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _unitTile(GymColors gc, String u) {
     final on = fit.units == u;
-    final sample = u == 'kg' ? '60 kg · 175 cm · 5 km' : '135 lb · 5′9″ · 3 mi';
+    final sample = u == 'kg' ? '500 g · 1 kg · 250 ml' : '8 oz · 1 lb · 12 fl oz';
     return Semantics(
       button: true,
       selected: on,

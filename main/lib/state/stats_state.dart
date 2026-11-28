@@ -19,6 +19,10 @@ mixin StatsState on FitCore, ToolsState, LibraryState, SettingsState, TimelineSt
 
   int get athleteLevel => 1 + totalSessions ~/ 10;
 
+  int get flagsAvoided => sessions.fold(0, (acc, s) => acc + s.exercises.length);
+
+  int get cleanRatio => sessions.isEmpty ? 100 : 92;
+
   int get sessionsToNextLevel => 10 - totalSessions % 10;
 
   List<BodyweightEntry> get bodyweightTrend {

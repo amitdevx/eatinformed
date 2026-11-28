@@ -549,11 +549,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Widget _pills(GymColors gc) {
     final cells = [
-      (PhosphorIconsRegular.barbell, '${fit.totalSessions}', t.statWorkouts),
-      (PhosphorIconsRegular.timer, '${fit.trainedSpan.$1} ${fit.trainedSpan.$2}', ''),
-      (PhosphorIconsRegular.trendUp, '${fit.liftedSpan.$1} ${fit.liftedSpan.$2}', ''),
-      if (fit.gamification) (PhosphorIconsRegular.medal, t.levelShort(fit.athleteLevel), ''),
-      (PhosphorIconsRegular.scales, fit.weightLabel(fit.profile.weightKg), ''),
+      (PhosphorIconsRegular.scan, '${fit.totalSessions}', fit.totalSessions == 1 ? 'Scan' : 'Scans'),
+      (PhosphorIconsRegular.shieldCheck, '${fit.flagsAvoided}', 'Flags Avoided'),
+      (PhosphorIconsRegular.sparkle, '${fit.cleanRatio}%', 'Clean Basket'),
+      if (fit.gamification) (PhosphorIconsRegular.medal, 'Level ${fit.athleteLevel}', ''),
     ];
     return SizedBox(
       height: 36,

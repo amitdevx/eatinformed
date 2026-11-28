@@ -187,7 +187,7 @@ class HomeScreen extends StatelessWidget {
       ],
       'routines': [
             if (fit.showRoutineRow && routines.isNotEmpty) ...[
-              _section(gc, t.routines, fit.goRoutines, LayoutBuilder(
+              _section(gc, 'Shopping Lists', fit.goRoutines, LayoutBuilder(
                 builder: (context, box) => SizedBox(
                   height: routineFolderHeight(context),
                   child: ListView.separated(
@@ -249,8 +249,8 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: HomeFolder(
-                    title: _tc(t.routines),
-                    detail: t.routineCount(fit.activeRoutines.length),
+                    title: 'Shopping Lists',
+                    detail: fit.activeRoutines.isEmpty ? '0 saved baskets' : '${fit.activeRoutines.length} saved baskets',
                     peek: const RoutinesPeek(),
                     onTap: fit.goRoutines,
                   ),

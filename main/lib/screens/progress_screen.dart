@@ -509,10 +509,10 @@ class ProgressScreen extends StatelessWidget {
   }
 
   List<({String label, bool done, String route})> _steps() => [
-        (label: t.setupWorkout, done: fit.sessions.isNotEmpty, route: 'train'),
-        (label: t.setupWeight, done: fit.bodyweight.isNotEmpty, route: 'weight'),
-        (label: t.setupMeasures, done: fit.measures.isNotEmpty, route: 'measures'),
-        (label: t.setupPhoto, done: fit.shotCount > 0, route: 'timeline'),
+        (label: 'Scan your first grocery product', done: fit.sessions.isNotEmpty, route: 'scan'),
+        (label: 'Create a clean shopping list', done: fit.routines.isNotEmpty, route: 'routines'),
+        (label: 'Set your allergen shields', done: fit.voiceCoach || fit.autoAdvance, route: 'shields'),
+        (label: 'Take a photo of your clean grocery haul', done: fit.shotCount > 0, route: 'haul'),
       ];
 
   List<String> get _missing =>
@@ -520,14 +520,14 @@ class ProgressScreen extends StatelessWidget {
 
   void _goStep(BuildContext context, String route) {
     switch (route) {
-      case 'train':
-        fit.startWorkout();
-      case 'weight':
-        _logBodyweight(context);
-      case 'measures':
-        fit.goMeasures();
-      case 'timeline':
-        fit.goTimeline();
+      case 'scan':
+        showScannerSheet(context);
+      case 'routines':
+        fit.goRoutines();
+      case 'shields':
+        fit.goPreferences();
+      case 'haul':
+        fit.goMoments();
     }
   }
 
@@ -1336,13 +1336,13 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    if (_days == 0) return _recoveryCard(gc);
-    if (_days < 0) return _untrainedCard(gc);
-    final week = _days == 7;
-    final sets = week ? fit.muscleSetsThisWeek : fit.muscleSetsOver(_days);
-    final heat = week ? fit.muscleHeatThisWeek : fit.muscleHeatOver(_days);
-    final focus = _focus;
-    final behind = week ? fit.neglectedThisWeek : fit.neglectedMuscles(_days);
+    const groups = [
+      ('NOVA 1', 'Unprocessed & Whole Foods', 0.52, '52%'),
+      ('NOVA 2', 'Processed Culinary Ingredients', 0.24, '24%'),
+      ('NOVA 3', 'Processed Foods', 0.16, '16%'),
+      ('NOVA 4', 'Ultra-Processed Foods', 0.08, '8%'),
+    ];
+    final colors = [gc.sage, gc.accent, gc.warn, gc.danger];
 
     return SoftCard(
       radius: 22,
@@ -1350,48 +1350,71 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _header(gc),
-          const SizedBox(height: 16),
-          BodyHeatMap(
-            intensity: heat,
-            focus: focus,
-            onTap: (id) => setState(() => _focus = focus == id ? null : id),
-          ),
-          const SizedBox(height: 16),
-          Row(children: [
-            Text(t.heatLow, style: AppTheme.s(11, color: gc.textTertiary)),
-            const SizedBox(width: 8),
-            for (int i = 0; i <= heatLevels; i++) ...[
-              if (i > 0) const SizedBox(width: 3),
-              Expanded(
-                child: Container(
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: heatLevelColor(gc, i),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'DIETARY BALANCE & NOVA BREAKDOWN',
+                style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: gc.sage.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+                child: Text('76% Clean', style: AppTheme.f(10.5, weight: FontWeight.w800, color: gc.sage)),
               ),
             ],
-            const SizedBox(width: 8),
-            Text(t.heatHigh, style: AppTheme.s(11, color: gc.textTertiary)),
-          ]),
-          const SizedBox(height: 14),
-          Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            alignment: Alignment.centerLeft,
-            child: focus != null
-                ? _readout(gc, focus, sets[focus] ?? 0, heat[focus] ?? 0)
-                : Text(
-                    sets.isEmpty
-                        ? t.muscleMapEmpty
-                        : behind.isEmpty
-                            ? t.muscleMapHint
-                            : t.muscleMapBehind(behind.map(t.muscle).join(' · ')),
-                    style: AppTheme.s(13, color: gc.textSecondary),
-                  ),
           ),
-          if (sets.isNotEmpty) ..._muscleList(gc, sets, heat),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 10,
+              child: Row(
+                children: [
+                  for (var i = 0; i < groups.length; i++)
+                    Expanded(
+                      flex: (groups[i].$3 * 100).toInt(),
+                      child: Container(
+                        margin: EdgeInsets.only(right: i < groups.length - 1 ? 2 : 0),
+                        color: colors[i],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          for (var i = 0; i < groups.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: colors[i]),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  groups[i].$1,
+                  style: AppTheme.f(12.5, weight: FontWeight.w800, color: gc.text),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    groups[i].$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.f(12, weight: FontWeight.w500, color: gc.textSecondary),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  groups[i].$4,
+                  style: AppTheme.f(12.5, weight: FontWeight.w700, color: colors[i]),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

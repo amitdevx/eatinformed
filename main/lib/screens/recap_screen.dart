@@ -628,7 +628,7 @@ class _RecapScreenState extends State<RecapScreen> {
       if (shown > 0) ...[
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var i = 0; i < shown; i++)
-            _Pop(delay: 700 + i * 90, child: Icon(PhosphorIconsFill.car, size: 26, color: gc.text)),
+            _Pop(delay: 700 + i * 90, child: Icon(PhosphorIconsFill.shoppingBagOpen, size: 26, color: gc.text)),
         ]),
         const SizedBox(height: 12),
         _line(gc, t.recapCars(cars, groupedInt(cars)), color: gc.text, delay: 1300),

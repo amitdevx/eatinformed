@@ -1253,7 +1253,7 @@ class _Sidebar extends StatelessWidget {
         'progress' => titleCase(t.progress),
         'exercises' => 'Additives',
         'settings' => 'Passport',
-        'routines' => titleCase(t.routines),
+        'routines' => 'Shopping Lists',
         'notes' => titleCase(t.journal),
         'tools' => titleCase(t.tools),
         'nutrition' => sentenceCase(t.nutrition),

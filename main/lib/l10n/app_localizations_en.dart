@@ -614,13 +614,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kindStretch => 'Stretching';
 
   @override
-  String get newExercise => 'NEW EXERCISE';
+  String get newExercise => 'NEW ADDITIVE';
 
   @override
   String get exerciseName => 'Exercise name';
 
   @override
-  String get equipmentLabel => 'EQUIPMENT';
+  String get equipmentLabel => 'CLASSIFICATION';
 
   @override
   String get addExercise => 'ADD EXERCISE';
@@ -725,7 +725,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get history => 'HISTORY';
 
   @override
-  String get noHistory => 'No sessions logged yet. Train this exercise to build history.';
+  String get noHistory => 'No scans logged yet. Scan products containing this additive to build history.';
 
   @override
   String get notes => 'NOTES';
@@ -1475,7 +1475,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autofills => 'Autofills the calculators';
 
   @override
-  String get onbUnitsWhy => 'For weights, measurements and distances. You can change it anytime in Settings.';
+  String get onbUnitsWhy => 'For serving sizes, net weights and nutrition facts (grams/kg or oz/lbs). You can change it anytime in Settings.';
 
   @override
   String get nameLabel => 'NAME';
@@ -1878,10 +1878,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onbNameWhy => 'Personalize your dietary alerts, allergen flags, and scanning history.';
 
   @override
-  String get onbBodyTitle => 'Dietary & Allergen Profile';
+  String get onbBodyTitle => 'Nutritional Profile';
 
   @override
-  String get onbBodyWhy => 'Helps detect allergens and filter scanned foods instantly.';
+  String get onbBodyWhy => 'Metabolic baseline and daily nutrition targets.';
 
   @override
   String get onbGoalTitle => 'Your primary grocery goal';
@@ -2420,16 +2420,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupHint => 'Every number here comes from what you log. Nothing is sent anywhere.';
 
   @override
-  String get setupWorkout => 'Log your first workout';
+  String get setupWorkout => 'Scan your first grocery product';
 
   @override
-  String get setupWeight => 'Write down your body weight';
+  String get setupWeight => 'Create a clean shopping list';
 
   @override
-  String get setupMeasures => 'Take your measurements';
+  String get setupMeasures => 'Set your allergen shields';
 
   @override
-  String get setupPhoto => 'Take your first progress photo';
+  String get setupPhoto => 'Take a photo of your clean grocery haul';
 
   @override
   String get progressTitle => 'Progress';
@@ -2585,10 +2585,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeCover => 'Remove cover';
 
   @override
-  String get startTitle => 'Start workout';
+  String get startTitle => 'Start Grocery Trip';
 
   @override
-  String get logTitle => 'Log a workout';
+  String get logTitle => 'Log a grocery trip';
 
   @override
   String get logHint => 'No timer, just fill in what you did.';
@@ -2597,10 +2597,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orStartFrom => 'Or start from';
 
   @override
-  String get pickExercisesOption => 'Pick exercises';
+  String get pickExercisesOption => 'Pick Shopping List';
 
   @override
-  String get chooseFocusOption => 'Choose a focus';
+  String get chooseFocusOption => 'Start Scan Without List';
 
   @override
   String get plannedRoutine => 'PLANNED';
@@ -3220,10 +3220,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivedFilter => 'Archived';
 
   @override
-  String get archiveExercise => 'Archive exercise';
+  String get archiveExercise => 'Archive additive';
 
   @override
-  String get restoreExercise => 'Restore';
+  String get restoreExercise => 'Restore additive';
 
   @override
   String get archivedToast => 'Exercise archived';
@@ -3479,16 +3479,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get addToRoutine => 'Add to routine';
+  String get addToRoutine => 'Add to shopping list';
 
   @override
   String inRoutines(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'In $n routines',
-      one: 'In 1 routine',
-      zero: 'Not in any routine yet',
+      other: 'In $n shopping lists',
+      one: 'In 1 shopping list',
+      zero: 'Not in any shopping list yet',
     );
     return '$_temp0';
   }
@@ -6898,7 +6898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String recapEmpty(String month) {
-    return 'No workouts in $month yet. Your first one opens this up.';
+    return 'No grocery scans in $month yet. Your first scan opens this up.';
   }
 
   @override
@@ -6908,11 +6908,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recapShare => 'Share';
 
   @override
-  String get recapWorkoutsKicker => 'This month you trained';
+  String get recapWorkoutsKicker => 'This month you scanned';
 
   @override
   String recapWorkouts(int n) {
-    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: 'workouts', one: 'workout');
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: 'grocery scans', one: 'grocery scan');
     return '$_temp0';
   }
 
@@ -6955,7 +6955,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recapMuscleKicker => 'Muscle of the month';
+  String get recapMuscleKicker => 'Top avoided additive';
 
   @override
   String get recapRecordsKicker => 'New records';
