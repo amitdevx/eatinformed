@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   FLUTTER_VERSION: '3.41.9'
@@ -50,7 +50,10 @@ jobs:
         run: flutter pub get
 
       - name: Analyze code
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run supported tests
+        run: flutter test test/scanner_honesty_test.dart test/food_onboarding_test.dart test/additives_screen_test.dart test/food_navigation_test.dart test/legacy_session_startup_test.dart
 
       - name: Build split APKs
         run: flutter build apk --release --split-per-abi
@@ -68,6 +71,3 @@ jobs:
           name: eatinformed-apks
           path: main/build/app/outputs/flutter-apk/EatInformed-*.apk
           if-no-files-found: error
-
-      - name: Run tests
-        run: flutter test || true

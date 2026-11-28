@@ -20,43 +20,32 @@ import '../services/graphics_mode.dart';
 import '../services/alarm_store.dart';
 import '../services/auto_backup.dart';
 import '../services/backup_zip.dart';
-import '../services/fitnotes_backup.dart';
 import '../services/home_widget_bridge.dart';
 import '../services/notif_sound.dart';
 import '../services/rest_alarm.dart';
-import '../services/sqlite_reader.dart';
-import '../services/workout_import.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../services/app_icon.dart';
-import '../services/nfc_tags.dart';
 import '../widgets/app_icon_sheet.dart';
-import '../widgets/nfc_sheet.dart';
 import '../widgets/auto_backup_sheet.dart';
-import '../widgets/body_rulers.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/entrance.dart';
 import '../widgets/file_thumb.dart';
 import '../widgets/glass.dart';
 import '../widgets/health_cards.dart';
 import '../widgets/home_cards_panel.dart';
-import '../widgets/import_card.dart';
 import '../widgets/liquid_notch.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/report_sheet.dart';
-import '../widgets/ruler_picker.dart';
 import '../widgets/settings_showcase.dart';
 import '../widgets/sheet_page.dart';
 import '../widgets/steps_card.dart';
 import '../widgets/svg_icon.dart';
-import '../widgets/timer_panel.dart';
 import '../widgets/ui_kit.dart';
-import '../widgets/voice_sheet.dart';
 import '../widgets/widget_showcase.dart';
 import 'profile_screen.dart';
-import 'strava_sheet.dart';
 
 import '../services/host.dart';
 import '../services/file_share.dart';
@@ -1159,198 +1148,6 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _openImportApps(BuildContext context) {
-    final gc = context.gc;
-    showAppSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheet) => Container(
-        padding: sheetPad(sheet),
-        decoration: sheetDecoration(gc),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SheetHandle(),
-              const SizedBox(height: 16),
-              SheetTitle(t.importFromApp),
-              const SizedBox(height: 16),
-              Text(t.importApps,
-                  style: AppTheme.f(10, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.5)),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: ColoredBox(
-                  color: gc.bgRaised2,
-                  child: Column(children: [
-                    for (final (i, (name, what)) in const [
-                      ('Hevy', 'workout_data.csv'),
-                      ('Strong', 'strong.csv'),
-                      ('Lyfta', 'LyftaExport.csv'),
-                      ('Liftosaur', '.csv'),
-                      ('JEFIT', '.csv'),
-                      ('StrongLifts', '.csv'),
-                      ('FitNotes', '.fitnotes'),
-                      ('openGym', '.json · .zip'),
-                      ('CSV', ''),
-                    ].indexed) ...[
-                      if (i > 0) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: gc.border),
-                      _appRow(gc, name, what.isEmpty ? t.importOtherCsv : what),
-                    ],
-                  ]),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(t.importHint, style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.4)),
-              const SizedBox(height: 18),
-              PrimaryButton(
-                label: t.chooseFile,
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _importFromApp(context);
-                },
-              ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _open(context, _kFeatureUrl);
-                },
-                child: Container(
-                  height: 46,
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(PhosphorIconsRegular.githubLogo, size: 15, color: gc.accent),
-                      const SizedBox(width: 8),
-                      Text(t.importAskApp,
-                          style: AppTheme.f(13, weight: FontWeight.w600, color: gc.accent)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _appRow(GymColors gc, String name, String what) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(name, style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(what,
-                textAlign: TextAlign.right,
-                style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.35)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _importFromApp(BuildContext context) async {
-    Uint8List? bytes;
-    try {
-      final result = await FilePicker.platform.pickFiles(withData: true);
-      if (result == null) return;
-      final picked = result.files.single;
-      bytes = picked.bytes ?? (picked.path == null ? null : await File(picked.path!).readAsBytes());
-    } catch (_) {
-      bytes = null;
-    }
-    if (!context.mounted) return;
-    if (bytes == null) {
-      _snack(context, t.importReadFailed);
-      return;
-    }
-
-    if (SqliteDb.looksLikeSqlite(bytes)) {
-      final parsed = parseFitNotes(bytes);
-      if (parsed == null) {
-        _snack(context, t.importUnknownFormat);
-        return;
-      }
-      _applyImport(context, parsed);
-      return;
-    }
-
-    String? raw;
-    try {
-      if (bytes.length > 2 && bytes[0] == 0x50 && bytes[1] == 0x4B) {
-        raw = openGymBackupFromZip(bytes) ?? weightCsvFromZip(bytes);
-        if (raw == null) {
-          _snack(context, t.importZipNoWeights);
-          return;
-        }
-      } else {
-        raw = utf8.decode(bytes, allowMalformed: true);
-      }
-    } catch (_) {
-      raw = null;
-    }
-    if (!context.mounted) return;
-    if (raw == null) {
-      _snack(context, t.importReadFailed);
-      return;
-    }
-    final format = detectFormat(raw);
-    if (format == ImportFormat.unknown) {
-      _snack(context, t.importUnknownFormat);
-      return;
-    }
-    var isLb = fit.isLb;
-    if (needsUnitChoice(raw)) {
-      final choice = await _askImportUnit(context);
-      if (choice == null) return;
-      isLb = choice;
-    }
-    if (!context.mounted) return;
-    _applyImport(context, parseImport(raw, isLb: isLb));
-  }
-
-  void _applyImport(BuildContext context, ImportResult parsed) {
-    final sessions = fit.importParsedSessions(parsed.sessions);
-    final weights = fit.importParsedWeights(parsed.weights);
-    if (!context.mounted) return;
-    _snack(context, _importSummary(sessions, weights));
-  }
-
-  String _importSummary(int sessions, int weights) {
-    if (sessions > 0 && weights > 0) return '${t.importDone(sessions)} · ${t.importWeights(weights)}';
-    if (sessions > 0) return t.importDone(sessions);
-    if (weights > 0) return t.importWeights(weights);
-    return t.importNothing;
-  }
-
-  Future<bool?> _askImportUnit(BuildContext context) {
-    final gc = context.gc;
-    return showAppDialog<bool>(
-      context: context,
-      builder: (dctx) => appDialog(
-        gc,
-        title: Text(t.importUnitTitle, style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
-        content: Text(t.importUnitBody, style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary)),
-        actions: [
-          dialogAction('kg', gc.accent, () => Navigator.of(dctx).pop(false)),
-          dialogAction('lb', gc.accent, () => Navigator.of(dctx).pop(true)),
-        ],
-      ),
-    );
-  }
-
   Future<void> _open(BuildContext context, String url) async {
     var ok = false;
     try {
@@ -2010,7 +1807,6 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final p = fit.profile;
     final sheet = gc.bgRaised;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom + MediaQuery.paddingOf(context).bottom),
@@ -2061,29 +1857,6 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                 ),
               ])),
               _row(gc, t.pickBadge, _badgeDots(gc)),
-            ]),
-            const SizedBox(height: 12),
-            _group(gc, [
-              _row(gc, t.sexLabel, SegToggle([
-                SegOption(t.male, p.sex == 'male', () => _up(() => fit.updateProfile(sex: 'male'))),
-                SegOption(t.female, p.sex == 'female', () => _up(() => fit.updateProfile(sex: 'female'))),
-              ])),
-              _stepRow(gc, t.ageLabel, '${p.age}', () => _up(() => fit.updateProfile(ageDelta: -1)), () => _up(() => fit.updateProfile(ageDelta: 1)), edit: editAge),
-              _stepRow(gc, t.heightLabel, fit.heightLabel(p.heightCm), () => _up(() => fit.updateProfile(heightDelta: -fit.heightStep)), () => _up(() => fit.updateProfile(heightDelta: fit.heightStep)), edit: editHeight),
-              _stepRow(gc, t.weightLabel, fit.weightLabel(p.weightKg),
-                  () => _up(() => fit.updateProfile(weightDelta: -fit.fromDisplayWeight(fit.isLb ? 1 : 0.5))),
-                  () => _up(() => fit.updateProfile(weightDelta: fit.fromDisplayWeight(fit.isLb ? 1 : 0.5))),
-                  edit: editBodyWeight),
-              _stepRow(gc, t.weeklyGoal, '${p.weeklyGoal}×', () => _up(() => fit.updateProfile(weeklyGoalDelta: -1)), () => _up(() => fit.updateProfile(weeklyGoalDelta: 1))),
-            ]),
-            const SizedBox(height: 18),
-            Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: _label(gc, t.activityLabel)),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              _act(gc, t.activityName('Sedentary'), 1.2),
-              _act(gc, t.activityName('Light'), 1.375),
-              _act(gc, t.activityName('Moderate'), 1.55),
-              _act(gc, t.activityName('Active'), 1.725),
             ]),
             const SizedBox(height: 24),
             PrimaryButton(label: t.done, onTap: () => Navigator.of(context).pop()),
@@ -2281,35 +2054,6 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     );
   }
 
-  Widget _stepRow(GymColors gc, String label, String value, VoidCallback dec, VoidCallback inc,
-      {Future<void> Function(BuildContext)? edit}) {
-    return _row(
-        gc,
-        label,
-        StepperControl(
-          value: value,
-          minWidth: 64,
-          btnSize: 30,
-          gap: 12,
-          fontSize: 15,
-          onDec: dec,
-          onInc: inc,
-          onEdit: edit == null ? null : () => edit(context).then((_) => _up(() {})),
-        ));
-  }
-
-  Widget _act(GymColors gc, String label, double v) {
-    final active = fit.profile.activity == v;
-    return Pill(
-      label: label,
-      bg: active ? gc.text : gc.bgRaised,
-      fg: active ? gc.bg : gc.textSecondary,
-      onTap: () => _up(() => fit.updateProfile(activity: v)),
-      hPad: 12,
-      vPad: 8,
-      fontSize: 12,
-    );
-  }
 }
 
 class _Category {

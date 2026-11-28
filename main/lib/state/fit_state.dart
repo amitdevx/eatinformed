@@ -111,7 +111,9 @@ class FitState extends FitCore
     }
   }
 
-  void loadFromStore() {
+  Map<String, dynamic> _archivedLive = {};
+
+  void loadFromStore({bool restoreFitnessSession = true}) {
     final data = withMergedExercises(Store.instance.load());
     _loading = true;
     if (data['language'] == null) _adoptDeviceLanguage();
@@ -199,7 +201,13 @@ class FitState extends FitCore
       loadSteps((data['steps'] as Map?)?.cast<String, dynamic>());
       loadHealth((data['health'] as Map?)?.cast<String, dynamic>());
       loadCircuits(data['circuits'] as List?);
-      _restoreLiveSession(data);
+      _archivedLive = {};
+      if (restoreFitnessSession) {
+        _restoreLiveSession(data);
+      } else if (data['live'] is Map) {
+        // Preserve the old session without starting its timers or opening a removed route.
+        _archivedLive = {for (final key in ['live', 'liveStart', 'liveElapsed', 'livePaused']) key: data[key]};
+      }
     }
     _stampMemberSince();
     _seedCalculatorsFromProfile();
@@ -677,6 +685,7 @@ class FitState extends FitCore
         'steps': stepsJson(),
         'health': healthJson(),
         if (circuits.isNotEmpty) 'circuits': circuitsJson(),
+        if (session == null) ..._archivedLive,
         if (session != null && !session!.complete) ...{
           'live': session!.toJson(),
           'liveStart': _runningSince?.toIso8601String(),
@@ -712,6 +721,7 @@ class FitState extends FitCore
   }
 
   void resetAllData() {
+    _archivedLive = {};
     _saveDebounce?.cancel();
     _sessionTimer?.cancel();
     _restTimer?.cancel();

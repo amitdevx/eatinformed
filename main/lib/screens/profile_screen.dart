@@ -176,55 +176,16 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                 child: _boxes(
                   context,
                   children: [
-                    if (fit.gamification) ...[
-                      Rise(
-                        index: 1,
-                        child: _box(gc,
-                            title: t.awardsTitle,
-                            count: '${fit.awardCount}',
-                            onMore: fit.goAwards,
-                            child: const SizedBox(height: 82, child: MedalShelf(size: 54))),
-                      ),
-                      const SizedBox(height: 30),
-                    ],
-                    _photosTile(
-                      context,
-                      Rise(
-                        index: 2,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          _heading(gc, t.snapshots,
-                              count: fit.momentCount > 0 ? '${fit.momentCount}' : null,
-                              onMore: fit.momentCount > 0 ? fit.goMoments : null),
-                          const SizedBox(height: 16),
-                          _photoCards(context, gc),
-                        ]),
-                      ),
-                    ),
+                    Rise(index: 1, child: _box(gc,
+                      title: 'Food Passport',
+                      onMore: () => openRecap(context),
+                      child: Text('Your food profile starts here. Product analysis and account sync are not connected in this preview.',
+                        style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
                     const SizedBox(height: 30),
-                    if (fit.passOn) ...[
-                      Rise(
-                        index: 3,
-                        child: _box(gc,
-                            title: 'Grocery Loyalty & Food Passport',
-                            count: fit.gymPasses.length > 1 ? '${fit.gymPasses.length}' : null,
-                            onMore: fit.goGymPasses,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: fit.lastPass == null
-                                  ? GymPassEmpty(onTap: () => addGymPass(context))
-                                  : GymPassCarousel(key: ValueKey(fit.gymPasses.length)),
-                            )),
-                      ),
-                      const SizedBox(height: 30),
-                    ],
-                    Rise(
-                      index: 4,
-                      child: _box(gc,
-                          title: t.historyTitle,
-                          count: fit.sessions.isEmpty ? null : '${fit.sessions.length}',
-                          onMore: fit.sessions.isEmpty ? null : fit.goHistory,
-                          child: _year(gc)),
-                    ),
+                    Rise(index: 2, child: _box(gc,
+                      title: 'Scan History', onMore: fit.goProgress,
+                      child: Text('No analyzed products yet. Samples are not saved as scans.',
+                        style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
                   ],
                 ),
               ),
@@ -341,7 +302,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Text(
-                  armed ? t.recapRelease : t.recapPull(t.monthInline(fit.recapMonth.month)),
+                  armed ? 'Release to open passport' : 'Pull to open your food passport',
                   key: ValueKey(armed),
                   textAlign: TextAlign.center,
                   style: AppTheme.f(15, weight: FontWeight.w800, color: armed ? gc.text : gc.textSecondary),
@@ -532,7 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
             child: Row(
               children: [
-                Text(title, style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text)),
+                Flexible(child: Text(title, style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text))),
                 if (count != null) ...[
                   const SizedBox(width: 7),
                   Text(count, style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textTertiary)),
@@ -549,10 +510,8 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Widget _pills(GymColors gc) {
     final cells = [
-      (PhosphorIconsRegular.scan, '${fit.totalSessions}', fit.totalSessions == 1 ? 'Scan' : 'Scans'),
-      (PhosphorIconsRegular.shieldCheck, '${fit.flagsAvoided}', 'Flags Avoided'),
-      (PhosphorIconsRegular.sparkle, '${fit.cleanRatio}%', 'Clean Basket'),
-      if (fit.gamification) (PhosphorIconsRegular.medal, 'Level ${fit.athleteLevel}', ''),
+      (PhosphorIconsRegular.scan, '0', 'Scans'),
+      (PhosphorIconsRegular.userCircle, 'Local', 'Profile'),
     ];
     return SizedBox(
       height: 36,
