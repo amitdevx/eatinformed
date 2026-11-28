@@ -1,4 +1,4 @@
-package com.gymmane.app
+package com.eatinformed.app
 
 import android.app.Activity
 import android.content.Intent

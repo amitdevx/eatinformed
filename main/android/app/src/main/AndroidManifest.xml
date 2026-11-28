@@ -33,7 +33,7 @@
 
     <application
         android:label="EatInformed"
-        android:name=".GymManeApplication"
+        android:name=".EatInformedApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true">

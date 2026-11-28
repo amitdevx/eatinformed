@@ -1,4 +1,4 @@
-package com.gymmane.app
+package com.eatinformed.app
 
 import android.content.ContentUris
 import android.content.Context
