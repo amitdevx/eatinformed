@@ -599,10 +599,8 @@ class SettingsScreen extends StatelessWidget {
             const ServerCard(),
             const SizedBox(height: 12),
           ],
-          ImportCard(onTap: () => _openImportApps(context)),
-          const SizedBox(height: 12),
           _linkGroup(gc, [
-              (PhosphorIconsRegular.fileCsv, t.exportCsv, () => _exportCsv(context)),
+              (PhosphorIconsRegular.fileCsv, 'Export Scans (CSV)', () => _exportCsv(context)),
               (PhosphorIconsRegular.fileText, t.reportTitle, () => showReportSheet(context)),
               (PhosphorIconsRegular.fileZip, t.exportBackup, () => _exportBackup(context)),
               (PhosphorIconsRegular.downloadSimple, t.importBackup, () => _importBackup(context)),
@@ -660,13 +658,13 @@ class SettingsScreen extends StatelessWidget {
 
   static String _sectionTitle(String id) => switch (id) {
         'general' => t.sectionGeneral,
-        'training' => t.sectionTraining,
+        'training' => 'Food Scanner & Allergens',
         'alerts' => t.sectionAlerts,
         'home' => t.sectionHome,
         'widgets' => t.sectionWidgets,
         'beta' => t.sectionBeta,
         'data' => t.sectionData,
-        'about' => t.aboutGymmane,
+        'about' => 'About EatInformed',
         _ => titleCase(t.support),
       };
 
