@@ -554,7 +554,7 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(26)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (icon, title, body) in [
-                (PhosphorIconsRegular.barbell, t.nutritionAboutWhatTitle, t.nutritionAboutWhat),
+                (PhosphorIconsRegular.leaf, t.nutritionAboutWhatTitle, t.nutritionAboutWhat),
                 (PhosphorIconsRegular.shieldCheck, t.nutritionAboutScanTitle, t.nutritionAboutScan),
                 (PhosphorIconsRegular.deviceMobile, t.nutritionAboutLocalTitle, t.nutritionAboutLocal),
                 (PhosphorIconsRegular.flask, t.nutritionAboutBetaTitle, t.nutritionAboutBeta),
