@@ -213,26 +213,7 @@ class _RecapScreenState extends State<RecapScreen> {
   late final Exercise? _lift = _recap.lift == null ? null : fit.exerciseById(_recap.lift!.id);
   late final _extras = recapExtras(_recap);
   late final List<String> _wall = recapWallIds(_recap);
-  late final List<_Page> _pages = [
-    _Page.hello,
-    if (!_recap.empty) ...[
-      _Page.workouts,
-      _Page.time,
-      if (_recap.volumeKg > 0) _Page.volume,
-      if (_extras.peak != null) _Page.peak,
-      if (_lift != null) _Page.lift,
-      if (_extras.fresh.isNotEmpty) _Page.fresh,
-      if (_recap.topMuscle != null) _Page.muscle,
-      _Page.records,
-      if (_extras.medals.isNotEmpty) _Page.medals,
-      if (_extras.cardio != null) _Page.cardio,
-      if (_extras.steps != null) _Page.steps,
-      if (_extras.sleep != null) _Page.sleep,
-      if (_extras.food != null) _Page.food,
-      if (_recap.favDay != null) _Page.habit,
-      _Page.share,
-    ],
-  ];
+  final List<_Page> _pages = [_Page.hello];
   final _cards = [GlobalKey(), GlobalKey(), GlobalKey()];
   final _variants = PageController(viewportFraction: 0.8);
   final _pager = PageController();
@@ -540,7 +521,7 @@ class _RecapScreenState extends State<RecapScreen> {
           const SizedBox(height: 10),
           _Enter(
             delay: 420,
-            child: Text(_recap.empty ? t.recapEmpty(_month) : t.recapReady(_month),
+            child: Text('Your Food Passport. Scan insights will appear when product analysis is connected.',
                 textAlign: TextAlign.center,
                 style: AppTheme.f(16, weight: FontWeight.w600, color: gc.textSecondary, height: 1.4)),
           ),
@@ -549,9 +530,7 @@ class _RecapScreenState extends State<RecapScreen> {
             delay: 650,
             child: SizedBox(
               width: 200,
-              child: _recap.empty
-                  ? PrimaryButton(label: t.recapClose, onTap: () => Navigator.of(context).maybePop())
-                  : PrimaryButton(label: t.recapGo, onTap: () => _go(1)),
+              child: PrimaryButton(label: t.recapClose, onTap: () => Navigator.of(context).maybePop()),
             ),
           ),
         ]),

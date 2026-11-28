@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../catalog/exercise_catalog.dart';
 import '../l10n/l10n.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
@@ -56,21 +55,14 @@ class AboutScreen extends StatelessWidget {
   List<Widget> _content(GymColors gc) => [
             _hero(gc),
             const SizedBox(height: 20),
-            _group(gc, [
-              (PhosphorIconsRegular.gift, t.freeForever, t.freeForeverWhy),
-              kIsWeb
-                  ? (PhosphorIconsRegular.hardDrives, t.webOwnServer, t.webOwnServerWhy)
-                  : (PhosphorIconsRegular.wifiSlash, t.fullyOffline, t.fullyOfflineWhy),
-              (PhosphorIconsRegular.export, t.yoursToTake, t.yoursToTakeWhy),
-            ]),
             const SizedBox(height: 18),
             _sectionLabel(gc, t.whatsInside),
             const SizedBox(height: 8),
             _group(gc, [
-              (PhosphorIconsRegular.leaf, '${kExercises.length} Ingredients & Additives',
-                  'Every item with health risks, NOVA classification, and clean swaps.'),
-              (PhosphorIconsRegular.calculator, '4 Food Health Tools', 'NOVA processing, Glycemic load, Sodium gauge, and Shelf life tracker.'),
-              (PhosphorIconsRegular.shieldCheck, '100% On-Device & Private', 'Zero tracking. Your dietary profiles and grocery logs never leave your phone.'),
+              (PhosphorIconsRegular.leaf, 'Ingredient reference',
+                  'Search bundled ingredient names, label codes and categories.'),
+              (PhosphorIconsRegular.calculator, 'Food label preview', 'Capture or select a label photo. Product analysis is not connected yet.'),
+              (PhosphorIconsRegular.shieldCheck, 'Check the original label', 'Sample results do not assess your product or establish allergen safety.'),
             ]),
             const SizedBox(height: 22),
             Text('EatInformed — The 5-Second Grocery Aisle Decision',

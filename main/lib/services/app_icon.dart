@@ -25,9 +25,7 @@ class AppIcon {
     AppIconStyle('sage', false),
     AppIconStyle('night', false),
     AppIconStyle('material', true),
-    AppIconStyle('medal', true),
     AppIconStyle('glass', true),
-    AppIconStyle('stopwatch', true),
     AppIconStyle('marble', true),
   ];
 

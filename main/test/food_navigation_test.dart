@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/screens/about_screen.dart';
+import 'package:eatinformed/screens/additives_screen.dart';
+import 'package:eatinformed/screens/home_screen.dart';
+import 'package:eatinformed/screens/profile_screen.dart';
+import 'package:eatinformed/screens/scan_history_screen.dart';
+import 'package:eatinformed/screens/scanner_sheet.dart';
+import 'package:eatinformed/screens/settings_screen.dart';
+import 'package:eatinformed/services/local_store.dart';
+import 'package:eatinformed/state/fit_state.dart';
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = true;
+    fit.lowEndAsked = true;
+    fit.route = 'home';
+  });
+
+  testWidgets('food destinations stay mapped at narrow phone width', (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('88%'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Scan History').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(ScanHistoryScreen), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Additives').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdditivesScreen), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Passport').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.text('Flags Avoided'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('center scan FAB opens truthful scanner sheet', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    final scanIcons = find.byIcon(PhosphorIconsBold.scan);
+    expect(scanIcons, findsWidgets);
+
+    // Tap the scan icon in the bottom bar
+    await tester.tap(scanIcons.last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(ScannerSheet), findsOneWidget);
+    expect(find.text('Preview only · analysis is not connected'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('settings and about routes pin to tab 3 and return cleanly', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    // Navigate to preferences directly
+    fit.goPreferences();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // Navigate to about
+    fit.goAbout();
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsOneWidget);
+
+    // Return to home
+    fit.goHome();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('obsolete fitness routes fallback gracefully without crashing or starting workouts', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    // Verify obsolete 'train' route renders HomeScreen without session
+    fit.route = 'train';
+    await tester.pumpAndSettle();
+    expect(fit.isSessionActive, isFalse);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Verify obsolete 'session' route renders HomeScreen without starting timers
+    fit.route = 'session';
+    await tester.pumpAndSettle();
+    expect(fit.isSessionActive, isFalse);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Verify obsolete 'places' route falls back safely to HomeScreen
+    fit.route = 'places';
+    await tester.pumpAndSettle();
+    expect(fit.isSessionActive, isFalse);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Verify obsolete 'measures' route falls back safely to HomeScreen
+    fit.route = 'measures';
+    await tester.pumpAndSettle();
+    expect(fit.isSessionActive, isFalse);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+

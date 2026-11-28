@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
@@ -10,53 +9,25 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../l10n/l10n.dart';
 import '../screens/about_screen.dart';
-import '../screens/ai_plan_screen.dart';
-import '../screens/compare_screen.dart';
-import '../screens/exercise_detail_screen.dart';
-import '../screens/exercises_screen.dart';
-import '../screens/gym_pass_screen.dart';
-import '../screens/history_screen.dart';
+import '../screens/additives_screen.dart';
+import '../screens/scan_history_screen.dart';
 import '../screens/home_screen.dart';
-import '../screens/measures_screen.dart';
-import '../screens/note_edit_screen.dart';
-import '../screens/notes_screen.dart';
-import '../screens/nutrition_screen.dart';
 import '../screens/onboarding_screen.dart';
-import '../screens/places_screen.dart';
-import '../screens/plan_import_sheet.dart';
-import '../screens/progress_screen.dart';
-import '../screens/routine_edit_screen.dart';
-import '../screens/routines_screen.dart';
-import '../screens/session_screen.dart';
-import '../screens/scanner_sheet.dart';
-import '../screens/start_sheet.dart';
-import '../screens/awards_screen.dart';
-import '../screens/moments_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/settings_screen.dart';
-import '../screens/timeline_screen.dart';
-import '../screens/tool_detail_screen.dart';
-import '../screens/tools_screen.dart';
-import '../screens/train_screen.dart';
+import '../screens/scanner_sheet.dart';
 import '../services/auto_backup.dart';
 import '../services/device_kind.dart';
-import '../services/health_steps.dart';
-import '../services/incoming_share.dart';
 import '../services/nutrition_widgets.dart';
-import '../services/local_store.dart';
 import '../services/server/server_link.dart';
 import '../services/supplement_reminder.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../widgets/nfc_sheet.dart';
 import '../widgets/app_background.dart';
 import '../widgets/award_celebration.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/steps_card.dart';
 import '../widgets/glass.dart';
-import '../widgets/health_cards.dart';
-import '../widgets/liquid_notch.dart';
 import '../widgets/start_countdown.dart';
 import '../widgets/ui_kit.dart';
 import 'desktop.dart';
@@ -95,10 +66,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   AwardId? _celebrating;
   bool _celebratedOne = false;
   Timer? _awardWait;
-  String? _incoming;
   late final AnimationController _collapse;
   bool _collapsed = false;
-  int _restTick = fit.restDoneTick;
   final _snap = SnapshotController();
   final _appKey = GlobalKey();
   ui.Image? _blurred;
@@ -114,108 +83,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     glassShown.addListener(_syncSnap);
     sheetRecede.addListener(_syncBlurSnap);
     fit.addListener(_fitChanged);
-    fit.refreshAlarmPermission();
     fit.addListener(_queueCelebration);
-    fit.addListener(_offerIncoming);
-    fit.addListener(_restOver);
-    _queueCelebration();
-    IncomingShare.listen(_receive);
     NutritionWidgets.listenOpen(_openFromWidget);
-    SupplementReminder.instance.onOpen = _openSupplements;
-    SupplementReminder.instance.listenTaken(fit.takeSupplementsOn);
-    if (kIsWeb) {
-      ServerLink.instance.onRemote = _remoteChanged;
-      ServerLink.instance.start();
-    }
-    HealthSteps.listen(_showStepsInfo);
-    fit.refreshSteps();
-    fit.refreshHealth();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final text = await IncomingShare.take();
-      if (text != null) _receive(text);
-      await NutritionWidgets.takePending();
       final open = await NutritionWidgets.takeOpen();
-      if (open != null) _openFromWidget(open);
-      final launched = await SupplementReminder.instance.launchIds();
-      if (launched != null) _openSupplements(launched);
-      await SupplementReminder.instance.takePending();
-      if (await HealthSteps.takeUsage()) _showStepsInfo();
+      if (!mounted) return;
+      if (open == 'scan' || open == 'play') _openFromWidget(open!);
       await fit.readDisplay();
-      await _offerLiteMode();
+      if (mounted) await _offerLiteMode();
     });
   }
 
   void _openFromWidget(String route) {
-    if (route == 'nfc/today') {
-      if (mounted) openTodayFromTag(context);
-      return;
-    }
-    if (!mounted || !fit.onboarded || fit.isSessionActive) return;
-    if (route == 'play' || route == 'scan') {
-      showScannerSheet(context);
-    } else if (route == 'nutrition' && fit.route != 'nutrition') {
-      fit.goNutrition();
-    }
-  }
-
-  void _remoteChanged(String text, {required bool conflict, required bool fromPhone}) {
-    final data = Store.decodeState(text);
-    if (data.isEmpty || fit.isSessionActive) return;
-    fit.applyBackup(data);
-    if (!mounted) return;
-    showNotchToast(context, fromPhone ? t.webSyncedPhone : t.webSynced, icon: PhosphorIconsFill.arrowsClockwise, accent: context.gc.sage);
-  }
-
-  void _openSupplements(List<String> ids) {
-    if (!mounted || !fit.onboarded || fit.isSessionActive) return;
-    fit.openSupplements(ids);
-  }
-
-  void _showStepsInfo() {
     if (!mounted || !fit.onboarded) return;
-    showStepsSheet(context);
-  }
-
-  void _receive(String text) {
-    _incoming = text;
-    _offerIncoming();
-  }
-
-  void _offerIncoming() {
-    final text = _incoming;
-    if (text == null || !mounted || !fit.onboarded || fit.isSessionActive) return;
-    _incoming = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (fit.isMealPlanText(text)) {
-        final n = fit.importMealPlans(text);
-        if (n > 0) {
-          fit.setNutritionBeta(true);
-          fit.goNutrition();
-        }
-        showMealPlanImportResult(context, n);
-        return;
-      }
-      showPlanImportSheet(context, text: text);
-    });
-  }
-
-  void _restOver() {
-    if (fit.restDoneTick == _restTick) return;
-    _restTick = fit.restDoneTick;
-    final s = fit.session;
-    final ex = fit.currentExercise;
-    if (!mounted || s == null || ex == null) return;
-    final done = ex.sets.where((st) => st.done).length;
-    final next = done < ex.sets.length ? t.liveSet(done + 1, ex.sets.length) : t.liveAllDone;
-    showNotchToast(
-      context,
-      t.restOverTitle,
-      subtitle: '${t.catalogName(ex.id, ex.name)} · $next',
-      icon: PhosphorIconsFill.timer,
-      accent: context.gc.sage,
-      sound: false,
-    );
+    if (route == 'play' || route == 'scan') showScannerSheet(context);
   }
 
   Future<void> _offerLiteMode() async {
@@ -328,8 +209,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     fit.removeListener(_fitChanged);
     _snap.dispose();
     _collapse.dispose();
-    fit.removeListener(_restOver);
-    fit.removeListener(_offerIncoming);
     fit.removeListener(_queueCelebration);
     _awardWait?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -630,8 +509,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   String? _compactTitle() => switch (fit.route) {
         'home' => t.longDate(DateTime.now()),
-        'progress' => t.progress,
-        'exercises' => t.exercises,
+        'progress' => 'Scan History',
+        'exercises' => 'Additives',
         'preferences' => t.settings,
         'routines' => t.routines,
         'tools' => t.tools,
@@ -647,63 +526,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   Widget _screen() {
     switch (fit.route) {
       case 'progress':
-        return ProgressScreen();
-      case 'train':
-        return TrainScreen();
-      case 'session':
-        return SessionScreen();
+      case 'history':
+        return const ScanHistoryScreen();
       case 'exercises':
-        return ExercisesScreen();
-      case 'exercise-detail':
-        return ExerciseDetailScreen();
-      case 'tools':
-        return ToolsScreen();
-      case 'tools-detail':
-        return ToolDetailScreen();
+        return const AdditivesScreen();
       case 'settings':
         return ProfileScreen();
       case 'preferences':
         return SettingsScreen();
-      case 'moments':
-        return MomentsScreen();
-      case 'awards':
-        return AwardsScreen();
-      case 'passes':
-        return GymPassScreen();
       case 'about':
         return AboutScreen();
-      case 'routines':
-        return RoutinesScreen();
-      case 'ai-plan':
-        return AiPlanScreen();
-      case 'routine-edit':
-        return RoutineEditScreen(key: ValueKey(fit.activeRoutineId));
-      case 'measures':
-        return MeasuresScreen();
-      case 'places':
-        return PlacesScreen();
-      case 'timeline':
-        return TimelineScreen();
-      case 'compare':
-        return CompareScreen();
-      case 'notes':
-        return NotesScreen();
-      case 'history':
-        return HistoryScreen();
-      case 'nutrition':
-        return NutritionScreen();
-      case 'health':
-        return const HealthScreen();
-      case 'note-edit':
-        return NoteEditScreen(key: ValueKey(fit.editingNoteId ?? 'new'));
-      case 'home':
       default:
-        if (fit.route.startsWith('preferences/')) {
-          return SettingsScreen(key: ValueKey(fit.route), section: fit.route.substring(12));
+        if (const ['preferences/general', 'preferences/about'].contains(fit.route)) {
+          return SettingsScreen(section: fit.route.substring(12));
         }
         return HomeScreen();
     }
   }
+
 }
 
 const _overlayBase = SystemUiOverlayStyle(
@@ -847,16 +687,7 @@ class _ParkedPill extends StatelessWidget {
 }
 
 void playWorkout(BuildContext context) {
-  if (fit.sessionParked) {
-    fit.stepBackIntoSession();
-    return;
-  }
-  final planned = fit.todayRoutine;
-  if (planned != null && planned.exerciseIds.isNotEmpty) {
-    fit.startRoutine(planned);
-    return;
-  }
-  showStartSheet(context);
+  showScannerSheet(context);
 }
 
 class _NavBar extends StatefulWidget {
@@ -868,7 +699,7 @@ class _NavBar extends StatefulWidget {
 
 class _NavBarState extends State<_NavBar> {
   static const height = 68.0;
-  static const _iw = 58.0;
+  double _iw = 58.0;
   static const _fabW = 48.0;
   static const _routes = ['home', 'progress', 'exercises', 'settings'];
 
@@ -934,6 +765,7 @@ class _NavBarState extends State<_NavBar> {
     return LayoutBuilder(
         builder: (context, c) {
           _slotW = c.maxWidth - 28;
+          _iw = ((_slotW - _fabW) / 4).clamp(0.0, 58.0);
           _gap = ((_slotW - 4 * _iw - _fabW) / 4).clamp(0.0, 40.0);
           final drag = _dragX;
 
@@ -994,7 +826,7 @@ class _NavBarState extends State<_NavBar> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _item(context, 0, PhosphorIconsRegular.house, PhosphorIconsFill.house, t.home, fit.goHome),
-                      _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, t.progress,
+                      _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, 'Scan History',
                           fit.goProgress),
                       _fab(context),
                       _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, 'Additives',
@@ -1254,7 +1086,7 @@ class _Sidebar extends StatelessWidget {
 
   String _label(String id) => switch (id) {
         'home' => titleCase(t.home),
-        'progress' => titleCase(t.progress),
+        'progress' => 'Scan History',
         'exercises' => 'Additives',
         'settings' => 'Passport',
         'routines' => 'Shopping Lists',
@@ -1347,23 +1179,6 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 4),
         ],
-        const SizedBox(height: 18),
-        for (final (id, icon, fill) in [
-          ('routines', PhosphorIconsRegular.listChecks, PhosphorIconsFill.listChecks),
-          ('notes', PhosphorIconsRegular.notebook, PhosphorIconsFill.notebook),
-          ('tools', PhosphorIconsRegular.calculator, PhosphorIconsFill.calculator),
-          if (fit.nutritionBeta) ('nutrition', PhosphorIconsRegular.forkKnife, PhosphorIconsFill.forkKnife),
-        ]) ...[
-          _SideItem(
-            label: _label(id),
-            icon: icon,
-            iconFill: fill,
-            selected: active == id,
-            small: true,
-            onTap: () => _go(id),
-          ),
-          const SizedBox(height: 2),
-        ],
         const Spacer(),
         _SideItem(
           label: _label('preferences'),
@@ -1389,7 +1204,7 @@ class _StartButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
     return Pressable(
-      onTap: () => live ? fit.stepBackIntoSession() : showScannerSheet(context),
+      onTap: () => showScannerSheet(context),
       scale: 0.97,
       child: Semantics(
         button: true,
@@ -1401,7 +1216,7 @@ class _StartButton extends StatelessWidget {
             Icon(PhosphorIconsBold.scan, size: 15, color: gc.onEmber),
             const SizedBox(width: 9),
             Flexible(
-              child: FitText(live ? "Continue Scan" : "Scan Food Item",
+              child: FitText('Scan Food Item',
                   style: AppTheme.f(14.5, weight: FontWeight.w800, color: gc.onEmber)),
             ),
           ]),

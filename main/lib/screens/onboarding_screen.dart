@@ -1,14 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-import '../catalog/body_art.dart';
-import '../catalog/exercise_catalog.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../services/device_kind.dart';
@@ -16,8 +13,6 @@ import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
-import '../widgets/body_rulers.dart';
-import '../widgets/body_map.dart';
 import '../widgets/entrance.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/rolling_text.dart';
@@ -37,8 +32,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _at = ValueNotifier<int>(0);
 
   int get _index => _at.value;
-  int get _last => _slow ? 7 : 6;
-  final Map<String, Set<String>> _places = {};
+  int get _last => _slow ? 3 : 2;
   final _frames = <FrameTiming>[];
   bool _slow = false;
   bool _probing = false;
@@ -95,14 +89,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _finish() {
     final typed = _name.text.trim();
     if (typed.isNotEmpty) fit.updateProfile(name: typed);
-    String? first;
-    for (final preset in kPlacePresets) {
-      final gear = _places[preset];
-      if (gear == null) continue;
-      final id = fit.addPlace(t.placePresetName(preset), equipment: {...gear, 'Bodyweight'});
-      if (id.isNotEmpty) first ??= id;
-    }
-    if (first != null && fit.activePlaceId != first) fit.setActivePlace(first);
     if (_slow) {
       fit.setPerfLevel(_blur ? 'balanced' : 'lite');
       fit.setBlur(_blur);
@@ -118,7 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final source = await pickPhotoSource(context);
     if (source == null) return;
     final shot = await ImagePicker().pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 80);
-    if (shot == null) return;
+    if (shot == null || !mounted) return;
     final bytes = await shot.readAsBytes();
     if (!mounted) return;
     HapticFeedback.lightImpact();
@@ -195,10 +181,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   _welcome(gc),
                   _nameStep(gc),
                   _photoStep(gc),
-                  _unitsStep(gc),
-                  _bodyStep(gc),
-                  _goalStep(gc),
-                  _placeStep(gc),
                   if (_slow) _speedStep(gc),
                 ])
                   RepaintBoundary(child: page),
@@ -473,7 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 8),
                   _in(2, Text('EatInformed', style: AppTheme.f(52, weight: FontWeight.w800, color: gc.text, height: 1))),
                   const SizedBox(height: 12),
-                  _in(3, Text(kIsWeb ? t.webWelcomeBlurb : t.welcomeBlurb,
+                  _in(3, Text('Explore food labels and ingredients. Product analysis is not connected in this preview.',
                       style: AppTheme.f(15, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5))),
                 ],
               ),
@@ -494,11 +476,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: _in(
                     4,
                     _group(gc, [
-                      _promise(gc, PhosphorIconsRegular.gift, t.freeForever, t.freeForeverWhy),
-                      kIsWeb
-                          ? _promise(gc, PhosphorIconsRegular.hardDrives, t.webOwnServer, t.webOwnServerWhy)
-                          : _promise(gc, PhosphorIconsRegular.wifiSlash, t.fullyOffline, t.fullyOfflineWhy),
-                      _promise(gc, PhosphorIconsRegular.export, t.yoursToTake, t.yoursToTakeWhy),
+                      _promise(gc, PhosphorIconsRegular.scan, 'Read the label', 'Capture a label or choose a photo to preview it.'),
+                      _promise(gc, PhosphorIconsRegular.shieldCheck, 'Check ingredients', 'Always check the original packaging for allergens.'),
+                      _promise(gc, PhosphorIconsRegular.user, 'Make it yours', 'Your name and photo are optional.'),
                     ]),
                   ),
                 ),
@@ -547,7 +527,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 3,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(kIsWeb ? t.webWelcomeBlurb : t.welcomeBlurb,
+                  child: Text('Explore food labels and ingredients. Product analysis is not connected in this preview.',
                       style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5)),
                 ),
               ),
@@ -555,11 +535,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _in(
                 4,
                 _group(gc, [
-                  _promise(gc, PhosphorIconsRegular.gift, t.freeForever, t.freeForeverWhy),
-                  kIsWeb
-                      ? _promise(gc, PhosphorIconsRegular.hardDrives, t.webOwnServer, t.webOwnServerWhy)
-                      : _promise(gc, PhosphorIconsRegular.wifiSlash, t.fullyOffline, t.fullyOfflineWhy),
-                  _promise(gc, PhosphorIconsRegular.export, t.yoursToTake, t.yoursToTakeWhy),
+                  _promise(gc, PhosphorIconsRegular.scan, 'Read the label', 'Capture a label or choose a photo to preview it.'),
+                  _promise(gc, PhosphorIconsRegular.shieldCheck, 'Check ingredients', 'Always check the original packaging for allergens.'),
+                  _promise(gc, PhosphorIconsRegular.user, 'Make it yours', 'Your name and photo are optional.'),
                 ]),
               ),
             ],
@@ -595,7 +573,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       gc,
       step: 1,
       title: t.onbNameTitle,
-      why: t.onbNameWhy,
+      why: 'Choose a name for your local Food Passport. You can change it later.',
       hero: (h) => ValueListenableBuilder<TextEditingValue>(
         valueListenable: _name,
         builder: (context, value, _) {
@@ -674,275 +652,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _bodyStep(GymColors gc) {
-    final p = fit.profile;
-    return _step(
-      gc,
-      step: 4,
-      title: t.onbBodyTitle,
-      why: t.onbBodyWhy,
-      hero: (h) {
-        const view = Rect.fromLTRB(-4, -2, 234, 466);
-        final art = bodyArtFor(p.sex);
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 360),
-          switchInCurve: Curves.easeOutCubic,
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(a), child: child),
-          ),
-          child: SizedBox(
-            key: ValueKey(art.id),
-            height: h,
-            width: h * view.width / view.height,
-            child: CustomPaint(
-              painter: BodyPainter(
-                gc: gc,
-                art: art,
-                crop: view,
-                token: 'onb${art.id}',
-                color: (_) => Color.lerp(gc.bgRaised2, gc.accent, 0.78)!,
-              ),
-            ),
-          ),
-        );
-      },
-      child: _group(gc, [
-        _bodyRow(
-          gc,
-          PhosphorIconsRegular.genderIntersex,
-          t.sexLabel,
-          SegToggle([
-            SegOption(t.male, p.sex == 'male', () => _up(() => fit.updateProfile(sex: 'male'))),
-            SegOption(t.female, p.sex == 'female', () => _up(() => fit.updateProfile(sex: 'female'))),
-          ]),
-        ),
-        _valueRow(gc, PhosphorIconsRegular.cake, t.ageLabel, '${p.age}', editAge),
-        _valueRow(gc, PhosphorIconsRegular.ruler, t.heightLabel, fit.heightLabel(p.heightCm), editHeight),
-        _valueRow(gc, PhosphorIconsRegular.scales, t.weightLabel, fit.weightLabel(p.weightKg), editBodyWeight),
-      ]),
-    );
-  }
-
-  Widget _bodyRow(GymColors gc, IconData icon, String label, Widget control) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 58),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              _rowIcon(gc, icon),
-              Expanded(
-                child: Text(sentenceCase(label),
-                    style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text)),
-              ),
-              const SizedBox(width: 12),
-              control,
-            ],
-          ),
-        ),
-      );
-
-  Widget _valueRow(GymColors gc, IconData icon, String label, String value,
-      Future<void> Function(BuildContext) edit) {
-    return Semantics(
-      button: true,
-      label: sentenceCase(label),
-      value: value,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => edit(context).then((_) => _up(() {})),
-        child: _bodyRow(
-          gc,
-          icon,
-          label,
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(value, style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text)),
-            const SizedBox(width: 8),
-            Icon(PhosphorIconsBold.caretRight, size: 13, color: gc.textTertiary),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _goalStep(GymColors gc) {
-    final goal = fit.profile.weeklyGoal;
-    return _step(
-      gc,
-      step: 5,
-      title: 'Weekly Clean Shopping Target',
-      why: 'How many grocery trips or food hauls do you want to verify each week?',
-      hero: (h) => SizedBox(
-        width: h,
-        height: h,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: goal.toDouble()),
-          duration: const Duration(milliseconds: 420),
-          curve: Curves.easeOutCubic,
-          builder: (context, lit, _) => CustomPaint(
-            painter: _WeekRing(lit: lit, on: gc.ember, off: gc.bgRaised2),
-            child: Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                MediaQuery.withNoTextScaling(
-                  child: RollingText('$goal',
-                      style: AppTheme.d(h * 0.3, weight: FontWeight.w800, color: gc.text, height: 1.4)),
-                ),
-                SizedBox(
-                  width: h * 0.58,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(t.perWeek(goal).replaceFirst('$goal', '').trim().toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: AppTheme.f(10, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.2)),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-        decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(100)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (var n = 1; n <= 7; n++)
-                  Semantics(
-                    button: true,
-                    selected: n == goal,
-                    label: t.perWeek(n),
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _up(() => fit.updateProfile(weeklyGoalDelta: n - goal)),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        width: 36,
-                        height: 36,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: n <= goal ? gc.ember : gc.bgRaised2,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text('$n',
-                            style: AppTheme.f(13.5,
-                                weight: FontWeight.w800, color: n <= goal ? gc.onEmber : gc.textTertiary)),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _unitsStep(GymColors gc) {
-    return _step(
-      gc,
-      step: 3,
-      title: t.onbUnitsTitle,
-      why: t.onbUnitsWhy,
-      hero: (h) {
-        final kg = fit.units == 'kg';
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          Ltr(child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              MediaQuery.withNoTextScaling(
-                child: RollingText(kg ? '100' : '225',
-                    style: AppTheme.d(h * 0.42, weight: FontWeight.w800, color: gc.text, height: 1.4)),
-              ),
-              const SizedBox(width: 8),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                child: Text(fit.units,
-                    key: ValueKey(fit.units),
-                    style: AppTheme.f(h * 0.15, weight: FontWeight.w800, color: gc.ember)),
-              ),
-            ],
-          )),
-        ]);
-      },
-      child: Row(
-        children: [
-          for (final u in const ['kg', 'lb']) ...[
-            if (u == 'lb') const SizedBox(width: 12),
-            Expanded(child: _unitTile(gc, u)),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _unitTile(GymColors gc, String u) {
-    final on = fit.units == u;
-    final sample = u == 'kg' ? '500 g · 1 kg · 250 ml' : '8 oz · 1 lb · 12 fl oz';
-    return Semantics(
-      button: true,
-      selected: on,
-      label: u,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _up(() => fit.setUnits(u)),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          height: 118,
-          padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-          decoration: BoxDecoration(
-            color: gc.bgRaised,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: on ? gc.ember : Colors.transparent, width: 1.6),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Spacer(),
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 200),
-                    opacity: on ? 1 : 0,
-                    child: Icon(PhosphorIconsFill.checkCircle, size: 18, color: gc.ember),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Text(u, style: AppTheme.f(30, weight: FontWeight.w800, color: on ? gc.ember : gc.text, height: 1)),
-              const SizedBox(height: 6),
-              Text(sample, style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  static const _placeIcons = {
-    'gym': PhosphorIconsRegular.storefront,
-    'home': PhosphorIconsRegular.shoppingBag,
-    'outdoors': PhosphorIconsRegular.basket,
-  };
-
-  String _placeName(String preset) => switch (preset) {
-        'gym' => 'Whole Foods & Trader Joe\'s',
-        'home' => 'Local Market & Organic Pantry',
-        'outdoors' => 'Budget Grocers & Convenience',
-        _ => t.placePresetName(preset),
-      };
-
   Widget _speedStep(GymColors gc) {
     return _step(
       gc,
-      step: 7,
+      step: 3,
       title: t.onbSpeedTitle,
       why: t.onbSpeedWhy,
       child: SpeedPanel(footer: t.onbSpeedLater, rows: [
@@ -952,174 +665,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _placeStep(GymColors gc) {
-    return _step(
-      gc,
-      step: 6,
-      title: 'Dietary & Allergen Profile',
-      why: 'Select supermarkets or avoidance preferences so we flag non-compliant items instantly in the aisle.',
-      hero: (h) {
-        final gear = <String>{'Bodyweight', for (final g in _places.values) ...g};
-        final n = _places.isEmpty
-            ? fit.allExercises.length
-            : fit.allExercises.where((e) => gear.contains(e.equipment)).length;
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (final preset in kPlacePresets)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                margin: const EdgeInsets.symmetric(horizontal: 5),
-                width: h * 0.22,
-                height: h * 0.22,
-                decoration: BoxDecoration(
-                  color: _places.containsKey(preset) ? gc.ember : gc.bgRaised,
-                  borderRadius: BorderRadius.circular(h * 0.07),
-                ),
-                child: Icon(_placeIcons[preset],
-                    size: h * 0.1, color: _places.containsKey(preset) ? gc.onEmber : gc.textTertiary),
-              ),
-          ]),
-          SizedBox(height: h * 0.06),
-          MediaQuery.withNoTextScaling(
-            child: RollingText('$n', style: AppTheme.d(h * 0.28, weight: FontWeight.w800, color: gc.text, height: 1.4)),
-          ),
-          Text('CATEGORIES MONITORED',
-              style: AppTheme.f(10, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.2)),
-        ]);
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _group(gc, [for (final preset in kPlacePresets) _placeRow(gc, preset)]),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: _places.isEmpty
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final preset in kPlacePresets)
-                          if (_places[preset] case final gear?) ...[
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(start: 4),
-                              child: _label(
-                                  gc,
-                                  _places.length > 1
-                                      ? '${_placeName(preset)} · Focus Categories'
-                                      : 'Focus Categories'),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final e in kFilterEquipment)
-                                  if (e != 'Other')
-                                    Pill(
-                                      label: e,
-                                      bg: gear.contains(e) ? gc.ember : gc.bgRaised,
-                                      fg: gear.contains(e) ? gc.onEmber : gc.textSecondary,
-                                      onTap: () => setState(() {
-                                        if (!gear.remove(e)) gear.add(e);
-                                      }),
-                                      hPad: 14,
-                                      vPad: 8,
-                                      fontSize: 12.5,
-                                    ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                          ],
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _placeRow(GymColors gc, String preset) {
-    final on = _places.containsKey(preset);
-    final gear = {...?(_places[preset] ?? kPlacePresetGear[preset]), 'Bodyweight'};
-    final n = fit.allExercises.where((e) => gear.contains(e.equipment)).length;
-    return Semantics(
-      button: true,
-      selected: on,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() {
-          if (_places.remove(preset) == null) {
-            _places[preset] = {...?kPlacePresetGear[preset]}..remove('Bodyweight');
-          }
-        }),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              _rowIcon(gc, _placeIcons[preset]!, color: on ? gc.ember : null),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_placeName(preset),
-                        style: AppTheme.f(14.5,
-                            weight: on ? FontWeight.w800 : FontWeight.w600, color: on ? gc.ember : gc.text)),
-                    const SizedBox(height: 2),
-                    Text('$n items cataloged',
-                        style: AppTheme.f(12, weight: FontWeight.w500, color: gc.textSecondary)),
-                  ],
-                ),
-              ),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: on ? 1 : 0,
-                child: Icon(PhosphorIconsFill.checkCircle, size: 18, color: gc.ember),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _up(VoidCallback action) {
-    action();
-    setState(() {});
-  }
-}
-
-class _WeekRing extends CustomPainter {
-  _WeekRing({required this.lit, required this.on, required this.off});
-
-  final double lit;
-  final Color on;
-  final Color off;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.width * 0.07;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    const gap = 0.16;
-    const sweep = math.pi * 2 / 7;
-    for (var i = 0; i < 7; i++) {
-      final fill = (lit - i).clamp(0.0, 1.0);
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..color = Color.lerp(off, on, fill)!;
-      canvas.drawArc(rect, -math.pi / 2 + i * sweep + gap / 2, sweep - gap, false, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WeekRing old) => old.lit != lit || old.on != on || old.off != off;
 }
 
 class _Glow extends StatelessWidget {

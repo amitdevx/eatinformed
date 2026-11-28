@@ -1,0 +1,82 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../state/fit_state.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/entrance.dart';
+import '../widgets/sheet_page.dart';
+
+/// A label reference, independent of the legacy exercise catalogue.
+class AdditivesScreen extends StatefulWidget {
+  const AdditivesScreen({super.key});
+  @override
+  State<AdditivesScreen> createState() => _AdditivesScreenState();
+}
+
+class _AdditivesScreenState extends State<AdditivesScreen> {
+  late Future<List<Map<String, dynamic>>> _items = _load();
+  String _query = '';
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final text = await rootBundle.loadString('assets/data/additives.json');
+    return (jsonDecode(text) as List).cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gc = context.gc;
+    return RiseScope(
+      id: 'additives',
+      child: SheetPage(
+        title: 'Additives',
+        eyebrow: 'EATINFORMED',
+        onBack: fit.goHome,
+        children: [
+          Text('Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
+              style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)),
+          const SizedBox(height: 18),
+          TextField(
+            onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+            decoration: const InputDecoration(
+              labelText: 'Search additives',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+          const SizedBox(height: 18),
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: _items,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return TextButton(onPressed: () => setState(() => _items = _load()),
+                    child: const Text('Could not load the reference. Retry'));
+              }
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              final items = snapshot.data!.where((item) =>
+                  '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase().contains(_query)).toList();
+              if (items.isEmpty) return const Text('No matching additives.');
+              return Column(children: [
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item['name'] as String, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
+                        const SizedBox(height: 6),
+                        Text([item['code'], item['category']].whereType<String>().join(' · '),
+                            style: AppTheme.f(13, color: gc.textSecondary)),
+                      ]),
+                    ),
+                  ),
+              ]);
+            },
+          ),
+          const SizedBox(height: 100),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Carrageenan",
+    "code": "E407",
+    "category": "Emulsifier & Stabilizer"
+  },
+  {
+    "name": "Polysorbate 80",
+    "code": "E433",
+    "category": "Synthetic Emulsifier"
+  },
+  {
+    "name": "Carboxymethyl Cellulose (CMC)",
+    "code": "E466",
+    "category": "Synthetic Thickener"
+  },
+  {
+    "name": "High-Fructose Corn Syrup (HFCS)",
+    "category": "Industrial Sweetener"
+  },
+  {
+    "name": "Allura Red AC (Red 40)",
+    "code": "E129",
+    "category": "Synthetic Azo Dye"
+  },
+  {
+    "name": "Tartrazine (Yellow 5)",
+    "code": "E102",
+    "category": "Synthetic Azo Dye"
+  },
+  {
+    "name": "Sunset Yellow FCF (Yellow 6)",
+    "code": "E110",
+    "category": "Synthetic Azo Dye"
+  },
+  {
+    "name": "Brilliant Blue FCF (Blue 1)",
+    "code": "E133",
+    "category": "Synthetic Triphenylmethane Dye"
+  },
+  {
+    "name": "Titanium Dioxide",
+    "code": "E171",
+    "category": "Whitening Pigment"
+  },
+  {
+    "name": "Butylated Hydroxyanisole (BHA)",
+    "code": "E320",
+    "category": "Synthetic Antioxidant"
+  },
+  {
+    "name": "Butylated Hydroxytoluene (BHT)",
+    "code": "E321",
+    "category": "Synthetic Antioxidant"
+  },
+  {
+    "name": "Tert-Butylhydroquinone (TBHQ)",
+    "code": "E319",
+    "category": "Synthetic Antioxidant"
+  },
+  {
+    "name": "Sodium Nitrite",
+    "code": "E250",
+    "category": "Curing Salt & Antimicrobial"
+  },
+  {
+    "name": "Sodium Benzoate",
+    "code": "E211",
+    "category": "Antimicrobial Preservative"
+  },
+  {
+    "name": "Potassium Sorbate",
+    "code": "E202",
+    "category": "Antifungal Preservative"
+  },
+  {
+    "name": "Monosodium Glutamate (MSG)",
+    "code": "E621",
+    "category": "Umami Flavor Enhancer"
+  },
+  {
+    "name": "Aspartame",
+    "code": "E951",
+    "category": "Non-Nutritive Sweetener"
+  },
+  {
+    "name": "Sucralose",
+    "code": "E955",
+    "category": "Non-Nutritive Sweetener"
+  },
+  {
+    "name": "Acesulfame Potassium (Ace-K)",
+    "code": "E950",
+    "category": "Non-Nutritive Sweetener"
+  },
+  {
+    "name": "Guar Gum",
+    "code": "E412",
+    "category": "Natural Galactomannan Fiber"
+  },
+  {
+    "name": "Xanthan Gum",
+    "code": "E415",
+    "category": "Fermented Polysaccharide"
+  },
+  {
+    "name": "Soy / Sunflower Lecithin",
+    "code": "E322",
+    "category": "Phospholipid Emulsifier"
+  }
+]

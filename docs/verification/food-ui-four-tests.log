@@ -1,0 +1,9 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/main/test/scanner_honesty_test.dart
+00:00 +0: /home/amitdevx/Code/eatinformed/main/test/scanner_honesty_test.dart: scanner identifies preview and sample actions without workout entry
+00:01 +1: loading /home/amitdevx/Code/eatinformed/main/test/food_onboarding_test.dart
+00:05 +1: /home/amitdevx/Code/eatinformed/main/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:07 +2: loading /home/amitdevx/Code/eatinformed/main/test/additives_screen_test.dart
+00:10 +2: /home/amitdevx/Code/eatinformed/main/test/additives_screen_test.dart: additives search uses food names and codes
+00:11 +3: loading /home/amitdevx/Code/eatinformed/main/test/food_navigation_test.dart
+00:14 +3: /home/amitdevx/Code/eatinformed/main/test/food_navigation_test.dart: food destinations stay mapped at narrow phone width
+00:19 +4: All tests passed!

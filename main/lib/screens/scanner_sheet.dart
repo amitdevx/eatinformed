@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -5,8 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-import '../app/app_shell.dart';
-import '../l10n/l10n.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
@@ -33,13 +32,12 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
   late final AnimationController _scanAnim =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
   final TextEditingController _manualInput = TextEditingController();
-  bool _torchOn = false;
-  bool _ocrMode = false;
   String? _capturedPath;
-  bool _analyzing = false;
+  Timer? _hapticTimer;
 
   @override
   void dispose() {
+    _hapticTimer?.cancel();
     _scanAnim.dispose();
     _manualInput.dispose();
     super.dispose();
@@ -56,25 +54,19 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
         imageQuality: 85,
         preferredCameraDevice: CameraDevice.rear,
       );
-      if (file == null) return;
-      setState(() {
-        _capturedPath = file.path;
-        _analyzing = true;
-      });
-      // Instant on-device packaging label & barcode analysis
-      await Future.delayed(const Duration(milliseconds: 550));
-      if (!mounted) return;
-      setState(() => _analyzing = false);
-      final name = file.name.toLowerCase();
-      final isClean = !name.contains('red') &&
-          !name.contains('dye') &&
-          !name.contains('syrup') &&
-          !name.contains('sugar') &&
-          !name.contains('peanut');
-      _simulateScan(clean: isClean);
+      if (file == null || !mounted) return;
+      setState(() => _capturedPath = file.path);
+      _unavailable();
     } catch (_) {
-      _simulateScan(clean: true);
+      if (!mounted) return;
+      showNotchToast(context, 'Could not open the photo. Please try again.',
+          icon: PhosphorIconsFill.warningOctagon, accent: context.gc.danger);
     }
+  }
+
+  void _unavailable() {
+    showNotchToast(context, 'Analysis is not connected. No food assessment was made.',
+        icon: PhosphorIconsRegular.info, accent: context.gc.accent);
   }
 
   void _simulateScan({required bool clean}) {
@@ -82,18 +74,19 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
       HapticFeedback.lightImpact();
       showNotchToast(
         context,
-        'Organic Rolled Oats: Safe & Clean (NOVA 1)',
+        'Sample only: Rolled oats · NOVA 1',
         icon: PhosphorIconsFill.checkCircle,
         accent: context.gc.sage,
       );
     } else {
       HapticFeedback.heavyImpact();
-      Future.delayed(const Duration(milliseconds: 140), () {
+      _hapticTimer?.cancel();
+      _hapticTimer = Timer(const Duration(milliseconds: 140), () {
         HapticFeedback.heavyImpact();
       });
       showNotchToast(
         context,
-        'Flagged: Contains Peanuts & Red 40 (Allergen / Toxic Dye)',
+        'Sample only: Peanuts and Red 40 listed',
         icon: PhosphorIconsFill.warningOctagon,
         accent: context.gc.danger,
       );
@@ -123,33 +116,17 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _ocrMode ? 'Ingredient Label OCR' : 'Barcode Scanner',
+                        'Food Label Preview',
                         style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _ocrMode
-                          ? 'Point camera at nutrition facts or ingredient label'
-                          : 'Align barcode inside viewfinder for 5-second decision',
+                        'Preview only · analysis is not connected',
                         style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
                       ),
                     ],
                   ),
                 ),
-                RoundAction(
-                  size: 38,
-                  label: 'Toggle Flashlight',
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _torchOn = !_torchOn);
-                  },
-                  child: Icon(
-                    _torchOn ? PhosphorIconsFill.flashlight : PhosphorIconsRegular.flashlight,
-                    size: 18,
-                    color: _torchOn ? gc.accent : gc.text,
-                  ),
-                ),
-                const SizedBox(width: 6),
                 RoundAction(
                   size: 38,
                   label: 'Pick from Gallery',
@@ -172,19 +149,6 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                   ),
                 ),
                 const SizedBox(width: 6),
-                RoundAction(
-                  size: 38,
-                  label: 'Toggle OCR',
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _ocrMode = !_ocrMode);
-                  },
-                  child: Icon(
-                    _ocrMode ? PhosphorIconsFill.textT : PhosphorIconsRegular.barcode,
-                    size: 18,
-                    color: _ocrMode ? gc.accent : gc.text,
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -218,7 +182,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                             ),
                             child: Center(
                               child: Icon(
-                                _ocrMode ? PhosphorIconsRegular.textT : PhosphorIconsRegular.barcode,
+                                PhosphorIconsRegular.textT,
                                 size: 48,
                                 color: Colors.white.withValues(alpha: 0.3),
                               ),
@@ -292,13 +256,9 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                                 borderRadius: BorderRadius.circular(100),
                               ),
                               child: Text(
-                                _analyzing
-                                    ? 'Analyzing packaging label OCR...'
-                                    : (_capturedPath != null
-                                        ? '✓ Frame captured · Analyzing'
-                                        : (_torchOn
-                                            ? '⚡ Flashlight Active · Ready'
-                                            : 'Tap to capture camera photo')),
+                                _capturedPath != null
+                                    ? 'Photo selected · not analyzed'
+                                    : 'Tap to capture camera photo',
                                 style: AppTheme.f(11, weight: FontWeight.w600, color: Colors.white70),
                               ),
                             ),
@@ -330,7 +290,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                         children: [
                           Icon(PhosphorIconsBold.checkCircle, size: 16, color: gc.sage),
                           const SizedBox(width: 6),
-                          Text('Simulate Clean', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.sage)),
+                          Flexible(child: Text('Sample: Oats', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.sage))),
                         ],
                       ),
                     ),
@@ -353,7 +313,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                         children: [
                           Icon(PhosphorIconsBold.warningOctagon, size: 16, color: gc.danger),
                           const SizedBox(width: 6),
-                          Text('Simulate Allergen', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.danger)),
+                          Flexible(child: Text('Sample: Allergens', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.danger))),
                         ],
                       ),
                     ),
@@ -385,7 +345,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                       ),
                       onSubmitted: (txt) {
                         if (txt.trim().isNotEmpty) {
-                          _simulateScan(clean: !txt.toLowerCase().contains('dye') && !txt.toLowerCase().contains('peanut'));
+                          _unavailable();
                         }
                       },
                     ),
@@ -399,7 +359,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
               scale: 0.97,
               onTap: () {
                 Navigator.of(context).pop();
-                showStartSheet(context);
+
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 15),
@@ -415,10 +375,10 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(PhosphorIconsBold.shoppingBagOpen, size: 18, color: gc.bg),
+                    Icon(PhosphorIconsBold.check, size: 18, color: gc.bg),
                     const SizedBox(width: 8),
                     Text(
-                      'START GROCERY SHOPPING TRIP',
+                      'DONE',
                       style: AppTheme.f(13, weight: FontWeight.w800, color: gc.bg, letterSpacing: 0.5),
                     ),
                   ],
