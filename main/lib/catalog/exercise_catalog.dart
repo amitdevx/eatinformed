@@ -681,12 +681,9 @@ const List<ToolMeta> kToolMeta = [
   ToolMeta('glycemic', 'Glycemic Load', 'Blood sugar impact calculator'),
   ToolMeta('sodium', 'Sodium & Salt', 'Daily heart health gauge'),
   ToolMeta('shelf_life', 'Shelf Life', 'Open food safety & freshness tracker'),
-  ToolMeta('bmi', 'BMI', 'Body mass index'),
-  ToolMeta('cal', 'Calories', 'Calories & macros'),
-  ToolMeta('bf', 'Body Fat', 'Body fat percentage'),
-  ToolMeta('ffmi', 'FFMI', 'Fat-free mass index'),
-  ToolMeta('protein', 'Protein', 'Daily protein'),
-  ToolMeta('water', 'Water', 'Daily water'),
+  ToolMeta('cal', 'Calories', 'Calories & nutrition'),
+  ToolMeta('protein', 'Protein', 'Daily protein targets'),
+  ToolMeta('water', 'Water', 'Daily hydration tracker'),
 ];
 
 const List<String> kFilterMuscles = [

@@ -186,15 +186,11 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
           const SizedBox(width: 20),
           _meta(gc, t.secondaryLabel, secondary, onTap: () => _editSecondary(context, ex.id)),
           const SizedBox(width: 20),
-          _meta(gc, t.equipmentLabel, t.equipment(ex.equipment)),
+          _meta(gc, 'CLASSIFICATION', t.equipment(ex.equipment)),
         ],
       ),
       const SizedBox(height: 18),
       _addToRoutineRow(context, gc, ex),
-      if (!desktop) ...[
-        const SizedBox(height: 10),
-        _settingsRow(context, gc, ex),
-      ],
       const SizedBox(height: 20),
       Container(
         padding: const EdgeInsets.all(18),
@@ -342,12 +338,6 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     ];
     final similar = fit.similarExercises(ex, 4);
     final tail = <Widget>[
-      if (desktop) ...[
-        _section(gc, t.exerciseSettings),
-        const SizedBox(height: 12),
-        _group(gc, _settingsRows(context, gc, ex)),
-        const SizedBox(height: 24),
-      ],
       if (fit.runsClock(ex.id)) ...[
         _section(gc, t.stopwatch),
         const SizedBox(height: 10),

@@ -399,7 +399,7 @@ class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderSt
               scale: 0.97,
               onTap: () {
                 Navigator.of(context).pop();
-                playWorkout(context);
+                showStartSheet(context);
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 15),

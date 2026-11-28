@@ -214,7 +214,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                         opacity: (1 - p * 2).clamp(0.0, 1.0),
                         child: Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: Text(t.libraryCount(count),
+                          child: Text('$count additives & foods in library',
                               style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary)),
                         ),
                       ),
@@ -227,7 +227,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
                 top: pad + 12,
                 child: RoundAction(
                   size: _btn,
-                  label: t.newExercise,
+                  label: 'NEW ADDITIVE',
                   onTap: () => showCreateExerciseSheet(context, initialName: _c.text),
                   child: Icon(PhosphorIconsRegular.plus, size: 17, color: gc.text),
                 ),
@@ -1215,17 +1215,7 @@ class _FilterSheet extends StatelessWidget {
               _FilterChipData('${t.archivedFilter} · ${fit.archived.length}', fit.exArchivedOnly,
                   fit.toggleArchivedFilter),
           ]),
-        group(t.placeFilterLabel, [
-          if (fit.places.isNotEmpty)
-            _FilterChipData(t.placeAll, fit.activePlaceId.isEmpty, () => fit.setActivePlace('')),
-          for (final place in fit.places)
-            _FilterChipData(place.name, fit.activePlaceId == place.id, () => fit.setActivePlace(place.id)),
-          _FilterChipData(fit.places.isEmpty ? t.placeNew : '+', false, () {
-            Navigator.pop(sheet);
-            fit.goPlaces();
-          }),
-        ]),
-        PrimaryButton(label: t.libraryCount(fit.exercisesFiltered.length), onTap: () => Navigator.pop(sheet)),
+        PrimaryButton(label: '${fit.exercisesFiltered.length} additives', onTap: () => Navigator.pop(sheet)),
         AnimatedSize(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
