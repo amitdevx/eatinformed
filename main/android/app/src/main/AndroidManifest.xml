@@ -262,10 +262,6 @@
             </intent-filter>
         </activity-alias>
         <receiver
-            android:name=".LiveActionReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
             android:exported="false" />
         <receiver
