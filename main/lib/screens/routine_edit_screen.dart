@@ -24,6 +24,7 @@ import '../widgets/ui_kit.dart';
 import 'exercises_screen.dart';
 import 'ladder_sheet.dart';
 import 'plan_import_sheet.dart';
+import 'scanner_sheet.dart';
 
 class RoutineEditScreen extends StatefulWidget {
   const RoutineEditScreen({super.key});
@@ -153,9 +154,9 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
                 Expanded(
                   flex: 3,
                   child: PrimaryButton(
-                    label: t.startWorkout,
-                    icon: Ic.play,
-                    onTap: () => fit.startRoutine(routine),
+                    label: "SCAN THIS BASKET",
+                    iconData: PhosphorIconsBold.scan,
+                    onTap: () => showScannerSheet(context),
                   ),
                 ),
               ]),
@@ -299,7 +300,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        _label(gc, t.exercisesWithCount(count)),
+        _label(gc, '${routine.exerciseIds.length} ITEMS'),
         const SizedBox(height: 12),
         if (routine.exerciseIds.isEmpty)
           Padding(
@@ -307,7 +308,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
             child: Text(t.addFromList, style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textTertiary)),
           )
         else ...[
-          Text(t.setsPlannedHint, style: AppTheme.f(11, weight: FontWeight.w500, color: gc.textTertiary)),
+          Text("Tap item to adjust planned quantity", style: AppTheme.f(11, weight: FontWeight.w500, color: gc.textTertiary)),
           const SizedBox(height: 8),
         ],
       ],

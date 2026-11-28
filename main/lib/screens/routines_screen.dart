@@ -20,6 +20,7 @@ import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
 import 'circuit_screen.dart';
 import 'plan_import_sheet.dart';
+import 'scanner_sheet.dart';
 
 class RoutinesScreen extends StatelessWidget {
   const RoutinesScreen({super.key});
@@ -850,9 +851,9 @@ class RoutinesScreen extends StatelessWidget {
                   fit.setRotationNext(r.id);
                 }),
               if (r.exerciseIds.isNotEmpty)
-                OptionItem(titleCase(t.startWorkout), icon: PhosphorIconsRegular.play, onTap: () {
+                OptionItem("Scan This Basket", icon: PhosphorIconsRegular.scan, onTap: () {
                   Navigator.pop(sheet);
-                  fit.startRoutine(r);
+                  showScannerSheet(context);
                 }),
               OptionItem(t.editEntry, icon: PhosphorIconsRegular.pencilSimple, onTap: () {
                 Navigator.pop(sheet);
@@ -1347,9 +1348,9 @@ void showRoutineMenu(BuildContext context, Routine r) {
               fit.openRoutine(r.id);
             }),
             if (r.exerciseIds.isNotEmpty)
-              OptionItem(titleCase(t.startWorkout), icon: PhosphorIconsRegular.play, onTap: () {
+              OptionItem("Scan This Basket", icon: PhosphorIconsRegular.scan, onTap: () {
                 Navigator.pop(sheet);
-                fit.startRoutine(r);
+                showScannerSheet(context);
               }),
             OptionItem(t.shareRoutine, icon: PhosphorIconsRegular.shareNetwork, onTap: () {
               Navigator.pop(sheet);

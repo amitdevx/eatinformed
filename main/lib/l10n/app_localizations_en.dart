@@ -413,16 +413,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pauseWorkout => 'Pause workout';
 
   @override
-  String get resumeWorkout => 'Resume workout';
+  String get resumeWorkout => 'Resume shopping trip';
 
   @override
-  String get discardTitle => 'Discard workout?';
+  String get discardTitle => 'Discard shopping trip?';
 
   @override
-  String get discardBody => 'Your sets from this session will be lost.';
+  String get discardBody => 'Your scanned items from this trip will be lost.';
 
   @override
-  String get keepTraining => 'Keep training';
+  String get keepTraining => 'Continue shopping';
 
   @override
   String get discard => 'Discard';
@@ -583,8 +583,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n exercises in your library',
-      one: '$n exercise in your library',
+      other: '$n additives & foods in your library',
+      one: '$n additive & food in your library',
     );
     return '$_temp0';
   }
@@ -617,7 +617,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newExercise => 'NEW ADDITIVE';
 
   @override
-  String get exerciseName => 'Exercise name';
+  String get exerciseName => 'Additive or food name';
 
   @override
   String get equipmentLabel => 'CLASSIFICATION';
@@ -650,7 +650,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noFavouritesYet => 'No favourites yet';
 
   @override
-  String get noFavouritesHint => 'Tap the star on an exercise to keep it here.';
+  String get noFavouritesHint => 'Tap the star on an additive to keep it here.';
 
   @override
   String get clearFilters => 'Clear filters';
@@ -2034,10 +2034,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoWarmupHint => 'Adds the ramp-up sets when the workout opens.';
 
   @override
-  String get trainReminder => 'Training reminder';
+  String get trainReminder => 'Grocery trip reminder';
 
   @override
-  String get trainReminderHint => 'A nudge at this time, only on the days your routine is planned.';
+  String get trainReminderHint => 'A nudge at this time, only on the days your shopping list is planned.';
 
   @override
   String get reminderExactTime => 'Exact time';
@@ -2088,7 +2088,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filters => 'Filters';
 
   @override
-  String get setsPlannedHint => 'Pick how many sets you want of each one. The workout opens with them ready.';
+  String get setsPlannedHint => 'Tap item to adjust planned quantity';
 
   @override
   String get nextTime => 'NEXT';
@@ -3874,7 +3874,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get demoLoopRowHint => 'Whether the animation repeats or stops';
 
   @override
-  String get trainReminderRowHint => 'A nudge on the days you train';
+  String get trainReminderRowHint => 'A nudge on your planned shopping days';
 
   @override
   String get alarmSoundRowHint => 'What plays when the rest ends';
