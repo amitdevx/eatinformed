@@ -121,7 +121,7 @@ class _MobileShellState extends State<MobileShell>
       PageRouteBuilder<T>(
         transitionDuration: MotionTokens.sheetEnter,
         reverseTransitionDuration: MotionTokens.sheetExit,
-        pageBuilder: (context, _, _) => builder(context),
+        pageBuilder: (context, __, ___) => builder(context),
         transitionsBuilder: (context, animation, secondary, child) {
           final reduced = MediaQuery.disableAnimationsOf(context);
           if (reduced) return child;
