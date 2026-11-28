@@ -334,6 +334,11 @@ class FitState extends FitCore
     askCheckIn = data['checkIn'] as bool? ?? true;
     muscleTune = data['mTune'] as bool? ?? true;
     voiceCoach = data['voice'] as bool? ?? false;
+    foodHardAllergens = data['foodHardAllergens'] as bool? ?? true;
+    foodAvoidDyes = data['foodAvoidDyes'] as bool? ?? true;
+    foodAvoidSweeteners = data['foodAvoidSweeteners'] as bool? ?? false;
+    foodAvoidHfcs = data['foodAvoidHfcs'] as bool? ?? true;
+    foodAvoidPalmOil = data['foodAvoidPalmOil'] as bool? ?? false;
     nfcTag = data['nfc'] as bool? ?? false;
     final every = (data['deload'] as num?)?.toInt() ?? 0;
     deloadEvery = SettingsState.deloadChoices.contains(every) ? every : 0;
@@ -600,6 +605,11 @@ class FitState extends FitCore
         if (!askCheckIn) 'checkIn': false,
         if (!muscleTune) 'mTune': false,
         if (voiceCoach) 'voice': true,
+        'foodHardAllergens': foodHardAllergens,
+        'foodAvoidDyes': foodAvoidDyes,
+        'foodAvoidSweeteners': foodAvoidSweeteners,
+        'foodAvoidHfcs': foodAvoidHfcs,
+        'foodAvoidPalmOil': foodAvoidPalmOil,
         if (nfcTag) 'nfc': true,
         if (deloadEvery > 0) 'deload': deloadEvery,
         if (deloadFrom != null) 'deloadFrom': deloadFrom!.toIso8601String(),

@@ -60,6 +60,11 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
   bool muscleTune = true;
 
   bool voiceCoach = false;
+  bool foodHardAllergens = true;
+  bool foodAvoidDyes = true;
+  bool foodAvoidSweeteners = false;
+  bool foodAvoidHfcs = true;
+  bool foodAvoidPalmOil = false;
   bool nfcTag = false;
   int deloadEvery = 0;
   DateTime? deloadFrom;
@@ -120,6 +125,36 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
 
   void toggleAskCheckIn() {
     askCheckIn = !askCheckIn;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleFoodHardAllergens() {
+    foodHardAllergens = !foodHardAllergens;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleFoodAvoidDyes() {
+    foodAvoidDyes = !foodAvoidDyes;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleFoodAvoidSweeteners() {
+    foodAvoidSweeteners = !foodAvoidSweeteners;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleFoodAvoidHfcs() {
+    foodAvoidHfcs = !foodAvoidHfcs;
+    _persist();
+    notifyListeners();
+  }
+
+  void toggleFoodAvoidPalmOil() {
+    foodAvoidPalmOil = !foodAvoidPalmOil;
     _persist();
     notifyListeners();
   }

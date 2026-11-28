@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,366 +28,388 @@ class ScannerSheet extends StatefulWidget {
   State<ScannerSheet> createState() => _ScannerSheetState();
 }
 
-class _ScannerSheetState extends State<ScannerSheet> with SingleTickerProviderStateMixin {
-  late final AnimationController _scanAnim =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
-  final TextEditingController _manualInput = TextEditingController();
+class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver {
+  CameraController? _controller;
+  bool _initializing = false;
+  bool _capturing = false;
+  String? _cameraError;
+  bool _torchOn = false;
   String? _capturedPath;
-  Timer? _hapticTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initCamera();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _disposeCamera();
+    } else if (state == AppLifecycleState.resumed) {
+      _initCamera();
+    }
+  }
 
   @override
   void dispose() {
-    _hapticTimer?.cancel();
-    _scanAnim.dispose();
-    _manualInput.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _disposeCamera();
     super.dispose();
   }
 
-  Future<void> _pickHardwarePhoto(ImageSource source) async {
+  Future<void> _disposeCamera() async {
+    final c = _controller;
+    _controller = null;
+    if (c != null) {
+      try {
+        await c.dispose();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _initCamera() async {
+    if (_initializing || !mounted) return;
+    setState(() {
+      _initializing = true;
+      _cameraError = null;
+    });
+
+    CameraController? next;
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        throw const CameraException('unavailable', 'No camera detected on this device.');
+      }
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      next = CameraController(
+        backCamera,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+      await next.initialize();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      _controller = next;
+      _cameraError = null;
+    } catch (e) {
+      await next?.dispose();
+      if (mounted) {
+        _cameraError = e is CameraException
+            ? (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt'
+                ? 'Camera permission denied. Choose a photo from gallery.'
+                : 'Camera unavailable on this device.')
+            : 'Camera could not be started.';
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _initializing = false);
+      }
+    }
+  }
+
+  Future<void> _toggleTorch() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    HapticFeedback.selectionClick();
+    try {
+      final next = !_torchOn;
+      await c.setFlashMode(next ? FlashMode.torch : FlashMode.off);
+      if (mounted) setState(() => _torchOn = next);
+    } catch (_) {
+      if (mounted) {
+        showNotchToast(context, 'Torch not supported on this device',
+            icon: PhosphorIconsRegular.info, accent: context.gc.accent);
+      }
+    }
+  }
+
+  Future<void> _takePhoto() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized || _capturing) return;
+    setState(() => _capturing = true);
+    HapticFeedback.mediumImpact();
+    try {
+      final file = await c.takePicture();
+      if (!mounted) return;
+      setState(() => _capturedPath = file.path);
+      _notifyPhotoReady();
+    } catch (_) {
+      if (mounted) {
+        showNotchToast(context, 'Could not capture photo. Try gallery instead.',
+            icon: PhosphorIconsFill.warningOctagon, accent: context.gc.danger);
+      }
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  Future<void> _pickGallery() async {
     HapticFeedback.selectionClick();
     try {
       final picker = ImagePicker();
       final file = await picker.pickImage(
-        source: source,
+        source: ImageSource.gallery,
         maxWidth: 1600,
         maxHeight: 1600,
         imageQuality: 85,
-        preferredCameraDevice: CameraDevice.rear,
       );
       if (file == null || !mounted) return;
       setState(() => _capturedPath = file.path);
-      _unavailable();
+      _notifyPhotoReady();
     } catch (_) {
       if (!mounted) return;
-      showNotchToast(context, 'Could not open the photo. Please try again.',
+      showNotchToast(context, 'Could not select photo from gallery.',
           icon: PhosphorIconsFill.warningOctagon, accent: context.gc.danger);
     }
   }
 
-  void _unavailable() {
-    showNotchToast(context, 'Analysis is not connected. No food assessment was made.',
-        icon: PhosphorIconsRegular.info, accent: context.gc.accent);
-  }
-
-  void _simulateScan({required bool clean}) {
-    if (clean) {
-      HapticFeedback.lightImpact();
-      showNotchToast(
-        context,
-        'Sample only: Rolled oats · NOVA 1',
-        icon: PhosphorIconsFill.checkCircle,
-        accent: context.gc.sage,
-      );
-    } else {
-      HapticFeedback.heavyImpact();
-      _hapticTimer?.cancel();
-      _hapticTimer = Timer(const Duration(milliseconds: 140), () {
-        HapticFeedback.heavyImpact();
-      });
-      showNotchToast(
-        context,
-        'Sample only: Peanuts and Red 40 listed',
-        icon: PhosphorIconsFill.warningOctagon,
-        accent: context.gc.danger,
-      );
-    }
+  void _notifyPhotoReady() {
+    showNotchToast(
+      context,
+      'Photo ready · Analysis is not connected in this preview',
+      icon: PhosphorIconsRegular.info,
+      accent: context.gc.accent,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
     final h = MediaQuery.sizeOf(context).height;
+    final c = _controller;
+    final hasCamera = c != null && c.value.isInitialized;
 
     return Container(
-      constraints: BoxConstraints(maxHeight: h * 0.88),
+      constraints: BoxConstraints(maxHeight: h * 0.90),
       padding: sheetPad(context),
       decoration: sheetDecoration(gc),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SheetHandle(),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Food Label Preview',
-                        style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Preview only · analysis is not connected',
-                        style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                RoundAction(
-                  size: 38,
-                  label: 'Pick from Gallery',
-                  onTap: () => _pickHardwarePhoto(ImageSource.gallery),
-                  child: Icon(
-                    PhosphorIconsRegular.image,
-                    size: 18,
-                    color: gc.text,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                RoundAction(
-                  size: 38,
-                  label: 'Live Camera Capture',
-                  onTap: () => _pickHardwarePhoto(ImageSource.camera),
-                  child: Icon(
-                    PhosphorIconsFill.camera,
-                    size: 18,
-                    color: gc.accent,
-                  ),
-                ),
-                const SizedBox(width: 6),
-              ],
-            ),
-            const SizedBox(height: 20),
-            // Viewfinder reticle box with real camera stream hook
-            AspectRatio(
-              aspectRatio: 1.25,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _pickHardwarePhoto(ImageSource.camera),
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.85),
-                    child: Stack(
-                      children: [
-                        if (_capturedPath != null)
-                          Positioned.fill(
-                            child: Image.file(
-                              File(_capturedPath!),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        // Viewfinder corner marks
-                        Center(
-                          child: Container(
-                            width: 220,
-                            height: 150,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: gc.accent.withValues(alpha: 0.8), width: 2),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                PhosphorIconsRegular.textT,
-                                size: 48,
-                                color: Colors.white.withValues(alpha: 0.3),
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Animated scanning laser line
-                        AnimatedBuilder(
-                          animation: _scanAnim,
-                          builder: (context, _) {
-                            return Positioned(
-                              top: 40 + _scanAnim.value * 120,
-                              left: 50,
-                              right: 50,
-                              child: Container(
-                                height: 2.5,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      gc.accent.withValues(alpha: 0.1),
-                                      gc.accent,
-                                      gc.accent.withValues(alpha: 0.1),
-                                    ],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: gc.accent.withValues(alpha: 0.8),
-                                      blurRadius: 10,
-                                      spreadRadius: 2,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        // Retake button if photo captured
-                        if (_capturedPath != null)
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: GestureDetector(
-                              onTap: () => setState(() => _capturedPath = null),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.7),
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 13, color: Colors.white),
-                                    const SizedBox(width: 4),
-                                    Text('Retake', style: AppTheme.f(11, weight: FontWeight.w700, color: Colors.white)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        // Bottom status hint in viewfinder
-                        Positioned(
-                          bottom: 12,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Text(
-                                _capturedPath != null
-                                    ? 'Photo selected · not analyzed'
-                                    : 'Tap to capture camera photo',
-                                style: AppTheme.f(11, weight: FontWeight.w600, color: Colors.white70),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Fast test buttons
-            Row(
-              children: [
-                Expanded(
-                  child: Pressable(
-                    scale: 0.96,
-                    onTap: () => _simulateScan(clean: true),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      decoration: BoxDecoration(
-                        color: gc.sage.withValues(alpha: 0.15),
-                        border: Border.all(color: gc.sage.withValues(alpha: 0.4)),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(PhosphorIconsBold.checkCircle, size: 16, color: gc.sage),
-                          const SizedBox(width: 6),
-                          Flexible(child: Text('Sample: Oats', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.sage))),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Pressable(
-                    scale: 0.96,
-                    onTap: () => _simulateScan(clean: false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      decoration: BoxDecoration(
-                        color: gc.danger.withValues(alpha: 0.15),
-                        border: Border.all(color: gc.danger.withValues(alpha: 0.4)),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(PhosphorIconsBold.warningOctagon, size: 16, color: gc.danger),
-                          const SizedBox(width: 6),
-                          Flexible(child: Text('Sample: Allergens', style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.danger))),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            // Manual barcode / search input
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: gc.bgRaised,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Icon(PhosphorIconsRegular.magnifyingGlass, size: 18, color: gc.textTertiary),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _manualInput,
-                      style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
-                      decoration: InputDecoration(
-                        hintText: 'Enter barcode or ingredient name manually...',
-                        hintStyle: AppTheme.f(13, weight: FontWeight.w500, color: gc.textTertiary),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      onSubmitted: (txt) {
-                        if (txt.trim().isNotEmpty) {
-                          _unavailable();
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            // Start Basket Shopping Trip button
-            Pressable(
-              scale: 0.97,
-              onTap: () {
-                Navigator.of(context).pop();
-
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [gc.accent, gc.brass],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(color: gc.accent.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4)),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHandle(),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(PhosphorIconsBold.check, size: 18, color: gc.bg),
-                    const SizedBox(width: 8),
                     Text(
-                      'DONE',
-                      style: AppTheme.f(13, weight: FontWeight.w800, color: gc.bg, letterSpacing: 0.5),
+                      'Scan food label',
+                      style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Aim at ingredients or nutrition facts',
+                      style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
                     ),
                   ],
                 ),
               ),
+              if (hasCamera)
+                RoundAction(
+                  size: 38,
+                  label: _torchOn ? 'Turn off torch' : 'Turn on torch',
+                  onTap: _toggleTorch,
+                  child: Icon(
+                    _torchOn ? PhosphorIconsFill.flashlight : PhosphorIconsRegular.flashlight,
+                    size: 18,
+                    color: _torchOn ? gc.accent : gc.text,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Viewfinder Camera Preview
+          AspectRatio(
+            aspectRatio: 1.15,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Container(
+                color: Colors.black,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_capturedPath != null)
+                      Image.file(
+                        File(_capturedPath!),
+                        fit: BoxFit.cover,
+                      )
+                    else if (hasCamera)
+                      CameraPreview(c)
+                    else if (_initializing)
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircularProgressIndicator(strokeWidth: 2.5, color: gc.accent),
+                            const SizedBox(height: 12),
+                            Text('Starting camera...', style: AppTheme.f(12.5, color: Colors.white70)),
+                          ],
+                        ),
+                      )
+                    else
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(PhosphorIconsRegular.cameraSlash, size: 42, color: Colors.white38),
+                              const SizedBox(height: 12),
+                              Text(
+                                _cameraError ?? 'Camera unavailable on this device.',
+                                textAlign: TextAlign.center,
+                                style: AppTheme.f(13, color: Colors.white70, height: 1.4),
+                              ),
+                              const SizedBox(height: 14),
+                              Pressable(
+                                onTap: _initCamera,
+                                scale: 0.95,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white12,
+                                    borderRadius: BorderRadius.circular(100),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: Text('Retry camera', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.white)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    // Reticle Corner Marks (always visible overlay)
+                    IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          width: 240,
+                          height: 160,
+                          decoration: BoxDecoration(
+                            border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Retake pill if a photo was captured/selected
+                    if (_capturedPath != null)
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: GestureDetector(
+                          onTap: () => setState(() => _capturedPath = null),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 13, color: Colors.white),
+                                const SizedBox(width: 5),
+                                Text('Retake', style: AppTheme.f(11.5, weight: FontWeight.w700, color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
-          ],
-        ),
+          ),
+          const SizedBox(height: 20),
+          // Bottom Shutter & Gallery Controls
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              // Gallery Button
+              Semantics(
+                button: true,
+                label: 'Choose photo from gallery',
+                child: Pressable(
+                  onTap: _pickGallery,
+                  scale: 0.92,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: gc.bgRaised,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                    ),
+                    child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
+                  ),
+                ),
+              ),
+
+              // Capture Shutter Button
+              Semantics(
+                button: true,
+                label: 'Capture photo',
+                child: Pressable(
+                  onTap: hasCamera && !_capturing ? _takePhoto : _pickGallery,
+                  scale: 0.93,
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gc.accent, width: 3.5),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: _capturing ? gc.accent.withValues(alpha: 0.5) : gc.accent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: _capturing
+                          ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Close / Back Button
+              Semantics(
+                button: true,
+                label: 'Close scanner',
+                child: Pressable(
+                  onTap: () => Navigator.of(context).pop(),
+                  scale: 0.92,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: gc.bgRaised,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                    ),
+                    child: Icon(PhosphorIconsRegular.x, size: 20, color: gc.text),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
       ),
     );
   }

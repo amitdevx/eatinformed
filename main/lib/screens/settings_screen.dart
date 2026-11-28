@@ -265,108 +265,61 @@ class SettingsScreen extends StatelessWidget {
         ];
       case 'training':
         return [
-          _subhead(gc, 'ALLERGEN & TOXIC ADDITIVE SHIELD', top: 6),
+          _subhead(gc, 'DIETARY PREFERENCES & ALLERGEN ALERTS', top: 6),
           _card(gc, [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleVoiceCoach,
+              onTap: fit.toggleFoodHardAllergens,
               child: _prefRow(
                 gc,
                 PhosphorIconsRegular.warningOctagon,
                 'Hard Allergen Alerts (Peanuts, Gluten, Dairy)',
-                TinySwitch(on: fit.voiceCoach),
-                hint: 'Double haptic vibration + red banner whenever an allergen is detected.',
+                TinySwitch(on: fit.foodHardAllergens),
+                hint: 'Alert banner and haptic feedback when primary allergens are detected.',
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleAutoAdvance,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.shieldCheck,
-                'EU Banned Chemical Shield (E171, E924)',
-                TinySwitch(on: fit.autoAdvance),
-                hint: 'Warns if product contains chemicals banned or restricted in the European Union.',
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleStartCountdown,
+              onTap: fit.toggleFoodAvoidDyes,
               child: _prefRow(
                 gc,
                 PhosphorIconsRegular.paintBrushBroad,
                 'Avoid Artificial Food Dyes',
-                TinySwitch(on: fit.startCountdown),
-                hint: 'Flags Red 40, Yellow 5, Yellow 6, Blue 1, and other petroleum-derived food dyes.',
+                TinySwitch(on: fit.foodAvoidDyes),
+                hint: 'Flags Red 40, Yellow 5, Yellow 6, Blue 1, and other synthetic petroleum dyes.',
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleKeepScreenOn,
+              onTap: fit.toggleFoodAvoidSweeteners,
               child: _prefRow(
                 gc,
                 PhosphorIconsRegular.flask,
                 'Avoid Artificial Sweeteners',
-                TinySwitch(on: fit.keepScreenOn),
-                hint: 'Flags Aspartame, Sucralose, Acesulfame Potassium, and chemical sugar substitutes.',
+                TinySwitch(on: fit.foodAvoidSweeteners),
+                hint: 'Flags Aspartame, Sucralose, Acesulfame Potassium, and chemical sweeteners.',
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleAskCheckIn,
+              onTap: fit.toggleFoodAvoidHfcs,
               child: _prefRow(
                 gc,
                 PhosphorIconsRegular.cube,
                 'Avoid High-Fructose Corn Syrup (HFCS)',
-                TinySwitch(on: fit.askCheckIn),
-                hint: 'Immediate yellow flag for high glycemic industrial corn syrups.',
+                TinySwitch(on: fit.foodAvoidHfcs),
+                hint: 'Flags industrial high-fructose corn syrups and concentrated syrups.',
               ),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleMuscleTune,
+              onTap: fit.toggleFoodAvoidPalmOil,
               child: _prefRow(
                 gc,
                 PhosphorIconsRegular.drop,
                 'Avoid Palm Oil & Refined Seed Oils',
-                TinySwitch(on: fit.muscleTune),
-                hint: 'Flags refined palm oil, soybean oil, canola, and hydrogenated trans fats.',
-              ),
-            ),
-          ]),
-          _subhead(gc, 'SCANNER VIEW ENGINE'),
-          _card(gc, [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleShowMiniBody,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.barcode,
-                'Continuous Multi-Item Scan Mode',
-                TinySwitch(on: fit.showMiniBody),
-                hint: 'Scan basket item 1, haptic chime, immediately scan item 2 without sub-screens.',
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleLevelHints,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.vibrate,
-                'Instant Haptic & Sound Alerts',
-                TinySwitch(on: fit.levelHints),
-                hint: 'Gentle tap for clean products, double vibration for flagged ingredients.',
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleMultiPlan,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.lightning,
-                'On-Device Offline Scanner (<100ms)',
-                TinySwitch(on: fit.multiPlan),
-                hint: 'Local ingredient matching even with zero cell reception in supermarket basements.',
+                TinySwitch(on: fit.foodAvoidPalmOil),
+                hint: 'Flags refined palm oil and hydrogenated seed oils.',
               ),
             ),
           ]),
@@ -589,15 +542,12 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           _linkGroup(gc, [
-              (PhosphorIconsRegular.fileCsv, 'Export Scans (CSV)', () => _exportCsv(context)),
-              (PhosphorIconsRegular.fileText, t.reportTitle, () => showReportSheet(context)),
               (PhosphorIconsRegular.fileZip, t.exportBackup, () => _exportBackup(context)),
               (PhosphorIconsRegular.downloadSimple, t.importBackup, () => _importBackup(context)),
               if (AutoBackup.instance.supported)
                 (PhosphorIconsRegular.clockCounterClockwise, t.autoBackup, () => showAutoBackupSheet(context)),
-              (PhosphorIconsRegular.trashSimple, 'Clear Scan History', () => _clearScans(context)),
               (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context)),
-          ], danger: AutoBackup.instance.supported ? 5 : 4),
+          ], danger: AutoBackup.instance.supported ? 3 : 2),
         ];
       default:
         return [
@@ -676,50 +626,16 @@ class SettingsScreen extends StatelessWidget {
       ]),
       _Category('training', PhosphorIconsRegular.shieldCheck, 'Food Scanner & Allergens', [
         ('Hard Allergen Alerts', PhosphorIconsRegular.warningOctagon),
-        ('EU Banned Chemical Shield', PhosphorIconsRegular.shieldCheck),
         ('Avoid Artificial Dyes', PhosphorIconsRegular.paintBrushBroad),
         ('Avoid Artificial Sweeteners', PhosphorIconsRegular.flask),
         ('Avoid High-Fructose Corn Syrup', PhosphorIconsRegular.cube),
         ('Avoid Palm Oil & Seed Oils', PhosphorIconsRegular.drop),
-        ('Continuous Multi-Item Scanning', PhosphorIconsRegular.barcode),
-        ('Instant Haptic Alerts', PhosphorIconsRegular.vibrate),
-        ('On-Device Offline Scanner', PhosphorIconsRegular.lightning),
-      ]),
-      _Category('alerts', PhosphorIconsRegular.bellSimple, _sectionTitle('alerts'), [
-        (t.trainReminder, PhosphorIconsRegular.bellSimple),
-        (t.notifSoundSetting, PhosphorIconsRegular.musicNotes),
-        (t.alarmSound, PhosphorIconsRegular.speakerHigh),
-        (t.alarmStyleTitle, PhosphorIconsRegular.vibrate),
-        (t.toastSoundSetting, PhosphorIconsRegular.bellSimple),
-      ]),
-      _Category('home', PhosphorIconsRegular.house, _sectionTitle('home'), [
-        (t.focusCard, PhosphorIconsRegular.target),
-        (t.homeRecommended, PhosphorIconsRegular.sparkle),
-        (t.homeRoutines, PhosphorIconsRegular.folders),
-        (t.homeWeekStats, PhosphorIconsRegular.chartBar),
-        (health(t.stepsSetting), PhosphorIconsRegular.footprints),
-        (t.healthSetting, PhosphorIconsRegular.heartbeat),
-        (t.gamificationSetting, PhosphorIconsRegular.medal),
-        (t.gymPass, PhosphorIconsRegular.qrCode),
-      ]),
-      if (onMobile)
-        _Category('widgets', PhosphorIconsRegular.squaresFour, _sectionTitle('widgets'), [
-          (t.addActivityWidget, PhosphorIconsRegular.squaresFour),
-          (t.addStatsWidget, PhosphorIconsRegular.chartBar),
-          (t.addBodyWidget, PhosphorIconsRegular.person),
-          (t.addTodayWidget, PhosphorIconsRegular.checkCircle),
-          (t.addWeekWidget, PhosphorIconsRegular.calendarCheck),
-        ]),
-      _Category('beta', PhosphorIconsRegular.flask, _sectionTitle('beta'), [
-        (t.nutritionBeta, PhosphorIconsRegular.forkKnife),
       ]),
       _Category('data', PhosphorIconsRegular.database, _sectionTitle('data'), [
-        (t.exportCsv, PhosphorIconsRegular.fileCsv),
-        (t.reportTitle, PhosphorIconsRegular.fileText),
         (t.exportBackup, PhosphorIconsRegular.fileZip),
         (t.importBackup, PhosphorIconsRegular.downloadSimple),
-        (t.autoBackup, PhosphorIconsRegular.clockCounterClockwise),
-        ('Clear Scan History', PhosphorIconsRegular.trashSimple),
+        if (AutoBackup.instance.supported)
+          (PhosphorIconsRegular.clockCounterClockwise, t.autoBackup, () => showAutoBackupSheet(context)),
         (t.resetData, PhosphorIconsRegular.trash),
       ]),
       _Category('support', PhosphorIconsRegular.heart, _sectionTitle('support'), [
@@ -1032,32 +948,6 @@ class SettingsScreen extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _exportCsv(BuildContext context) async {
-    if (!fit.hasData) {
-      _snack(context, t.nothingToExport);
-      return;
-    }
-    final stamp = DateTime.now().toIso8601String().split('T').first;
-    await shareFile('eatinformed-scans-$stamp.csv', utf8Bytes(fit.exportCsv()),
-        mime: 'text/csv', subject: 'EatInformed scans');
-  }
-
-  Future<void> _clearScans(BuildContext context) async {
-    if (fit.sessions.isEmpty) {
-      _snack(context, 'No product scan history to clear');
-      return;
-    }
-    final ok = await askConfirm(
-      context,
-      title: 'Clear ${fit.sessions.length} scanned trips?',
-      body: 'All saved product scans and basket items will be deleted permanently.',
-      confirmLabel: 'Clear scan history',
-    );
-    if (!ok) return;
-    fit.clearWorkouts();
-    if (context.mounted) _snack(context, 'Scan history cleared');
   }
 
   Future<void> _resetAll(BuildContext context) async {
@@ -1820,7 +1710,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             const SizedBox(height: 20),
             Text(sentenceCase(t.yourProfile), style: AppTheme.f(24, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.4)),
             const SizedBox(height: 3),
-            Text(t.autofills, style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary)),
+            Text('Used for your food passport and shopping insights', style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary)),
             const SizedBox(height: 18),
             _top(gc, sheet),
             const SizedBox(height: 16),
