@@ -880,7 +880,11 @@ class _NavBarState extends State<_NavBar> {
 
   int get _selectedIndex {
     if (_hover != null) return _hover!;
-    final i = _routes.indexOf(fit.route);
+    final r = fit.route;
+    if (r == 'progress' || r == 'history' || r == 'compare' || r == 'timeline' || r == 'measures') return 1;
+    if (r == 'exercises' || r == 'exercise-detail' || r == 'places') return 2;
+    if (r == 'settings' || r == 'preferences' || r == 'awards' || r == 'passes' || r == 'about' || r == 'moments' || r == 'health' || r.startsWith('preferences/')) return 3;
+    final i = _routes.indexOf(r);
     return i < 0 ? 0 : i;
   }
 

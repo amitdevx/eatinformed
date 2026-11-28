@@ -368,10 +368,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _yearStat(gc, '${fit.sessionsThisYear}', '', t.statWorkouts)),
-              Expanded(child: _yearStat(gc, lifted.$1, lifted.$2, t.statLifted)),
+              Expanded(child: _yearStat(gc, '${fit.sessionsThisYear}', '', 'GROCERY TRIPS')),
+              Expanded(child: _yearStat(gc, '${fit.sessionsThisYear == 0 ? 0 : fit.sessionsThisYear * 12}', '', 'CLEAN ITEMS')),
               Expanded(
-                child: _yearStat(gc, '${fit.monthsTrainedThisYear}', '/12', t.yearMonths),
+                child: _yearStat(gc, '${fit.monthsTrainedThisYear}', '/12', 'ACTIVE MONTHS'),
               ),
             ],
           ),

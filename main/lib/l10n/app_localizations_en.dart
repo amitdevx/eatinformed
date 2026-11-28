@@ -1213,32 +1213,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weeklyPlan => 'WEEKLY PLAN';
 
   @override
-  String get yourRoutines => 'YOUR ROUTINES';
+  String get yourRoutines => 'YOUR SHOPPING LISTS';
 
   @override
-  String get noRoutines => 'No routines yet. Create one and add your exercises.';
+  String get noRoutines => 'No shopping lists yet. Create one or pick a basket template to add items.';
 
   @override
-  String get newRoutine => 'NEW ROUTINE';
+  String get newRoutine => 'NEW SHOPPING LIST';
 
   @override
-  String get routineName => 'Routine name';
+  String get routineName => 'Shopping list name';
 
   @override
   String get schedule => 'SCHEDULE';
 
   @override
-  String get addFromList => 'Add exercises from the list below.';
+  String get addFromList => 'Add foods and items from the catalog below.';
 
   @override
-  String get addExercises => 'Add exercises';
+  String get addExercises => 'Add items';
 
   @override
-  String get deleteRoutine => 'Delete this routine?';
+  String get deleteRoutine => 'Delete this shopping list?';
 
   @override
   String exercisesWithCount(int n) {
-    return 'EXERCISES · $n';
+    return 'ITEMS · $n';
   }
 
   @override
@@ -1247,10 +1247,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get newRoutineName => 'New routine';
+  String get newRoutineName => 'New shopping list';
 
   @override
-  String get dragToReorder => 'Drag the dotted handle to reorder, this is the order you train in.';
+  String get dragToReorder => 'Drag the dotted handle to reorder your shopping checklist.';
 
   @override
   String reorderHandle(String name) {
@@ -1258,10 +1258,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get removeFromRoutine => 'Remove from routine';
+  String get removeFromRoutine => 'Remove from list';
 
   @override
-  String get dropExercise => 'Drop this exercise?';
+  String get dropExercise => 'Drop this item?';
 
   @override
   String dropExerciseBody(String name) {
@@ -2372,16 +2372,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pickBadge => 'Badge';
 
   @override
-  String get statWorkouts => 'Workouts';
+  String get statWorkouts => 'Grocery Trips';
 
   @override
-  String get statTrained => 'Trained';
+  String get statTrained => 'Time';
 
   @override
-  String get statSets => 'Sets';
+  String get statSets => 'Items';
 
   @override
-  String get statLifted => 'Lifted';
+  String get statLifted => 'Clean Items';
 
   @override
   String get statStreak => 'Streak';

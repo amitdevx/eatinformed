@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/ui_kit.dart';
+import 'scanner_sheet.dart';
 
 void showStartSheet(BuildContext context, {DateTime? day}) {
   showAppSheet<void>(
@@ -69,11 +70,15 @@ class StartSheet extends StatelessWidget {
                     const SizedBox(height: 6),
                   ],
                   _label(gc, 'Choose Option'),
-                  _option(context, gc, PhosphorIconsRegular.shoppingBagOpen, 'Pick Shopping List',
-                      () => fit.startPicking(on: day)),
+                  _option(context, gc, PhosphorIconsRegular.shoppingBagOpen, 'Pick Shopping List', () {
+                    Navigator.of(context).pop();
+                    fit.goRoutines();
+                  }),
                   const SizedBox(height: 8),
-                  _option(context, gc, PhosphorIconsRegular.scan, 'Start Scan Without List',
-                      () => Navigator.of(context).pop()),
+                  _option(context, gc, PhosphorIconsRegular.scan, 'Start Scan Without List', () {
+                    Navigator.of(context).pop();
+                    showScannerSheet(context);
+                  }),
                 ],
               ),
             ),
@@ -92,7 +97,7 @@ class StartSheet extends StatelessWidget {
   Widget _plannedCard(BuildContext context, GymColors gc, Routine r) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _go(context, () => fit.startRoutine(r, on: day)),
+      onTap: () => _go(context, () => fit.openRoutine(r.id)),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -123,7 +128,7 @@ class StartSheet extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(color: gc.ember, shape: BoxShape.circle),
-            child: Icon(PhosphorIconsFill.play, size: 18, color: gc.onEmber),
+            child: Icon(PhosphorIconsRegular.caretRight, size: 18, color: gc.onEmber),
           ),
         ]),
       ),
@@ -133,7 +138,7 @@ class StartSheet extends StatelessWidget {
   Widget _routineRow(BuildContext context, GymColors gc, Routine r) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _go(context, () => fit.startRoutine(r, on: day)),
+      onTap: () => _go(context, () => fit.openRoutine(r.id)),
       child: SoftCard(
         radius: 16,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -153,7 +158,7 @@ class StartSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Icon(PhosphorIconsFill.play, size: 14, color: gc.textSecondary),
+          Icon(PhosphorIconsRegular.caretRight, size: 14, color: gc.textSecondary),
         ]),
       ),
     );

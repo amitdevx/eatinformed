@@ -612,18 +612,18 @@ class _RecapScreenState extends State<RecapScreen> {
   }
 
   Widget _volume(GymColors gc, Color tone) {
-    final cars = (_recap.volumeKg / 1500).floor();
-    final shown = math.min(cars, 14);
+    final count = _recap.workouts == 0 ? 0 : _recap.workouts * 12;
+    final shown = math.min(_recap.workouts == 0 ? 1 : _recap.workouts, 14);
     final top = _recap.topExercise == null ? null : fit.exerciseById(_recap.topExercise!);
     return _bottom([
       _kicker(t.recapVolumeKicker, tone),
       const SizedBox(height: 6),
       _bigRow([
-        _Count(_recap.volumeKg, style: _num(112, gc.text), format: fit.volumeValue, duration: 1800),
-        _unit(fit.volumeUnit, 112, tone),
+        _Count(count.toDouble(), style: _num(112, gc.text), duration: 1800),
+        _unit('items', 112, tone),
       ]),
       const SizedBox(height: 14),
-      _versus(gc, tone, _recap.volumeKg, _prev.volumeKg, fit.volumeLabel),
+      _versus(gc, tone, count.toDouble(), (_prev.workouts * 12).toDouble(), (v) => '${v.toInt()} items'),
       const SizedBox(height: 24),
       if (shown > 0) ...[
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -631,11 +631,11 @@ class _RecapScreenState extends State<RecapScreen> {
             _Pop(delay: 700 + i * 90, child: Icon(PhosphorIconsFill.shoppingBagOpen, size: 26, color: gc.text)),
         ]),
         const SizedBox(height: 12),
-        _line(gc, t.recapCars(cars, groupedInt(cars)), color: gc.text, delay: 1300),
+        _line(gc, '$count clean grocery items scanned', color: gc.text, delay: 1300),
       ],
       if (top != null) ...[
         const SizedBox(height: 4),
-        _line(gc, t.recapTop(exerciseName(top), fit.volumeLabel(_recap.topExerciseKg)), delay: 1500),
+        _line(gc, 'Top item: ${exerciseName(top)}', delay: 1500),
       ],
       const SizedBox(height: 30),
     ]);
@@ -843,8 +843,11 @@ class _RecapScreenState extends State<RecapScreen> {
       Center(
         child: _Enter(
           from: 30,
-          child: LayoutBuilder(
-            builder: (context, box) => BodyHeatArt(gc: gc, intensity: _recap.heat, width: math.min(box.maxWidth, 320)),
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(color: tone.withValues(alpha: 0.15), shape: BoxShape.circle),
+            child: Icon(PhosphorIconsFill.shieldWarning, size: 44, color: tone),
           ),
         ),
       ),
@@ -856,7 +859,7 @@ class _RecapScreenState extends State<RecapScreen> {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
-          child: Text(muscleLabel(_recap.topMuscle ?? ''),
+          child: Text(muscleLabel(_recap.topMuscle ?? 'preservatives'),
               style: AppTheme.f(56, weight: FontWeight.w900, color: gc.text, letterSpacing: -2, height: 1)),
         ),
       ),
@@ -864,10 +867,10 @@ class _RecapScreenState extends State<RecapScreen> {
       _Count(_recap.topMuscleSets.toDouble(),
           style: AppTheme.f(16, weight: FontWeight.w700, color: tone),
           delay: 500,
-          format: (v) => t.setCount(v.round())),
+          format: (v) => '${v.round()} flags avoided'),
       if (_extras.forgot case final m?) ...[
         const SizedBox(height: 6),
-        _line(gc, t.recapForgot(muscleLabel(m)), delay: 1000),
+        _line(gc, 'Safe alternative: ${muscleLabel(m)}', delay: 1000),
       ],
       const SizedBox(height: 30),
     ]);
