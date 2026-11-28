@@ -29,20 +29,11 @@ class RoutinesScreen extends StatelessWidget {
     final gc = context.gc;
     final header = <Widget>[
       ScreenHeader(
-        title: t.routines,
+        title: 'Shopping Lists',
         onBack: fit.backFromRoutines,
         titleSize: 22,
         actions: [
-          Semantics(
-            button: true,
-            label: t.importRoutines,
-            child: RoundAction(
-              onTap: () => showPlanImportSheet(context),
-              child: Icon(PhosphorIconsRegular.downloadSimple, size: 17, color: gc.text),
-            ),
-          ),
           if (fit.activeRoutines.isNotEmpty) ...[
-            const SizedBox(width: 8),
             Semantics(
               button: true,
               label: t.shareWeek,
@@ -170,30 +161,17 @@ class RoutinesScreen extends StatelessWidget {
     ];
     final acts = <Widget>[
       PrimaryButton(
-        label: t.newRoutine,
+        label: 'NEW SHOPPING LIST',
+        iconData: PhosphorIconsRegular.plus,
         onTap: () => fit.openRoutine(fit.createRoutine()),
       ),
       const SizedBox(height: 10),
       GhostButton(
-        label: t.templates,
-        icon: PhosphorIconsRegular.stack,
+        label: 'Basket Templates',
+        icon: PhosphorIconsRegular.basket,
         onTap: () => _openTemplates(context),
       ),
-      const SizedBox(height: 10),
-      GhostButton(
-        label: t.importRoutines,
-        icon: PhosphorIconsRegular.downloadSimple,
-        onTap: () => showPlanImportSheet(context),
-      ),
-      const SizedBox(height: 10),
-      GhostButton(
-        label: t.aiRoutine,
-        icon: PhosphorIconsRegular.sparkle,
-        onTap: fit.goAiPlan,
-      ),
-      const SizedBox(height: 30),
-      const SizedBox(height: 30),
-      const CircuitSection(),
+      const SizedBox(height: 20),
     ];
     if (DesktopScope.of(context)) {
       return RiseScope(

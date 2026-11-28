@@ -64,7 +64,6 @@ class ProgressScreen extends StatelessWidget {
       _heroRow(context, gc, change, bw),
       _consistency(context, gc),
       _totals(gc),
-      if (fit.sessions.isNotEmpty) const MuscleRadarCard(),
       ..._blocks(context, gc, bw, split, prs),
       if (fit.sessions.isNotEmpty && _missing.isNotEmpty) _setupCard(context, gc),
     ];
@@ -117,10 +116,6 @@ class ProgressScreen extends StatelessWidget {
             _totals(gc),
             const SizedBox(height: 12),
             const _MuscleMapCard(),
-            if (fit.sessions.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const MuscleRadarCard(),
-            ],
             for (final block in _blocks(context, gc, bw, split, prs)) ...[
               const SizedBox(height: 12),
               block,
@@ -585,12 +580,7 @@ class ProgressScreen extends StatelessWidget {
   ) {
     return [
       if (fit.sessions.isNotEmpty) _thisWeek(gc),
-      if (fit.trackedExercises.isNotEmpty) _StrengthCard(),
-      if (fit.structuralBalance != null) const _BalanceCard(),
-      if (fit.readinessRecent.rated > 0) _ReadinessCard(),
-      if (prs.isNotEmpty) _PrCard(prs),
       if (fit.shotCount > 0) _timelineCard(gc),
-      if (fit.measures.isNotEmpty) _measuresCard(gc),
       if (fit.healthShown.isNotEmpty) const HealthCard(),
     ];
   }
