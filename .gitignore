@@ -92,3 +92,4 @@ main/*.jks
 !docs/MOTION_ARCHITECTURE.md
 /test-results/
 /playwright-report/
+audit_screens/
