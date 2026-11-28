@@ -1,0 +1,3 @@
+# Ignore all screen audit dumps and generated data files
+*
+!.gitignore
