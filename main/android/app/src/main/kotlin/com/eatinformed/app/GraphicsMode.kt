@@ -31,7 +31,7 @@ object GraphicsMode {
     fun compat(context: Context): Boolean = when (mode(context)) {
         "compat" -> true
         "normal" -> false
-        else -> detected(context)
+        else -> true
     }
 
     fun setAndRestart(activity: Activity, compat: Boolean) {
