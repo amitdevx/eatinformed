@@ -66,7 +66,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(ScannerSheet), findsOneWidget);
-    expect(find.text('Preview only · analysis is not connected'), findsOneWidget);
+    expect(find.text('Scan food label'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -82,6 +82,15 @@ void main() {
 
     // Navigate to preferences directly
     fit.goPreferences();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // Verify preferences subcategories also render SettingsScreen
+    fit.route = 'preferences/training';
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    fit.route = 'preferences/data';
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
 

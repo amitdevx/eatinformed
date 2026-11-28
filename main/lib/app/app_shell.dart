@@ -537,7 +537,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       case 'about':
         return AboutScreen();
       default:
-        if (const ['preferences/general', 'preferences/about'].contains(fit.route)) {
+        if (fit.route.startsWith('preferences/')) {
           return SettingsScreen(section: fit.route.substring(12));
         }
         return HomeScreen();
