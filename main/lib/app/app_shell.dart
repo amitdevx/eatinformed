@@ -12,6 +12,7 @@ import '../screens/about_screen.dart';
 import '../screens/additives_screen.dart';
 import '../screens/scan_history_screen.dart';
 import '../screens/home_screen.dart';
+import '../screens/moments_screen.dart';
 import '../screens/onboarding_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/settings_screen.dart';
@@ -534,6 +535,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         return ProfileScreen();
       case 'preferences':
         return SettingsScreen();
+      case 'moments':
+        return const MomentsScreen();
       case 'about':
         return AboutScreen();
       default:

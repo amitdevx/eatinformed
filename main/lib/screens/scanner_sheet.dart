@@ -291,19 +291,20 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         ),
                       ),
 
-                    // Reticle Corner Marks (always visible overlay)
-                    IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          width: 240,
-                          height: 160,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
-                            borderRadius: BorderRadius.circular(16),
+                    // Reticle Corner Marks (visible only when viewfinder is live)
+                    if (_capturedPath == null)
+                      IgnorePointer(
+                        child: Center(
+                          child: Container(
+                            width: 240,
+                            height: 160,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
                     // Retake pill if a photo was captured/selected
                     if (_capturedPath != null)
@@ -339,53 +340,104 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              // Gallery Button
-              Semantics(
-                button: true,
-                label: 'Choose photo from gallery',
-                child: Pressable(
-                  onTap: _pickGallery,
-                  scale: 0.92,
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: gc.bgRaised,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gc.text.withValues(alpha: 0.1)),
-                    ),
-                    child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
-                  ),
-                ),
-              ),
-
-              // Capture Shutter Button
-              Semantics(
-                button: true,
-                label: 'Capture photo',
-                child: Pressable(
-                  onTap: hasCamera && !_capturing ? _takePhoto : _pickGallery,
-                  scale: 0.93,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gc.accent, width: 3.5),
-                    ),
+              if (_capturedPath != null) ...[
+                // Retake / Reset Button
+                Semantics(
+                  button: true,
+                  label: 'Retake or choose another photo',
+                  child: Pressable(
+                    onTap: () => setState(() => _capturedPath = null),
+                    scale: 0.92,
                     child: Container(
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
-                        color: _capturing ? gc.accent.withValues(alpha: 0.5) : gc.accent,
+                        color: gc.bgRaised,
                         shape: BoxShape.circle,
+                        border: Border.all(color: gc.text.withValues(alpha: 0.1)),
                       ),
-                      child: _capturing
-                          ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-                          : const SizedBox.shrink(),
+                      child: Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 20, color: gc.text),
                     ),
                   ),
                 ),
-              ),
+
+                // Analyze Action Button
+                Semantics(
+                  button: true,
+                  label: 'Analyze selected photo',
+                  child: Pressable(
+                    onTap: _notifyPhotoReady,
+                    scale: 0.93,
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      decoration: BoxDecoration(
+                        color: gc.accent,
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Analyze label',
+                            style: AppTheme.f(13.5, weight: FontWeight.w800, color: Colors.black),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                // Gallery Button
+                Semantics(
+                  button: true,
+                  label: 'Choose photo from gallery',
+                  child: Pressable(
+                    onTap: _pickGallery,
+                    scale: 0.92,
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: gc.bgRaised,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                      ),
+                      child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
+                    ),
+                  ),
+                ),
+
+                // Capture Shutter Button
+                Semantics(
+                  button: true,
+                  label: 'Capture photo',
+                  child: Pressable(
+                    onTap: hasCamera && !_capturing ? _takePhoto : _pickGallery,
+                    scale: 0.93,
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: gc.accent, width: 3.5),
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: _capturing ? gc.accent.withValues(alpha: 0.5) : gc.accent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: _capturing
+                            ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
 
               // Close / Back Button
               Semantics(
