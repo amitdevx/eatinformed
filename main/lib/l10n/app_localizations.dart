@@ -203,7 +203,7 @@ abstract class AppLocalizations {
   /// No description provided for @exercises.
   ///
   /// In en, this message translates to:
-  /// **'EXERCISES'**
+  /// **'ADDITIVES & FOOD'**
   String get exercises;
 
   /// No description provided for @settings.
@@ -269,7 +269,7 @@ abstract class AppLocalizations {
   /// No description provided for @startWorkout.
   ///
   /// In en, this message translates to:
-  /// **'START WORKOUT'**
+  /// **'SCAN / START SHOPPING'**
   String get startWorkout;
 
   /// No description provided for @routines.
@@ -335,7 +335,7 @@ abstract class AppLocalizations {
   /// No description provided for @train.
   ///
   /// In en, this message translates to:
-  /// **'TRAIN'**
+  /// **'SCAN & SHOP'**
   String get train;
 
   /// No description provided for @step1.
@@ -461,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @finishSession.
   ///
   /// In en, this message translates to:
-  /// **'FINISH SESSION'**
+  /// **'FINISH SHOPPING'**
   String get finishSession;
 
   /// No description provided for @setDone.
@@ -503,25 +503,25 @@ abstract class AppLocalizations {
   /// No description provided for @gymPass.
   ///
   /// In en, this message translates to:
-  /// **'Gym pass'**
+  /// **'Store Loyalty & Grocery Passport'**
   String get gymPass;
 
   /// No description provided for @gymPassEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Keep your gym\'s code here and get in without the card'**
+  /// **'Keep your supermarket loyalty barcodes here and scan at checkout without physical cards'**
   String get gymPassEmpty;
 
   /// No description provided for @gymPassAdd.
   ///
   /// In en, this message translates to:
-  /// **'Add pass'**
+  /// **'Add store card'**
   String get gymPassAdd;
 
   /// No description provided for @gymPassScan.
   ///
   /// In en, this message translates to:
-  /// **'Take a photo of the code'**
+  /// **'Scan your loyalty card barcode'**
   String get gymPassScan;
 
   /// No description provided for @gymPassScanHint.
@@ -539,13 +539,13 @@ abstract class AppLocalizations {
   /// No description provided for @gymPassPhotoHint.
   ///
   /// In en, this message translates to:
-  /// **'For example, a screenshot from your gym\'s app'**
+  /// **'For example, a screenshot from Costco, Trader Joe\'s, or Kroger'**
   String get gymPassPhotoHint;
 
   /// No description provided for @gymPassType.
   ///
   /// In en, this message translates to:
-  /// **'Type the number'**
+  /// **'Type the membership number'**
   String get gymPassType;
 
   /// No description provided for @gymPassTypeHint.
@@ -557,61 +557,61 @@ abstract class AppLocalizations {
   /// No description provided for @gymPassNotFound.
   ///
   /// In en, this message translates to:
-  /// **'No QR code in that picture. Try a sharper one or type the number.'**
+  /// **'No barcode in that picture. Try a sharper one or type the number.'**
   String get gymPassNotFound;
 
   /// No description provided for @gymPassName.
   ///
   /// In en, this message translates to:
-  /// **'Gym name'**
+  /// **'Store or Supermarket name'**
   String get gymPassName;
 
   /// No description provided for @gymPassDefaultName.
   ///
   /// In en, this message translates to:
-  /// **'My gym'**
+  /// **'My Store'**
   String get gymPassDefaultName;
 
   /// No description provided for @gymPassCode.
   ///
   /// In en, this message translates to:
-  /// **'Code'**
+  /// **'Membership / Card code'**
   String get gymPassCode;
 
   /// No description provided for @gymPassFormat.
   ///
   /// In en, this message translates to:
-  /// **'Code type'**
+  /// **'Barcode type'**
   String get gymPassFormat;
 
   /// No description provided for @gymPassInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That number doesn\'t fit this code type'**
+  /// **'That number doesn\'t fit this barcode type'**
   String get gymPassInvalid;
 
   /// No description provided for @gymPassShowHint.
   ///
   /// In en, this message translates to:
-  /// **'Hold it to the reader. Brightness goes up on its own.'**
+  /// **'Hold it to the checkout scanner. Brightness goes up automatically.'**
   String get gymPassShowHint;
 
   /// No description provided for @gymPassDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Pass deleted'**
+  /// **'Card deleted'**
   String get gymPassDeleted;
 
   /// No description provided for @gymPassEdit.
   ///
   /// In en, this message translates to:
-  /// **'Edit pass'**
+  /// **'Edit card'**
   String get gymPassEdit;
 
   /// No description provided for @gymPassShow.
   ///
   /// In en, this message translates to:
-  /// **'Show at the door'**
+  /// **'Show at checkout'**
   String get gymPassShow;
 
   /// No description provided for @gymPassPrivate.
@@ -623,31 +623,31 @@ abstract class AppLocalizations {
   /// No description provided for @gymPassColor.
   ///
   /// In en, this message translates to:
-  /// **'Colour'**
+  /// **'Card colour'**
   String get gymPassColor;
 
   /// No description provided for @gymPassRescan.
   ///
   /// In en, this message translates to:
-  /// **'Read the code again'**
+  /// **'Scan barcode again'**
   String get gymPassRescan;
 
   /// No description provided for @gymPassReading.
   ///
   /// In en, this message translates to:
-  /// **'Reading the code…'**
+  /// **'Reading the barcode…'**
   String get gymPassReading;
 
   /// No description provided for @gymPassSettingHint.
   ///
   /// In en, this message translates to:
-  /// **'Your gym card in your profile'**
+  /// **'Your supermarket loyalty cards in your profile'**
   String get gymPassSettingHint;
 
   /// No description provided for @gymPassMember.
   ///
   /// In en, this message translates to:
-  /// **'Member'**
+  /// **'Member / Cardholder'**
   String get gymPassMember;
 
   /// No description provided for @widgetHintActivity.
@@ -857,31 +857,31 @@ abstract class AppLocalizations {
   /// No description provided for @pauseWorkout.
   ///
   /// In en, this message translates to:
-  /// **'Pause workout'**
+  /// **'Pause trip'**
   String get pauseWorkout;
 
   /// No description provided for @resumeWorkout.
   ///
   /// In en, this message translates to:
-  /// **'Resume workout'**
+  /// **'Resume shopping trip'**
   String get resumeWorkout;
 
   /// No description provided for @discardTitle.
   ///
   /// In en, this message translates to:
-  /// **'Discard workout?'**
+  /// **'Discard shopping trip?'**
   String get discardTitle;
 
   /// No description provided for @discardBody.
   ///
   /// In en, this message translates to:
-  /// **'Your sets from this session will be lost.'**
+  /// **'Your scanned items from this trip will be lost.'**
   String get discardBody;
 
   /// No description provided for @keepTraining.
   ///
   /// In en, this message translates to:
-  /// **'Keep training'**
+  /// **'Continue shopping'**
   String get keepTraining;
 
   /// No description provided for @discard.
@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryCount.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, one{{n} exercise in your library} other{{n} exercises in your library}}'**
+  /// **'{n, plural, one{{n} additive & food in your library} other{{n} additives & foods in your library}}'**
   String libraryCount(int n);
 
   /// No description provided for @searchExercises.
@@ -1205,19 +1205,19 @@ abstract class AppLocalizations {
   /// No description provided for @newExercise.
   ///
   /// In en, this message translates to:
-  /// **'NEW EXERCISE'**
+  /// **'NEW ADDITIVE'**
   String get newExercise;
 
   /// No description provided for @exerciseName.
   ///
   /// In en, this message translates to:
-  /// **'Exercise name'**
+  /// **'Additive or food name'**
   String get exerciseName;
 
   /// No description provided for @equipmentLabel.
   ///
   /// In en, this message translates to:
-  /// **'EQUIPMENT'**
+  /// **'CLASSIFICATION'**
   String get equipmentLabel;
 
   /// No description provided for @addExercise.
@@ -1277,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @noFavouritesHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap the star on an exercise to keep it here.'**
+  /// **'Tap the star on an additive to keep it here.'**
   String get noFavouritesHint;
 
   /// No description provided for @clearFilters.
@@ -1427,7 +1427,7 @@ abstract class AppLocalizations {
   /// No description provided for @noHistory.
   ///
   /// In en, this message translates to:
-  /// **'No sessions logged yet. Train this exercise to build history.'**
+  /// **'No scans logged yet. Scan products containing this additive to build history.'**
   String get noHistory;
 
   /// No description provided for @notes.
@@ -2225,25 +2225,25 @@ abstract class AppLocalizations {
   /// No description provided for @yourRoutines.
   ///
   /// In en, this message translates to:
-  /// **'YOUR ROUTINES'**
+  /// **'YOUR SHOPPING LISTS'**
   String get yourRoutines;
 
   /// No description provided for @noRoutines.
   ///
   /// In en, this message translates to:
-  /// **'No routines yet. Create one and add your exercises.'**
+  /// **'No shopping lists yet. Create one or pick a basket template to add items.'**
   String get noRoutines;
 
   /// No description provided for @newRoutine.
   ///
   /// In en, this message translates to:
-  /// **'NEW ROUTINE'**
+  /// **'NEW SHOPPING LIST'**
   String get newRoutine;
 
   /// No description provided for @routineName.
   ///
   /// In en, this message translates to:
-  /// **'Routine name'**
+  /// **'Shopping list name'**
   String get routineName;
 
   /// No description provided for @schedule.
@@ -2255,25 +2255,25 @@ abstract class AppLocalizations {
   /// No description provided for @addFromList.
   ///
   /// In en, this message translates to:
-  /// **'Add exercises from the list below.'**
+  /// **'Add foods and items from the catalog below.'**
   String get addFromList;
 
   /// No description provided for @addExercises.
   ///
   /// In en, this message translates to:
-  /// **'Add exercises'**
+  /// **'Add items'**
   String get addExercises;
 
   /// No description provided for @deleteRoutine.
   ///
   /// In en, this message translates to:
-  /// **'Delete this routine?'**
+  /// **'Delete this shopping list?'**
   String get deleteRoutine;
 
   /// No description provided for @exercisesWithCount.
   ///
   /// In en, this message translates to:
-  /// **'EXERCISES · {n}'**
+  /// **'ITEMS · {n}'**
   String exercisesWithCount(int n);
 
   /// No description provided for @setDay.
@@ -2285,13 +2285,13 @@ abstract class AppLocalizations {
   /// No description provided for @newRoutineName.
   ///
   /// In en, this message translates to:
-  /// **'New routine'**
+  /// **'New shopping list'**
   String get newRoutineName;
 
   /// No description provided for @dragToReorder.
   ///
   /// In en, this message translates to:
-  /// **'Drag the dotted handle to reorder, this is the order you train in.'**
+  /// **'Drag the dotted handle to reorder your shopping checklist.'**
   String get dragToReorder;
 
   /// No description provided for @reorderHandle.
@@ -2303,13 +2303,13 @@ abstract class AppLocalizations {
   /// No description provided for @removeFromRoutine.
   ///
   /// In en, this message translates to:
-  /// **'Remove from routine'**
+  /// **'Remove from list'**
   String get removeFromRoutine;
 
   /// No description provided for @dropExercise.
   ///
   /// In en, this message translates to:
-  /// **'Drop this exercise?'**
+  /// **'Drop this item?'**
   String get dropExercise;
 
   /// No description provided for @dropExerciseBody.
@@ -2603,7 +2603,7 @@ abstract class AppLocalizations {
   /// No description provided for @importHint.
   ///
   /// In en, this message translates to:
-  /// **'Choose a .zip (or older .json) backup exported from GymMane. This replaces your current data, media included.'**
+  /// **'Choose a .zip (or older .json) backup exported from EatInformed. This replaces your current data, media included.'**
   String get importHint;
 
   /// No description provided for @import.
@@ -2675,7 +2675,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutGymmane.
   ///
   /// In en, this message translates to:
-  /// **'About GymMane'**
+  /// **'About EatInformed'**
   String get aboutGymmane;
 
   /// No description provided for @yourProfile.
@@ -2693,7 +2693,7 @@ abstract class AppLocalizations {
   /// No description provided for @onbUnitsWhy.
   ///
   /// In en, this message translates to:
-  /// **'For weights, measurements and distances. You can change it anytime in Settings.'**
+  /// **'For serving sizes, net weights and nutrition facts (grams/kg or oz/lbs). You can change it anytime in Settings.'**
   String get onbUnitsWhy;
 
   /// No description provided for @nameLabel.
@@ -3293,7 +3293,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutBlurb.
   ///
   /// In en, this message translates to:
-  /// **'Built by lifters, for lifters.'**
+  /// **'The 5-Second Grocery Aisle Decision.'**
   String get aboutBlurb;
 
   /// No description provided for @freeForever.
@@ -3311,13 +3311,13 @@ abstract class AppLocalizations {
   /// No description provided for @fullyOffline.
   ///
   /// In en, this message translates to:
-  /// **'Fully offline'**
+  /// **'Fully offline & private'**
   String get fullyOffline;
 
   /// No description provided for @fullyOfflineWhy.
   ///
   /// In en, this message translates to:
-  /// **'No account, no servers. Your training never leaves this phone.'**
+  /// **'No account, no tracking. Your scan history never leaves this phone.'**
   String get fullyOfflineWhy;
 
   /// No description provided for @yoursToTake.
@@ -3401,13 +3401,13 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeBlurb.
   ///
   /// In en, this message translates to:
-  /// **'Everything stays on your phone. No account, no internet, nothing to pay.'**
+  /// **'The 5-second grocery decision. Instant barcode & ingredient scanning. Everything stays on your phone.'**
   String get welcomeBlurb;
 
   /// No description provided for @welcomeStart.
   ///
   /// In en, this message translates to:
-  /// **'GET STARTED'**
+  /// **'START SCANNING'**
   String get welcomeStart;
 
   /// No description provided for @onbStep.
@@ -3425,7 +3425,7 @@ abstract class AppLocalizations {
   /// No description provided for @onbNameHint.
   ///
   /// In en, this message translates to:
-  /// **'Your name'**
+  /// **'Your shopper name'**
   String get onbNameHint;
 
   /// No description provided for @onbPhotoAdd.
@@ -3443,13 +3443,13 @@ abstract class AppLocalizations {
   /// No description provided for @onbPhotoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Put a face to your profile'**
+  /// **'Personalize your Food Passport'**
   String get onbPhotoTitle;
 
   /// No description provided for @onbPhotoWhy.
   ///
   /// In en, this message translates to:
-  /// **'Optional. It stays on your phone and you can change it any time from your profile.'**
+  /// **'Optional. Add a photo or dietary badge. It stays on your phone.'**
   String get onbPhotoWhy;
 
   /// No description provided for @onbPhotoLater.
@@ -3461,31 +3461,31 @@ abstract class AppLocalizations {
   /// No description provided for @onbNameWhy.
   ///
   /// In en, this message translates to:
-  /// **'Only used to greet you. It never leaves the phone.'**
+  /// **'Personalize your dietary alerts, allergen flags, and scanning history.'**
   String get onbNameWhy;
 
   /// No description provided for @onbBodyTitle.
   ///
   /// In en, this message translates to:
-  /// **'A few numbers'**
+  /// **'Nutritional Profile'**
   String get onbBodyTitle;
 
   /// No description provided for @onbBodyWhy.
   ///
   /// In en, this message translates to:
-  /// **'They feed the calculators. You can change them any time in Settings.'**
+  /// **'Metabolic baseline and daily nutrition targets.'**
   String get onbBodyWhy;
 
   /// No description provided for @onbGoalTitle.
   ///
   /// In en, this message translates to:
-  /// **'How often do you train?'**
+  /// **'Your primary grocery goal'**
   String get onbGoalTitle;
 
   /// No description provided for @onbGoalWhy.
   ///
   /// In en, this message translates to:
-  /// **'Sets your weekly goal ring. Be honest, not ambitious.'**
+  /// **'Focus your results: Allergen safety, clean label, or low sugar.'**
   String get onbGoalWhy;
 
   /// No description provided for @perWeek.
@@ -3743,13 +3743,13 @@ abstract class AppLocalizations {
   /// No description provided for @trainReminder.
   ///
   /// In en, this message translates to:
-  /// **'Training reminder'**
+  /// **'Grocery trip reminder'**
   String get trainReminder;
 
   /// No description provided for @trainReminderHint.
   ///
   /// In en, this message translates to:
-  /// **'A nudge at this time, only on the days your routine is planned.'**
+  /// **'A nudge at this time, only on the days your shopping list is planned.'**
   String get trainReminderHint;
 
   /// No description provided for @reminderExactTime.
@@ -3773,25 +3773,25 @@ abstract class AppLocalizations {
   /// No description provided for @notifTrainChannel.
   ///
   /// In en, this message translates to:
-  /// **'Training reminder'**
+  /// **'Shopping reminder'**
   String get notifTrainChannel;
 
   /// No description provided for @notifTrainChannelWhy.
   ///
   /// In en, this message translates to:
-  /// **'A nudge to train on the days you planned.'**
+  /// **'A nudge to shop on the days you planned.'**
   String get notifTrainChannelWhy;
 
   /// No description provided for @notifTrainTitle.
   ///
   /// In en, this message translates to:
-  /// **'Time to train'**
+  /// **'Time to shop'**
   String get notifTrainTitle;
 
   /// No description provided for @notifTrainBody.
   ///
   /// In en, this message translates to:
-  /// **'Your routine is waiting.'**
+  /// **'Your shopping list is waiting.'**
   String get notifTrainBody;
 
   /// No description provided for @planIntro.
@@ -3851,7 +3851,7 @@ abstract class AppLocalizations {
   /// No description provided for @setsPlannedHint.
   ///
   /// In en, this message translates to:
-  /// **'Pick how many sets you want of each one. The workout opens with them ready.'**
+  /// **'Tap item to adjust planned quantity'**
   String get setsPlannedHint;
 
   /// No description provided for @nextTime.
@@ -4085,7 +4085,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiIntro.
   ///
   /// In en, this message translates to:
-  /// **'GymMane never talks to an AI. You take your exercise list out, you paste it into whatever assistant you already use, and you bring its answer back in. Nothing leaves the phone on its own.'**
+  /// **'EatInformed never talks to an AI. You take your food list out, you paste it into whatever assistant you already use, and you bring its answer back in. Nothing leaves the phone on its own.'**
   String get aiIntro;
 
   /// No description provided for @aiMissing.
@@ -4121,7 +4121,7 @@ abstract class AppLocalizations {
   /// No description provided for @awardFirstStepLine.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to GymMane. This one is on the house.'**
+  /// **'Welcome to EatInformed. This one is on the house.'**
   String get awardFirstStepLine;
 
   /// No description provided for @awardFirstWorkoutName.
@@ -4367,25 +4367,25 @@ abstract class AppLocalizations {
   /// No description provided for @statWorkouts.
   ///
   /// In en, this message translates to:
-  /// **'Workouts'**
+  /// **'Grocery Trips'**
   String get statWorkouts;
 
   /// No description provided for @statTrained.
   ///
   /// In en, this message translates to:
-  /// **'Trained'**
+  /// **'Time'**
   String get statTrained;
 
   /// No description provided for @statSets.
   ///
   /// In en, this message translates to:
-  /// **'Sets'**
+  /// **'Items'**
   String get statSets;
 
   /// No description provided for @statLifted.
   ///
   /// In en, this message translates to:
-  /// **'Lifted'**
+  /// **'Clean Items'**
   String get statLifted;
 
   /// No description provided for @statStreak.
@@ -4463,25 +4463,25 @@ abstract class AppLocalizations {
   /// No description provided for @setupWorkout.
   ///
   /// In en, this message translates to:
-  /// **'Log your first workout'**
+  /// **'Scan your first grocery product'**
   String get setupWorkout;
 
   /// No description provided for @setupWeight.
   ///
   /// In en, this message translates to:
-  /// **'Write down your body weight'**
+  /// **'Create a clean shopping list'**
   String get setupWeight;
 
   /// No description provided for @setupMeasures.
   ///
   /// In en, this message translates to:
-  /// **'Take your measurements'**
+  /// **'Set your allergen shields'**
   String get setupMeasures;
 
   /// No description provided for @setupPhoto.
   ///
   /// In en, this message translates to:
-  /// **'Take your first progress photo'**
+  /// **'Take a photo of your clean grocery haul'**
   String get setupPhoto;
 
   /// No description provided for @progressTitle.
@@ -4703,13 +4703,13 @@ abstract class AppLocalizations {
   /// No description provided for @startTitle.
   ///
   /// In en, this message translates to:
-  /// **'Start workout'**
+  /// **'Start Grocery Trip'**
   String get startTitle;
 
   /// No description provided for @logTitle.
   ///
   /// In en, this message translates to:
-  /// **'Log a workout'**
+  /// **'Log a grocery trip'**
   String get logTitle;
 
   /// No description provided for @logHint.
@@ -4727,13 +4727,13 @@ abstract class AppLocalizations {
   /// No description provided for @pickExercisesOption.
   ///
   /// In en, this message translates to:
-  /// **'Pick exercises'**
+  /// **'Pick Shopping List'**
   String get pickExercisesOption;
 
   /// No description provided for @chooseFocusOption.
   ///
   /// In en, this message translates to:
-  /// **'Choose a focus'**
+  /// **'Start Scan Without List'**
   String get chooseFocusOption;
 
   /// No description provided for @plannedRoutine.
@@ -5195,7 +5195,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareMessage.
   ///
   /// In en, this message translates to:
-  /// **'{name}: open the file with GymMane to add it.'**
+  /// **'{name}: open the file with EatInformed to add it.'**
   String shareMessage(String name);
 
   /// No description provided for @importRoutines.
@@ -5207,7 +5207,7 @@ abstract class AppLocalizations {
   /// No description provided for @importPasteHint.
   ///
   /// In en, this message translates to:
-  /// **'Paste a routine here: one shared from GymMane, an AI answer, JSON or CSV.'**
+  /// **'Paste a routine here: one shared from EatInformed, an AI answer, JSON or CSV.'**
   String get importPasteHint;
 
   /// No description provided for @pasteAction.
@@ -5249,13 +5249,13 @@ abstract class AppLocalizations {
   /// No description provided for @nothingToImport.
   ///
   /// In en, this message translates to:
-  /// **'Nothing here GymMane can import'**
+  /// **'Nothing here EatInformed can import'**
   String get nothingToImport;
 
   /// No description provided for @aiStepCopy.
   ///
   /// In en, this message translates to:
-  /// **'Copy the request. It carries your exercise list and the format GymMane reads.'**
+  /// **'Copy the request. It carries your food list and the format EatInformed reads.'**
   String get aiStepCopy;
 
   /// No description provided for @aiStepAsk.
@@ -5525,7 +5525,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareIntroBody.
   ///
   /// In en, this message translates to:
-  /// **'Send it to your partner, a friend or your family. They get a small file that opens in GymMane and adds it in one tap, with its sets and weights.'**
+  /// **'Send it to your partner, a friend or your family. They get a small file that opens in EatInformed and adds it in one tap, with its sets and weights.'**
   String get shareIntroBody;
 
   /// No description provided for @removedFromRoutine.
@@ -5795,7 +5795,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepsInfoLocal.
   ///
   /// In en, this message translates to:
-  /// **'Your steps stay on your phone. GymMane never connects to the internet.'**
+  /// **'Your steps stay on your phone. EatInformed never connects to the internet.'**
   String get stepsInfoLocal;
 
   /// No description provided for @stepsInfoOff.
@@ -5837,13 +5837,13 @@ abstract class AppLocalizations {
   /// No description provided for @archiveExercise.
   ///
   /// In en, this message translates to:
-  /// **'Archive exercise'**
+  /// **'Archive additive'**
   String get archiveExercise;
 
   /// No description provided for @restoreExercise.
   ///
   /// In en, this message translates to:
-  /// **'Restore'**
+  /// **'Restore additive'**
   String get restoreExercise;
 
   /// No description provided for @archivedToast.
@@ -6275,13 +6275,13 @@ abstract class AppLocalizations {
   /// No description provided for @addToRoutine.
   ///
   /// In en, this message translates to:
-  /// **'Add to routine'**
+  /// **'Add to shopping list'**
   String get addToRoutine;
 
   /// No description provided for @inRoutines.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =0{Not in any routine yet} one{In 1 routine} other{In {n} routines}}'**
+  /// **'{n, plural, =0{Not in any shopping list yet} one{In 1 shopping list} other{In {n} shopping lists}}'**
   String inRoutines(int n);
 
   /// No description provided for @alreadyInRoutine.
@@ -6389,7 +6389,7 @@ abstract class AppLocalizations {
   /// No description provided for @appIconHint.
   ///
   /// In en, this message translates to:
-  /// **'How GymMane looks on your home screen'**
+  /// **'How EatInformed looks on your home screen'**
   String get appIconHint;
 
   /// No description provided for @appIconColors.
@@ -7001,7 +7001,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainReminderRowHint.
   ///
   /// In en, this message translates to:
-  /// **'A nudge on the days you train'**
+  /// **'A nudge on your planned shopping days'**
   String get trainReminderRowHint;
 
   /// No description provided for @alarmSoundRowHint.
@@ -8501,37 +8501,37 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionAboutTitle.
   ///
   /// In en, this message translates to:
-  /// **'About Nutrition'**
+  /// **'About Nutrition & Food Intelligence'**
   String get nutritionAboutTitle;
 
   /// No description provided for @nutritionAboutSub.
   ///
   /// In en, this message translates to:
-  /// **'What it is, and what it will never be.'**
+  /// **'What it is, and how it protects your health.'**
   String get nutritionAboutSub;
 
   /// No description provided for @nutritionAboutWhatTitle.
   ///
   /// In en, this message translates to:
-  /// **'Part of your training'**
+  /// **'Part of your daily wellness'**
   String get nutritionAboutWhatTitle;
 
   /// No description provided for @nutritionAboutWhat.
   ///
   /// In en, this message translates to:
-  /// **'A simple way to log meals, water, protein and supplements right next to your workouts. GymMane is a gym app first: Nutrition is here so you can keep everything in one place, not to replace a dedicated diet app.'**
+  /// **'A fast way to verify ingredients, additives, and nutrition right in the grocery aisle. EatInformed keeps everything private and on-device.'**
   String get nutritionAboutWhat;
 
   /// No description provided for @nutritionAboutScanTitle.
   ///
   /// In en, this message translates to:
-  /// **'No scanning, ever'**
+  /// **'Private On-Device Scanning'**
   String get nutritionAboutScanTitle;
 
   /// No description provided for @nutritionAboutScan.
   ///
   /// In en, this message translates to:
-  /// **'Scanning a barcode and having every detail filled in for you would be handy. But it needs the internet and a huge online food database, and what you eat ends up on someone else\'s servers. That data shows when you eat, what you eat and how you look after your body, and it can be used for advertising or passed on to big companies. That\'s why there\'s no scanner, and there won\'t be one.'**
+  /// **'EatInformed decodes barcodes and ingredient labels using on-device processing. Your dietary profile and scan logs remain entirely private on your device.'**
   String get nutritionAboutScan;
 
   /// No description provided for @nutritionAboutLocalTitle.
@@ -8543,19 +8543,19 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionAboutLocal.
   ///
   /// In en, this message translates to:
-  /// **'More than 500 foods with photos come inside the app. You can add your own, change their photos and edit their values. It all stays on your phone, like the rest of GymMane.'**
+  /// **'Inside the app you get a comprehensive additive encyclopedia and clean food directory. It all stays on your phone, with zero telemetry.'**
   String get nutritionAboutLocal;
 
   /// No description provided for @nutritionAboutBetaTitle.
   ///
   /// In en, this message translates to:
-  /// **'Still in beta'**
+  /// **'Feedback & Suggestions'**
   String get nutritionAboutBetaTitle;
 
   /// No description provided for @nutritionAboutBeta.
   ///
   /// In en, this message translates to:
-  /// **'If you miss something, suggest it on GitHub. Just not scanning or a bigger food database: besides your privacy, it would make the app much heavier. Don\'t need Nutrition? Turn it off in Settings and your data stays.'**
+  /// **'Have an ingredient or feature idea? Submit feedback through Settings.'**
   String get nutritionAboutBeta;
 
   /// No description provided for @nutritionAboutSuggest.
@@ -8651,7 +8651,7 @@ abstract class AppLocalizations {
   /// No description provided for @notifSuppTap.
   ///
   /// In en, this message translates to:
-  /// **'Tick it off in GymMane once you\'ve taken it.'**
+  /// **'Tick it off in EatInformed once you\'ve taken it.'**
   String get notifSuppTap;
 
   /// No description provided for @suppNoneToday.
@@ -10253,19 +10253,19 @@ abstract class AppLocalizations {
   /// No description provided for @sessionPhotos.
   ///
   /// In en, this message translates to:
-  /// **'Workout photos'**
+  /// **'Product & Basket Photos'**
   String get sessionPhotos;
 
   /// No description provided for @sessionPhotosAdd.
   ///
   /// In en, this message translates to:
-  /// **'Add photos'**
+  /// **'Add product photos'**
   String get sessionPhotosAdd;
 
   /// No description provided for @sessionPhotosHint.
   ///
   /// In en, this message translates to:
-  /// **'They\'re also kept in Your photos.'**
+  /// **'Kept safely in your local grocery gallery.'**
   String get sessionPhotosHint;
 
   /// No description provided for @ladderTitle.
@@ -10277,7 +10277,7 @@ abstract class AppLocalizations {
   /// No description provided for @ladderHint.
   ///
   /// In en, this message translates to:
-  /// **'Order the steps from easiest to hardest. When you do 3 sets of 8 two sessions in a row (5 on slow ones), GymMane offers the next step.'**
+  /// **'Order the steps from easiest to hardest. When you do 3 sets of 8 two sessions in a row (5 on slow ones), EatInformed offers the next step.'**
   String get ladderHint;
 
   /// No description provided for @ladderBuiltIn.
@@ -11963,7 +11963,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportThanksBody.
   ///
   /// In en, this message translates to:
-  /// **'GymMane is free and always will be, with no ads and nothing hidden.\n\nIf it helps you train, buying me a coffee makes my day ☕\nAnd if you can\'t, no worries: a star on GitHub does too ⭐'**
+  /// **'EatInformed is built to help you make informed grocery decisions in 5 seconds. 100% private, on-device, and ad-free.'**
   String get supportThanksBody;
 
   /// No description provided for @perfSetting.
@@ -11975,7 +11975,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfSheetHint.
   ///
   /// In en, this message translates to:
-  /// **'How much of your phone GymMane uses. You can change each part below.'**
+  /// **'How much of your phone EatInformed uses. You can change each part below.'**
   String get perfSheetHint;
 
   /// No description provided for @perfLite.
@@ -12257,7 +12257,7 @@ abstract class AppLocalizations {
   /// No description provided for @recapEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No workouts in {month} yet. Your first one opens this up.'**
+  /// **'No grocery scans in {month} yet. Your first scan opens this up.'**
   String recapEmpty(String month);
 
   /// No description provided for @recapClose.
@@ -12275,13 +12275,13 @@ abstract class AppLocalizations {
   /// No description provided for @recapWorkoutsKicker.
   ///
   /// In en, this message translates to:
-  /// **'This month you trained'**
+  /// **'This month you scanned'**
   String get recapWorkoutsKicker;
 
   /// No description provided for @recapWorkouts.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{workout} other{workouts}}'**
+  /// **'{n, plural, =1{grocery scan} other{grocery scans}}'**
   String recapWorkouts(int n);
 
   /// No description provided for @recapDays.
@@ -12293,7 +12293,7 @@ abstract class AppLocalizations {
   /// No description provided for @recapTimeKicker.
   ///
   /// In en, this message translates to:
-  /// **'Time under the bar'**
+  /// **'Shopping & scanning time'**
   String get recapTimeKicker;
 
   /// No description provided for @recapLongest.
@@ -12305,13 +12305,13 @@ abstract class AppLocalizations {
   /// No description provided for @recapVolumeKicker.
   ///
   /// In en, this message translates to:
-  /// **'You moved'**
+  /// **'Clean food & items scanned'**
   String get recapVolumeKicker;
 
   /// No description provided for @recapCars.
   ///
   /// In en, this message translates to:
-  /// **'{n, plural, =1{Like lifting a car} other{Like lifting {count} cars}}'**
+  /// **'{n, plural, =1{Safe & verified grocery basket} other{{count} safe & verified grocery items}}'**
   String recapCars(int n, String count);
 
   /// No description provided for @recapTop.
@@ -12323,7 +12323,7 @@ abstract class AppLocalizations {
   /// No description provided for @recapMuscleKicker.
   ///
   /// In en, this message translates to:
-  /// **'Muscle of the month'**
+  /// **'Top avoided additive'**
   String get recapMuscleKicker;
 
   /// No description provided for @recapRecordsKicker.
@@ -12821,7 +12821,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoProgressHint.
   ///
   /// In en, this message translates to:
-  /// **'When you start a workout, GymMane fills in the next step for each exercise. With Add reps you add one rep per set up to 12, then the weight goes up and you start again at 8. You can still tune each exercise on its page.'**
+  /// **'When you start a session, EatInformed fills in the next step. You can still tune each item on its page.'**
   String get autoProgressHint;
 
   /// No description provided for @noteFolders.
@@ -13655,7 +13655,7 @@ abstract class AppLocalizations {
   /// No description provided for @gfxRestartTitle.
   ///
   /// In en, this message translates to:
-  /// **'Restart GymMane?'**
+  /// **'Restart EatInformed?'**
   String get gfxRestartTitle;
 
   /// No description provided for @gfxRestartBody.
