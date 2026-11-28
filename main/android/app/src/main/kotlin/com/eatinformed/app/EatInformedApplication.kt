@@ -1,9 +1,9 @@
-package com.gymmane.app
+package com.eatinformed.app
 
 import android.app.Application
 import io.flutter.FlutterInjector
 
-class GymManeApplication : Application() {
+class EatInformedApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (!GraphicsMode.compat(this)) return

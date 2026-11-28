@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "EatInformed",
+    "name": "EatInformed v1",
     "slug": "eatinformed",
     "scheme": "eatinformed",
     "version": "1.0.0",
@@ -12,7 +12,7 @@
       "ios"
     ],
     "android": {
-      "package": "com.eatinformed.app",
+      "package": "com.eatinformed.v1",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
