@@ -635,7 +635,7 @@ class SettingsScreen extends StatelessWidget {
         (t.exportBackup, PhosphorIconsRegular.fileZip),
         (t.importBackup, PhosphorIconsRegular.downloadSimple),
         if (AutoBackup.instance.supported)
-          (PhosphorIconsRegular.clockCounterClockwise, t.autoBackup, () => showAutoBackupSheet(context)),
+          (t.autoBackup, PhosphorIconsRegular.clockCounterClockwise),
         (t.resetData, PhosphorIconsRegular.trash),
       ]),
       _Category('support', PhosphorIconsRegular.heart, _sectionTitle('support'), [

@@ -82,7 +82,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        throw const CameraException('unavailable', 'No camera detected on this device.');
+        throw CameraException('unavailable', 'No camera detected on this device.');
       }
       final backCamera = cameras.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,

@@ -410,7 +410,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pauseWorkout => 'Pause workout';
+  String get pauseWorkout => 'Pause trip';
 
   @override
   String get resumeWorkout => 'Resume shopping trip';
@@ -1475,7 +1475,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autofills => 'Autofills the calculators';
 
   @override
-  String get onbUnitsWhy => 'For serving sizes, net weights and nutrition facts (grams/kg or oz/lbs). You can change it anytime in Settings.';
+  String get onbUnitsWhy =>
+      'For serving sizes, net weights and nutrition facts (grams/kg or oz/lbs). You can change it anytime in Settings.';
 
   @override
   String get nameLabel => 'NAME';
@@ -1842,7 +1843,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeKicker => 'WELCOME TO';
 
   @override
-  String get welcomeBlurb => 'The 5-second grocery decision. Instant barcode & ingredient scanning. Everything stays on your phone.';
+  String get welcomeBlurb =>
+      'The 5-second grocery decision. Instant barcode & ingredient scanning. Everything stays on your phone.';
 
   @override
   String get welcomeStart => 'START SCANNING';
@@ -1868,8 +1870,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onbPhotoTitle => 'Personalize your Food Passport';
 
   @override
-  String get onbPhotoWhy =>
-      'Optional. Add a photo or dietary badge. It stays on your phone.';
+  String get onbPhotoWhy => 'Optional. Add a photo or dietary badge. It stays on your phone.';
 
   @override
   String get onbPhotoLater => 'LATER';
@@ -2049,16 +2050,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toastSoundHint => 'A soft chime with each notice';
 
   @override
-  String get notifTrainChannel => 'Training reminder';
+  String get notifTrainChannel => 'Shopping reminder';
 
   @override
-  String get notifTrainChannelWhy => 'A nudge to train on the days you planned.';
+  String get notifTrainChannelWhy => 'A nudge to shop on the days you planned.';
 
   @override
-  String get notifTrainTitle => 'Time to train';
+  String get notifTrainTitle => 'Time to shop';
 
   @override
-  String get notifTrainBody => 'Your routine is waiting.';
+  String get notifTrainBody => 'Your shopping list is waiting.';
 
   @override
   String get planIntro => 'Build me a training routine using only the exercises in this list.';
@@ -2856,7 +2857,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importRoutines => 'Import routines';
 
   @override
-  String get importPasteHint => 'Paste a routine here: one shared from EatInformed, an AI answer, JSON or CSV.';
+  String get importPasteHint =>
+      'Paste a routine here: one shared from EatInformed, an AI answer, JSON or CSV.';
 
   @override
   String get pasteAction => 'Paste';
@@ -2891,7 +2893,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nothingToImport => 'Nothing here EatInformed can import';
 
   @override
-  String get aiStepCopy => 'Copy the request. It carries your exercise list and the format EatInformed reads.';
+  String get aiStepCopy => 'Copy the request. It carries your food list and the format EatInformed reads.';
 
   @override
   String get aiStepAsk => 'Paste it into any AI and say what you want: days per week, goal, how many weeks.';
@@ -4776,8 +4778,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionAboutBetaTitle => 'Feedback & Suggestions';
 
   @override
-  String get nutritionAboutBeta =>
-      'Have an ingredient or feature idea? Submit feedback through Settings.';
+  String get nutritionAboutBeta => 'Have an ingredient or feature idea? Submit feedback through Settings.';
 
   @override
   String get nutritionAboutSuggest => 'Suggest an idea';
@@ -5734,7 +5735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ladderHint =>
-      'Order the steps from easiest to hardest. When you log clean foods consistently, EatInformed offers the next milestone.';
+      'Order the steps from easiest to hardest. When you do 3 sets of 8 two sessions in a row (5 on slow ones), EatInformed offers the next step.';
 
   @override
   String get ladderBuiltIn =>
@@ -6928,7 +6929,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recapTimeKicker => 'Time under the bar';
+  String get recapTimeKicker => 'Shopping & scanning time';
 
   @override
   String recapLongest(String time, String date) {
@@ -6936,15 +6937,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get recapVolumeKicker => 'You moved';
+  String get recapVolumeKicker => 'Clean food & items scanned';
 
   @override
   String recapCars(int n, String count) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: 'Like lifting $count cars',
-      one: 'Like lifting a car',
+      other: '$count safe & verified grocery items',
+      one: 'Safe & verified grocery basket',
     );
     return '$_temp0';
   }
@@ -7266,7 +7267,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoProgressHint =>
-      'When you scan a product, EatInformed fills in the additive risk rating. You can still tune sensitivity on its page.';
+      'When you start a session, EatInformed fills in the next step. You can still tune each item on its page.';
 
   @override
   String get noteFolders => 'Folders';
