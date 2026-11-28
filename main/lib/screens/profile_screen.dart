@@ -91,10 +91,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     if (_opening || _pull.value <= 0) return;
     if (_pull.value >= _reach) {
       _opening = true;
-      await openRecap(context);
       _pull.value = 0;
       _armed = false;
       _opening = false;
+      showProfileSheet(context);
       return;
     }
     _from = _pull.value;
@@ -178,7 +178,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                   children: [
                     Rise(index: 1, child: _box(gc,
                       title: 'Food Passport',
-                      onMore: () => openRecap(context),
+                      onMore: () => showProfileSheet(context),
                       child: Text('Your food profile starts here. Product analysis and account sync are not connected in this preview.',
                         style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
                     const SizedBox(height: 30),
@@ -302,7 +302,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Text(
-                  armed ? 'Release to open passport' : 'Pull to open your food passport',
+                  armed ? 'Release to edit profile' : 'Pull to edit your profile',
                   key: ValueKey(armed),
                   textAlign: TextAlign.center,
                   style: AppTheme.f(15, weight: FontWeight.w800, color: armed ? gc.text : gc.textSecondary),
