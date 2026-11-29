@@ -1,0 +1,85 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+class GoogleAuthResult {
+  const GoogleAuthResult({
+    required this.idToken,
+    required this.email,
+    this.displayName,
+    this.givenName,
+    this.familyName,
+    this.photoUrl,
+  });
+
+  final String idToken;
+  final String email;
+  final String? displayName;
+  final String? givenName;
+  final String? familyName;
+  final String? photoUrl;
+}
+
+class NativeGoogleAuth {
+  NativeGoogleAuth._();
+  static final NativeGoogleAuth instance = NativeGoogleAuth._();
+
+  static const MethodChannel _channel = MethodChannel('com.eatinformed.app/auth');
+
+  /// Performs native Google Sign-in via Android Credential Manager.
+  /// First tries authorized accounts silently; if none found, prompts user with full picker.
+  Future<GoogleAuthResult?> signIn({
+    required String serverClientId,
+    String? nonce,
+  }) async {
+    if (defaultTargetPlatform != TargetPlatform.android) {
+      throw UnsupportedError('Native Google Credential Manager is currently supported on Android.');
+    }
+
+    // 1. First attempt: filter by authorized accounts (seamless 1-tap)
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
+        'serverClientId': serverClientId,
+        'nonce': nonce,
+        'filterAuthorized': true,
+      });
+      if (raw != null) return _parse(raw);
+    } on PlatformException catch (e) {
+      if (e.code == 'canceled') return null;
+      if (e.code != 'no_credentials') rethrow;
+    }
+
+    // 2. Retry with full account chooser if no authorized credentials
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
+        'serverClientId': serverClientId,
+        'nonce': nonce,
+        'filterAuthorized': false,
+      });
+      if (raw != null) return _parse(raw);
+    } on PlatformException catch (e) {
+      if (e.code == 'canceled') return null;
+      rethrow;
+    }
+    return null;
+  }
+
+  /// Clears active Credential Manager state.
+  Future<void> signOut() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await _channel.invokeMethod('signOut');
+      } catch (_) {}
+    }
+  }
+
+  GoogleAuthResult _parse(Map<String, dynamic> map) {
+    return GoogleAuthResult(
+      idToken: map['idToken'] as String? ?? '',
+      email: map['id'] as String? ?? '',
+      displayName: map['displayName'] as String?,
+      givenName: map['givenName'] as String?,
+      familyName: map['familyName'] as String?,
+      photoUrl: map['profilePictureUri'] as String?,
+    );
+  }
+}
