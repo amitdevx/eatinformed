@@ -124,19 +124,22 @@ class HomeScreen extends StatelessWidget {
       BuildContext context, GymColors gc, List<Routine> routines, List<Exercise> recommended) {
     return <String, List<Widget>>{
       'folders': [
-        _section(gc, 'Explore EatInformed', null, Column(children: [
-          HomeFolder(
-            title: 'Scan History',
-            detail: FoodFixtureRepository.instance.scans.isEmpty
-                ? 'No analyzed products yet'
-                : '${FoodFixtureRepository.instance.scans.length} saved product(s)',
-            peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
-            onTap: fit.goProgress,
-          ),
-          const SizedBox(height: 14),
-          HomeFolder(title: 'Additives', detail: 'Search ingredient names and label codes',
-            peek: const Icon(PhosphorIconsRegular.leaf), onTap: fit.goExercises),
-        ])),
+        _section(gc, 'Explore EatInformed', null, ListenableBuilder(
+          listenable: FoodFixtureRepository.instance,
+          builder: (context, _) => Column(children: [
+            HomeFolder(
+              title: 'Scan History',
+              detail: FoodFixtureRepository.instance.scans.isEmpty
+                  ? 'No analyzed products yet'
+                  : '${FoodFixtureRepository.instance.scans.length} saved product(s)',
+              peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
+              onTap: fit.goProgress,
+            ),
+            const SizedBox(height: 14),
+            HomeFolder(title: 'Additives', detail: 'Search ingredient names and label codes',
+              peek: const Icon(PhosphorIconsRegular.leaf), onTap: fit.goExercises),
+          ]),
+        )),
       ],
     };
   }

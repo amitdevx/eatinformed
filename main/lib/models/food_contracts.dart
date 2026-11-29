@@ -275,7 +275,7 @@ class FoodMilestone {
 }
 
 /// Singleton/fixture repository providing unified projections across History, Home, and Passport.
-class FoodFixtureRepository {
+class FoodFixtureRepository extends ChangeNotifier {
   FoodFixtureRepository._();
   static final FoodFixtureRepository instance = FoodFixtureRepository._();
 
@@ -290,23 +290,28 @@ class FoodFixtureRepository {
 
   void setAccount(FoodAccount acc) {
     _account = acc;
+    notifyListeners();
   }
 
   void setAllergies(FoodAllergies a) {
     _allergies = a;
+    notifyListeners();
   }
 
   void addScan(FoodScanResult result) {
     _scans.insert(0, result);
     _evaluateMilestones();
+    notifyListeners();
   }
 
   void deleteScan(String scanId) {
     _scans.removeWhere((s) => s.scanId == scanId);
+    notifyListeners();
   }
 
   void clearLocalCache() {
     _scans.clear();
+    notifyListeners();
   }
 
   void reset() {
@@ -314,6 +319,7 @@ class FoodFixtureRepository {
     _earnedMilestones.clear();
     _allergies = const FoodAllergies();
     _account = FoodAccount.defaultGuest;
+    notifyListeners();
   }
 
   List<FoodMilestone> getMilestones() {
