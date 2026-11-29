@@ -6,20 +6,27 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialCustomException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AuthBridge {
     const val CHANNEL = "com.eatinformed.app/auth"
+    private val isAuthenticating = AtomicBoolean(false)
 
     fun attach(activity: Activity, channel: MethodChannel) {
         val credentialManager = CredentialManager.create(activity)
-        val scope = CoroutineScope(Dispatchers.Main)
+        val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -33,22 +40,39 @@ object AuthBridge {
                         return@setMethodCallHandler
                     }
 
+                    if (!isAuthenticating.compareAndSet(false, true)) {
+                        result.error("concurrent_request", "Authentication is already in progress", null)
+                        return@setMethodCallHandler
+                    }
+
                     scope.launch {
                         try {
-                            val googleIdOption = GetGoogleIdOption.Builder()
-                                .setFilterByAuthorizedAccounts(filterAuthorized)
-                                .setServerClientId(serverClientId)
-                                .setAutoSelectEnabled(filterAuthorized)
-                                .apply {
-                                    if (!nonce.isNullOrBlank()) {
-                                        setNonce(nonce)
+                            val request = if (filterAuthorized) {
+                                val option = GetGoogleIdOption.Builder()
+                                    .setFilterByAuthorizedAccounts(true)
+                                    .setServerClientId(serverClientId)
+                                    .setAutoSelectEnabled(true)
+                                    .apply {
+                                        if (!nonce.isNullOrBlank()) {
+                                            setNonce(nonce)
+                                        }
                                     }
-                                }
-                                .build()
-
-                            val request = GetCredentialRequest.Builder()
-                                .addCredentialOption(googleIdOption)
-                                .build()
+                                    .build()
+                                GetCredentialRequest.Builder()
+                                    .addCredentialOption(option)
+                                    .build()
+                            } else {
+                                val option = GetSignInWithGoogleOption.Builder(serverClientId)
+                                    .apply {
+                                        if (!nonce.isNullOrBlank()) {
+                                            setNonce(nonce)
+                                        }
+                                    }
+                                    .build()
+                                GetCredentialRequest.Builder()
+                                    .addCredentialOption(option)
+                                    .build()
+                            }
 
                             val response = credentialManager.getCredential(
                                 request = request,
@@ -69,14 +93,27 @@ object AuthBridge {
                                     )
                                 )
                             } else {
-                                result.error("unsupported_credential", "Unsupported credential type", null)
+                                result.error("unsupported_credential", "Unsupported credential type returned", null)
                             }
                         } catch (e: NoCredentialException) {
-                            result.error("no_credentials", e.message ?: "No saved credentials found", null)
+                            result.error("no_credentials", "No saved credentials found", null)
                         } catch (e: GetCredentialCancellationException) {
                             result.error("canceled", "User canceled sign-in", null)
+                        } catch (e: GetCredentialProviderConfigurationException) {
+                            result.error("configuration_error", "Provider configuration error: ${e.message}", null)
+                        } catch (e: GetCredentialUnsupportedException) {
+                            result.error("unsupported", "Credential Manager unsupported on this device", null)
                         } catch (e: Exception) {
-                            result.error("auth_failed", e.message ?: "Authentication failed", null)
+                            val msg = e.message ?: "Unknown error"
+                            if (msg.contains("10:") || msg.contains("16:") || msg.contains("DEVELOPER_ERROR") || msg.contains("API_NOT_CONNECTED")) {
+                                result.error("configuration_error", "Google Play Services configuration error (10/16/DEVELOPER_ERROR). Verify SHA-1 and package identity.", null)
+                            } else if (msg.contains("7:") || msg.contains("NETWORK_ERROR")) {
+                                result.error("network_error", "Network error communicating with Google Play Services", null)
+                            } else {
+                                result.error("auth_failed", "Authentication failed: $msg", null)
+                            }
+                        } finally {
+                            isAuthenticating.set(false)
                         }
                     }
                 }

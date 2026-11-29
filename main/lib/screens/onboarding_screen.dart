@@ -11,7 +11,9 @@ import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/device_kind.dart';
+import '../services/food_auth_service.dart';
 import '../services/native_google_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -43,6 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _probing = false;
   bool _blur = false;
   bool _motion = false;
+  bool _isSigningIn = false;
   bool _wide = false;
 
   @override
@@ -577,24 +580,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
 
   Future<void> _handleGoogleSignIn(GymColors gc) async {
+    if (_isSigningIn) return;
+    setState(() => _isSigningIn = true);
+
     try {
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final res = await NativeGoogleAuth.instance.signIn();
-        if (res != null) {
-          final acc = FoodAccount(
-            uid: 'google-${res.email}',
-            isGuest: false,
-            name: res.displayName ?? res.email.split('@').first,
-            email: res.email,
-            photoUrl: res.photoUrl ?? '',
-            isVerified: true,
-            state: AccountState.signedIn,
-          );
-          FoodFixtureRepository.instance.setAccount(acc);
-          _name.text = acc.name;
-          _go(2);
-          return;
-        }
+      if (defaultTargetPlatform != TargetPlatform.android) {
+        throw UnsupportedError('Google Sign-In is only available on Android.');
+      }
+
+      final res = await NativeGoogleAuth.instance.signIn();
+      if (res == null) {
+        // User dismissed/canceled the account chooser. Stay on screen.
+        return;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final currentGuestToken = prefs.getString('auth_token');
+
+      final acc = await FoodAuthService.instance.authenticateWithGoogle(
+        res,
+        currentGuestToken: currentGuestToken,
+      );
+
+      FoodFixtureRepository.instance.setAccount(acc);
+      _name.text = acc.name;
+      _go(2);
+    } on NativeGoogleAuthException catch (e) {
+      if (mounted) {
+        final message = e.code == 'configuration_error'
+            ? 'Google Sign-In configuration error: Please verify SHA-1 and OAuth client ID.'
+            : e.code == 'network_error'
+                ? 'Network error communicating with Google Play Services.'
+                : 'Google Sign-In failed (${e.code}): ${e.message}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text(message, style: AppTheme.f(13, color: gc.text)),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -602,15 +625,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           SnackBar(
             backgroundColor: gc.bgRaised,
             content: Text(
-              'Google Sign-In requires registered SHA-1 and OAuth client ID. Continuing as guest.',
+              'Sign-in failed: ${e.toString().replaceAll("Exception: ", "")}',
               style: AppTheme.f(13, color: gc.text),
             ),
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
     }
-    FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
-    _go(2);
   }
 
   Widget _accountStep(GymColors gc) {

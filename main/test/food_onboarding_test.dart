@@ -30,12 +30,53 @@ void main() {
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('Sign In & Sync'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue as Guest'), findsOneWidget);
+
+    // Verify initial account state is unchanged
+    expect(FoodFixtureRepository.instance.account.state, AccountState.guest);
 
     // Verify no gym equipment, weight or training goal text in onboarding
     expect(find.textContaining('barbell'), findsNothing);
     expect(find.textContaining('Bench Press'), findsNothing);
     expect(find.textContaining('Gym Equipment'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('authentication failure never automatically creates a guest account or advances', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.lowEndAsked = true;
+    FoodFixtureRepository.instance.reset();
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    // Advance to Step 1: Sign In & Sync
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+
+    // Mock platform channel to throw an error on Google sign-in
+    const channel = MethodChannel('com.eatinformed.app/auth');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'auth_failed', message: 'Simulated sign-in error');
+    });
+
+    // Tap Continue with Google
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    // Must remain on Sign In & Sync screen
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+    // Must NOT have advanced to name step
+    expect(find.text(tester.state<EatInformedAppState>(find.byType(EatInformedApp)).context.l10n.onbNameTitle), findsNothing);
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

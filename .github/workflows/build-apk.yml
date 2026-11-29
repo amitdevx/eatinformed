@@ -46,15 +46,32 @@ jobs:
       - name: Show versions
         run: flutter --version
 
-      - name: Configure google-services.json
+      - name: Configure signing and google-services
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
-          elif [ ! -f android/app/google-services.json ]; then
-            echo '{"project_info":{"project_number":"20642821475","project_id":"nutriscan-1zg7u","storage_bucket":"nutriscan-1zg7u.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:20642821475:android:mock","android_client_info":{"package_name":"com.eatinformed.app"}},"oauth_client":[],"api_key":[{"current_key":"mock-key"}],"services":{}}],"configuration_version":"1"}' > android/app/google-services.json
+          if [ -z "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "::error::Missing required secret GOOGLE_SERVICES_JSON_BASE64"
+            exit 1
           fi
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+
+          if [ -z "$ANDROID_RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing required secret ANDROID_RELEASE_KEYSTORE_BASE64"
+            exit 1
+          fi
+          echo "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 -d > android/release.keystore
+
+          cat <<EOF > android/key.properties
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          storeFile=release.keystore
+          EOF
 
       - name: Install dependencies
         run: flutter pub get
