@@ -4,7 +4,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-97.7%25-blue?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%20%2B%20Qwen-76B900?style=flat&logo=nvidia&logoColor=white)](https://build.nvidia.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-Auth-FFCA28?style=flat&logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![Expo SDK 53](https://img.shields.io/badge/Expo-SDK%2053-000020?style=flat&logo=expo&logoColor=white)](https://expo.dev/)
+[![Flutter](https://img.shields.io/badge/Flutter-3.41.9-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 <h3 align="center">
@@ -21,7 +21,7 @@
 
 **EatInformed** empowers consumers to make healthier food choices by leveraging state-of-the-art vision and clinical reasoning AI to decode complex food packaging. Simply upload an image of a food product label, and receive a comprehensive health report including nutritional data, ingredient purpose, allergen alerts, and international NOVA processing classification—powered by NVIDIA NIM (`nvidia/nemotron-nano-12b-v2-vl` & `qwen/qwen3.5-122b-a10b`).
 
-Available as a Next.js web application and an Expo React Native mobile app with full Apple HIG design compliance.
+Available as a Next.js web application and a Flutter mobile app with native Android and iOS support.
 
 ---
 
@@ -41,7 +41,7 @@ Available as a Next.js web application and an Expo React Native mobile app with 
 
 ### Modern Cross-Platform Experience
 - **Responsive Web:** Built with Next.js 15, Tailwind CSS, and Framer Motion
-- **Native Mobile App:** Built with Expo SDK 53, React Native, and Apple Fluid motion
+- **Native Mobile App:** Built with Flutter 3.41, Material 3, and native Credential Manager support
 - **Dark & Light Modes:** System-following and user-selectable theme support
 - **Local-First Privacy:** Scan history stored securely on-device with zero third-party tracking
 
@@ -61,10 +61,10 @@ Available as a Next.js web application and an Expo React Native mobile app with 
 ### Mobile Application
 | Technology | Version | Purpose |
 |-----------|---------|---------|
-| **[Expo](https://expo.dev/)** | 53.x | Cross-platform native runtime |
-| **[React Native](https://reactnative.dev/)** | 0.86.x | Native mobile component architecture |
-| **[AsyncStorage](https://react-native-async-storage.github.io/async-storage/)** | 2.2.x | Persistent scan history storage |
-| **[Expo Camera](https://docs.expo.dev/versions/latest/sdk/camera/)** | 53.x | Real-time label photo capture |
+| **[Flutter](https://flutter.dev/)** | 3.41.x | Cross-platform native mobile framework |
+| **[Android Credential Manager](https://developer.android.com/training/sign-in/credential-manager)** | 1.3.x | Native Google Sign-In and biometric auth |
+| **[Shared Preferences](https://pub.dev/packages/shared_preferences)** | 2.3.x | Persistent local settings and guest storage |
+| **[Camera](https://pub.dev/packages/camera)** | 0.11.x | Real-time label photo capture |
 
 ### AI & Services
 | Technology | Provider | Purpose |
@@ -549,7 +549,7 @@ Contributions make the open-source community thrive! Any contributions you make 
 - [ ] Multi-language support for international labels
 - [ ] Barcode scanning integration
 - [ ] Product comparison feature
-- [ ] Mobile app (React Native)
+- [x] Mobile app (Flutter)
 - [ ] Recipe suggestions based on dietary preferences
 - [ ] Social sharing and community features
 - [ ] Integration with fitness tracking apps
