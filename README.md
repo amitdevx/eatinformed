@@ -232,6 +232,7 @@ eatinformed/
 ├── .idx/                    # IDX configuration
 ├── .vscode/                 # VS Code settings
 ├── docs/                    # Documentation files
+├── mobile/                  # EatInformed Flutter mobile application
 ├── src/
 │   ├── ai/                  # AI integration layer
 │   │   ├── flows/          # Genkit AI flows and prompts
