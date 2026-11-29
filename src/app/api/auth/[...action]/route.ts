@@ -5,11 +5,13 @@ import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { authenticate, checkOrigin, readJson } from '@/lib/request';
 import { ApiError } from '@/lib/api-error';
 import { apiFailure } from '@/lib/scan-service';
+import { validateGoogleIdToken } from '@/lib/google-auth';
 
 type Context = { params: Promise<{ action?: string[] }> };
 const mobileSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('guest') }).strict(),
   z.object({ type: z.enum(['signIn', 'signUp']), email: z.string().email().max(254), password: z.string().min(6).max(256) }).strict(),
+  z.object({ type: z.literal('google'), idToken: z.string().min(1).max(8192) }).strict(),
   z.object({ type: z.literal('refresh'), refreshToken: z.string().min(1).max(8192) }).strict(),
   z.object({ type: z.literal('link'), email: z.string().email().max(254), password: z.string().min(6).max(256), idToken: z.string().min(1).max(8192) }).strict(),
 ]);
@@ -70,13 +72,25 @@ export async function POST(request: NextRequest, context: Context) {
       const claims = await adminAuth.verifyIdToken(data.idToken, true);
       if (!identity.isGuest || claims.uid !== identity.uid) throw new ApiError(403, 'link_denied', 'Only your own guest account can be upgraded.');
     }
+    if (data.type === 'google') {
+      validateGoogleIdToken(data.idToken);
+    }
     const refresh = data.type === 'refresh';
+    const isGoogle = data.type === 'google';
     const emulator = process.env.NODE_ENV !== 'production' ? process.env.FIREBASE_AUTH_EMULATOR_HOST : undefined;
     const base = emulator ? `http://${emulator}/identitytoolkit.googleapis.com/v1` : 'https://identitytoolkit.googleapis.com/v1';
     const secureBase = emulator ? `http://${emulator}/securetoken.googleapis.com/v1` : 'https://securetoken.googleapis.com/v1';
-    const endpoint = refresh ? `${secureBase}/token` : `${base}/accounts:${data.type === 'signIn' ? 'signInWithPassword' : data.type === 'link' ? 'update' : 'signUp'}`;
-    const payload = refresh ? { grant_type: 'refresh_token', refresh_token: data.refreshToken }
-      : data.type === 'guest' ? { returnSecureToken: true }
+    const endpoint = refresh
+      ? `${secureBase}/token`
+      : isGoogle
+      ? `${base}/accounts:signInWithIdp`
+      : `${base}/accounts:${data.type === 'signIn' ? 'signInWithPassword' : data.type === 'link' ? 'update' : 'signUp'}`;
+    const payload = refresh
+      ? { grant_type: 'refresh_token', refresh_token: data.refreshToken }
+      : isGoogle
+      ? { postBody: `id_token=${data.idToken}&providerId=google.com`, requestUri: 'http://localhost', returnSecureToken: true, returnIdpCredential: true }
+      : data.type === 'guest'
+      ? { returnSecureToken: true }
       : { email: data.email, password: data.password, returnSecureToken: true, ...(data.type === 'link' ? { idToken: data.idToken } : {}) };
     const upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
     const result = await upstream.json();

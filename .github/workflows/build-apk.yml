@@ -46,6 +46,16 @@ jobs:
       - name: Show versions
         run: flutter --version
 
+      - name: Configure google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          elif [ ! -f android/app/google-services.json ]; then
+            echo '{"project_info":{"project_number":"20642821475","project_id":"nutriscan-1zg7u","storage_bucket":"nutriscan-1zg7u.firebasestorage.app"},"client":[{"client_info":{"mobilesdk_app_id":"1:20642821475:android:mock","android_client_info":{"package_name":"com.eatinformed.app"}},"oauth_client":[],"api_key":[{"current_key":"mock-key"}],"services":{}}],"configuration_version":"1"}' > android/app/google-services.json
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -53,7 +63,7 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Run supported tests
-        run: flutter test test/scanner_honesty_test.dart test/food_onboarding_test.dart test/additives_screen_test.dart test/food_navigation_test.dart test/legacy_session_startup_test.dart
+        run: flutter test test/scanner_honesty_test.dart test/food_onboarding_test.dart test/additives_screen_test.dart test/food_navigation_test.dart test/legacy_session_startup_test.dart test/food_full_journey_test.dart test/native_google_auth_test.dart
 
       - name: Build split APKs
         run: flutter build apk --release --split-per-abi
