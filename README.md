@@ -584,7 +584,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 ### Get Help
 -  [Report a Bug](https://github.com/amitdevx/eatinformed/issues)
 -  [Request a Feature](https://github.com/amitdevx/eatinformed/issues)
--  [View Documentation](https://github.com/amitdevx/eatinformed/tree/master/docs)
+-  [View Documentation](https://github.com/amitdevx/eatinformed/tree/main/docs)
 
 ---
 

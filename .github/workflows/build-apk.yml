@@ -3,12 +3,10 @@ name: Build EatInformed APK
 on:
   push:
     branches:
-      - master
       - main
       - migration/flutter-ui
   pull_request:
     branches:
-      - master
       - main
   workflow_dispatch:
 
