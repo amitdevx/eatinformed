@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
+import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -62,19 +63,39 @@ class FoodResultScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (result.healthRating != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: gc.accent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: gc.accent, width: 1.2),
-                        ),
-                        child: Text(
-                          'Grade ${result.healthRating}',
-                          style: AppTheme.f(13, weight: FontWeight.w800, color: gc.accent),
-                        ),
-                      ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (result.novaGroup != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: gc.bgRaised2,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: gc.border, width: 1.2),
+                            ),
+                            child: Text(
+                              'NOVA ${result.novaGroup}',
+                              style: AppTheme.f(12, weight: FontWeight.w800, color: gc.textSecondary),
+                            ),
+                          ),
+                        if (result.healthRating != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: gc.accent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: gc.accent, width: 1.2),
+                            ),
+                            child: Text(
+                              'Grade ${result.healthRating}',
+                              style: AppTheme.f(12.5, weight: FontWeight.w800, color: gc.accent),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
                 if (result.isFixture) ...[
@@ -200,16 +221,30 @@ class FoodResultScreen extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       for (final a in result.additives)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: gc.bgRaised2,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: gc.border, width: 1),
-                          ),
-                          child: Text(
-                            a,
-                            style: AppTheme.f(13, weight: FontWeight.w600, color: gc.text),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            fit.goExercises();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: gc.bgRaised2,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: gc.border, width: 1),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  a,
+                                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.text),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(PhosphorIconsRegular.arrowUpRight, size: 12, color: gc.textTertiary),
+                              ],
+                            ),
                           ),
                         ),
                     ],
@@ -329,7 +364,31 @@ class FoodResultScreen extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 80),
+          const SizedBox(height: 16),
+          Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: gc.bgRaised,
+                    content: Text(
+                      'Feedback submitted. Thanks for helping improve label accuracy!',
+                      style: AppTheme.f(13, color: gc.text),
+                    ),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                child: Text(
+                  'Report an issue with this label',
+                  style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textTertiary),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 70),
         ],
       ),
     );

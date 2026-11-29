@@ -100,61 +100,66 @@ class FoodMedalShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final milestones = FoodFixtureRepository.instance.getMilestones();
 
-    return SizedBox(
-      height: 82,
-      child: ListView.separated(
-        key: const PageStorageKey('h-food_medal_shelf'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        itemCount: milestones.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 14),
-        itemBuilder: (context, i) {
-          final m = milestones[i];
-          return Semantics(
-            button: true,
-            label: '${m.title} achievement, ${m.isEarned ? "unlocked" : "locked"}',
-            child: Pressable(
-              onTap: () => showFoodMedalSheet(context, m),
-              scale: 0.92,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      color: m.isEarned ? gc.accent.withValues(alpha: 0.15) : gc.bgRaised,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: m.isEarned ? gc.accent : gc.border,
-                        width: m.isEarned ? 2 : 1.2,
+    return ListenableBuilder(
+      listenable: FoodFixtureRepository.instance,
+      builder: (context, _) {
+        final milestones = FoodFixtureRepository.instance.getMilestones();
+        return SizedBox(
+          height: 82,
+          child: ListView.separated(
+            key: const PageStorageKey('h-food_medal_shelf'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            itemCount: milestones.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, i) {
+              final m = milestones[i];
+              return Semantics(
+                button: true,
+                label: '${m.title} achievement, ${m.isEarned ? "unlocked" : "locked"}',
+                child: Pressable(
+                  onTap: () => showFoodMedalSheet(context, m),
+                  scale: 0.92,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: size,
+                        height: size,
+                        decoration: BoxDecoration(
+                          color: m.isEarned ? gc.accent.withValues(alpha: 0.15) : gc.bgRaised,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: m.isEarned ? gc.accent : gc.border,
+                            width: m.isEarned ? 2 : 1.2,
+                          ),
+                        ),
+                        child: Icon(
+                          m.icon,
+                          size: size * 0.44,
+                          color: m.isEarned ? gc.accent : gc.textTertiary.withValues(alpha: 0.5),
+                        ),
                       ),
-                    ),
-                    child: Icon(
-                      m.icon,
-                      size: size * 0.44,
-                      color: m.isEarned ? gc.accent : gc.textTertiary.withValues(alpha: 0.5),
-                    ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: size + 16,
+                        child: Text(
+                          m.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.f(10.5, weight: FontWeight.w700, color: m.isEarned ? gc.text : gc.textTertiary),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: size + 16,
-                    child: Text(
-                      m.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.f(10.5, weight: FontWeight.w700, color: m.isEarned ? gc.text : gc.textTertiary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

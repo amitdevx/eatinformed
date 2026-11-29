@@ -169,7 +169,10 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 6),
-              Rise(index: 0, child: _pills(gc)),
+              ListenableBuilder(
+                listenable: FoodFixtureRepository.instance,
+                builder: (context, _) => Rise(index: 0, child: _pills(gc)),
+              ),
               Padding(
                 padding: DesktopScope.of(context)
                     ? const EdgeInsets.fromLTRB(32, 26, 32, 48)
@@ -193,10 +196,13 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     const SizedBox(height: 30),
                     Rise(index: 3, child: _box(gc,
                       title: 'Scan History', onMore: fit.goProgress,
-                      child: Text(FoodFixtureRepository.instance.scans.isEmpty
-                          ? 'No analyzed products yet. Samples are not saved as scans.'
-                          : '${FoodFixtureRepository.instance.scans.length} product(s) saved in local history.',
-                        style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
+                      child: ListenableBuilder(
+                        listenable: FoodFixtureRepository.instance,
+                        builder: (context, _) => Text(FoodFixtureRepository.instance.scans.isEmpty
+                            ? 'No analyzed products yet. Samples are not saved as scans.'
+                            : '${FoodFixtureRepository.instance.scans.length} product(s) saved in local history.',
+                          style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)),
+                      ))),
                   ],
                 ),
               ),
