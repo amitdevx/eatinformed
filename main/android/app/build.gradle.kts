@@ -15,6 +15,15 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: keystoreProperties["keyAlias"] as? String
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: keystoreProperties["keyPassword"] as? String
+val releaseStorePassword = System.getenv("ANDROID_STORE_PASSWORD") ?: keystoreProperties["storePassword"] as? String
+val rawStoreFile = System.getenv("ANDROID_STORE_FILE") ?: keystoreProperties["storeFile"] as? String
+val releaseStoreFile = rawStoreFile?.let { path ->
+    val f = file(path)
+    if (f.exists()) f else rootProject.file(path)
+}
+
 android {
     namespace = "com.eatinformed.app"
     compileSdk = 36
@@ -43,24 +52,25 @@ android {
         includeInBundle = false
     }
 
-    if (keystorePropertiesFile.exists()) {
-        signingConfigs {
-            create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-                storePassword = keystoreProperties["storePassword"] as String
+    signingConfigs {
+        create("release") {
+            if (releaseStoreFile != null && releaseStoreFile.exists() && !releaseKeyAlias.isNullOrBlank()) {
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword ?: releaseStorePassword
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+            } else {
+                val isReleaseBuild = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+                if (isReleaseBuild) {
+                    throw GradleException("Release build requires valid signing credentials (key.properties or ANDROID_* env vars). Ephemeral debug keystores are forbidden.")
+                }
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

@@ -13,22 +13,39 @@ export interface GoogleTokenClaims {
   aud: string;
   iss: string;
   exp: number;
+  nonce?: string;
 }
 
+/**
+ * Pre-validates structure and claims of Google ID token before upstream
+ * cryptographic signature verification via Firebase Identity Toolkit.
+ */
 export function validateGoogleIdToken(
   idToken: string,
   expectedAud: string = process.env.GOOGLE_WEB_CLIENT_ID || DEFAULT_GOOGLE_WEB_CLIENT_ID,
+  expectedNonce?: string,
 ): GoogleTokenClaims {
+  if (!idToken || typeof idToken !== 'string') {
+    throw new ApiError(400, 'invalid_token', 'A Google ID token string is required.');
+  }
+
   const parts = idToken.split('.');
   if (parts.length !== 3) {
     throw new ApiError(400, 'invalid_token', 'Invalid Google ID token format.');
   }
 
+  let headerJson: Record<string, unknown>;
   let payloadJson: Record<string, unknown>;
   try {
+    headerJson = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
     payloadJson = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
   } catch {
     throw new ApiError(400, 'invalid_token', 'Failed to parse Google ID token payload.');
+  }
+
+  // Google ID tokens must use RS256 algorithm
+  if (headerJson.alg !== 'RS256') {
+    throw new ApiError(401, 'invalid_signature_algorithm', 'Google token must use RS256 signature algorithm.');
   }
 
   if (payloadJson.aud !== expectedAud) {
@@ -40,12 +57,20 @@ export function validateGoogleIdToken(
   }
 
   const nowSec = Math.floor(Date.now() / 1000);
-  if (typeof payloadJson.exp === 'number' && payloadJson.exp < nowSec - 60) {
+  if (typeof payloadJson.exp !== 'number' || Number.isNaN(payloadJson.exp)) {
+    throw new ApiError(401, 'missing_expiration', 'Google token is missing a valid numeric expiration claim.');
+  }
+
+  if (payloadJson.exp < nowSec - 60) {
     throw new ApiError(401, 'token_expired', 'Google token has expired.');
   }
 
-  if (!payloadJson.sub || typeof payloadJson.sub !== 'string') {
+  if (!payloadJson.sub || typeof payloadJson.sub !== 'string' || payloadJson.sub.trim() === '') {
     throw new ApiError(401, 'invalid_subject', 'Google token is missing valid subject claim.');
+  }
+
+  if (expectedNonce && payloadJson.nonce !== expectedNonce) {
+    throw new ApiError(401, 'invalid_nonce', 'Google token nonce mismatch.');
   }
 
   return {
@@ -58,6 +83,7 @@ export function validateGoogleIdToken(
     family_name: typeof payloadJson.family_name === 'string' ? payloadJson.family_name : undefined,
     aud: String(payloadJson.aud),
     iss: String(payloadJson.iss),
-    exp: Number(payloadJson.exp),
+    exp: payloadJson.exp,
+    nonce: typeof payloadJson.nonce === 'string' ? payloadJson.nonce : undefined,
   };
 }

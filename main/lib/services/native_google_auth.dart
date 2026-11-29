@@ -19,6 +19,16 @@ class GoogleAuthResult {
   final String? photoUrl;
 }
 
+class NativeGoogleAuthException implements Exception {
+  const NativeGoogleAuthException(this.code, this.message, [this.details]);
+  final String code;
+  final String message;
+  final dynamic details;
+
+  @override
+  String toString() => 'NativeGoogleAuthException($code): $message';
+}
+
 class NativeGoogleAuth {
   NativeGoogleAuth._();
   static final NativeGoogleAuth instance = NativeGoogleAuth._();
@@ -54,7 +64,9 @@ class NativeGoogleAuth {
       if (raw != null) return _parse(raw);
     } on PlatformException catch (e) {
       if (e.code == 'canceled') return null;
-      if (e.code != 'no_credentials') rethrow;
+      if (e.code != 'no_credentials') {
+        throw NativeGoogleAuthException(e.code, e.message ?? 'Authentication failed', e.details);
+      }
     }
 
     // 2. Retry with full account chooser if no authorized credentials
@@ -67,7 +79,7 @@ class NativeGoogleAuth {
       if (raw != null) return _parse(raw);
     } on PlatformException catch (e) {
       if (e.code == 'canceled') return null;
-      rethrow;
+      throw NativeGoogleAuthException(e.code, e.message ?? 'Authentication failed', e.details);
     }
     return null;
   }
