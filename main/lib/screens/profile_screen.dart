@@ -16,8 +16,9 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/file_thumb.dart';
+import '../widgets/food_medal_shelf.dart';
 import '../widgets/glass.dart';
-import '../widgets/medal_shelf.dart';
+import '../models/food_contracts.dart';
 import '../widgets/name_ticker.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/profile_avatar.dart';
@@ -177,14 +178,24 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                   context,
                   children: [
                     Rise(index: 1, child: _box(gc,
+                      title: 'Achievements',
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: FoodMedalShelf(size: 54),
+                      ),
+                    )),
+                    const SizedBox(height: 30),
+                    Rise(index: 2, child: _box(gc,
                       title: 'Food Passport',
                       onMore: () => showProfileSheet(context),
                       child: Text('Your food profile starts here. Product analysis and account sync are not connected in this preview.',
                         style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
                     const SizedBox(height: 30),
-                    Rise(index: 2, child: _box(gc,
+                    Rise(index: 3, child: _box(gc,
                       title: 'Scan History', onMore: fit.goProgress,
-                      child: Text('No analyzed products yet. Samples are not saved as scans.',
+                      child: Text(FoodFixtureRepository.instance.scans.isEmpty
+                          ? 'No analyzed products yet. Samples are not saved as scans.'
+                          : '${FoodFixtureRepository.instance.scans.length} product(s) saved in local history.',
                         style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)))),
                   ],
                 ),
@@ -510,7 +521,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Widget _pills(GymColors gc) {
     final cells = [
-      (PhosphorIconsRegular.scan, '0', 'Scans'),
+      (PhosphorIconsRegular.scan, FoodFixtureRepository.instance.scans.length.toString(), 'Scans'),
       (PhosphorIconsRegular.userCircle, 'Local', 'Profile'),
     ];
     return SizedBox(

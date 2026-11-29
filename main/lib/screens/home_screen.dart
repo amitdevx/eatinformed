@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/home_folder.dart';
+import '../models/food_contracts.dart';
 import '../widgets/scroll_away.dart';
 import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
@@ -124,8 +125,14 @@ class HomeScreen extends StatelessWidget {
     return <String, List<Widget>>{
       'folders': [
         _section(gc, 'Explore EatInformed', null, Column(children: [
-          HomeFolder(title: 'Scan History', detail: 'No analyzed products yet',
-            peek: const Icon(PhosphorIconsRegular.clockCounterClockwise), onTap: fit.goProgress),
+          HomeFolder(
+            title: 'Scan History',
+            detail: FoodFixtureRepository.instance.scans.isEmpty
+                ? 'No analyzed products yet'
+                : '${FoodFixtureRepository.instance.scans.length} saved product(s)',
+            peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
+            onTap: fit.goProgress,
+          ),
           const SizedBox(height: 14),
           HomeFolder(title: 'Additives', detail: 'Search ingredient names and label codes',
             peek: const Icon(PhosphorIconsRegular.leaf), onTap: fit.goExercises),

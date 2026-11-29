@@ -8,10 +8,12 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
+import '../models/food_contracts.dart';
 import '../services/device_kind.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/allergy_editor.dart';
 import '../widgets/app_background.dart';
 import '../widgets/entrance.dart';
 import '../widgets/photo_source_sheet.dart';
@@ -32,7 +34,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _at = ValueNotifier<int>(0);
 
   int get _index => _at.value;
-  int get _last => _slow ? 3 : 2;
+  int get _last => _slow ? 5 : 4;
+  FoodAllergies _allergies = const FoodAllergies();
   final _frames = <FrameTiming>[];
   bool _slow = false;
   bool _probing = false;
@@ -89,6 +92,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _finish() {
     final typed = _name.text.trim();
     if (typed.isNotEmpty) fit.updateProfile(name: typed);
+    FoodFixtureRepository.instance.setAllergies(_allergies);
     if (_slow) {
       fit.setPerfLevel(_blur ? 'balanced' : 'lite');
       fit.setBlur(_blur);
@@ -179,7 +183,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 for (final page in [
                   _welcome(gc),
+                  _accountStep(gc),
                   _nameStep(gc),
+                  _allergiesStep(gc),
                   _photoStep(gc),
                   if (_slow) _speedStep(gc),
                 ])
@@ -264,7 +270,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final next = PrimaryButton(
       label: _index == _last
           ? t.welcomeStart
-          : _index == 2 && fit.profile.photo.isEmpty
+          : _index == 4 && fit.profile.photo.isEmpty
               ? t.onbPhotoLater
               : t.next,
       onTap: () => _index == _last ? _finish() : _go(_index + 1),
@@ -568,10 +574,79 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       );
 
-  Widget _nameStep(GymColors gc) {
+  Widget _accountStep(GymColors gc) {
     return _step(
       gc,
       step: 1,
+      title: 'Sign In & Sync',
+      why: 'Continue with Google to sync your food scans across devices, or keep everything strictly local as a guest.',
+      hero: (h) => Container(
+        width: h * 0.75,
+        height: h * 0.75,
+        decoration: BoxDecoration(
+          color: gc.bgRaised,
+          shape: BoxShape.circle,
+          border: Border.all(color: gc.border, width: 2),
+        ),
+        child: Center(
+          child: Icon(PhosphorIconsRegular.shieldCheck, size: h * 0.38, color: gc.accent),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Pressable(
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  backgroundColor: gc.bgRaised,
+                  content: Text(
+                    'Native Google Sign-In is offline in this preview build. Continuing with local guest profile.',
+                    style: AppTheme.f(13, color: gc.text),
+                  ),
+                ),
+              );
+              FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+              _go(2);
+            },
+            child: Container(
+              height: 52,
+              decoration: BoxDecoration(
+                color: gc.bgRaised,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gc.border, width: 1.5),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(PhosphorIconsBold.googleLogo, size: 20, color: gc.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Continue with Google',
+                    style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            label: 'Continue as Guest',
+            iconData: PhosphorIconsRegular.user,
+            onTap: () {
+              FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+              _go(2);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nameStep(GymColors gc) {
+    return _step(
+      gc,
+      step: 2,
       title: t.onbNameTitle,
       why: 'Choose a name for your local Food Passport. You can change it later.',
       hero: (h) => ValueListenableBuilder<TextEditingValue>(
@@ -625,7 +700,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   textInputAction: TextInputAction.done,
                   style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
                   cursorColor: gc.accent,
-                  onSubmitted: (_) => _go(2),
+                  onSubmitted: (_) => _go(3),
                   decoration: InputDecoration(
                     hintText: t.onbNameHint,
                     hintStyle: AppTheme.f(17, weight: FontWeight.w600, color: gc.textTertiary),
@@ -641,10 +716,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  Widget _allergiesStep(GymColors gc) {
+    return _step(
+      gc,
+      step: 3,
+      title: 'Food Allergies & Guard',
+      why: 'Select common allergens or add custom ingredients to flag on scanned food labels.',
+      child: AllergyEditor(
+        allergies: _allergies,
+        onChanged: (a) => setState(() => _allergies = a),
+      ),
+    );
+  }
+
   Widget _photoStep(GymColors gc) {
     return _step(
       gc,
-      step: 2,
+      step: 4,
       title: t.onbPhotoTitle,
       why: t.onbPhotoWhy,
       hero: (h) => _photo(gc, size: h * 0.72),
@@ -655,7 +743,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _speedStep(GymColors gc) {
     return _step(
       gc,
-      step: 3,
+      step: 5,
       title: t.onbSpeedTitle,
       why: t.onbSpeedWhy,
       child: SpeedPanel(footer: t.onbSpeedLater, rows: [
