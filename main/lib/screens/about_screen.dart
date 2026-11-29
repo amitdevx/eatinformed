@@ -11,8 +11,8 @@ import '../widgets/ui_kit.dart';
 
 const kAppVersion = '2.3.0';
 const _kAuthor = 'EatInformed Team';
-const _kAuthorUrl = 'https://eatinformed.com';
-const _kSupportEmail = 'mailto:support@eatinformed.com';
+const _kAuthorUrl = 'https://eatinformed.amitdevx.tech';
+const _kSupportEmail = 'mailto:support@eatinformed.amitdevx.tech';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key, this.embedded = false});

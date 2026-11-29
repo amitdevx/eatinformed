@@ -110,23 +110,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _in(int order, Widget child) => Rise(index: order, child: child);
 
   Future<void> _pickPhoto() async {
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
-    final shot = await ImagePicker().pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 80);
-    if (shot == null || !mounted) return;
-    final bytes = await shot.readAsBytes();
-    if (!mounted) return;
-    HapticFeedback.lightImpact();
-    setState(() => fit.setProfilePhoto(bytes));
+    try {
+      final source = await pickPhotoSource(context);
+      if (source == null) return;
+      final shot = await ImagePicker().pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 80);
+      if (shot == null || !mounted) return;
+      final bytes = await shot.readAsBytes();
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      setState(() => fit.setProfilePhoto(bytes));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load photo: $e')),
+        );
+      }
+    }
   }
 
   Widget _photo(GymColors gc, {double size = 104}) {
     final bytes = fit.profile.photo.isEmpty ? null : fit.profilePhoto;
+    final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
     final badge = size * 0.3;
     return Center(
       child: Semantics(
         button: true,
-        label: bytes == null ? t.onbPhotoAdd : t.onbPhotoChange,
+        label: (bytes == null && photoUrl.isEmpty) ? t.onbPhotoAdd : t.onbPhotoChange,
         child: Pressable(
           onTap: _pickPhoto,
           scale: 0.95,
@@ -144,9 +153,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     shape: BoxShape.circle,
                     border: Border.all(color: gc.border, width: 1.5),
                   ),
-                  child: bytes == null
-                      ? Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary)
-                      : Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true),
+                  child: bytes != null
+                      ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
+                      : (photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')))
+                          ? Image.network(
+                              photoUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
+                            )
+                          : Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
                 ),
                 Positioned(
                   right: size * 0.02,
@@ -597,15 +613,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final prefs = await SharedPreferences.getInstance();
       final currentGuestToken = prefs.getString('auth_token');
 
+      final emailPrefix = res.email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
+      final defaultHandle = emailPrefix.isNotEmpty ? emailPrefix : 'shopper';
+
       // Establish verified Google account details immediately
       var acc = FoodAccount(
         uid: 'google-${res.email}',
         isGuest: false,
-        name: res.displayName?.isNotEmpty == true ? res.displayName! : res.email.split('@').first,
+        name: res.displayName?.isNotEmpty == true ? res.displayName! : (emailPrefix.isNotEmpty ? emailPrefix : 'Shopper'),
         email: res.email,
+        handle: defaultHandle,
         photoUrl: res.photoUrl ?? '',
-        isVerified: true,
-        state: AccountState.signedIn,
+        isVerified: false,
+        state: AccountState.preparing,
       );
 
       // Best-effort backend token exchange & session persistence
@@ -617,11 +637,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         acc = serverAcc;
       } catch (backendErr) {
         debugPrint('Backend auth exchange skipped: $backendErr');
+        // Keep offline unverified state if backend is unreachable
+        acc = acc.copyWith(state: AccountState.offline);
       }
 
       FoodFixtureRepository.instance.setAccount(acc);
       if (acc.name.isNotEmpty) {
         fit.updateProfile(name: acc.name);
+      }
+      if (acc.handle.isNotEmpty) {
+        fit.setProfileHandle(acc.handle);
       }
       _name.text = acc.name;
       _go(2);
@@ -660,8 +685,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _step(
       gc,
       step: 1,
-      title: 'Sign In & Sync',
-      why: 'Continue with Google to sync your food scans across devices, or keep everything strictly local as a guest.',
+      title: 'Sign In & Identity',
+      why: 'Sign in with your Google account to associate your profile and food preferences, or continue as a guest for local-only storage.',
       hero: (h) => Container(
         width: h * 0.75,
         height: h * 0.75,
@@ -678,7 +703,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Pressable(
-            onTap: () => _handleGoogleSignIn(gc),
+            onTap: _isSigningIn ? null : () => _handleGoogleSignIn(gc),
             child: Container(
               height: 52,
               decoration: BoxDecoration(
@@ -689,12 +714,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(PhosphorIconsBold.googleLogo, size: 20, color: gc.accent),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Continue with Google',
-                    style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text),
-                  ),
+                  if (_isSigningIn) ...[
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: gc.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Signing in...',
+                      style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text),
+                    ),
+                  ] else ...[
+                    Icon(PhosphorIconsBold.googleLogo, size: 20, color: gc.accent),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Continue with Google',
+                      style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -703,7 +741,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           PrimaryButton(
             label: 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
-            onTap: () {
+            onTap: _isSigningIn ? null : () async {
+              await FoodAuthService.instance.signOut();
               FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
               _go(2);
             },

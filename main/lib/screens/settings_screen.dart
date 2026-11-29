@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/profile.dart';
+import '../services/food_auth_service.dart';
 import '../services/graphics_mode.dart';
 import '../services/alarm_store.dart';
 import '../services/auto_backup.dart';
@@ -125,6 +126,99 @@ class SettingsScreen extends StatelessWidget {
 
   List<Widget> _sectionBody(BuildContext context, GymColors gc, String id) {
     switch (id) {
+      case 'account':
+        final acc = FoodFixtureRepository.instance.account;
+        return [
+          _subhead(gc, 'ACCOUNT PROFILE', top: 6),
+          _card(gc, [
+            _prefRow(
+              gc,
+              PhosphorIconsRegular.user,
+              'Account Type',
+              Text(
+                acc.isGuest ? 'Guest (Local Only)' : 'Google Member',
+                style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+              ),
+            ),
+            if (!acc.isGuest && acc.email.isNotEmpty)
+              _prefRow(
+                gc,
+                PhosphorIconsRegular.envelopeSimple,
+                'Email',
+                Text(
+                  acc.email,
+                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                ),
+              ),
+            _prefRow(
+              gc,
+              PhosphorIconsRegular.at,
+              'Passport Handle',
+              Text(
+                '@${acc.handle}',
+                style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 20),
+          _card(gc, [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: gc.bgRaised,
+                    title: Text(
+                      acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
+                      style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
+                    ),
+                    content: Text(
+                      acc.isGuest
+                          ? 'This will reset your local profile and preferences to default.'
+                          : 'Sign out from ${acc.email} on this device?',
+                      style: AppTheme.f(14, color: gc.textSecondary),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: Text('Cancel', style: AppTheme.f(14, color: gc.textSecondary)),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: Text(
+                          acc.isGuest ? 'Reset' : 'Sign Out',
+                          style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  await FoodAuthService.instance.signOut();
+                  FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+                  fit.updateProfile(name: 'Shopper');
+                  fit.setProfileHandle('shopper');
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: gc.bgRaised,
+                      content: Text(
+                        acc.isGuest ? 'Guest profile reset.' : 'Signed out successfully.',
+                        style: AppTheme.f(13, color: gc.text),
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: _prefRow(
+                gc,
+                PhosphorIconsRegular.signOut,
+                acc.isGuest ? 'Reset Guest Session' : 'Sign Out',
+                Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.danger),
+              ),
+            ),
+          ]),
+        ];
       case 'general':
         return [
           _card(gc, [
@@ -160,10 +254,6 @@ class SettingsScreen extends StatelessWidget {
                       ]),
                     ),
                   ),
-                  _prefRow(gc, PhosphorIconsRegular.scales, t.unitsLabel, SegToggle([
-                    SegOption('kg', fit.units == 'kg', () => fit.setUnits('kg')),
-                    SegOption('lb', fit.units == 'lb', () => fit.setUnits('lb')),
-                  ])),
                   _choiceRow(
                     context,
                     gc,
@@ -250,6 +340,24 @@ class SettingsScreen extends StatelessWidget {
         return [
           _subhead(gc, 'DIETARY PREFERENCES & ALLERGEN ALERTS', top: 6),
           _card(gc, [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _editAllergiesSheet(context),
+              child: _prefRow(
+                gc,
+                PhosphorIconsRegular.shieldCheck,
+                'Manage My Allergies & Intolerances',
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    '${FoodFixtureRepository.instance.allergies.items.length} active',
+                    style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
+                ]),
+                hint: 'Configure personal allergen ingredients flagged during ingredient label analysis.',
+              ),
+            ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: fit.toggleFoodHardAllergens,
@@ -579,6 +687,7 @@ class SettingsScreen extends StatelessWidget {
       );
 
   static String _sectionTitle(String id) => switch (id) {
+        'account' => 'Account & Identity',
         'general' => t.sectionGeneral,
         'training' => 'Food Scanner & Allergens',
         'alerts' => t.sectionAlerts,
@@ -595,10 +704,13 @@ class SettingsScreen extends StatelessWidget {
   List<_Category> _categories() {
     const r = PhosphorIconsRegular.gearSix;
     return [
+      _Category('account', PhosphorIconsRegular.user, 'Account & Identity', [
+        ('Account Status', PhosphorIconsRegular.user),
+        ('Sign Out', PhosphorIconsRegular.signOut),
+      ]),
       _Category('general', PhosphorIconsRegular.slidersHorizontal, _sectionTitle('general'), [
         (t.theme, PhosphorIconsRegular.moon),
         (t.languageLabel, PhosphorIconsRegular.translate),
-        (t.unitsLabel, PhosphorIconsRegular.scales),
         (t.weekStartSetting, PhosphorIconsRegular.calendarBlank),
         (t.background, PhosphorIconsRegular.image),
         if (AppIcon.available) (t.appIcon, PhosphorIconsRegular.appWindow),
@@ -606,6 +718,7 @@ class SettingsScreen extends StatelessWidget {
         (t.textSizeSetting, PhosphorIconsRegular.textAa),
       ]),
       _Category('training', PhosphorIconsRegular.shieldCheck, 'Food Scanner & Allergens', [
+        ('Manage My Allergens', PhosphorIconsRegular.shieldCheck),
         ('Hard Allergen Alerts', PhosphorIconsRegular.warningOctagon),
         ('Avoid Artificial Dyes', PhosphorIconsRegular.paintBrushBroad),
         ('Avoid Artificial Sweeteners', PhosphorIconsRegular.flask),
@@ -940,6 +1053,8 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!ok) return;
     fit.resetAllData();
+    FoodFixtureRepository.instance.reset();
+    await FoodAuthService.instance.signOut();
     if (context.mounted) _snack(context, t.resetDone);
   }
 
@@ -1323,6 +1438,60 @@ class SettingsScreen extends StatelessWidget {
       final path = result?.files.single.path;
       if (path != null) await fit.setBgPhoto(path);
     } catch (_) {}
+  }
+
+  void _editAllergiesSheet(BuildContext context) {
+    final gc = context.gc;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Container(
+          decoration: BoxDecoration(
+            color: gc.bgRaised,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: gc.border),
+          ),
+          padding: EdgeInsets.fromLTRB(24, 20, 24, MediaQuery.of(ctx).viewInsets.bottom + 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: gc.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'FOOD ALLERGIES & INTOLERANCES',
+                style: AppTheme.f(11, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Configure Allergens',
+                style: AppTheme.f(20, weight: FontWeight.w800, color: gc.text),
+              ),
+              const SizedBox(height: 14),
+              AllergyEditor(
+                allergies: FoodFixtureRepository.instance.allergies,
+                onChanged: (updated) {
+                  FoodFixtureRepository.instance.setAllergies(updated);
+                  setSheetState(() {});
+                  setState(() {});
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _editLanguage(BuildContext context) {

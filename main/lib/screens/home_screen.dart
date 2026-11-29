@@ -131,7 +131,7 @@ class HomeScreen extends StatelessWidget {
               title: 'Scan History',
               detail: FoodFixtureRepository.instance.scans.isEmpty
                   ? 'No analyzed products yet'
-                  : '${FoodFixtureRepository.instance.scans.length} saved product(s)',
+                  : '${FoodFixtureRepository.instance.scans.length} ${FoodFixtureRepository.instance.scans.length == 1 ? 'saved product' : 'saved products'}',
               peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
               onTap: fit.goProgress,
             ),
@@ -232,7 +232,7 @@ class HomeScreen extends StatelessWidget {
   Widget _hero(BuildContext context, GymColors gc) {
     const label = 'EATINFORMED';
     const title = 'Know your food';
-    const subtitle = 'Preview a label photo or explore the ingredient reference. Analysis is not connected yet.';
+    const subtitle = 'Scan food packages, detect declared allergens and additives, and inspect ingredient labels.';
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),

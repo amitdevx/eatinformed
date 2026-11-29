@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
+import '../services/local_store.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -109,7 +110,7 @@ class FoodResultScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      'PREVIEW SAMPLE RESULT · VERIFIED TEST FIXTURE',
+                      'SAMPLE PREVIEW · DEMO DATA (NOT FROM PHOTO)',
                       style: AppTheme.f(10, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 0.8),
                     ),
                   ),
@@ -159,6 +160,28 @@ class FoodResultScreen extends StatelessWidget {
                 ],
               ),
             )
+          else if (result.ingredients.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: gc.bgRaised,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: gc.border, width: 1.2),
+              ),
+              child: Row(
+                children: [
+                  Icon(PhosphorIconsRegular.info, size: 20, color: gc.textSecondary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Ingredients not declared or readable. Check physical packaging for allergens.',
+                      style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            )
           else
             Container(
               width: double.infinity,
@@ -174,7 +197,7 @@ class FoodResultScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'No configured allergens detected from declared label text.',
+                      'No configured allergens detected from declared label text. Always verify packaging for cross-contact.',
                       style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
                     ),
                   ),
@@ -214,7 +237,9 @@ class FoodResultScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 if (result.additives.isEmpty)
                   Text(
-                    'No synthetic food dyes or emulsifiers declared.',
+                    result.ingredients.isEmpty
+                        ? 'Additive data not available.'
+                        : 'No targeted additives or synthetic dyes declared in ingredients.',
                     style: AppTheme.f(13.5, color: gc.textTertiary),
                   )
                 else
@@ -225,10 +250,7 @@ class FoodResultScreen extends StatelessWidget {
                       for (final a in result.additives)
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            fit.goExercises();
-                          },
+                          onTap: () => _showAdditiveDetail(context, a, gc),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
@@ -329,29 +351,37 @@ class FoodResultScreen extends StatelessWidget {
           const SizedBox(height: 24),
 
           // CTAs
-          PrimaryButton(
-            label: 'Save Scan to History',
-            iconData: PhosphorIconsRegular.bookmarkSimple,
-            onTap: () {
-              FoodFixtureRepository.instance.addScan(result);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: gc.bgRaised,
-                  content: Text(
-                    'Scan saved to local Food Passport history.',
-                    style: AppTheme.f(13, color: gc.text),
-                  ),
-                ),
-              );
-              Navigator.of(context).pop();
-            },
-          ),
+          Builder(builder: (context) {
+            final isAlreadySaved = FoodFixtureRepository.instance.scans.any((s) => s.scanId == result.scanId);
+            return PrimaryButton(
+              label: isAlreadySaved ? 'Saved in History' : 'Save Scan to History',
+              iconData: isAlreadySaved ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple,
+              onTap: isAlreadySaved
+                  ? null
+                  : () {
+                      final saved = FoodFixtureRepository.instance.addScan(result);
+                      if (saved) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: gc.bgRaised,
+                            content: Text(
+                              'Scan saved to local Food Passport history.',
+                              style: AppTheme.f(13, color: gc.text),
+                            ),
+                          ),
+                        );
+                      }
+                      Navigator.of(context).pop();
+                    },
+            );
+          }),
           const SizedBox(height: 10),
           if (onRetake != null)
             Pressable(
               onTap: () {
+                final cb = onRetake!;
                 Navigator.of(context).pop();
-                onRetake!();
+                cb();
               },
               child: Container(
                 height: 48,
@@ -370,17 +400,7 @@ class FoodResultScreen extends StatelessWidget {
           Center(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: gc.bgRaised,
-                    content: Text(
-                      'Feedback submitted. Thanks for helping improve label accuracy!',
-                      style: AppTheme.f(13, color: gc.text),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => _reportIssue(context, gc),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
                 child: Text(
@@ -394,6 +414,138 @@ class FoodResultScreen extends StatelessWidget {
         ],
       ),
     ),
+    );
+  }
+
+  void _showAdditiveDetail(BuildContext context, String additive, GymColors gc) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: gc.bgRaised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: gc.border),
+        ),
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: gc.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'ADDITIVE DETAIL',
+              style: AppTheme.f(11, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              additive,
+              style: AppTheme.f(20, weight: FontWeight.w800, color: gc.text),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Identified in product label ingredients. For full classification, health impact, and alternatives, consult the Additives directory.',
+              style: AppTheme.f(13.5, color: gc.textSecondary, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: Pressable(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: gc.bgRaised2,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: gc.border),
+                      ),
+                      child: Text('Close', style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Pressable(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      fit.goExercises();
+                    },
+                    child: Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: gc.accent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text('Browse All', style: AppTheme.f(13.5, weight: FontWeight.w700, color: Colors.black)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _reportIssue(BuildContext context, GymColors gc) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: gc.bgRaised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: gc.border),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Report Label Issue', style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text)),
+            const SizedBox(height: 8),
+            Text('Help improve OCR and allergen detection accuracy:', style: AppTheme.f(13, color: gc.textSecondary)),
+            const SizedBox(height: 16),
+            for (final reason in [
+              'Missing allergen warning',
+              'Wrong product name or brand',
+              'Incorrect nutrition values',
+              'Unreadable label text',
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(reason, style: AppTheme.f(14, color: gc.text)),
+                trailing: Icon(PhosphorIconsRegular.caretRight, size: 16, color: gc.textTertiary),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  Store.instance.setNote('issue_${result.scanId}', reason);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: gc.bgRaised,
+                      content: Text('Report recorded: $reason. Thank you!', style: AppTheme.f(13, color: gc.text)),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
