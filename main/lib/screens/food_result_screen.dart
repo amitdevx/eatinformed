@@ -23,9 +23,11 @@ class FoodResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
 
-    return RiseScope(
-      id: 'food_result',
-      child: SheetPage(
+    return Scaffold(
+      backgroundColor: gc.bg,
+      body: RiseScope(
+        id: 'food_result',
+        child: SheetPage(
         title: 'Label Analysis',
         eyebrow: 'EATINFORMED',
         onBack: () => Navigator.of(context).pop(),
@@ -391,6 +393,7 @@ class FoodResultScreen extends StatelessWidget {
           const SizedBox(height: 70),
         ],
       ),
+    ),
     );
   }
 }
