@@ -685,7 +685,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _step(
       gc,
       step: 1,
-      title: 'Sign In & Identity',
+      title: 'Sign In & Sync',
       why: 'Sign in with your Google account to associate your profile and food preferences, or continue as a guest for local-only storage.',
       hero: (h) => Container(
         width: h * 0.75,
