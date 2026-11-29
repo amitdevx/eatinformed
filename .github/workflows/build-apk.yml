@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: main
+        working-directory: mobile
 
     steps:
       - name: Checkout repository
@@ -96,5 +96,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: eatinformed-apks
-          path: main/build/app/outputs/flutter-apk/EatInformed-*.apk
+          path: mobile/build/app/outputs/flutter-apk/EatInformed-*.apk
           if-no-files-found: error
