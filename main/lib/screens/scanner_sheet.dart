@@ -438,7 +438,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   button: true,
                   label: 'Capture photo',
                   child: Pressable(
-                    onTap: hasCamera && !_capturing ? _takePhoto : _pickGallery,
+                    onTap: () {
+                      if (hasCamera && !_capturing) {
+                        _takePhoto();
+                      } else {
+                        _analyzePhoto();
+                      }
+                    },
                     scale: 0.93,
                     child: Container(
                       width: 72,
