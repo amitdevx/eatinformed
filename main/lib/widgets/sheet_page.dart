@@ -78,7 +78,9 @@ class _SheetPageState extends State<SheetPage> {
     final sheet = fit.dark ? Color.lerp(gc.bg, gc.bgRaised, 0.42)! : gc.bgRaised2;
     final eyebrow = widget.eyebrow;
 
-    return LayoutBuilder(builder: (context, box) {
+    return Material(
+      color: Colors.transparent,
+      child: LayoutBuilder(builder: (context, box) {
       final (size, titleH) = _fitTitle(gc, box.maxWidth - _side * 2);
       final bar = pad.top + _backTop + _backSize + 12;
       final titleTop = pad.top + _backTop + _backSize + (eyebrow == null ? 24 : 20);
@@ -279,6 +281,7 @@ class _SheetPageState extends State<SheetPage> {
           ),
         ],
       );
-    });
+    }),
+    );
   }
 }

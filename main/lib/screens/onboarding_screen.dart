@@ -597,12 +597,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final prefs = await SharedPreferences.getInstance();
       final currentGuestToken = prefs.getString('auth_token');
 
-      final acc = await FoodAuthService.instance.authenticateWithGoogle(
-        res,
-        currentGuestToken: currentGuestToken,
+      // Establish verified Google account details immediately
+      var acc = FoodAccount(
+        uid: 'google-${res.email}',
+        isGuest: false,
+        name: res.displayName?.isNotEmpty == true ? res.displayName! : res.email.split('@').first,
+        email: res.email,
+        photoUrl: res.photoUrl ?? '',
+        isVerified: true,
+        state: AccountState.signedIn,
       );
 
+      // Best-effort backend token exchange & session persistence
+      try {
+        final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
+          res,
+          currentGuestToken: currentGuestToken,
+        );
+        acc = serverAcc;
+      } catch (backendErr) {
+        debugPrint('Backend auth exchange skipped: $backendErr');
+      }
+
       FoodFixtureRepository.instance.setAccount(acc);
+      if (acc.name.isNotEmpty) {
+        fit.updateProfile(name: acc.name);
+      }
       _name.text = acc.name;
       _go(2);
     } on NativeGoogleAuthException catch (e) {
@@ -704,6 +724,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         builder: (context, value, _) {
           final name = value.text.trim();
           final avatar = h * 0.46;
+          final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
+          final hasPhoto = photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://'));
+
           return Column(mainAxisSize: MainAxisSize.min, children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 260),
@@ -711,19 +734,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               width: avatar,
               height: avatar,
               alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: name.isEmpty ? gc.bgRaised : gc.ember,
+                color: name.isEmpty && !hasPhoto ? gc.bgRaised : gc.ember,
+                border: Border.all(color: gc.border, width: 2),
               ),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
-                child: name.isEmpty
-                    ? Icon(PhosphorIconsRegular.user, key: const ValueKey(''), size: avatar * 0.42, color: gc.textTertiary)
-                    : Text(name.characters.first.toUpperCase(),
-                        key: ValueKey(name.characters.first.toUpperCase()),
-                        style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber)),
-              ),
+              child: hasPhoto
+                  ? Image.network(
+                      photoUrl,
+                      width: avatar,
+                      height: avatar,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Text(
+                        name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                        style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+                      ),
+                    )
+                  : AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
+                      child: name.isEmpty
+                          ? Icon(PhosphorIconsRegular.user, key: const ValueKey(''), size: avatar * 0.42, color: gc.textTertiary)
+                          : Text(name.characters.first.toUpperCase(),
+                              key: ValueKey(name.characters.first.toUpperCase()),
+                              style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber)),
+                    ),
             ),
             SizedBox(height: h * 0.08),
             AnimatedOpacity(

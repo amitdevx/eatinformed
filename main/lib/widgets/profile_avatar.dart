@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/food_contracts.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 
@@ -16,6 +17,17 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
     final bytes = fit.profilePhoto;
+    final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
+
+    final ImageProvider image;
+    if (bytes != null) {
+      image = MemoryImage(bytes);
+    } else if (photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://'))) {
+      image = NetworkImage(photoUrl);
+    } else {
+      image = defaultPhoto;
+    }
+
     return Container(
       width: size,
       height: size,
@@ -26,9 +38,10 @@ class ProfileAvatar extends StatelessWidget {
         border: Border.all(color: gc.border),
       ),
       child: Image(
-        image: bytes != null ? MemoryImage(bytes) : defaultPhoto,
+        image: image,
         fit: BoxFit.cover,
         gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => const Image(image: defaultPhoto, fit: BoxFit.cover),
       ),
     );
   }
