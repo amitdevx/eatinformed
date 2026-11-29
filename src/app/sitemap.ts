@@ -12,8 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/pricing', priority: 0.8, changeFrequency: 'monthly' },
     { path: '/docs', priority: 0.7, changeFrequency: 'monthly' },
     { path: '/support', priority: 0.6, changeFrequency: 'monthly' },
-    { path: '/login', priority: 0.5, changeFrequency: 'yearly' },
-    { path: '/signup', priority: 0.5, changeFrequency: 'yearly' },
   ];
 
   return routes.map((r) => ({

@@ -128,11 +128,11 @@ export default function PricingPage() {
   const isFinal = stageIndex === PRICING_STAGES.length - 1;
 
   const freeFeatures = [
-    "Unlimited food label scans",
+    "Generous food label scans (rolling fair-use quota)",
     "Complete NOVA food processing classification",
     "Ingredient deconstruction & additive screening",
     "Structured nutrition facts transcription",
-    "Local persistent scan history on your device",
+    "Persistent scan history across your account sessions",
     "Zero third-party advertisements",
     "Open source and transparent",
   ];
