@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:eatinformed/app/gymmane_app.dart';
@@ -73,7 +74,7 @@ void main() {
     // Must remain on Sign In & Sync screen
     expect(find.text('Sign In & Sync'), findsOneWidget);
     // Must NOT have advanced to name step
-    expect(find.text(tester.state<EatInformedAppState>(find.byType(EatInformedApp)).context.l10n.onbNameTitle), findsNothing);
+    expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
