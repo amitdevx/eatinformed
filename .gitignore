@@ -87,6 +87,7 @@ main/packages/*/.dart_tool/
 main/packages/*/build/
 main/*.apk
 main/*.jks
+**/google-services.json
 
 !docs/BACKEND_ARCHITECTURE_AUDIT.md
 !docs/MOTION_ARCHITECTURE.md

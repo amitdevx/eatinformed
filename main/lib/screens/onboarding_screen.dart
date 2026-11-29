@@ -579,24 +579,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _handleGoogleSignIn(GymColors gc) async {
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
-        const webClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
-        if (webClientId.isNotEmpty) {
-          final res = await NativeGoogleAuth.instance.signIn(serverClientId: webClientId);
-          if (res != null) {
-            final acc = FoodAccount(
-              uid: 'google-${res.email}',
-              isGuest: false,
-              name: res.displayName ?? res.email.split('@').first,
-              email: res.email,
-              photoUrl: res.photoUrl ?? '',
-              isVerified: true,
-              state: AccountState.signedIn,
-            );
-            FoodFixtureRepository.instance.setAccount(acc);
-            _name.text = acc.name;
-            _go(2);
-            return;
-          }
+        final res = await NativeGoogleAuth.instance.signIn();
+        if (res != null) {
+          final acc = FoodAccount(
+            uid: 'google-${res.email}',
+            isGuest: false,
+            name: res.displayName ?? res.email.split('@').first,
+            email: res.email,
+            photoUrl: res.photoUrl ?? '',
+            isVerified: true,
+            state: AccountState.signedIn,
+          );
+          FoodFixtureRepository.instance.setAccount(acc);
+          _name.text = acc.name;
+          _go(2);
+          return;
         }
       }
     } catch (e) {
