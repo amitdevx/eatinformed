@@ -25,12 +25,21 @@ class NativeGoogleAuth {
 
   static const MethodChannel _channel = MethodChannel('com.eatinformed.app/auth');
 
+  static const String defaultServerClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '20642821475-tfi0hq1mdfq90obkon5v1pf55pmr2m8j.apps.googleusercontent.com',
+  );
+
   /// Performs native Google Sign-in via Android Credential Manager.
   /// First tries authorized accounts silently; if none found, prompts user with full picker.
   Future<GoogleAuthResult?> signIn({
-    required String serverClientId,
+    String? serverClientId,
     String? nonce,
   }) async {
+    final clientId = (serverClientId != null && serverClientId.isNotEmpty)
+        ? serverClientId
+        : defaultServerClientId;
+
     if (defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError('Native Google Credential Manager is currently supported on Android.');
     }
@@ -38,7 +47,7 @@ class NativeGoogleAuth {
     // 1. First attempt: filter by authorized accounts (seamless 1-tap)
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
-        'serverClientId': serverClientId,
+        'serverClientId': clientId,
         'nonce': nonce,
         'filterAuthorized': true,
       });
@@ -51,7 +60,7 @@ class NativeGoogleAuth {
     // 2. Retry with full account chooser if no authorized credentials
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
-        'serverClientId': serverClientId,
+        'serverClientId': clientId,
         'nonce': nonce,
         'filterAuthorized': false,
       });
