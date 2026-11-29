@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_contracts.dart';
@@ -14,11 +15,26 @@ class FoodAuthService {
 
   static const String defaultApiOrigin = String.fromEnvironment(
     'EATINFORMED_API_ORIGIN',
-    defaultValue: 'https://eatinformed.com',
+    defaultValue: 'https://eatinformed.amitdevx.tech',
   );
 
   /// Test hook to simulate backend responses in unit tests without network.
   MobileAuthHandler? testHandler;
+
+  /// Retrieves previously persisted account on app startup, if available.
+  Future<FoodAccount?> getRestoredAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userRaw = prefs.getString('auth_user');
+      if (userRaw != null && userRaw.isNotEmpty) {
+        final decoded = jsonDecode(userRaw) as Map<String, dynamic>;
+        return FoodAccount.fromJson(decoded);
+      }
+    } catch (e) {
+      debugPrint('Failed to restore auth account: $e');
+    }
+    return null;
+  }
 
   /// Authenticates with backend using Google ID token, saves session, and updates FoodAccount.
   Future<FoodAccount> authenticateWithGoogle(
@@ -39,7 +55,9 @@ class FoodAuthService {
     }
 
     if (data['status'] != 'success') {
-      final msg = data['message'] as String? ?? 'Authentication failed';
+      final msg = data['error'] as String? ??
+          data['message'] as String? ??
+          'Authentication failed';
       throw Exception(msg);
     }
 
@@ -52,7 +70,10 @@ class FoodAuthService {
             : googleResult.email.split('@').first);
     final email = user['email'] as String? ?? googleResult.email;
     final photoUrl = user['photoUrl'] as String? ?? googleResult.photoUrl ?? '';
-    final handle = user['handle'] as String? ?? 'shopper';
+    final defaultHandle = googleResult.email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
+    final handle = (user['handle'] as String?)?.isNotEmpty == true
+        ? user['handle'] as String
+        : (defaultHandle.isNotEmpty ? defaultHandle : 'shopper');
 
     final account = FoodAccount(
       uid: uid,
@@ -108,7 +129,9 @@ class FoodAuthService {
         throw Exception('Invalid server response format');
       }
       if (response.statusCode != 200) {
-        final err = decoded['message'] as String? ?? 'Server returned ${response.statusCode}';
+        final err = decoded['error'] as String? ??
+            decoded['message'] as String? ??
+            'Server returned ${response.statusCode}';
         throw Exception(err);
       }
       return decoded;

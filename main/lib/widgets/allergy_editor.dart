@@ -45,7 +45,6 @@ class _AllergyEditorState extends State<AllergyEditor> {
     final lower = text.toLowerCase();
     if (widget.allergies.items.any((a) => a.trim().toLowerCase() == lower)) {
       setState(() => _error = 'Allergen already added.');
-      _customController.clear();
       return;
     }
 
@@ -58,6 +57,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
     final lower = name.toLowerCase();
     final isSelected = widget.allergies.items.any((a) => a.trim().toLowerCase() == lower);
     if (isSelected) {
+      setState(() => _error = null);
       widget.onChanged(widget.allergies.withRemoved(name));
     } else {
       if (widget.allergies.items.length >= 20) {

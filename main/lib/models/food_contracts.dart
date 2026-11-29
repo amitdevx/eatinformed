@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Account view state for food scanner users.
 enum AccountState {
@@ -9,6 +11,7 @@ enum AccountState {
   preparing,
   signedIn,
   expired,
+  offline,
   error,
 }
 
@@ -177,6 +180,35 @@ class FoodScanResult {
   final DateTime scannedAt;
   final String? imagePath;
 
+  FoodScanResult copyWith({
+    String? scanId,
+    String? productName,
+    String? brand,
+    List<String>? ingredients,
+    List<String>? additives,
+    List<String>? warnings,
+    Map<String, String>? nutrition,
+    int? novaGroup,
+    String? healthRating,
+    bool? isFixture,
+    DateTime? scannedAt,
+    String? imagePath,
+  }) =>
+      FoodScanResult(
+        scanId: scanId ?? this.scanId,
+        productName: productName ?? this.productName,
+        brand: brand ?? this.brand,
+        ingredients: ingredients ?? this.ingredients,
+        additives: additives ?? this.additives,
+        warnings: warnings ?? this.warnings,
+        nutrition: nutrition ?? this.nutrition,
+        novaGroup: novaGroup ?? this.novaGroup,
+        healthRating: healthRating ?? this.healthRating,
+        isFixture: isFixture ?? this.isFixture,
+        scannedAt: scannedAt ?? this.scannedAt,
+        imagePath: imagePath ?? this.imagePath,
+      );
+
   Map<String, dynamic> toJson() => {
         'scanId': scanId,
         'productName': productName,
@@ -288,29 +320,95 @@ class FoodFixtureRepository extends ChangeNotifier {
   FoodAllergies get allergies => _allergies;
   FoodAccount get account => _account;
 
+  Future<void> load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userRaw = prefs.getString('auth_user');
+      if (userRaw != null && userRaw.isNotEmpty) {
+        _account = FoodAccount.fromJson(jsonDecode(userRaw) as Map<String, dynamic>);
+      }
+      final allergiesRaw = prefs.getString('food_allergies');
+      if (allergiesRaw != null && allergiesRaw.isNotEmpty) {
+        _allergies = FoodAllergies.fromJson(jsonDecode(allergiesRaw) as Map<String, dynamic>);
+      }
+      final scansRaw = prefs.getString('food_scans');
+      if (scansRaw != null && scansRaw.isNotEmpty) {
+        final list = jsonDecode(scansRaw) as List<dynamic>;
+        _scans.clear();
+        for (final item in list) {
+          if (item is Map<String, dynamic>) {
+            _scans.add(FoodScanResult.fromJson(item));
+          }
+        }
+      }
+      final milestonesRaw = prefs.getString('food_milestones');
+      if (milestonesRaw != null && milestonesRaw.isNotEmpty) {
+        final map = jsonDecode(milestonesRaw) as Map<String, dynamic>;
+        _earnedMilestones.clear();
+        map.forEach((k, v) {
+          final dt = DateTime.tryParse(v.toString());
+          if (dt != null) _earnedMilestones[k] = dt;
+        });
+      }
+      _evaluateMilestones();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('FoodFixtureRepository.load error: $e');
+    }
+  }
+
+  void _persistScans() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('food_scans', jsonEncode(_scans.map((s) => s.toJson()).toList()));
+      final msMap = _earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String()));
+      await prefs.setString('food_milestones', jsonEncode(msMap));
+    } catch (_) {}
+  }
+
   void setAccount(FoodAccount acc) {
     _account = acc;
     notifyListeners();
+    SharedPreferences.getInstance().then((prefs) {
+      if (acc.isGuest) {
+        prefs.remove('auth_user');
+      } else {
+        prefs.setString('auth_user', jsonEncode(acc.toJson()));
+      }
+    }).catchError((_) {});
   }
 
   void setAllergies(FoodAllergies a) {
     _allergies = a;
-    notifyListeners();
-  }
-
-  void addScan(FoodScanResult result) {
-    _scans.insert(0, result);
     _evaluateMilestones();
     notifyListeners();
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.setString('food_allergies', jsonEncode(a.toJson()));
+      final msMap = _earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String()));
+      prefs.setString('food_milestones', jsonEncode(msMap));
+    }).catchError((_) {});
+  }
+
+  bool addScan(FoodScanResult result) {
+    if (_scans.any((s) => s.scanId == result.scanId)) {
+      return false;
+    }
+    _scans.insert(0, result);
+    _evaluateMilestones();
+    _persistScans();
+    notifyListeners();
+    return true;
   }
 
   void deleteScan(String scanId) {
     _scans.removeWhere((s) => s.scanId == scanId);
+    _persistScans();
     notifyListeners();
   }
 
   void clearLocalCache() {
     _scans.clear();
+    _persistScans();
     notifyListeners();
   }
 
@@ -319,6 +417,12 @@ class FoodFixtureRepository extends ChangeNotifier {
     _earnedMilestones.clear();
     _allergies = const FoodAllergies();
     _account = FoodAccount.defaultGuest;
+    SharedPreferences.getInstance().then((prefs) {
+      prefs.remove('food_scans');
+      prefs.remove('food_milestones');
+      prefs.remove('food_allergies');
+      prefs.remove('auth_user');
+    }).catchError((_) {});
     notifyListeners();
   }
 

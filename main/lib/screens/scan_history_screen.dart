@@ -83,53 +83,56 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final allScans = FoodFixtureRepository.instance.scans;
-    final filtered = allScans.where((s) {
-      if (_searchQuery.isEmpty) return true;
-      final q = _searchQuery.toLowerCase();
-      return s.productName.toLowerCase().contains(q) ||
-          (s.brand?.toLowerCase().contains(q) ?? false) ||
-          s.ingredients.any((i) => i.toLowerCase().contains(q));
-    }).toList();
+    return ListenableBuilder(
+      listenable: FoodFixtureRepository.instance,
+      builder: (context, _) {
+        final allScans = FoodFixtureRepository.instance.scans;
+        final filtered = allScans.where((s) {
+          if (_searchQuery.isEmpty) return true;
+          final q = _searchQuery.toLowerCase();
+          return s.productName.toLowerCase().contains(q) ||
+              (s.brand?.toLowerCase().contains(q) ?? false) ||
+              s.ingredients.any((i) => i.toLowerCase().contains(q));
+        }).toList();
 
-    return RiseScope(
-      id: 'scan-history',
-      child: SheetPage(
-        title: 'Scan History',
-        eyebrow: 'EATINFORMED',
-        onBack: fit.goHome,
-        children: [
-          if (allScans.isEmpty)
-            SoftCard(
-              radius: 22,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(PhosphorIconsRegular.clockCounterClockwise, size: 36, color: gc.textSecondary),
-                    const SizedBox(height: 18),
-                    Text(
-                      'No analyzed products yet',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.f(20, weight: FontWeight.w700, color: gc.text),
+        return RiseScope(
+          id: 'scan-history',
+          child: SheetPage(
+            title: 'Scan History',
+            eyebrow: 'EATINFORMED',
+            onBack: fit.goHome,
+            children: [
+              if (allScans.isEmpty)
+                SoftCard(
+                  radius: 22,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Icon(PhosphorIconsRegular.clockCounterClockwise, size: 36, color: gc.textSecondary),
+                        const SizedBox(height: 18),
+                        Text(
+                          'No analyzed products yet',
+                          textAlign: TextAlign.center,
+                          style: AppTheme.f(20, weight: FontWeight.w700, color: gc.text),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.',
+                          textAlign: TextAlign.center,
+                          style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+                        ),
+                        const SizedBox(height: 24),
+                        PrimaryButton(
+                          label: 'Scan a food label',
+                          iconData: PhosphorIconsRegular.scan,
+                          onTap: () => showScannerSheet(context),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Product analysis and account history are not connected in this preview. Sample results are not saved as scans.',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
-                    ),
-                    const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: 'Preview a food label',
-                      iconData: PhosphorIconsRegular.scan,
-                      onTap: () => showScannerSheet(context),
-                    ),
-                  ],
-                ),
-              ),
-            )
+                  ),
+                )
           else ...[
             Row(
               children: [
@@ -243,7 +246,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  scan.warnings.isEmpty ? 'Clean whole food' : '${scan.warnings.length} warning flag(s)',
+                                  scan.warnings.isEmpty
+                                      ? 'No flagged allergens'
+                                      : '${scan.warnings.length} ${scan.warnings.length == 1 ? 'warning flag' : 'warning flags'}',
                                   style: AppTheme.f(12.5, color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember),
                                 ),
                               ],
@@ -251,6 +256,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                           ),
                           IconButton(
                             icon: Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
+                            tooltip: 'Delete scan from history',
                             onPressed: () => _confirmDelete(context, scan.scanId, scan.productName),
                           ),
                         ],
@@ -263,5 +269,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         ],
       ),
     );
+  },
+);
   }
 }

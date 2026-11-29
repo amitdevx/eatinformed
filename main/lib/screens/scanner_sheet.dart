@@ -184,20 +184,30 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   }
 
   void _analyzePhoto() {
-    final nav = Navigator.of(context);
-    nav.pop();
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    final navContext = rootNav.context;
+    Navigator.of(context).pop();
+
     final allergies = FoodFixtureRepository.instance.allergies.items;
-    final hasNut = allergies.any((a) => a.toLowerCase().contains('nut') || a.toLowerCase().contains('peanut') || a.toLowerCase().contains('soy'));
-    final result = hasNut
+    final hasNut = allergies.any((a) =>
+        a.toLowerCase().contains('nut') ||
+        a.toLowerCase().contains('peanut') ||
+        a.toLowerCase().contains('soy'));
+
+    final baseResult = hasNut
         ? FoodFixtureRepository.sampleAllergenCereal
         : FoodFixtureRepository.sampleCleanOats;
 
-    nav.push(
+    final result = baseResult.copyWith(
+      imagePath: _capturedPath,
+    );
+
+    rootNav.push(
       MaterialPageRoute<void>(
         builder: (_) => FoodResultScreen(
           result: result,
           onRetake: () {
-            if (mounted) showScannerSheet(context);
+            showScannerSheet(navContext);
           },
         ),
       ),
@@ -296,18 +306,44 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                 style: AppTheme.f(13, color: Colors.white70, height: 1.4),
                               ),
                               const SizedBox(height: 14),
-                              Pressable(
-                                onTap: _initCamera,
-                                scale: 0.95,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white12,
-                                    borderRadius: BorderRadius.circular(100),
-                                    border: Border.all(color: Colors.white24),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  Pressable(
+                                    onTap: _pickGallery,
+                                    scale: 0.95,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: gc.accent,
+                                        borderRadius: BorderRadius.circular(100),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(PhosphorIconsRegular.image, size: 14, color: Colors.black),
+                                          const SizedBox(width: 6),
+                                          Text('Pick from gallery', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.black)),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                  child: Text('Retry camera', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.white)),
-                                ),
+                                  Pressable(
+                                    onTap: _initCamera,
+                                    scale: 0.95,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white12,
+                                        borderRadius: BorderRadius.circular(100),
+                                        border: Border.all(color: Colors.white24),
+                                      ),
+                                      child: Text('Retry camera', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.white)),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -439,10 +475,19 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   label: 'Capture photo',
                   child: Pressable(
                     onTap: () {
-                      if (hasCamera && !_capturing) {
+                      if (_capturing) return;
+                      if (hasCamera) {
                         _takePhoto();
-                      } else {
+                      } else if (_capturedPath != null) {
                         _analyzePhoto();
+                      } else {
+                        showNotchToast(
+                          context,
+                          'Choose photo from gallery or tap Pick from gallery above.',
+                          icon: PhosphorIconsRegular.image,
+                          accent: gc.accent,
+                        );
+                        _pickGallery();
                       }
                     },
                     scale: 0.93,
