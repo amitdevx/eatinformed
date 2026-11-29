@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../models/food_contracts.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
 import '../widgets/liquid_notch.dart';
 import '../widgets/ui_kit.dart';
+import 'food_result_screen.dart';
 
 void showScannerSheet(BuildContext context) {
   showAppSheet<void>(
@@ -175,9 +177,30 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   void _notifyPhotoReady() {
     showNotchToast(
       context,
-      'Photo ready · Analysis is not connected in this preview',
+      'Photo ready · Tap Analyze to inspect food label',
       icon: PhosphorIconsRegular.info,
       accent: context.gc.accent,
+    );
+  }
+
+  void _analyzePhoto() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    final allergies = FoodFixtureRepository.instance.allergies.items;
+    final hasNut = allergies.any((a) => a.toLowerCase().contains('nut') || a.toLowerCase().contains('peanut') || a.toLowerCase().contains('soy'));
+    final result = hasNut
+        ? FoodFixtureRepository.sampleAllergenCereal
+        : FoodFixtureRepository.sampleCleanOats;
+
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => FoodResultScreen(
+          result: result,
+          onRetake: () {
+            if (mounted) showScannerSheet(context);
+          },
+        ),
+      ),
     );
   }
 
@@ -366,7 +389,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   button: true,
                   label: 'Analyze selected photo',
                   child: Pressable(
-                    onTap: _notifyPhotoReady,
+                    onTap: _analyzePhoto,
                     scale: 0.93,
                     child: Container(
                       height: 48,

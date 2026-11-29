@@ -46,6 +46,8 @@ import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/widget_showcase.dart';
 import 'profile_screen.dart';
+import '../models/food_contracts.dart';
+import '../widgets/allergy_editor.dart';
 
 import '../services/host.dart';
 import '../services/file_share.dart';
@@ -1727,6 +1729,17 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               ])),
               _row(gc, t.pickBadge, _badgeDots(gc)),
             ]),
+            const SizedBox(height: 20),
+            Text('ALLERGIES & INTOLERANCES',
+                style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.2)),
+            const SizedBox(height: 10),
+            AllergyEditor(
+              allergies: FoodFixtureRepository.instance.allergies,
+              onChanged: (updated) {
+                FoodFixtureRepository.instance.setAllergies(updated);
+                setState(() {});
+              },
+            ),
             const SizedBox(height: 24),
             PrimaryButton(label: t.done, onTap: () => Navigator.of(context).pop()),
           ],
