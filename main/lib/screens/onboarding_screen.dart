@@ -741,8 +741,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           PrimaryButton(
             label: 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
-            onTap: _isSigningIn ? null : () async {
-              await FoodAuthService.instance.signOut();
+            onTap: _isSigningIn ? null : () {
+              FoodAuthService.instance.signOut();
               FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
               _go(2);
             },
