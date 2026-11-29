@@ -14,7 +14,10 @@ const aliases: Record<string, string[]> = {
 export function preferenceWarnings(ingredients: string[], preferences: string[]): string[] {
   const tokens = new Set(ingredients.join(' ').normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u));
   return preferences.flatMap(preference => {
-    const matches = (aliases[preference] || [preference]).filter(alias => tokens.has(alias));
+    const raw = preference.trim().toLowerCase();
+    const singular = raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw;
+    const aliasList = aliases[raw] ?? aliases[singular] ?? [raw];
+    const matches = aliasList.filter(alias => tokens.has(alias));
     return matches.length ? [`Your ${preference} preference: possible ingredient match (${matches.join(', ')}). Check the label and manufacturer; this is not an allergy-safety assessment.`] : [];
   });
 }

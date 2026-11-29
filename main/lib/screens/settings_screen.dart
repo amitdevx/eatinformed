@@ -199,15 +199,17 @@ class SettingsScreen extends StatelessWidget {
                   FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
                   fit.updateProfile(name: 'Shopper');
                   fit.setProfileHandle('shopper');
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: gc.bgRaised,
-                      content: Text(
-                        acc.isGuest ? 'Guest profile reset.' : 'Signed out successfully.',
-                        style: AppTheme.f(13, color: gc.text),
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: gc.bgRaised,
+                        content: Text(
+                          acc.isGuest ? 'Guest profile reset.' : 'Signed out successfully.',
+                          style: AppTheme.f(13, color: gc.text),
+                        ),
                       ),
-                    ),
-                  );
+                    );
+                  }
                 }
               },
               child: _prefRow(
@@ -1484,7 +1486,6 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: (updated) {
                   FoodFixtureRepository.instance.setAllergies(updated);
                   setSheetState(() {});
-                  setState(() {});
                 },
               ),
             ],

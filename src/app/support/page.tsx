@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     q: "Can I use EatInformed on my Android phone?",
-    a: "Yes. In addition to the web application, we provide an Android application built with React Native and Expo that supports native camera label framing, gallery selection, and offline history."
+    a: "Yes. In addition to the web application, we provide a native Android application built with Flutter that supports camera label framing, gallery selection, and Food Passport scan history."
   }
 ];
 
@@ -119,6 +119,8 @@ export default function SupportPage() {
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-answer-${idx}`}
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
                   className="w-full flex items-center justify-between p-5 text-left transition-colors"
                 >

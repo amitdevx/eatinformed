@@ -257,7 +257,7 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
     return null;
   }
 
-  const isZeroRatingScenario = analysisData.rating === 0;
+  const isZeroRatingScenario = analysisData.rating == null;
   const dietInfo = analysisData.dietaryInfo;
   const nutrition = analysisData.nutrition;
   const hasStructuredNutrition = nutrition?.nutrients && nutrition.nutrients.length > 0;

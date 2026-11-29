@@ -31,13 +31,13 @@ export default function ProductPage() {
     },
     {
       icon: History,
-      title: "Local Offline Vault",
-      description: "Saves scanned product analyses locally in your browser or mobile device, preserving your grocery history with complete privacy."
+      title: "Private Scan History",
+      description: "Saves scanned product analyses under your authenticated session and mobile cache, preserving your grocery history with privacy."
     },
     {
       icon: Sparkles,
-      title: "Objective 1.0 to 5.0 Score",
-      description: "Computes a transparent health score based on processing degree, whole food content, and additive burden."
+      title: "Objective 1.0 to 5.0 Rating",
+      description: "Computes a transparent health rating estimate based on processing degree, whole food content, and additive burden."
     }
   ];
 

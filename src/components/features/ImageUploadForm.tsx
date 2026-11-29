@@ -79,13 +79,15 @@ export function CheckPageClient() {
   useEffect(() => {
     let active = true;
     setRecentScans([]);
-    setAnalysisData(null);
+    if (!searchParams.get('sample')) {
+      setAnalysisData(null);
+    }
     if (user) user.getIdToken().then(token => fetch('/api/history', { headers: { Authorization: `Bearer ${token}` } }))
       .then(response => response.ok ? response.json() : null)
       .then(data => { if (active && data) setRecentScans(data.items.slice(0, 6)); })
       .catch(() => {});
     return () => { active = false; };
-  }, [user?.uid]);
+  }, [user?.uid, searchParams]);
 
   const saveToHistory = useCallback((data: ProductAnalysisOutput & { scanId?: string }, _previewUrl: string | null) => {
     setRecentScans(prev => [{ id: data.scanId || crypto.randomUUID(), timestamp: Date.now(), productName: data.productName, brand: data.brand, rating: data.rating, novaGroup: data.novaGroup, data }, ...prev].slice(0, 6));
