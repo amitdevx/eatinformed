@@ -35,14 +35,15 @@ Future<void> main() async {
   } else {
     await FoodFixtureRepository.instance.setAccount(restoredAcc);
   }
-  if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
-    fit.updateProfile(name: restoredAcc.name);
-    if (restoredAcc.handle.isNotEmpty) fit.setProfileHandle(restoredAcc.handle);
-  }
   await MediaStore.init();
   GraphicsMode.load();
   AppIcon.load();
   fit.loadFromStore(restoreFitnessSession: false);
+  // Profile setters persist the full settings state, so restore settings first.
+  if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
+    fit.updateProfile(name: restoredAcc.name);
+    if (restoredAcc.handle.isNotEmpty) fit.setProfileHandle(restoredAcc.handle);
+  }
   await FoodAccountMedia.switchTo(
     FoodFixtureRepository.instance.account.uid,
     adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
