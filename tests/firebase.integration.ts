@@ -110,8 +110,7 @@ test('real Firestore admission admits exactly one concurrent final slot across s
   const results = await Promise.all(Array.from({length:8}, (_,i) => (i%2 ? first : second).reserve(identity, randomUUID(), 'image')));
   assert.equal(results.filter(r => r.status === 202).length, 1);
   assert.equal((await new ScanStore(adminDb!).inspect(identity)).remaining, 0);
-  const script = `import {adminDb} from './src/lib/firebase-admin'; import {ScanStore} from './src/lib/quota'; new ScanStore(adminDb).inspect(${JSON.stringify(identity)}).then(q=>{console.log(q.remaining);process.exit()});`;
-  assert.equal(execFileSync(process.execPath, ['--import','tsx','--eval', script], { encoding: 'utf8', env: process.env }).trim(), '0');
+  assert.equal(execFileSync(process.execPath, ['--import', 'tsx', 'tests/helpers/inspect-quota.ts', identity.uid], { encoding: 'utf8', env: process.env }).trim(), '0');
 });
 test('route validation, headers, idempotency, persistence, deletion and account isolation', async () => {
   const guest = await login(), other = await login();
