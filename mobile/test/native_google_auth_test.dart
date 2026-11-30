@@ -116,6 +116,7 @@ void main() {
       FoodAuthService.instance.testHandler = (body, {guestToken}) async {
         expect(body['type'], 'google');
         expect(body['idToken'], 'google-token-xyz');
+        expect(body['nonce'], 'n' * 64);
         return {
           'status': 'success',
           'token': 'server-session-jwt-123',
@@ -138,7 +139,7 @@ void main() {
         displayName: 'Fallback Name',
       );
 
-      final account = await FoodAuthService.instance.authenticateWithGoogle(googleResult);
+      final account = await FoodAuthService.instance.authenticateWithGoogle(googleResult, nonce: 'n' * 64);
       expect(account.uid, 'server-uid-789');
       expect(account.isGuest, isFalse);
       expect(account.state, AccountState.signedIn);
@@ -163,7 +164,10 @@ void main() {
 
       const googleResult = GoogleAuthResult(idToken: 'invalid-token', email: 'fake@example.com');
 
-      expect(() => FoodAuthService.instance.authenticateWithGoogle(googleResult), throwsA(isA<Exception>()));
+      expect(
+        () => FoodAuthService.instance.authenticateWithGoogle(googleResult, nonce: 'n' * 64),
+        throwsA(isA<Exception>()),
+      );
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('auth_token'), isNull);
@@ -202,9 +206,10 @@ void main() {
 
     test('refresh cannot replace the cached account with a different UID', () async {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_user', jsonEncode(const FoodAccount(
-        uid: 'alice', isGuest: false, state: AccountState.signedIn,
-      ).toJson()));
+      await prefs.setString(
+        'auth_user',
+        jsonEncode(const FoodAccount(uid: 'alice', isGuest: false, state: AccountState.signedIn).toJson()),
+      );
       const secure = FlutterSecureStorage();
       await secure.write(key: 'auth_token', value: 'expired');
       await secure.write(key: 'auth_refresh_token', value: 'refresh');
@@ -245,10 +250,12 @@ void main() {
       };
       final token = await FoodAuthService.instance.ensureGuestSession();
       FoodFixtureRepository.instance.setAllergies(const FoodAllergies(items: ['Milk']));
-      FoodAuthService.instance.testProfileHandler = (method, suppliedToken, allergens) async {
+      FoodAuthService.instance.testProfileHandler = (method, suppliedToken, body) async {
         expect(method, 'PATCH');
         expect(suppliedToken, token);
-        expect(allergens, ['Milk']);
+        expect(body, {
+          'allergens': ['Milk'],
+        });
         return {'status': 'success'};
       };
 
@@ -263,10 +270,14 @@ void main() {
         'user': {'uid': 'remote-allergy-guest', 'isAnonymous': true},
       };
       final token = await FoodAuthService.instance.ensureGuestSession();
-      FoodAuthService.instance.testProfileHandler = (method, _, allergens) async {
+      FoodAuthService.instance.testProfileHandler = (method, _, body) async {
         expect(method, 'GET');
-        expect(allergens, isNull);
-        return {'profile': {'allergens': ['Soy']}};
+        expect(body, isNull);
+        return {
+          'profile': {
+            'allergens': ['Soy'],
+          },
+        };
       };
 
       await FoodAuthService.instance.syncAllergiesBeforeScan(token);

@@ -4758,21 +4758,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutritionAboutWhat =>
-      'A fast way to verify ingredients, additives, and nutrition right in the grocery aisle. EatInformed keeps everything private and on-device.';
+      'Review readable ingredients, additives, and nutrition from a food label photo. Results may be incomplete; check the original package.';
 
   @override
-  String get nutritionAboutScanTitle => 'Private On-Device Scanning';
+  String get nutritionAboutScanTitle => 'Food Label Analysis';
 
   @override
   String get nutritionAboutScan =>
-      'EatInformed decodes barcodes and ingredient labels using on-device processing. Your dietary profile and scan logs remain entirely private on your device.';
+      'Label photos are sent to the analysis service. Your dietary profile is used to check readable label evidence; analysis does not establish that a product is safe.';
 
   @override
   String get nutritionAboutLocalTitle => 'Everything on your phone';
 
   @override
   String get nutritionAboutLocal =>
-      'Inside the app you get a comprehensive additive encyclopedia and clean food directory. It all stays on your phone, with zero telemetry.';
+      'The additive reference catalogue is bundled for offline browsing. Account and scan features may use network services.';
 
   @override
   String get nutritionAboutBetaTitle => 'Feedback & Suggestions';
@@ -6725,7 +6725,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportThanksBody =>
-      'EatInformed is built to help you make informed grocery decisions in 5 seconds. 100% private, on-device, and ad-free.';
+      'EatInformed helps you review food labels. Photos you submit are sent to our analysis service; check the original package for allergen and cross-contact details.';
 
   @override
   String get perfSetting => 'Performance';

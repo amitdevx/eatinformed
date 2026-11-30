@@ -11,7 +11,9 @@ import 'food_account_media.dart';
 
 typedef MobileAuthHandler =
     Future<Map<String, dynamic>> Function(Map<String, dynamic> body, {String? guestToken});
-typedef ProfileHandler = Future<Map<String, dynamic>> Function(String method, String token, List<String>? allergens);
+typedef ProfileHandler =
+    Future<Map<String, dynamic>> Function(String method, String token, Map<String, dynamic>? body);
+typedef GoogleChallengeHandler = Future<String> Function(String? guestToken);
 
 class FoodAuthService {
   FoodAuthService._();
@@ -25,6 +27,7 @@ class FoodAuthService {
   /// Test hook to simulate backend responses in unit tests without network.
   MobileAuthHandler? testHandler;
   ProfileHandler? testProfileHandler;
+  GoogleChallengeHandler? testChallengeHandler;
   static const _secure = FlutterSecureStorage();
   Future<String?>? _refreshInFlight;
 
@@ -46,13 +49,14 @@ class FoodAuthService {
   Future<String?> _refreshSession(String refresh) async {
     final data = testHandler != null
         ? await testHandler!({'type': 'refresh', 'refreshToken': refresh})
-        : await _postMobileAuth({'type': 'refresh', 'refreshToken': refresh})
-            .timeout(const Duration(seconds: 30));
+        : await _postMobileAuth({
+            'type': 'refresh',
+            'refreshToken': refresh,
+          }).timeout(const Duration(seconds: 30));
     if (data['status'] != 'success') return null;
     final user = data['user'];
     final currentUid = await _secure.read(key: 'auth_uid');
-    if (user is! Map || user['uid'] is! String ||
-        (currentUid != null && user['uid'] != currentUid)) {
+    if (user is! Map || user['uid'] is! String || (currentUid != null && user['uid'] != currentUid)) {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -74,6 +78,11 @@ class FoodAuthService {
       if (uid != null && isGuest == 'true') await _adoptGuestIdentity(uid);
       return existing;
     }
+    final storedUid = await _secure.read(key: 'auth_uid');
+    final storedGuest = await _secure.read(key: 'auth_is_guest');
+    if (!FoodFixtureRepository.instance.account.isGuest || (storedUid != null && storedGuest != 'true')) {
+      throw Exception('Your account session expired. Sign in again before scanning.');
+    }
     final data = testHandler != null
         ? await testHandler!({'type': 'guest'})
         : await _postMobileAuth({'type': 'guest'}).timeout(const Duration(seconds: 30));
@@ -90,6 +99,39 @@ class FoodAuthService {
     return data['token'] as String;
   }
 
+  Future<String> createGoogleChallenge({String? guestToken}) async {
+    if (testChallengeHandler != null) return testChallengeHandler!(guestToken);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client
+          .postUrl(Uri.parse('$defaultApiOrigin/api/auth/challenge'))
+          .timeout(const Duration(seconds: 15));
+      request.headers.set('Content-Type', 'application/json');
+      request.headers.set('Accept', 'application/json');
+      if (guestToken != null && guestToken.isNotEmpty) {
+        request.headers.set('Authorization', 'Bearer $guestToken');
+      }
+      request.add(utf8.encode('{}'));
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(body);
+      if (response.statusCode != 200 || decoded is! Map<String, dynamic>) {
+        throw Exception(
+          decoded is Map && decoded['error'] is String
+              ? decoded['error'] as String
+              : 'Could not start Google sign-in. Please retry.',
+        );
+      }
+      final nonce = decoded['nonce'];
+      if (nonce is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(nonce)) {
+        throw Exception('The server returned an invalid Google sign-in challenge.');
+      }
+      return nonce;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   Future<void> syncAllergiesBeforeScan(String token) async {
     final repo = FoodFixtureRepository.instance;
     final uid = repo.account.uid;
@@ -99,9 +141,10 @@ class FoodAuthService {
     if (repo.allergiesEdited) {
       final items = repo.allergies.items;
       final response = testProfileHandler != null
-          ? await testProfileHandler!('PATCH', token, items)
-          : await _profileRequest('PATCH', token, items);
-      if (response['status'] != 'success') throw Exception('Could not save allergy preferences. Retry the scan.');
+          ? await testProfileHandler!('PATCH', token, {'allergens': items})
+          : await _profileRequest('PATCH', token, {'allergens': items});
+      if (response['status'] != 'success')
+        throw Exception('Could not save allergy preferences. Retry the scan.');
     } else {
       final response = testProfileHandler != null
           ? await testProfileHandler!('GET', token, null)
@@ -115,7 +158,11 @@ class FoodAuthService {
     }
   }
 
-  Future<Map<String, dynamic>> _profileRequest(String method, String token, List<String>? allergens) async {
+  Future<Map<String, dynamic>> _profileRequest(
+    String method,
+    String token,
+    Map<String, dynamic>? payload,
+  ) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final uri = Uri.parse('$defaultApiOrigin/api/profile');
@@ -124,19 +171,61 @@ class FoodAuthService {
       request.headers.set('Accept', 'application/json');
       if (method == 'PATCH') {
         request.headers.set('Content-Type', 'application/json');
-        request.add(utf8.encode(jsonEncode({'allergens': allergens})));
+        request.add(utf8.encode(jsonEncode(payload ?? const {})));
       }
       final response = await request.close().timeout(const Duration(seconds: 15));
-      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
-      final decoded = jsonDecode(body);
+      final responseBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(responseBody);
       if (decoded is! Map<String, dynamic>) throw Exception('Invalid preference response.');
       if (response.statusCode != 200) {
-        throw Exception(decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.');
+        throw Exception(
+          decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.',
+        );
       }
       return decoded;
     } finally {
       client.close(force: true);
     }
+  }
+
+  Future<FoodAccount> saveProfile({required String name, required String handle}) async {
+    final normalizedName = name.trim();
+    final normalizedHandle = handle.trim().toLowerCase();
+    if (normalizedName.isEmpty ||
+        normalizedName.length > 80 ||
+        !RegExp(r'^[a-z0-9_]{3,20}$').hasMatch(normalizedHandle)) {
+      throw Exception(
+        'Enter a name up to 80 characters and a handle with 3–20 letters, numbers, or underscores.',
+      );
+    }
+    final repo = FoodFixtureRepository.instance;
+    final current = repo.account;
+    if (current.isGuest) {
+      final updated = current.copyWith(name: normalizedName, handle: normalizedHandle);
+      await repo.setAccount(updated);
+      return updated;
+    }
+    final token = await getSessionToken();
+    if (token == null) throw Exception('Your session expired. Sign in again before saving profile changes.');
+    final body = {'name': normalizedName, 'handle': normalizedHandle, 'allergens': repo.allergies.items};
+    final response = testProfileHandler != null
+        ? await testProfileHandler!('PATCH', token, body)
+        : await _profileRequest('PATCH', token, body);
+    if (repo.account.uid != current.uid) throw Exception('Account changed. Please retry.');
+    if (response['status'] != 'success') {
+      throw Exception(
+        response['error'] is String ? response['error'] as String : 'Could not save profile changes.',
+      );
+    }
+    final saved = response['profile'] is Map ? response['profile'] as Map : body;
+    final updated = current.copyWith(
+      name: saved['name'] is String ? saved['name'] as String : normalizedName,
+      handle: saved['handle'] is String ? saved['handle'] as String : normalizedHandle,
+    );
+    await repo.setAccount(updated);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('auth_user', jsonEncode(updated.toJson()));
+    return updated;
   }
 
   Future<void> _adoptGuestIdentity(String uid) async {
@@ -157,7 +246,9 @@ class FoodAuthService {
         token.isEmpty ||
         expires is! num ||
         expires.toInt() <= DateTime.now().millisecondsSinceEpoch ||
-        user is! Map || user['uid'] is! String || (user['uid'] as String).isEmpty) {
+        user is! Map ||
+        user['uid'] is! String ||
+        (user['uid'] as String).isEmpty) {
       throw Exception('Server did not return a valid session.');
     }
     final refresh = data['refreshToken'];
@@ -238,17 +329,20 @@ class FoodAuthService {
   Future<FoodAccount> authenticateWithGoogle(
     GoogleAuthResult googleResult, {
     String? currentGuestToken,
+    required String nonce,
   }) async {
     final Map<String, dynamic> data;
     if (testHandler != null) {
       data = await testHandler!({
         'type': 'google',
         'idToken': googleResult.idToken,
+        'nonce': nonce,
       }, guestToken: currentGuestToken).timeout(const Duration(seconds: 30));
     } else {
       data = await _postMobileAuth({
         'type': 'google',
         'idToken': googleResult.idToken,
+        'nonce': nonce,
       }, guestToken: currentGuestToken).timeout(const Duration(seconds: 30));
     }
 
@@ -271,10 +365,7 @@ class FoodAuthService {
               : googleResult.email.split('@').first);
     final email = user['email'] as String? ?? googleResult.email;
     final photoUrl = user['photoUrl'] as String? ?? googleResult.photoUrl ?? '';
-    final defaultHandle = googleResult.email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
-    final handle = (user['handle'] as String?)?.isNotEmpty == true
-        ? user['handle'] as String
-        : (defaultHandle.isNotEmpty ? defaultHandle : 'shopper');
+    final handle = (user['handle'] as String?)?.isNotEmpty == true ? user['handle'] as String : 'shopper';
 
     final account = FoodAccount(
       uid: uid,
@@ -290,6 +381,14 @@ class FoodAuthService {
     await _storeSession(data);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_user', jsonEncode(account.toJson()));
+    final repo = FoodFixtureRepository.instance;
+    await repo.setAccount(account);
+    final serverAllergies = user['allergens'];
+    if (serverAllergies is List) {
+      repo.setAllergies(
+        FoodAllergies(items: FoodAllergies.normalize(serverAllergies.map((item) => item.toString()))),
+      );
+    }
 
     return account;
   }

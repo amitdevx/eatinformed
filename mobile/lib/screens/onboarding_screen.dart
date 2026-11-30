@@ -93,17 +93,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _onPage(int i) => _at.value = i;
 
-  void _finish() {
-    final typed = _name.text.trim();
-    if (typed.isNotEmpty) fit.updateProfile(name: typed);
-    FoodFixtureRepository.instance.setAllergies(_allergies);
-    if (_slow) {
-      fit.setPerfLevel(_blur ? 'balanced' : 'lite');
-      fit.setBlur(_blur);
-      fit.setCalmMotion(!_motion);
-      fit.markLowEndAsked();
+  Future<void> _continueAsGuest() async {
+    if (_isSigningIn) return;
+    setState(() => _isSigningIn = true);
+    try {
+      final current = FoodFixtureRepository.instance.account;
+      if (!current.isGuest) await FoodAuthService.instance.signOut();
+      await FoodAuthService.instance.ensureGuestSession();
+      final guest = await FoodAuthService.instance.getRestoredAccount();
+      if (guest != null && guest.isGuest) await FoodFixtureRepository.instance.setAccount(guest);
+      if (mounted) {
+        setState(() => _isSigningIn = false);
+        _go(2);
+      }
+    } catch (_) {
+      if (mounted) {
+        final gc = context.gc;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text(
+              'Could not start a guest session. Please retry.',
+              style: AppTheme.f(13, color: gc.text),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
     }
-    fit.completeOnboarding();
+  }
+
+  Future<void> _finish() async {
+    if (_isSigningIn) return;
+    setState(() => _isSigningIn = true);
+    final typed = _name.text.trim();
+    try {
+      FoodFixtureRepository.instance.setAllergies(_allergies);
+      final account = FoodFixtureRepository.instance.account;
+      if (!account.isGuest) {
+        final saved = await FoodAuthService.instance.saveProfile(
+          name: typed.isEmpty ? account.name : typed,
+          handle: account.handle,
+        );
+        if (saved.name.isNotEmpty) fit.updateProfile(name: saved.name);
+        fit.setProfileHandle(saved.handle);
+      } else if (typed.isNotEmpty) {
+        fit.updateProfile(name: typed);
+      }
+      if (_slow) {
+        fit.setPerfLevel(_blur ? 'balanced' : 'lite');
+        fit.setBlur(_blur);
+        fit.setCalmMotion(!_motion);
+        fit.markLowEndAsked();
+      }
+      fit.completeOnboarding();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: context.gc.bgRaised,
+            content: Text(
+              'Could not save your profile yet. ${error.toString().replaceFirst('Exception: ', '')}',
+              style: AppTheme.f(13, color: context.gc.text),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
   }
 
   Widget _in(int order, Widget child) => Rise(index: order, child: child);
@@ -112,7 +171,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       final source = await pickPhotoSource(context);
       if (source == null) return;
-      final shot = await ImagePicker().pickImage(source: source, maxWidth: 512, maxHeight: 512, imageQuality: 80);
+      final shot = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
       if (shot == null || !mounted) return;
       final bytes = await shot.readAsBytes();
       if (!mounted) return;
@@ -120,9 +184,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       setState(() => fit.setProfilePhoto(bytes));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load photo: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load photo: $e')));
       }
     }
   }
@@ -138,23 +200,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Pressable(
           onTap: _pickPhoto,
           scale: 0.95,
-          child: Column(children: [
-            SizedBox(
-              width: size,
-              height: size,
-              child: Stack(clipBehavior: Clip.none, children: [
-                Container(
-                  width: size,
-                  height: size,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(color: gc.bgRaised, shape: BoxShape.circle),
-                  foregroundDecoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: gc.border, width: 1.5),
-                  ),
-                  child: bytes != null
-                      ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
-                      : (photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')))
+          child: Column(
+            children: [
+              SizedBox(
+                width: size,
+                height: size,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: size,
+                      height: size,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(color: gc.bgRaised, shape: BoxShape.circle),
+                      foregroundDecoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: gc.border, width: 1.5),
+                      ),
+                      child: bytes != null
+                          ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
+                          : (photoUrl.isNotEmpty &&
+                                (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')))
                           ? Image.network(
                               photoUrl,
                               fit: BoxFit.cover,
@@ -162,27 +228,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
                             )
                           : Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
-                ),
-                Positioned(
-                  right: size * 0.02,
-                  bottom: size * 0.03,
-                  child: Container(
-                    width: badge,
-                    height: badge,
-                    decoration: BoxDecoration(
-                      color: gc.accent,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gc.bg, width: 3),
                     ),
-                    child: Icon(PhosphorIconsBold.camera, size: badge * 0.44, color: gc.onEmber),
-                  ),
+                    Positioned(
+                      right: size * 0.02,
+                      bottom: size * 0.03,
+                      child: Container(
+                        width: badge,
+                        height: badge,
+                        decoration: BoxDecoration(
+                          color: gc.accent,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: gc.bg, width: 3),
+                        ),
+                        child: Icon(PhosphorIconsBold.camera, size: badge * 0.44, color: gc.onEmber),
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            Text(bytes == null ? t.onbPhotoAdd : t.onbPhotoChange,
-                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.accent)),
-          ]),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                bytes == null ? t.onbPhotoAdd : t.onbPhotoChange,
+                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.accent),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -199,6 +269,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: RepaintBoundary(
             child: PageView(
               controller: _page,
+              physics: _isSigningIn ? const NeverScrollableScrollPhysics() : null,
               onPageChanged: _onPage,
               children: [
                 for (final page in [
@@ -223,7 +294,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: Stack(
         children: [
           Positioned.fill(child: RepaintBoundary(child: _Glow(gc))),
-          const Positioned.fill(child: RepaintBoundary(child: AppBackground(pattern: 'dots'))),
+          const Positioned.fill(
+            child: RepaintBoundary(child: AppBackground(pattern: 'dots')),
+          ),
           SafeArea(
             child: _wide
                 ? LayoutBuilder(
@@ -274,11 +347,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(width: 10),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _finish,
+            onTap: _isSigningIn ? null : _finish,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Text(t.skip2,
-                  style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textTertiary)),
+              child: Text(
+                t.skip2,
+                style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textTertiary),
+              ),
             ),
           ),
         ],
@@ -291,9 +366,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       label: _index == _last
           ? t.welcomeStart
           : _index == 4 && fit.profile.photo.isEmpty
-              ? t.onbPhotoLater
-              : t.next,
-      onTap: () => _index == _last ? _finish() : _go(_index + 1),
+          ? t.onbPhotoLater
+          : t.next,
+      onTap: _isSigningIn ? null : () => _index == _last ? _finish() : _go(_index + 1),
     );
     return Padding(
       padding: _wide ? const EdgeInsets.fromLTRB(44, 8, 44, 32) : const EdgeInsets.fromLTRB(24, 8, 24, 22),
@@ -302,7 +377,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (_index > 0)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _go(_index - 1),
+              onTap: _isSigningIn ? null : () => _go(_index - 1),
               child: Container(
                 width: 56,
                 height: 56,
@@ -338,18 +413,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               if (hero != null) ...[
                 () {
                   final h = (box.maxHeight * 0.3).clamp(120.0, 250.0);
-                  return _in(0, SizedBox(height: h, child: Center(child: hero(h))));
+                  return _in(
+                    0,
+                    SizedBox(
+                      height: h,
+                      child: Center(child: hero(h)),
+                    ),
+                  );
                 }(),
                 const SizedBox(height: 22),
               ],
-              _in(0, Padding(padding: const EdgeInsetsDirectional.only(start: 4), child: _label(gc, t.onbStep(step, _last)))),
+              _in(
+                0,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 4),
+                  child: _label(gc, t.onbStep(step, _last)),
+                ),
+              ),
               const SizedBox(height: 10),
               _in(
                 1,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(title,
-                      style: AppTheme.f(30, weight: FontWeight.w800, color: gc.text, height: 1.12)),
+                  child: Text(
+                    title,
+                    style: AppTheme.f(30, weight: FontWeight.w800, color: gc.text, height: 1.12),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -357,8 +446,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 2,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(why,
-                      style: AppTheme.f(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45)),
+                  child: Text(
+                    why,
+                    style: AppTheme.f(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45),
+                  ),
                 ),
               ),
               const SizedBox(height: 26),
@@ -381,7 +472,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final h = (box.maxHeight * 0.34).clamp(150.0, 210.0);
-        final heroBox = hero == null ? null : SizedBox(height: h, child: Center(child: hero(h)));
+        final heroBox = hero == null
+            ? null
+            : SizedBox(
+                height: h,
+                child: Center(child: hero(h)),
+              );
         return Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(0, 8, 28, 4),
           child: Row(
@@ -396,9 +492,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       _in(0, _label(gc, t.onbStep(step, _last))),
                       const SizedBox(height: 14),
-                      _in(1, Text(title, style: AppTheme.f(40, weight: FontWeight.w800, color: gc.text, height: 1.08))),
+                      _in(
+                        1,
+                        Text(
+                          title,
+                          style: AppTheme.f(40, weight: FontWeight.w800, color: gc.text, height: 1.08),
+                        ),
+                      ),
                       const SizedBox(height: 16),
-                      _in(2, Text(why, style: AppTheme.f(15.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.55))),
+                      _in(
+                        2,
+                        Text(
+                          why,
+                          style: AppTheme.f(
+                            15.5,
+                            weight: FontWeight.w500,
+                            color: gc.textSecondary,
+                            height: 1.55,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -438,8 +551,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _label(GymColors gc, String text) => Text(text.toUpperCase(),
-      style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4));
+  Widget _label(GymColors gc, String text) => Text(
+    text.toUpperCase(),
+    style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
+  );
 
   Widget _group(GymColors gc, List<Widget> rows) {
     return Container(
@@ -450,7 +565,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0)
-              Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: gc.border.withValues(alpha: 0.6)),
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 16,
+                endIndent: 16,
+                color: gc.border.withValues(alpha: 0.6),
+              ),
             rows[i],
           ],
         ],
@@ -459,9 +580,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _rowIcon(GymColors gc, IconData icon, {Color? color}) => Padding(
-        padding: const EdgeInsetsDirectional.only(end: 14),
-        child: SizedBox(width: 22, child: Icon(icon, size: 19, color: color ?? gc.textSecondary)),
-      );
+    padding: const EdgeInsetsDirectional.only(end: 14),
+    child: SizedBox(width: 22, child: Icon(icon, size: 19, color: color ?? gc.textSecondary)),
+  );
 
   Widget _welcome(GymColors gc) {
     if (_wide) {
@@ -475,14 +596,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _in(0, Image.asset('assets/img/eatinformed_logo.png', height: 170, opacity: const AlwaysStoppedAnimation(0.9))),
+                  _in(
+                    0,
+                    Image.asset(
+                      'assets/img/eatinformed_logo.png',
+                      height: 170,
+                      opacity: const AlwaysStoppedAnimation(0.9),
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   _in(1, _label(gc, t.welcomeKicker)),
                   const SizedBox(height: 8),
-                  _in(2, Text('EatInformed', style: AppTheme.f(52, weight: FontWeight.w800, color: gc.text, height: 1))),
+                  _in(
+                    2,
+                    Text(
+                      'EatInformed',
+                      style: AppTheme.f(52, weight: FontWeight.w800, color: gc.text, height: 1),
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  _in(3, Text('Explore food labels and ingredients. Product analysis is not connected in this preview.',
-                      style: AppTheme.f(15, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5))),
+                  _in(
+                    3,
+                    Text(
+                      'Analyze readable food labels and review the information extracted from them.',
+                      style: AppTheme.f(15, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -502,9 +641,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: _in(
                     4,
                     _group(gc, [
-                      _promise(gc, PhosphorIconsRegular.scan, 'Read the label', 'Capture a label or choose a photo to preview it.'),
-                      _promise(gc, PhosphorIconsRegular.shieldCheck, 'Check ingredients', 'Always check the original packaging for allergens.'),
-                      _promise(gc, PhosphorIconsRegular.user, 'Make it yours', 'Your name and photo are optional.'),
+                      _promise(
+                        gc,
+                        PhosphorIconsRegular.scan,
+                        'Analyze the label',
+                        'Capture a label or choose a photo for analysis.',
+                      ),
+                      _promise(
+                        gc,
+                        PhosphorIconsRegular.shieldCheck,
+                        'Review the evidence',
+                        'Always check the original packaging for allergens.',
+                      ),
+                      _promise(
+                        gc,
+                        PhosphorIconsRegular.user,
+                        'Make it yours',
+                        'Your name and photo are optional.',
+                      ),
                     ]),
                   ),
                 ),
@@ -526,8 +680,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _in(
                 0,
                 Center(
-                  child: Image.asset('assets/img/eatinformed_logo.png',
-                      height: 196, opacity: const AlwaysStoppedAnimation(0.9)),
+                  child: Image.asset(
+                    'assets/img/eatinformed_logo.png',
+                    height: 196,
+                    opacity: const AlwaysStoppedAnimation(0.9),
+                  ),
                 ),
               ),
               const SizedBox(height: 26),
@@ -535,8 +692,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 1,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(t.welcomeKicker.toUpperCase(),
-                      style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
+                  child: Text(
+                    t.welcomeKicker.toUpperCase(),
+                    style: AppTheme.f(
+                      10.5,
+                      weight: FontWeight.w700,
+                      color: gc.textTertiary,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -544,8 +708,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 2,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('EatInformed',
-                      style: AppTheme.f(44, weight: FontWeight.w800, color: gc.text, height: 1)),
+                  child: Text(
+                    'EatInformed',
+                    style: AppTheme.f(44, weight: FontWeight.w800, color: gc.text, height: 1),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -553,17 +719,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 3,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('Explore food labels and ingredients. Product analysis is not connected in this preview.',
-                      style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5)),
+                  child: Text(
+                    'Analyze readable food labels and review the information extracted from them.',
+                    style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5),
+                  ),
                 ),
               ),
               const SizedBox(height: 22),
               _in(
                 4,
                 _group(gc, [
-                  _promise(gc, PhosphorIconsRegular.scan, 'Read the label', 'Capture a label or choose a photo to preview it.'),
-                  _promise(gc, PhosphorIconsRegular.shieldCheck, 'Check ingredients', 'Always check the original packaging for allergens.'),
-                  _promise(gc, PhosphorIconsRegular.user, 'Make it yours', 'Your name and photo are optional.'),
+                  _promise(
+                    gc,
+                    PhosphorIconsRegular.scan,
+                    'Analyze the label',
+                    'Capture a label or choose a photo for analysis.',
+                  ),
+                  _promise(
+                    gc,
+                    PhosphorIconsRegular.shieldCheck,
+                    'Review the evidence',
+                    'Always check the original packaging for allergens.',
+                  ),
+                  _promise(
+                    gc,
+                    PhosphorIconsRegular.user,
+                    'Make it yours',
+                    'Your name and photo are optional.',
+                  ),
                 ]),
               ),
             ],
@@ -574,25 +757,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _promise(GymColors gc, IconData icon, String title, String why) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(padding: const EdgeInsets.only(top: 1), child: _rowIcon(gc, icon)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: AppTheme.f(14.5, weight: FontWeight.w600, color: gc.text)),
-                  const SizedBox(height: 3),
-                  Text(why,
-                      style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.4)),
-                ],
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 1), child: _rowIcon(gc, icon)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTheme.f(14.5, weight: FontWeight.w600, color: gc.text),
               ),
-            ),
-          ],
+              const SizedBox(height: 3),
+              Text(
+                why,
+                style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.4),
+              ),
+            ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 
   Future<void> _handleGoogleSignIn(GymColors gc) async {
     if (_isSigningIn) return;
@@ -603,18 +791,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         throw UnsupportedError('Google Sign-In is only available on Android.');
       }
 
-      final res = await NativeGoogleAuth.instance.signIn();
+      final guestToken = await FoodAuthService.instance.ensureGuestSession();
+      final nonce = await FoodAuthService.instance.createGoogleChallenge(guestToken: guestToken);
+      final res = await NativeGoogleAuth.instance.signIn(nonce: nonce);
       if (res == null) {
         // User dismissed/canceled the account chooser. Stay on screen.
         return;
       }
 
-      final currentGuestToken = await FoodAuthService.instance.getSessionToken();
-
       // Perform verified backend token exchange & session persistence
       final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
         res,
-        currentGuestToken: currentGuestToken,
+        currentGuestToken: guestToken,
+        nonce: nonce,
       );
 
       await FoodFixtureRepository.instance.setAccount(serverAcc);
@@ -626,14 +815,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         fit.setProfileHandle(serverAcc.handle);
       }
       _name.text = serverAcc.name;
+      if (mounted) setState(() => _isSigningIn = false);
       _go(2);
     } on NativeGoogleAuthException catch (e) {
       if (mounted) {
         final message = e.code == 'configuration_error'
             ? 'Google Sign-In configuration error: Please verify SHA-1 and OAuth client ID.'
             : e.code == 'network_error'
-                ? 'Network error communicating with Google Play Services.'
-                : 'Google Sign-In failed (${e.code}): ${e.message}';
+            ? 'Network error communicating with Google Play Services.'
+            : 'Google Sign-In failed (${e.code}): ${e.message}';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: gc.bgRaised,
@@ -663,7 +853,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       gc,
       step: 1,
       title: 'Sign In & Sync',
-      why: 'Sign in with your Google account to associate your profile and food preferences, or continue as a guest for local-only storage.',
+      why: 'Google links your profile and preferences. Guest scans stay tied to a temporary guest session.',
       hero: (h) => Container(
         width: h * 0.75,
         height: h * 0.75,
@@ -718,11 +908,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           PrimaryButton(
             label: 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
-            onTap: _isSigningIn ? null : () {
-              FoodAuthService.instance.signOut();
-              FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
-              _go(2);
-            },
+            onTap: _isSigningIn ? null : _continueAsGuest,
           ),
         ],
       ),
@@ -741,52 +927,68 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           final name = value.text.trim();
           final avatar = h * 0.46;
           final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
-          final hasPhoto = photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://'));
+          final hasPhoto =
+              photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://'));
 
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              width: avatar,
-              height: avatar,
-              alignment: Alignment.center,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: name.isEmpty && !hasPhoto ? gc.bgRaised : gc.ember,
-                border: Border.all(color: gc.border, width: 2),
-              ),
-              child: hasPhoto
-                  ? Image.network(
-                      photoUrl,
-                      width: avatar,
-                      height: avatar,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Text(
-                        name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-                        style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                width: avatar,
+                height: avatar,
+                alignment: Alignment.center,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: name.isEmpty && !hasPhoto ? gc.bgRaised : gc.ember,
+                  border: Border.all(color: gc.border, width: 2),
+                ),
+                child: hasPhoto
+                    ? Image.network(
+                        photoUrl,
+                        width: avatar,
+                        height: avatar,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Text(
+                          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                          style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        transitionBuilder: (child, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: child),
+                        ),
+                        child: name.isEmpty
+                            ? Icon(
+                                PhosphorIconsRegular.user,
+                                key: const ValueKey(''),
+                                size: avatar * 0.42,
+                                color: gc.textTertiary,
+                              )
+                            : Text(
+                                name.characters.first.toUpperCase(),
+                                key: ValueKey(name.characters.first.toUpperCase()),
+                                style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+                              ),
                       ),
-                    )
-                  : AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: child)),
-                      child: name.isEmpty
-                          ? Icon(PhosphorIconsRegular.user, key: const ValueKey(''), size: avatar * 0.42, color: gc.textTertiary)
-                          : Text(name.characters.first.toUpperCase(),
-                              key: ValueKey(name.characters.first.toUpperCase()),
-                              style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber)),
-                    ),
-            ),
-            SizedBox(height: h * 0.08),
-            AnimatedOpacity(
-              duration: const Duration(milliseconds: 200),
-              opacity: name.isEmpty ? 0.35 : 1,
-              child: Text(t.onbHello(name.isEmpty ? '…' : name),
+              ),
+              SizedBox(height: h * 0.08),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: name.isEmpty ? 0.35 : 1,
+                child: Text(
+                  t.onbHello(name.isEmpty ? '…' : name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.f(26, weight: FontWeight.w800, color: gc.text)),
-            ),
-          ]);
+                  style: AppTheme.f(26, weight: FontWeight.w800, color: gc.text),
+                ),
+              ),
+            ],
+          );
         },
       ),
       child: _group(gc, [
@@ -824,10 +1026,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       step: 3,
       title: 'Food Allergies & Guard',
       why: 'Select common allergens or add custom ingredients to flag on scanned food labels.',
-      child: AllergyEditor(
-        allergies: _allergies,
-        onChanged: (a) => setState(() => _allergies = a),
-      ),
+      child: AllergyEditor(allergies: _allergies, onChanged: (a) => setState(() => _allergies = a)),
     );
   }
 
@@ -848,13 +1047,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       step: 5,
       title: t.onbSpeedTitle,
       why: t.onbSpeedWhy,
-      child: SpeedPanel(footer: t.onbSpeedLater, rows: [
-        (t.blurSetting, t.onbSpeedBlurHint, _blur, () => setState(() => _blur = !_blur)),
-        (t.onbSpeedMotion, t.onbSpeedMotionHint, _motion, () => setState(() => _motion = !_motion)),
-      ]),
+      child: SpeedPanel(
+        footer: t.onbSpeedLater,
+        rows: [
+          (t.blurSetting, t.onbSpeedBlurHint, _blur, () => setState(() => _blur = !_blur)),
+          (t.onbSpeedMotion, t.onbSpeedMotionHint, _motion, () => setState(() => _motion = !_motion)),
+        ],
+      ),
     );
   }
-
 }
 
 class _Glow extends StatelessWidget {
@@ -864,24 +1065,24 @@ class _Glow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0.9, -0.85),
-              radius: 1.1,
-              colors: [gc.ember.withValues(alpha: 0.12), gc.bg.withValues(alpha: 0)],
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.9, 0.9),
-                radius: 1.0,
-                colors: [gc.brass.withValues(alpha: 0.07), gc.bg.withValues(alpha: 0)],
-              ),
-            ),
-            child: const SizedBox.expand(),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0.9, -0.85),
+          radius: 1.1,
+          colors: [gc.ember.withValues(alpha: 0.12), gc.bg.withValues(alpha: 0)],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(-0.9, 0.9),
+            radius: 1.0,
+            colors: [gc.brass.withValues(alpha: 0.07), gc.bg.withValues(alpha: 0)],
           ),
         ),
-      );
+        child: const SizedBox.expand(),
+      ),
+    ),
+  );
 }

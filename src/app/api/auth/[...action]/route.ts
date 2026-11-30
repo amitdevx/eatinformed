@@ -6,12 +6,14 @@ import { authenticate, checkOrigin, readJson } from '@/lib/request';
 import { ApiError } from '@/lib/api-error';
 import { apiFailure } from '@/lib/scan-service';
 import { validateGoogleIdToken } from '@/lib/google-auth';
+import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '@/lib/google-auth-challenges';
+import { ensureGoogleProfile } from '@/lib/google-profile';
 
 type Context = { params: Promise<{ action?: string[] }> };
 const mobileSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('guest') }).strict(),
   z.object({ type: z.enum(['signIn', 'signUp']), email: z.string().email().max(254), password: z.string().min(6).max(256) }).strict(),
-  z.object({ type: z.literal('google'), idToken: z.string().min(1).max(8192), nonce: z.string().max(256).optional() }).strict(),
+  z.object({ type: z.literal('google'), idToken: z.string().min(1).max(8192), nonce: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   z.object({ type: z.literal('refresh'), refreshToken: z.string().min(1).max(8192) }).strict(),
   z.object({ type: z.literal('link'), email: z.string().email().max(254), password: z.string().min(6).max(256), idToken: z.string().min(1).max(8192) }).strict(),
 ]);
@@ -21,6 +23,14 @@ export async function POST(request: NextRequest, context: Context) {
     checkOrigin(request);
     const { action } = await context.params;
     if (action?.length !== 1) throw new ApiError(404, 'not_found', 'Not found.');
+    if (action[0] === 'challenge') {
+      if (!adminAuth || !adminDb) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
+      const input = z.object({}).strict().safeParse(await readJson(request, 1024));
+      if (!input.success) throw new ApiError(400, 'invalid_input', 'Invalid Google sign-in challenge request.');
+      const identity = request.headers.has('authorization') ? await authenticate(request) : null;
+      const nonce = await issueGoogleAuthChallenge(adminDb, identity);
+      return NextResponse.json({ status: 'success', nonce }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (action[0] === 'logout') {
       const response = NextResponse.json({ status: 'success' });
       response.cookies.set('session', '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
@@ -72,8 +82,14 @@ export async function POST(request: NextRequest, context: Context) {
       const claims = await adminAuth.verifyIdToken(data.idToken, true);
       if (!identity.isGuest || claims.uid !== identity.uid) throw new ApiError(403, 'link_denied', 'Only your own guest account can be upgraded.');
     }
+    let googleGuestUid: string | null = null;
     if (data.type === 'google') {
       validateGoogleIdToken(data.idToken, undefined, data.nonce);
+      if (!adminDb) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
+      const identity = request.headers.has('authorization') ? await authenticate(request) : null;
+      if (identity && !identity.isGuest) throw new ApiError(409, 'account_switch_required', 'Sign out before switching Google accounts.');
+      googleGuestUid = identity?.uid ?? null;
+      await consumeGoogleAuthChallenge(adminDb, data.nonce, identity);
     }
     const refresh = data.type === 'refresh';
     const isGoogle = data.type === 'google';
@@ -88,7 +104,14 @@ export async function POST(request: NextRequest, context: Context) {
     const payload = refresh
       ? { grant_type: 'refresh_token', refresh_token: data.refreshToken }
       : isGoogle
-      ? { postBody: `id_token=${data.idToken}&providerId=google.com`, requestUri: 'http://localhost', returnSecureToken: true, returnIdpCredential: true }
+      ? {
+          postBody: `id_token=${encodeURIComponent(data.idToken)}&providerId=google.com`,
+          requestUri: 'http://localhost',
+          returnSecureToken: true,
+          returnIdpCredential: true,
+          // Identity Toolkit links the Google credential to this authenticated guest UID.
+          ...(googleGuestUid ? { idToken: request.headers.get('authorization')!.slice('Bearer '.length) } : {}),
+        }
       : data.type === 'guest'
       ? { returnSecureToken: true }
       : { email: data.email, password: data.password, returnSecureToken: true, ...(data.type === 'link' ? { idToken: data.idToken } : {}) };
@@ -105,24 +128,13 @@ export async function POST(request: NextRequest, context: Context) {
     const claims = await adminAuth.verifyIdToken(token, true);
     const user = await adminAuth.getUser(claims.uid);
 
-    // If caller was an authenticated guest upgrading to Google, migrate guest profile atomically
-    if (isGoogle && adminDb) {
-      const guestIdentity = await authenticate(request).catch(() => null);
-      if (guestIdentity?.isGuest && guestIdentity.uid !== claims.uid) {
-        const guestRef = adminDb.collection('profiles').doc(guestIdentity.uid);
-        const memberRef = adminDb.collection('profiles').doc(claims.uid);
-        await adminDb.runTransaction(async tx => {
-          const gDoc = await tx.get(guestRef);
-          const mDoc = await tx.get(memberRef);
-          if (gDoc.exists && !mDoc.exists) {
-            tx.set(memberRef, gDoc.data()!);
-            tx.delete(guestRef);
-          }
-        }).catch(() => undefined);
-      }
+    if (googleGuestUid && claims.uid !== googleGuestUid) {
+      throw new ApiError(409, 'account_link_failed', 'Google could not be linked to this guest account. Your guest data is unchanged; try another Google account or switch accounts explicitly.');
     }
 
-    const profile = adminDb ? await adminDb.collection('profiles').doc(claims.uid).get().then(record => record.data()).catch(() => undefined) : undefined;
+    const profile = isGoogle
+      ? await ensureGoogleProfile(adminDb!, claims.uid, user.email || '', user.displayName || user.email?.split('@')[0] || 'Shopper')
+      : adminDb ? await adminDb.collection('profiles').doc(claims.uid).get().then(record => record.data()).catch(() => undefined) : undefined;
     return NextResponse.json({ status: 'success', token, refreshToken: result.refreshToken || result.refresh_token,
       expiresAt: Date.now() + Number(result.expiresIn || result.expires_in || 3600) * 1000,
       user: { uid: claims.uid, email: user.email || '', name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Guest Explorer', isAnonymous: claims.firebase?.sign_in_provider === 'anonymous', photoUrl: user.photoURL || null, handle: profile?.handle, allergens: profile?.allergens || [] } }, { headers: { 'Cache-Control': 'no-store' } });

@@ -6,6 +6,7 @@ import {
   createUserWithEmailAndPassword,
   EmailAuthProvider, linkWithCredential, linkWithPopup,
   signInWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithPopup,
   signInAnonymously,
   GoogleAuthProvider,
@@ -69,6 +70,7 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
   const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
 
   const handleAuthSuccess = async (idToken: string) => {
     const response = await fetch('/api/auth/login', {
@@ -155,6 +157,25 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (!auth || !email.trim()) {
+      setError('Enter your account email first.');
+      return;
+    }
+    setIsProcessing(true);
+    setError(null);
+    setResetNotice(null);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetNotice('If an account uses this email, a password reset message has been sent.');
+    } catch (err) {
+      const msg = formatAuthError(err);
+      if (msg) setError(msg);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   return (
     // ponytail: type-safe tab switch without widening state
     <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as 'login' | 'signup')} className="w-full">
@@ -204,11 +225,16 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
             <div className="space-y-4">
                 <div className="space-y-2">
                 <Label htmlFor="email-auth">Email</Label>
-                <Input id="email-auth" type="email" placeholder="m@example.com" value={email} onChange={(e) => setEmail(e.target.value)} disabled={isProcessing} />
+                <Input id="email-auth" type="email" placeholder="m@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setResetNotice(null); }} disabled={isProcessing} />
                 </div>
                 <div className="space-y-2">
                 <Label htmlFor="password-auth">Password</Label>
                 <Input id="password-auth" type="password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isProcessing} />
+                {activeTab === 'login' && (
+                  <button type="button" onClick={handlePasswordReset} disabled={isProcessing} className="text-xs text-primary underline underline-offset-4 disabled:opacity-50">
+                    Send password reset email
+                  </button>
+                )}
                 </div>
             </div>
         </div>
@@ -220,6 +246,7 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
             <AlertDescription>{error}</AlertDescription>
             </Alert>
         )}
+        {resetNotice && <p role="status" className="mt-4 text-sm text-muted-foreground">{resetNotice}</p>}
 
         <div className="mt-6">
             {activeTab === 'login' ? (

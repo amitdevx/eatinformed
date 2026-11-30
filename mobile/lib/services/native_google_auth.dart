@@ -42,10 +42,7 @@ class NativeGoogleAuth {
 
   /// Performs native Google Sign-in via Android Credential Manager.
   /// First tries authorized accounts silently; if none found, prompts user with full picker.
-  Future<GoogleAuthResult?> signIn({
-    String? serverClientId,
-    String? nonce,
-  }) async {
+  Future<GoogleAuthResult?> signIn({String? serverClientId, String? nonce, bool forcePicker = false}) async {
     final clientId = (serverClientId != null && serverClientId.isNotEmpty)
         ? serverClientId
         : defaultServerClientId;
@@ -54,20 +51,21 @@ class NativeGoogleAuth {
       throw UnsupportedError('Native Google Credential Manager is currently supported on Android.');
     }
 
-    // 1. First attempt: filter by authorized accounts (seamless 1-tap)
-    try {
-      final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
-        'serverClientId': clientId,
-        'nonce': nonce,
-        'filterAuthorized': true,
-      });
-      if (raw != null) return _parse(raw);
-    } on PlatformException catch (e) {
-      if (e.code == 'canceled') return null;
-      if (e.code != 'no_credentials') {
-        throw NativeGoogleAuthException(e.code, e.message ?? 'Authentication failed', e.details);
+    // Explicit account switching must display the full account chooser.
+    if (!forcePicker)
+      try {
+        final raw = await _channel.invokeMapMethod<String, dynamic>('signInWithGoogle', {
+          'serverClientId': clientId,
+          'nonce': nonce,
+          'filterAuthorized': true,
+        });
+        if (raw != null) return _parse(raw);
+      } on PlatformException catch (e) {
+        if (e.code == 'canceled') return null;
+        if (e.code != 'no_credentials') {
+          throw NativeGoogleAuthException(e.code, e.message ?? 'Authentication failed', e.details);
+        }
       }
-    }
 
     // 2. Retry with full account chooser if no authorized credentials
     try {

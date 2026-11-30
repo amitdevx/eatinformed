@@ -9,10 +9,11 @@ import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/ui_kit.dart';
 
-const kAppVersion = '2.3.0';
+const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.0+14');
+const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
 const _kAuthor = 'EatInformed Team';
 const _kAuthorUrl = 'https://eatinformed.amitdevx.tech';
-const _kSupportEmail = 'mailto:support@eatinformed.amitdevx.tech';
+const _kSupportEmail = 'mailto:support@eatinformed.com';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key, this.embedded = false});
@@ -29,59 +30,66 @@ class AboutScreen extends StatelessWidget {
       id: 'about',
       once: false,
       child: SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: riseAll([
-            ScreenHeader(
-              title: t.about,
-              onBack: fit.backFromAbout,
-              titleSize: 18,
-              titleSpacing: 1,
-            ),
-            const SizedBox(height: 18),
-            ..._content(gc),
-          ]),
+        bottom: false,
+        child: SingleChildScrollView(
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: riseAll([
+              ScreenHeader(title: t.about, onBack: fit.backFromAbout, titleSize: 18, titleSpacing: 1),
+              const SizedBox(height: 18),
+              ..._content(gc),
+            ]),
+          ),
         ),
-      ),
       ),
     );
   }
 
   List<Widget> _content(GymColors gc) => [
-            _hero(gc),
-            const SizedBox(height: 20),
-            const SizedBox(height: 18),
-            _sectionLabel(gc, t.whatsInside),
-            const SizedBox(height: 8),
-            _group(gc, [
-              (PhosphorIconsRegular.leaf, 'Ingredient reference',
-                  'Search bundled ingredient names, label codes and categories.'),
-              (PhosphorIconsRegular.calculator, 'Food label preview', 'Capture or select a label photo. Product analysis is not connected yet.'),
-              (PhosphorIconsRegular.shieldCheck, 'Check the original label', 'Sample results do not assess your product or establish allergen safety.'),
-            ]),
-            const SizedBox(height: 22),
-            Text('EatInformed — The 5-Second Grocery Aisle Decision',
-                textAlign: TextAlign.center,
-                style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.6)),
-            const SizedBox(height: 20),
-            _credits(gc),
-          ];
+    _hero(gc),
+    const SizedBox(height: 20),
+    const SizedBox(height: 18),
+    _sectionLabel(gc, t.whatsInside),
+    const SizedBox(height: 8),
+    _group(gc, [
+      (
+        PhosphorIconsRegular.leaf,
+        'Ingredient reference',
+        'Search bundled ingredient names, label codes and categories.',
+      ),
+      (
+        PhosphorIconsRegular.calculator,
+        'Food label analysis',
+        'Capture or select a label photo for server analysis.',
+      ),
+      (
+        PhosphorIconsRegular.shieldCheck,
+        'Check the original label',
+        'Automated analysis can miss information and does not establish allergen safety.',
+      ),
+    ]),
+    const SizedBox(height: 22),
+    Text(
+      'EatInformed — The 5-Second Grocery Aisle Decision',
+      textAlign: TextAlign.center,
+      style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.6),
+    ),
+    const SizedBox(height: 20),
+    _credits(gc),
+  ];
 
-  Widget _sectionLabel(GymColors gc, String label) => Text(label.toUpperCase(),
-      style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4));
+  Widget _sectionLabel(GymColors gc, String label) => Text(
+    label.toUpperCase(),
+    style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
+  );
 
   Widget _hero(GymColors gc) {
     return Container(
       height: 178,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: gc.bgRaised,
-        borderRadius: BorderRadius.circular(22),
-      ),
+      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
       child: Stack(
         children: [
           Positioned(
@@ -117,17 +125,23 @@ class AboutScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('EatInformed',
-                    style: AppTheme.f(33, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.5)),
+                Text(
+                  'EatInformed',
+                  style: AppTheme.f(33, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.5),
+                ),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: gc.bgRaised2,
-                    borderRadius: BorderRadius.circular(100),
+                  decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(100)),
+                  child: Text(
+                    t.version(kAppVersion),
+                    style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textSecondary),
                   ),
-                  child: Text(t.version(kAppVersion),
-                      style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textSecondary)),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Build $kAppBuild',
+                  style: AppTheme.f(10.5, weight: FontWeight.w500, color: gc.textTertiary),
                 ),
               ],
             ),
@@ -140,10 +154,7 @@ class AboutScreen extends StatelessWidget {
   Widget _group(GymColors gc, List<(IconData, String, String)> rows) {
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: gc.bgRaised,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           for (int i = 0; i < rows.length; i++)
@@ -159,20 +170,26 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: 1, right: 14),
-                    child: SizedBox(
-                      width: 22,
-                      child: Icon(rows[i].$1, size: 19, color: gc.textSecondary),
-                    ),
+                    child: SizedBox(width: 22, child: Icon(rows[i].$1, size: 19, color: gc.textSecondary)),
                   ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(rows[i].$2, style: AppTheme.f(14.5, weight: FontWeight.w600, color: gc.text)),
+                        Text(
+                          rows[i].$2,
+                          style: AppTheme.f(14.5, weight: FontWeight.w600, color: gc.text),
+                        ),
                         const SizedBox(height: 3),
-                        Text(rows[i].$3,
-                            style: AppTheme.f(12.5,
-                                weight: FontWeight.w500, color: gc.textSecondary, height: 1.4)),
+                        Text(
+                          rows[i].$3,
+                          style: AppTheme.f(
+                            12.5,
+                            weight: FontWeight.w500,
+                            color: gc.textSecondary,
+                            height: 1.4,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -188,14 +205,17 @@ class AboutScreen extends StatelessWidget {
     final rows = <(IconData, String, String, String, Color?)>[
       (PhosphorIconsFill.heart, 'Made with care by', _kAuthor, _kAuthorUrl, gc.accent),
       (PhosphorIconsRegular.globe, 'Official Website', 'eatinformed.com', _kAuthorUrl, null),
-      (PhosphorIconsRegular.envelopeSimple, 'Support & Inquiries', 'support@eatinformed.com', _kSupportEmail, null),
+      (
+        PhosphorIconsRegular.envelopeSimple,
+        'Support & Inquiries',
+        'support@eatinformed.com',
+        _kSupportEmail,
+        null,
+      ),
     ];
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: gc.bgRaised,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           for (int i = 0; i < rows.length; i++)
@@ -225,12 +245,20 @@ class AboutScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(rows[i].$2.toUpperCase(),
-                                style: AppTheme.f(10,
-                                    weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.3)),
+                            Text(
+                              rows[i].$2.toUpperCase(),
+                              style: AppTheme.f(
+                                10,
+                                weight: FontWeight.w700,
+                                color: gc.textTertiary,
+                                letterSpacing: 1.3,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            Text(rows[i].$3,
-                                style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text)),
+                            Text(
+                              rows[i].$3,
+                              style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text),
+                            ),
                           ],
                         ),
                       ),

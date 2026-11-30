@@ -129,7 +129,7 @@ export default function PricingPage() {
 
   const freeFeatures = [
     "Generous food label scans (rolling fair-use quota)",
-    "Complete NOVA food processing classification",
+    "Model-estimated NOVA group when readable label text supports it",
     "Ingredient deconstruction & additive screening",
     "Structured nutrition facts transcription",
     "Persistent scan history across your account sessions",

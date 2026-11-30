@@ -16,16 +16,21 @@ import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 object AuthBridge {
     const val CHANNEL = "com.eatinformed.app/auth"
     private val isAuthenticating = AtomicBoolean(false)
+    private var scope: CoroutineScope? = null
+    private var attachedChannel: MethodChannel? = null
 
     fun attach(activity: Activity, channel: MethodChannel) {
         val credentialManager = CredentialManager.create(activity)
-        val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        scope?.cancel()
+        scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        attachedChannel = channel
 
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -44,7 +49,7 @@ object AuthBridge {
                         return@setMethodCallHandler
                     }
 
-                    scope.launch {
+                    scope?.launch {
                         try {
                             val request = if (filterAuthorized) {
                                 val option = GetGoogleIdOption.Builder()
@@ -132,5 +137,13 @@ object AuthBridge {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    fun detach() {
+        attachedChannel?.setMethodCallHandler(null)
+        attachedChannel = null
+        scope?.cancel()
+        scope = null
+        isAuthenticating.set(false)
     }
 }

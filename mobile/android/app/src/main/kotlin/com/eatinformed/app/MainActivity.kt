@@ -165,6 +165,21 @@ class MainActivity : FlutterActivity() {
         NfcBridge.attach(this, MethodChannel(messenger, NfcBridge.CHANNEL))
         VoiceBridge.attach(this, MethodChannel(messenger, VoiceBridge.CHANNEL))
         AuthBridge.attach(this, MethodChannel(messenger, AuthBridge.CHANNEL))
+        MethodChannel(messenger, "eatinformed/app_settings").setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+            } else {
+                try {
+                    val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", packageName, null)
+                    }
+                    startActivity(intent)
+                    result.success(true)
+                } catch (error: Exception) {
+                    result.error("settings_unavailable", "Could not open app settings", null)
+                }
+            }
+        }
     }
 
     private fun currentDisplay(): android.view.Display? =
@@ -285,6 +300,7 @@ class MainActivity : FlutterActivity() {
         rotaryChannel = null
         openChannel = null
         NfcBridge.detach(this)
+        AuthBridge.detach()
         HealthBridge.channel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }

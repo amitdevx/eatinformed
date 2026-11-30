@@ -259,6 +259,9 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
 
   const isZeroRatingScenario = analysisData.rating == null;
   const dietInfo = analysisData.dietaryInfo;
+  const allergenEvidence = analysisData.allergenEvidence ?? {
+    containsStatements: [], mayContainStatements: [], status: 'not_seen' as const,
+  };
   const nutrition = analysisData.nutrition;
   const hasStructuredNutrition = nutrition?.nutrients && nutrition.nutrients.length > 0;
 
@@ -393,14 +396,29 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
             </ResultSection>
           </motion.div>
 
-          <ResultSection
-            title="Allergen Notice"
-            icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
-            hidden={!dietInfo?.allergens || dietInfo.allergens.length === 0}
-          >
-            <p className="font-medium text-xs sm:text-sm text-foreground bg-amber-500/10 p-3.5 rounded-xl border border-amber-500/20">
-              Contains: <span className="font-semibold">{dietInfo?.allergens?.join(', ')}</span>
-            </p>
+          <ResultSection title="Label allergen statements" icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}>
+            {allergenEvidence.containsStatements.length === 0 && allergenEvidence.mayContainStatements.length === 0 ? (
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                No readable contains or may-contain statement was extracted. This does not mean the label has none.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {allergenEvidence.containsStatements.map((statement, index) => (
+                  <p key={`contains-${index}`} className="font-medium text-xs sm:text-sm text-foreground bg-amber-500/10 p-3.5 rounded-xl border border-amber-500/20">
+                    Contains: <span className="font-semibold">{statement}</span>
+                  </p>
+                ))}
+                {allergenEvidence.mayContainStatements.map((statement, index) => (
+                  <p key={`may-contain-${index}`} className="font-medium text-xs sm:text-sm text-foreground bg-amber-500/10 p-3.5 rounded-xl border border-amber-500/20">
+                    May contain / shared equipment: <span className="font-semibold">{statement}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+            {(allergenEvidence.status === 'partial' || allergenEvidence.status === 'unreadable') && (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">The statement area was not fully readable. Check the package.</p>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">Extracted statements are not a complete allergen or cross-contact assessment.</p>
           </ResultSection>
 
           <ResultSection
@@ -408,6 +426,7 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
             icon={<ListChecks className="h-4 w-4" />}
             hidden={!mergedIngredientAnalysis || mergedIngredientAnalysis.length === 0}
           >
+            <p className="mb-3 text-xs text-muted-foreground">Ingredient notes and term labels are automated interpretations of readable text, not a safety or medical assessment.</p>
             <Accordion type="single" collapsible className="w-full bg-muted/30 rounded-2xl border border-border p-2">
               {mergedIngredientAnalysis.map((item, index) => (
                 <AccordionItem value={`item-${index}`} key={index} className="border-b-border last:border-0">
@@ -417,12 +436,12 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
                       <div className="flex items-center gap-1.5 shrink-0">
                         {item.isAllergen && (
                           <Badge variant="outline" className="text-[10px] border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                            Allergen
+                            Possible allergen term
                           </Badge>
                         )}
                         {item.isControversial && (
                           <Badge variant="outline" className="text-[10px] border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            Additive Alert
+                            Possible additive term
                           </Badge>
                         )}
                       </div>

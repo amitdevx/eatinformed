@@ -23,13 +23,13 @@ export default function HowItWorksPage() {
       id: 3,
       Icon: Layers,
       title: "Processing & Additive Analysis",
-      description: "The ingredients are cross-referenced with the international NOVA standard to detect industrial additives and processing levels."
+      description: "The service may identify additives and return a model-estimated NOVA group from readable label text. It does not verify products against a complete external safety database."
     },
     {
       id: 4,
       Icon: CheckCircle2,
-      title: "Clear, Objective Report",
-      description: "Receive a simple 1.0 to 5.0 score, the NOVA group badge, pros, cons, and a structured nutrition facts table."
+      title: "Your Analysis Results",
+      description: "Review extracted ingredients, available nutrition, warnings and any returned estimates. Missing or unreadable information stays unknown; check the original package before making food decisions."
     }
   ];
 
@@ -49,7 +49,7 @@ export default function HowItWorksPage() {
             How EatInformed Works
           </h1>
           <p className="text-base text-muted-foreground max-w-lg mx-auto">
-            From snapping a packaging label to getting a complete nutritional breakdown in seconds.
+            From photographing a packaging label to reviewing the readable information and analysis notes.
           </p>
         </motion.div>
 
