@@ -30,6 +30,26 @@ function alter(token: string, patch: Record<string, unknown>) {
   parts[1] = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(parts[1], 'base64url').toString()), ...patch })).toString('base64url');
   return parts.join('.');
 }
+test('HTTP-success provider conflicts and incomplete sessions never become verified login', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const [provider, status, code] of [
+      [{ needConfirmation: true }, 409, 'account_exists'],
+      [{ errorMessage: 'FEDERATED_USER_ID_ALREADY_LINKED' }, 409, 'account_exists'],
+      [{ mfaPendingCredential: 'test-only' }, 409, 'additional_verification_required'],
+      [{}, 502, 'invalid_provider_response'],
+    ] as const) {
+      globalThis.fetch = async () => new Response(JSON.stringify(provider), { status: 200 });
+      const response = await authPost(req('/api/auth/mobile', undefined, { type: 'refresh', refreshToken: 'test-only' }), { params: Promise.resolve({ action: ['mobile'] }) });
+      assert.equal(response.status, status);
+      const body = await response.json();
+      assert.equal(body.code, code);
+      assert.equal(body.token, undefined);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 test('Google nonce challenges are identity-bound, expire, and can only be consumed once', async () => {
   const guest = await login();
   const member = await login(true);
