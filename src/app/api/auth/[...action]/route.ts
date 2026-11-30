@@ -117,8 +117,18 @@ export async function POST(request: NextRequest, context: Context) {
       ? { returnSecureToken: true }
       : { email: data.email, password: data.password, returnSecureToken: true, ...(data.type === 'link' ? { idToken: data.idToken } : {}) };
     stage = 'provider_exchange';
-    const upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-    const result = await upstream.json();
+    let upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
+    let result = await upstream.json();
+    let existingGoogleAccount = false;
+    const linkError = result.errorMessage || result.error?.message;
+    if (isGoogle && googleGuestUid && ['EMAIL_EXISTS', 'FEDERATED_USER_ID_ALREADY_LINKED'].includes(linkError)) {
+      // The selected Google credential proves the existing account. Sign in to
+      // that account without moving or deleting the separate guest's records.
+      const { idToken: _guestProof, ...signInPayload } = payload as Record<string, unknown>;
+      upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signInPayload), signal: AbortSignal.timeout(8000) });
+      result = await upstream.json();
+      existingGoogleAccount = true;
+    }
     if (!upstream.ok) {
       const providerCode = String(result.error?.message || 'UNKNOWN').split(' : ')[0];
       console.warn(JSON.stringify({ event: 'auth_provider_failure', requestId, status: upstream.status, code: providerCode }));
@@ -142,7 +152,7 @@ export async function POST(request: NextRequest, context: Context) {
     stage = 'load_identity';
     const user = await adminAuth.getUser(claims.uid);
 
-    if (googleGuestUid && claims.uid !== googleGuestUid) {
+    if (googleGuestUid && !existingGoogleAccount && claims.uid !== googleGuestUid) {
       throw new ApiError(409, 'account_link_failed', 'Google could not be linked to this guest account. Your guest data is unchanged; try another Google account or switch accounts explicitly.');
     }
 
