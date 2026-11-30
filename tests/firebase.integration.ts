@@ -15,6 +15,7 @@ import { PATCH as profilePatch } from '../src/app/api/profile/route';
 import { ApiError } from '../src/lib/api-error';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '../src/lib/google-profile';
+import { DEFAULT_GOOGLE_WEB_CLIENT_ID } from '../src/lib/google-auth';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.GCLOUD_PROJECT?.startsWith('demo-')) throw new Error('Integration tests require isolated demo emulators.');
 const origin = 'http://localhost';
 function req(path: string, token?: string, body?: unknown, method = 'POST', extra: Record<string,string> = {}) {
@@ -50,6 +51,38 @@ test('HTTP-success provider conflicts and incomplete sessions never become verif
     globalThis.fetch = originalFetch;
   }
 });
+test('Google guest link conflict signs into the verified existing account without moving guest data', async () => {
+  const guest = await login();
+  const member = await login(true);
+  await adminDb!.collection('profiles').doc(guest.user.uid).set({ allergens: ['Milk'] });
+  const nonce = await issueGoogleAuthChallenge(adminDb!, { uid: guest.user.uid, isGuest: true });
+  const googleToken = [
+    { alg: 'RS256', typ: 'JWT' },
+    { aud: DEFAULT_GOOGLE_WEB_CLIENT_ID, iss: 'https://accounts.google.com', sub: 'test-google', exp: Math.floor(Date.now() / 1000) + 3600, nonce },
+  ].map(value => Buffer.from(JSON.stringify(value)).toString('base64url')).join('.') + '.test-signature';
+  const originalFetch = globalThis.fetch;
+  const payloads: Record<string, unknown>[] = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      if (!String(url).includes('accounts:signInWithIdp')) return originalFetch(url, init);
+      payloads.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(payloads.length === 1
+        ? { errorMessage: 'FEDERATED_USER_ID_ALREADY_LINKED' }
+        : { idToken: member.token, refreshToken: member.refreshToken, expiresIn: '3600' }), { status: 200 });
+    };
+    const response = await authPost(req('/api/auth/mobile', guest.token, { type: 'google', idToken: googleToken, nonce }), { params: Promise.resolve({ action: ['mobile'] }) });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).user.uid, member.user.uid);
+    assert.equal(payloads.length, 2);
+    assert.equal(payloads[0].idToken, guest.token);
+    assert.equal(payloads[1].idToken, undefined);
+    assert.equal(payloads[1].postBody, payloads[0].postBody);
+    assert.deepEqual((await adminDb!.collection('profiles').doc(guest.user.uid).get()).data()?.allergens, ['Milk']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('Google nonce challenges are identity-bound, expire, and can only be consumed once', async () => {
   const guest = await login();
   const member = await login(true);
