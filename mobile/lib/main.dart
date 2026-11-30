@@ -8,24 +8,34 @@ import 'services/local_store.dart';
 import 'services/media_store.dart';
 import 'services/app_icon.dart';
 import 'services/graphics_mode.dart';
+import 'services/food_auth_service.dart';
+import 'services/food_account_media.dart';
 import 'state/fit_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarDividerColor: Colors.transparent,
-    systemNavigationBarContrastEnforced: false,
-    systemStatusBarContrastEnforced: false,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    ),
+  );
 
   await initializeDateFormatting();
   await Store.instance.init();
   await FoodFixtureRepository.instance.load();
-  final restoredAcc = FoodFixtureRepository.instance.account;
-  if (!restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
+  final previousAccount = FoodFixtureRepository.instance.account;
+  final restoredAcc = await FoodAuthService.instance.getRestoredAccount();
+  if (restoredAcc == null) {
+    await FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+  } else {
+    await FoodFixtureRepository.instance.setAccount(restoredAcc);
+  }
+  if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
     fit.updateProfile(name: restoredAcc.name);
     if (restoredAcc.handle.isNotEmpty) fit.setProfileHandle(restoredAcc.handle);
   }
@@ -33,5 +43,9 @@ Future<void> main() async {
   GraphicsMode.load();
   AppIcon.load();
   fit.loadFromStore(restoreFitnessSession: false);
+  await FoodAccountMedia.switchTo(
+    FoodFixtureRepository.instance.account.uid,
+    adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
+  );
   runApp(const EatInformedApp());
 }

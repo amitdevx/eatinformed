@@ -77,7 +77,10 @@ void main() {
     expect(find.byType(ScannerSheet), findsOneWidget);
 
     // Simulate analyzing sample / mock result
-    FoodFixtureRepository.instance.addScan(FoodFixtureRepository.sampleCleanOats);
+    FoodFixtureRepository.instance.addScan(FoodFixtureRepository.sampleCleanOats.copyWith(
+      scanId: 'a' * 64,
+      isFixture: false,
+    ));
     Navigator.of(tester.element(find.byType(ScannerSheet))).pop();
     await tester.pumpAndSettle();
 

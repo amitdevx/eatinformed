@@ -16,7 +16,9 @@ dependencies:
   audioplayers: ^6.1.0
   file_picker: ^8.1.7
   flutter_local_notifications: ^22.0.1
+  flutter_secure_storage: ^10.3.4
   home_widget: ^0.7.0
+  image: ^4.9.1
   image_picker: ^1.2.3
   intl: ^0.20.2
   path_drawing: ^1.0.1

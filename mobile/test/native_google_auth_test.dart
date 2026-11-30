@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/native_google_auth.dart';
@@ -15,25 +16,23 @@ void main() {
   setUp(() {
     log.clear();
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
   });
 
   tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     FoodAuthService.instance.testHandler = null;
+    FoodAuthService.instance.testProfileHandler = null;
     FoodFixtureRepository.instance.reset();
   });
 
   group('NativeGoogleAuth Platform Channel', () {
     test('succeeds immediately when authorized account is found', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
         log.add(call);
-        return {
-          'idToken': 'token-auth-1',
-          'id': 'auth@example.com',
-          'displayName': 'Auth User',
-        };
+        return {'idToken': 'token-auth-1', 'id': 'auth@example.com', 'displayName': 'Auth User'};
       });
 
       final result = await NativeGoogleAuth.instance.signIn();
@@ -45,8 +44,9 @@ void main() {
     });
 
     test('falls back to full picker when authorized-only returns no_credentials', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
         log.add(call);
         if (call.arguments['filterAuthorized'] == true) {
           throw PlatformException(code: 'no_credentials', message: 'No credential');
@@ -71,8 +71,9 @@ void main() {
     });
 
     test('returns null when user cancels sign-in prompt', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
         log.add(call);
         throw PlatformException(code: 'canceled', message: 'User canceled');
       });
@@ -82,8 +83,9 @@ void main() {
     });
 
     test('throws NativeGoogleAuthException on configuration error', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
         log.add(call);
         throw PlatformException(code: 'configuration_error', message: 'DEVELOPER_ERROR 10');
       });
@@ -95,8 +97,9 @@ void main() {
     });
 
     test('throws NativeGoogleAuthException on network error', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
         log.add(call);
         throw PlatformException(code: 'network_error', message: 'NETWORK_ERROR 7');
       });
@@ -144,8 +147,10 @@ void main() {
 
       // Verify persistent storage
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('auth_token'), 'server-session-jwt-123');
-      expect(prefs.getString('auth_refresh_token'), 'refresh-token-456');
+      const secure = FlutterSecureStorage();
+      expect(await secure.read(key: 'auth_token'), 'server-session-jwt-123');
+      expect(await secure.read(key: 'auth_refresh_token'), 'refresh-token-456');
+      expect(prefs.getString('auth_token'), isNull);
       final storedUser = jsonDecode(prefs.getString('auth_user')!) as Map<String, dynamic>;
       expect(storedUser['uid'], 'server-uid-789');
       expect(storedUser['state'], 'signedIn');
@@ -153,24 +158,16 @@ void main() {
 
     test('throws exception and does not persist session on server rejection', () async {
       FoodAuthService.instance.testHandler = (body, {guestToken}) async {
-        return {
-          'status': 'failure',
-          'message': 'Token signature verification failed',
-        };
+        return {'status': 'failure', 'message': 'Token signature verification failed'};
       };
 
-      const googleResult = GoogleAuthResult(
-        idToken: 'invalid-token',
-        email: 'fake@example.com',
-      );
+      const googleResult = GoogleAuthResult(idToken: 'invalid-token', email: 'fake@example.com');
 
-      expect(
-        () => FoodAuthService.instance.authenticateWithGoogle(googleResult),
-        throwsA(isA<Exception>()),
-      );
+      expect(() => FoodAuthService.instance.authenticateWithGoogle(googleResult), throwsA(isA<Exception>()));
 
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('auth_token'), isNull);
+      expect(await const FlutterSecureStorage().read(key: 'auth_token'), isNull);
     });
 
     test('signOut clears stored session tokens', () async {
@@ -178,12 +175,102 @@ void main() {
       await prefs.setString('auth_token', 'active-token');
       await prefs.setString('auth_refresh_token', 'active-refresh');
       await prefs.setString('auth_user', '{"uid":"123"}');
+      await const FlutterSecureStorage().write(key: 'auth_token', value: 'active-token');
+      await const FlutterSecureStorage().write(key: 'auth_refresh_token', value: 'active-refresh');
 
       await FoodAuthService.instance.signOut();
 
       expect(prefs.getString('auth_token'), isNull);
       expect(prefs.getString('auth_refresh_token'), isNull);
       expect(prefs.getString('auth_user'), isNull);
+      expect(await const FlutterSecureStorage().read(key: 'auth_token'), isNull);
+      expect((await FoodAuthService.instance.getRestoredAccount())?.state, AccountState.signedOut);
+    });
+
+    test('cached member JSON without a secure token is not restored', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'auth_user',
+        jsonEncode(
+          const FoodAccount(uid: 'old-member', isGuest: false, state: AccountState.signedIn).toJson(),
+        ),
+      );
+
+      expect(await FoodAuthService.instance.getRestoredAccount(), isNull);
+      expect(prefs.getString('auth_user'), isNull);
+    });
+
+    test('refresh cannot replace the cached account with a different UID', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_user', jsonEncode(const FoodAccount(
+        uid: 'alice', isGuest: false, state: AccountState.signedIn,
+      ).toJson()));
+      const secure = FlutterSecureStorage();
+      await secure.write(key: 'auth_token', value: 'expired');
+      await secure.write(key: 'auth_refresh_token', value: 'refresh');
+      await secure.write(key: 'auth_expires_at', value: '1');
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'wrong-account-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'bob', 'isAnonymous': false},
+      };
+
+      expect(await FoodAuthService.instance.getRestoredAccount(), isNull);
+      expect(await secure.read(key: 'auth_token'), isNull);
+    });
+
+    test('backend guest session restores its real UID after restart', () async {
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'guest-token',
+        'refreshToken': 'guest-refresh',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'firebase-guest-uid', 'isAnonymous': true},
+      };
+
+      expect(await FoodAuthService.instance.ensureGuestSession(), 'guest-token');
+      expect(FoodFixtureRepository.instance.account.uid, 'firebase-guest-uid');
+      final restored = await FoodAuthService.instance.getRestoredAccount();
+      expect(restored?.uid, 'firebase-guest-uid');
+      expect(restored?.isGuest, isTrue);
+    });
+
+    test('local allergy choices reach the server before a scan', () async {
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'guest-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'allergy-guest', 'isAnonymous': true},
+      };
+      final token = await FoodAuthService.instance.ensureGuestSession();
+      FoodFixtureRepository.instance.setAllergies(const FoodAllergies(items: ['Milk']));
+      FoodAuthService.instance.testProfileHandler = (method, suppliedToken, allergens) async {
+        expect(method, 'PATCH');
+        expect(suppliedToken, token);
+        expect(allergens, ['Milk']);
+        return {'status': 'success'};
+      };
+
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+    });
+
+    test('server allergies load when this account has no local edit', () async {
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'guest-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'remote-allergy-guest', 'isAnonymous': true},
+      };
+      final token = await FoodAuthService.instance.ensureGuestSession();
+      FoodAuthService.instance.testProfileHandler = (method, _, allergens) async {
+        expect(method, 'GET');
+        expect(allergens, isNull);
+        return {'profile': {'allergens': ['Soy']}};
+      };
+
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+      expect(FoodFixtureRepository.instance.allergies.items, ['Soy']);
     });
   });
 }

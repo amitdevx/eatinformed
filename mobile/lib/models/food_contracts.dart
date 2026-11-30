@@ -4,16 +4,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Account view state for food scanner users.
-enum AccountState {
-  restoring,
-  signedOut,
-  guest,
-  preparing,
-  signedIn,
-  expired,
-  offline,
-  error,
-}
+enum AccountState { restoring, signedOut, guest, preparing, signedIn, expired, offline, error }
 
 class FoodAccount {
   const FoodAccount({
@@ -59,29 +50,26 @@ class FoodAccount {
   }
 
   Map<String, dynamic> toJson() => {
-        'uid': uid,
-        'isGuest': isGuest,
-        'name': name,
-        'email': email,
-        'handle': handle,
-        'photoUrl': photoUrl,
-        'isVerified': isVerified,
-        'state': state.name,
-      };
+    'uid': uid,
+    'isGuest': isGuest,
+    'name': name,
+    'email': email,
+    'handle': handle,
+    'photoUrl': photoUrl,
+    'isVerified': isVerified,
+    'state': state.name,
+  };
 
   factory FoodAccount.fromJson(Map<String, dynamic> j) => FoodAccount(
-        uid: j['uid'] as String? ?? 'guest-local',
-        isGuest: j['isGuest'] as bool? ?? true,
-        name: j['name'] as String? ?? 'Shopper',
-        email: j['email'] as String? ?? '',
-        handle: j['handle'] as String? ?? 'shopper',
-        photoUrl: j['photoUrl'] as String? ?? '',
-        isVerified: j['isVerified'] as bool? ?? false,
-        state: AccountState.values.firstWhere(
-          (s) => s.name == j['state'],
-          orElse: () => AccountState.guest,
-        ),
-      );
+    uid: j['uid'] as String? ?? 'guest-local',
+    isGuest: j['isGuest'] as bool? ?? true,
+    name: j['name'] as String? ?? 'Shopper',
+    email: j['email'] as String? ?? '',
+    handle: j['handle'] as String? ?? 'shopper',
+    photoUrl: j['photoUrl'] as String? ?? '',
+    isVerified: j['isVerified'] as bool? ?? false,
+    state: AccountState.values.firstWhere((s) => s.name == j['state'], orElse: () => AccountState.guest),
+  );
 
   static const FoodAccount defaultGuest = FoodAccount(
     uid: 'guest-local',
@@ -89,6 +77,13 @@ class FoodAccount {
     name: 'Shopper',
     handle: 'shopper',
     state: AccountState.guest,
+  );
+
+  static const FoodAccount signedOut = FoodAccount(
+    uid: 'signed-out',
+    isGuest: true,
+    name: 'Shopper',
+    state: AccountState.signedOut,
   );
 }
 
@@ -193,51 +188,51 @@ class FoodScanResult {
     bool? isFixture,
     DateTime? scannedAt,
     String? imagePath,
-  }) =>
-      FoodScanResult(
-        scanId: scanId ?? this.scanId,
-        productName: productName ?? this.productName,
-        brand: brand ?? this.brand,
-        ingredients: ingredients ?? this.ingredients,
-        additives: additives ?? this.additives,
-        warnings: warnings ?? this.warnings,
-        nutrition: nutrition ?? this.nutrition,
-        novaGroup: novaGroup ?? this.novaGroup,
-        healthRating: healthRating ?? this.healthRating,
-        isFixture: isFixture ?? this.isFixture,
-        scannedAt: scannedAt ?? this.scannedAt,
-        imagePath: imagePath ?? this.imagePath,
-      );
+  }) => FoodScanResult(
+    scanId: scanId ?? this.scanId,
+    productName: productName ?? this.productName,
+    brand: brand ?? this.brand,
+    ingredients: ingredients ?? this.ingredients,
+    additives: additives ?? this.additives,
+    warnings: warnings ?? this.warnings,
+    nutrition: nutrition ?? this.nutrition,
+    novaGroup: novaGroup ?? this.novaGroup,
+    healthRating: healthRating ?? this.healthRating,
+    isFixture: isFixture ?? this.isFixture,
+    scannedAt: scannedAt ?? this.scannedAt,
+    imagePath: imagePath ?? this.imagePath,
+  );
 
   Map<String, dynamic> toJson() => {
-        'scanId': scanId,
-        'productName': productName,
-        if (brand != null) 'brand': brand,
-        'ingredients': ingredients,
-        'additives': additives,
-        'warnings': warnings,
-        'nutrition': nutrition,
-        if (novaGroup != null) 'novaGroup': novaGroup,
-        if (healthRating != null) 'healthRating': healthRating,
-        'isFixture': isFixture,
-        'scannedAt': scannedAt.toIso8601String(),
-        if (imagePath != null) 'imagePath': imagePath,
-      };
+    'scanId': scanId,
+    'productName': productName,
+    if (brand != null) 'brand': brand,
+    'ingredients': ingredients,
+    'additives': additives,
+    'warnings': warnings,
+    'nutrition': nutrition,
+    if (novaGroup != null) 'novaGroup': novaGroup,
+    if (healthRating != null) 'healthRating': healthRating,
+    'isFixture': isFixture,
+    'scannedAt': scannedAt.toIso8601String(),
+    if (imagePath != null) 'imagePath': imagePath,
+  };
 
   factory FoodScanResult.fromJson(Map<String, dynamic> j) => FoodScanResult(
-        scanId: j['scanId'] as String? ?? 'scan-${DateTime.now().millisecondsSinceEpoch}',
-        productName: j['productName'] as String? ?? 'Unknown Product',
-        brand: j['brand'] as String?,
-        ingredients: (j['ingredients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-        additives: (j['additives'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-        warnings: (j['warnings'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-        nutrition: (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
-        novaGroup: (j['novaGroup'] as num?)?.toInt(),
-        healthRating: j['healthRating'] as String?,
-        isFixture: j['isFixture'] as bool? ?? false,
-        scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
-        imagePath: j['imagePath'] as String?,
-      );
+    scanId: j['scanId'] as String? ?? 'scan-${DateTime.now().millisecondsSinceEpoch}',
+    productName: j['productName'] as String? ?? 'Unknown Product',
+    brand: j['brand'] as String?,
+    ingredients: (j['ingredients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+    additives: (j['additives'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+    warnings: (j['warnings'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+    nutrition:
+        (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
+    novaGroup: (j['novaGroup'] as num?)?.toInt(),
+    healthRating: j['healthRating'] as String?,
+    isFixture: j['isFixture'] as bool? ?? false,
+    scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
+    imagePath: j['imagePath'] as String?,
+  );
 }
 
 /// Food milestone model for inline Passport achievements.
@@ -258,10 +253,7 @@ class FoodMilestone {
   final bool isEarned;
   final DateTime? earnedAt;
 
-  FoodMilestone copyWith({
-    bool? isEarned,
-    DateTime? earnedAt,
-  }) {
+  FoodMilestone copyWith({bool? isEarned, DateTime? earnedAt}) {
     return FoodMilestone(
       id: id,
       title: title,
@@ -282,19 +274,19 @@ class FoodMilestone {
     FoodMilestone(
       id: 'clean_label',
       title: 'Clean Explorer',
-      description: 'Found a whole-food item free of synthetic additives.',
+      description: 'Analyze a label with verified additive evidence.',
       icon: PhosphorIconsRegular.leaf,
     ),
     FoodMilestone(
       id: 'additive_detective',
       title: 'Additive Detective',
-      description: 'Identified additives and checked E-number safety.',
+      description: 'Identify an additive in a completed label analysis.',
       icon: PhosphorIconsRegular.magnifyingGlass,
     ),
     FoodMilestone(
       id: 'allergen_shield',
       title: 'Allergen Shield',
-      description: 'Configured your allergen guard and verified label safety.',
+      description: 'Match a saved allergy preference to declared label evidence.',
       icon: PhosphorIconsRegular.shieldCheck,
     ),
     FoodMilestone(
@@ -314,10 +306,14 @@ class FoodFixtureRepository extends ChangeNotifier {
   final List<FoodScanResult> _scans = [];
   final Map<String, DateTime> _earnedMilestones = {};
   FoodAllergies _allergies = const FoodAllergies();
+  bool _allergiesEdited = false;
   FoodAccount _account = FoodAccount.defaultGuest;
+  int _accountGeneration = 0;
+  String _key(String name, String uid) => '${name}_$uid';
 
   List<FoodScanResult> get scans => List.unmodifiable(_scans);
   FoodAllergies get allergies => _allergies;
+  bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
 
   Future<void> load() async {
@@ -327,21 +323,23 @@ class FoodFixtureRepository extends ChangeNotifier {
       if (userRaw != null && userRaw.isNotEmpty) {
         _account = FoodAccount.fromJson(jsonDecode(userRaw) as Map<String, dynamic>);
       }
-      final allergiesRaw = prefs.getString('food_allergies');
+      final allergiesRaw = prefs.getString(_key('food_allergies', _account.uid));
+      _allergiesEdited = prefs.getBool(_key('food_allergies_edited', _account.uid)) ?? false;
       if (allergiesRaw != null && allergiesRaw.isNotEmpty) {
         _allergies = FoodAllergies.fromJson(jsonDecode(allergiesRaw) as Map<String, dynamic>);
       }
-      final scansRaw = prefs.getString('food_scans');
+      final scansRaw = prefs.getString(_key('food_scans', _account.uid));
       if (scansRaw != null && scansRaw.isNotEmpty) {
         final list = jsonDecode(scansRaw) as List<dynamic>;
         _scans.clear();
         for (final item in list) {
           if (item is Map<String, dynamic>) {
-            _scans.add(FoodScanResult.fromJson(item));
+            final scan = FoodScanResult.fromJson(item);
+            if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
           }
         }
       }
-      final milestonesRaw = prefs.getString('food_milestones');
+      final milestonesRaw = prefs.getString(_key('food_milestones', _account.uid));
       if (milestonesRaw != null && milestonesRaw.isNotEmpty) {
         final map = jsonDecode(milestonesRaw) as Map<String, dynamic>;
         _earnedMilestones.clear();
@@ -350,6 +348,8 @@ class FoodFixtureRepository extends ChangeNotifier {
           if (dt != null) _earnedMilestones[k] = dt;
         });
       }
+      _earnedMilestones.remove('clean_label');
+      _earnedMilestones.remove('allergen_shield');
       _evaluateMilestones();
       notifyListeners();
     } catch (e) {
@@ -358,38 +358,85 @@ class FoodFixtureRepository extends ChangeNotifier {
   }
 
   void _persistScans() async {
+    final uid = _account.uid;
+    final scansJson = jsonEncode(_scans.map((s) => s.toJson()).toList());
+    final milestonesJson = jsonEncode(_earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String())));
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('food_scans', jsonEncode(_scans.map((s) => s.toJson()).toList()));
-      final msMap = _earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String()));
-      await prefs.setString('food_milestones', jsonEncode(msMap));
+      await prefs.setString(_key('food_scans', uid), scansJson);
+      await prefs.setString(_key('food_milestones', uid), milestonesJson);
     } catch (_) {}
   }
 
-  void setAccount(FoodAccount acc) {
+  Future<void> setAccount(FoodAccount acc) async {
+    final changed = _account.uid != acc.uid;
     _account = acc;
+    final generation = ++_accountGeneration;
+    if (changed) {
+      _scans.clear();
+      _earnedMilestones.clear();
+      _allergies = const FoodAllergies();
+      _allergiesEdited = false;
+    }
     notifyListeners();
-    SharedPreferences.getInstance().then((prefs) {
-      if (acc.isGuest) {
-        prefs.remove('auth_user');
-      } else {
-        prefs.setString('auth_user', jsonEncode(acc.toJson()));
+    final prefs = await SharedPreferences.getInstance();
+    if (generation != _accountGeneration) return;
+    if (acc.isGuest) {
+      await prefs.remove('auth_user');
+    }
+    if (!changed) return;
+    final scansRaw = prefs.getString(_key('food_scans', acc.uid));
+    final allergiesRaw = prefs.getString(_key('food_allergies', acc.uid));
+    final allergiesEdited = prefs.getBool(_key('food_allergies_edited', acc.uid)) ?? false;
+    final milestonesRaw = prefs.getString(_key('food_milestones', acc.uid));
+    if (generation != _accountGeneration) return;
+    try {
+      if (scansRaw != null) {
+        for (final item in jsonDecode(scansRaw) as List<dynamic>) {
+          if (item is Map<String, dynamic>) {
+            final scan = FoodScanResult.fromJson(item);
+            if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
+          }
+        }
       }
-    }).catchError((_) {});
+      if (allergiesRaw != null) {
+        _allergies = FoodAllergies.fromJson(jsonDecode(allergiesRaw) as Map<String, dynamic>);
+      }
+      _allergiesEdited = allergiesEdited;
+      if (milestonesRaw != null) {
+        (jsonDecode(milestonesRaw) as Map<String, dynamic>).forEach((k, v) {
+          final date = DateTime.tryParse(v.toString());
+          if (date != null) _earnedMilestones[k] = date;
+        });
+      }
+      _earnedMilestones.remove('clean_label');
+      _earnedMilestones.remove('allergen_shield');
+      _evaluateMilestones();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Could not load account-scoped food data: $e');
+    }
   }
 
   void setAllergies(FoodAllergies a) {
+    final uid = _account.uid;
     _allergies = a;
+    _allergiesEdited = true;
     _evaluateMilestones();
     notifyListeners();
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.setString('food_allergies', jsonEncode(a.toJson()));
-      final msMap = _earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String()));
-      prefs.setString('food_milestones', jsonEncode(msMap));
-    }).catchError((_) {});
+    final allergiesJson = jsonEncode(a.toJson());
+    final milestonesJson = jsonEncode(_earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String())));
+    SharedPreferences.getInstance()
+        .then((prefs) {
+          prefs.setString(_key('food_allergies', uid), allergiesJson);
+      prefs.setBool(_key('food_allergies_edited', uid), true);
+          prefs.setString(_key('food_milestones', uid), milestonesJson);
+        })
+        .catchError((_) {});
   }
 
   bool addScan(FoodScanResult result) {
+    if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId)) return false;
     if (_scans.any((s) => s.scanId == result.scanId)) {
       return false;
     }
@@ -413,26 +460,32 @@ class FoodFixtureRepository extends ChangeNotifier {
   }
 
   void reset() {
+    final uid = _account.uid;
+    _accountGeneration++;
     _scans.clear();
     _earnedMilestones.clear();
     _allergies = const FoodAllergies();
+    _allergiesEdited = false;
     _account = FoodAccount.defaultGuest;
-    SharedPreferences.getInstance().then((prefs) {
-      prefs.remove('food_scans');
-      prefs.remove('food_milestones');
-      prefs.remove('food_allergies');
-      prefs.remove('auth_user');
-    }).catchError((_) {});
+    SharedPreferences.getInstance()
+        .then((prefs) {
+          prefs.remove(_key('food_scans', uid));
+          prefs.remove(_key('food_milestones', uid));
+          prefs.remove(_key('food_allergies', uid));
+      prefs.remove(_key('food_allergies_edited', uid));
+          prefs.remove('food_scans');
+          prefs.remove('food_milestones');
+          prefs.remove('food_allergies');
+          prefs.remove('auth_user');
+        })
+        .catchError((_) {});
     notifyListeners();
   }
 
   List<FoodMilestone> getMilestones() {
     return FoodMilestone.catalog.map((m) {
       final earned = _earnedMilestones.containsKey(m.id);
-      return m.copyWith(
-        isEarned: earned,
-        earnedAt: earned ? _earnedMilestones[m.id] : null,
-      );
+      return m.copyWith(isEarned: earned, earnedAt: earned ? _earnedMilestones[m.id] : null);
     }).toList();
   }
 
@@ -441,14 +494,8 @@ class FoodFixtureRepository extends ChangeNotifier {
     if (_scans.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
       _earnedMilestones['first_scan'] = now;
     }
-    if (_scans.any((s) => s.additives.isEmpty) && !_earnedMilestones.containsKey('clean_label')) {
-      _earnedMilestones['clean_label'] = now;
-    }
     if (_scans.any((s) => s.additives.isNotEmpty) && !_earnedMilestones.containsKey('additive_detective')) {
       _earnedMilestones['additive_detective'] = now;
-    }
-    if (_allergies.items.isNotEmpty && !_earnedMilestones.containsKey('allergen_shield')) {
-      _earnedMilestones['allergen_shield'] = now;
     }
     if (_scans.length >= 5 && !_earnedMilestones.containsKey('grocery_pro')) {
       _earnedMilestones['grocery_pro'] = now;

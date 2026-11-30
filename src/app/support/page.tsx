@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const faqs = [
   {
     q: "How does food label extraction work?",
-    a: "When you upload or snap a food packaging photo, our vision engine transcribes ingredients, allergen advice, and nutrition tables into structured data. It breaks down compound ingredients and groups nutrients by serving and per 100g."
+    a: "Upload a clear food label photo. The analysis extracts readable ingredient and nutrition information and may identify declared allergen text. Values that cannot be read stay unknown; always check the package."
   },
   {
     q: "What is the NOVA classification standard?",
@@ -17,7 +17,7 @@ const faqs = [
   },
   {
     q: "Is my personal food scan data private?",
-    a: "Scan results are stored under your authenticated account in Firebase. Mobile keeps an account-scoped offline cache. Submitted label images are sent to the AI provider for analysis."
+    a: "Completed scans are stored under the account or guest session used for analysis. The Android app also keeps saved results on this device. Submitted label images are sent to the analysis provider."
   },
   {
     q: "Is EatInformed completely free to use?",
@@ -141,7 +141,10 @@ export default function SupportPage() {
                       transition={{ type: "spring", stiffness: 350, damping: 30 }}
                       className="overflow-hidden"
                     >
-                      <div className="px-5 pb-5 pt-1 text-xs text-muted-foreground leading-relaxed border-t border-border/50">
+                      <div
+                        id={`faq-answer-${idx}`}
+                        className="px-5 pb-5 pt-1 text-xs text-muted-foreground leading-relaxed border-t border-border/50"
+                      >
                         {faq.a}
                       </div>
                     </motion.div>
@@ -160,10 +163,10 @@ export default function SupportPage() {
           </div>
           <div className="text-xs text-muted-foreground space-y-3 leading-relaxed">
             <p>
-              EatInformed stores scan results and dietary preferences under your authenticated Firebase account. Mobile maintains an account-scoped offline cache. Uploaded label images are processed transiently and sent to the AI provider; the scan service does not store raw images.
+              EatInformed stores completed scan results under the account or guest session used for analysis. The Android app also keeps saved results on this device by account. Uploaded label images are sent to the analysis provider; the scan service does not retain raw images.
             </p>
             <p>
-              Images sent for optical parsing are processed ephemerally in volatile memory strictly to extract ingredient text and compute NOVA classifications. We do not sell user data, train commercial advertising models on your dietary choices, or serve third-party tracker pixels.
+              The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. See the full privacy notice for how submitted data is handled.
             </p>
           </div>
         </div>

@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:eatinformed/app/gymmane_app.dart';
 import 'package:eatinformed/models/food_contracts.dart';
+import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/screens/onboarding_screen.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('onboarding has no fitness setup or place creation', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Store.instance.init();
@@ -76,6 +79,56 @@ void main() {
     // Must NOT have advanced to name step
     expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
 
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('backend failure after native Google auth succeeds stays on sign-in step with error', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.lowEndAsked = true;
+    FoodFixtureRepository.instance.reset();
+
+    // Mock native channel to succeed returning Google credentials
+    const channel = MethodChannel('com.eatinformed.app/auth');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      return {
+        'idToken': 'mock-google-id-token',
+        'id': 'test@gmail.com',
+        'displayName': 'Test User',
+        'givenName': 'Test',
+        'familyName': 'User',
+      };
+    });
+
+    // Mock FoodAuthService to reject backend exchange
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async {
+      return {'status': 'error', 'code': 'invalid_credentials', 'message': 'Token rejected by server'};
+    };
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    // Advance to Step 1: Sign In & Sync
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+
+    // Tap Continue with Google
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+
+    // Must remain on Sign In & Sync screen
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+    // Must NOT have advanced to name step
+    expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
+    // Account state must remain guest
+    expect(FoodFixtureRepository.instance.account.isGuest, isTrue);
+
+    FoodAuthService.instance.testHandler = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
     await tester.pumpWidget(const SizedBox.shrink());

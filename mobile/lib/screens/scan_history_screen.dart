@@ -28,8 +28,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete Scan?', style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
-        content: Text('Remove "$name" from your local scan history?', style: AppTheme.f(14, color: gc.textSecondary)),
+        title: Text('Remove Local Copy?', style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
+        content: Text('Remove "$name" from this device? Its server record will remain.', style: AppTheme.f(14, color: gc.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -37,7 +37,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Delete', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger)),
+            child: Text('Remove', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger)),
           ),
         ],
       ),
@@ -58,7 +58,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Clear Local Cache?', style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
-        content: Text('This clears locally cached scan previews without modifying your cloud account.',
+        content: Text('This removes saved scan results from this device. Server records are unchanged.',
             style: AppTheme.f(14, color: gc.textSecondary)),
         actions: [
           TextButton(

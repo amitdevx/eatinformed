@@ -17,6 +17,8 @@ import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/profile.dart';
 import '../services/food_auth_service.dart';
+import '../services/food_account_media.dart';
+import '../services/native_google_auth.dart';
 import '../services/graphics_mode.dart';
 import '../services/alarm_store.dart';
 import '../services/auto_backup.dart';
@@ -39,7 +41,6 @@ import '../widgets/home_cards_panel.dart';
 import '../widgets/liquid_notch.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/profile_avatar.dart';
-import '../widgets/report_sheet.dart';
 import '../widgets/settings_showcase.dart';
 import '../widgets/sheet_page.dart';
 import '../widgets/steps_card.dart';
@@ -136,7 +137,11 @@ class SettingsScreen extends StatelessWidget {
               PhosphorIconsRegular.user,
               'Account Type',
               Text(
-                acc.isGuest ? 'Guest (Local Only)' : 'Google Member',
+                acc.isGuest
+                    ? (acc.state == AccountState.signedOut ? 'Signed out' : 'Guest (Local Only)')
+                    : (acc.state == AccountState.offline
+                        ? 'Google Member (Offline / Unverified)'
+                        : 'Google Member (Verified)'),
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
@@ -159,6 +164,48 @@ class SettingsScreen extends StatelessWidget {
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
+            if (acc.isGuest)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  try {
+                    final res = await NativeGoogleAuth.instance.signIn();
+                    if (res != null) {
+                      final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
+                        res,
+                        currentGuestToken: await FoodAuthService.instance.getSessionToken(),
+                      );
+                      await FoodFixtureRepository.instance.setAccount(serverAcc);
+                      await FoodAccountMedia.switchTo(serverAcc.uid);
+                      fit.updateProfile(name: serverAcc.name);
+                      if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: gc.bgRaised,
+                            content: Text('Signed in as ${serverAcc.email}', style: AppTheme.f(13, color: gc.text)),
+                          ),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: gc.bgRaised,
+                          content: Text('Sign-in failed: ${e.toString().replaceAll('Exception: ', '')}', style: AppTheme.f(13, color: gc.text)),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: _prefRow(
+                  gc,
+                  PhosphorIconsRegular.signIn,
+                  'Sign In with Google',
+                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                ),
+              ),
           ]),
           const SizedBox(height: 20),
           _card(gc, [
@@ -175,8 +222,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     content: Text(
                       acc.isGuest
-                          ? 'This will reset your local profile and preferences to default.'
-                          : 'Sign out from ${acc.email} on this device?',
+                          ? 'This will reset your local profile, scans, and preferences to default.'
+                          : 'Sign out from ${acc.email} on this device? The session will be cleared. This account’s saved local results will remain separate.',
                       style: AppTheme.f(14, color: gc.textSecondary),
                     ),
                     actions: [
@@ -196,7 +243,13 @@ class SettingsScreen extends StatelessWidget {
                 );
                 if (confirmed == true && context.mounted) {
                   await FoodAuthService.instance.signOut();
-                  FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+                  if (acc.isGuest) {
+                    FoodFixtureRepository.instance.reset();
+                    await FoodAccountMedia.clearCurrent();
+                  } else {
+                    await FoodFixtureRepository.instance.setAccount(FoodAccount.signedOut);
+                    await FoodAccountMedia.switchTo('signed-out');
+                  }
                   fit.updateProfile(name: 'Shopper');
                   fit.setProfileHandle('shopper');
                   if (context.mounted) {
@@ -204,7 +257,7 @@ class SettingsScreen extends StatelessWidget {
                       SnackBar(
                         backgroundColor: gc.bgRaised,
                         content: Text(
-                          acc.isGuest ? 'Guest profile reset.' : 'Signed out successfully.',
+                          acc.isGuest ? 'Guest profile & scan cache reset.' : 'Signed out successfully. Local session cleared.',
                           style: AppTheme.f(13, color: gc.text),
                         ),
                       ),
@@ -1056,6 +1109,7 @@ class SettingsScreen extends StatelessWidget {
     if (!ok) return;
     fit.resetAllData();
     FoodFixtureRepository.instance.reset();
+    await FoodAccountMedia.clearCurrent();
     await FoodAuthService.instance.signOut();
     if (context.mounted) _snack(context, t.resetDone);
   }
@@ -2300,8 +2354,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             for (final (g, label) in [
-                              (const {'general', 'training', 'alerts'}, t.settingsGroupApp),
-                              (const {'home', 'widgets', 'beta'}, t.settingsGroupHome),
+                              (const {'account', 'training', 'general'}, t.settingsGroupApp),
                               (const {'data', 'support', 'about'}, t.settingsGroupData),
                             ]) ...[
                               Padding(

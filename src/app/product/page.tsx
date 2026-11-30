@@ -12,32 +12,32 @@ export default function ProductPage() {
     {
       icon: ScanLine,
       title: "Optical Label Transcription",
-      description: "Extracts complete ingredients lists, allergen warnings, and complex nutrition tables from curved cans, snack packaging, and bottle wrappers."
+      description: "Extracts readable ingredient, allergen and nutrition text from a clear food label photo. Missing or obscured text stays unknown."
     },
     {
       icon: Layers,
       title: "The NOVA Food Standard",
-      description: "Applies the University of Sao Paulo standard to classify products from Group 1 whole foods to Group 4 ultra-processed industrial formulations."
+      description: "Estimates a NOVA group when the visible label contains enough information. Check the original package for context."
     },
     {
       icon: ShieldCheck,
       title: "Additive & Chemical Screening",
-      description: "Identifies industrial emulsifiers, high-fructose corn syrups, artificial sweeteners, and synthetic food dyes that manufacturers hide under numbers."
+      description: "Highlights additives named in readable label text and lets you look up ingredient names and label codes in the reference catalogue."
     },
     {
       icon: Zap,
       title: "Structured Nutritional Panel",
-      description: "Computes % Daily Values and breaks down hidden added sugars, sodium density, saturated fats, and dietary fiber ratios."
+      description: "Shows nutrition values found on the label with their stated basis, such as per serving or per 100 g. Unreadable values remain unknown."
     },
     {
       icon: History,
       title: "Private Scan History",
-      description: "Saves scanned product analyses under your authenticated session and mobile cache, preserving your grocery history with privacy."
+      description: "Keeps completed analyses under the account or guest session used for the scan. Android also keeps saved results on this device."
     },
     {
       icon: Sparkles,
-      title: "Objective 1.0 to 5.0 Rating",
-      description: "Computes a transparent health rating estimate based on processing degree, whole food content, and additive burden."
+      title: "Rating Estimate",
+      description: "Shows a rating only when the analysis provides one. It is an estimate and does not establish that a product is safe."
     }
   ];
 
@@ -60,7 +60,7 @@ export default function ProductPage() {
             <span className="text-muted-foreground">Down to the fine print.</span>
           </h1>
           <p className="text-base text-muted-foreground max-w-lg mx-auto">
-            EatInformed transforms complex, dense food packaging into transparent, actionable health data in seconds.
+            EatInformed helps you read available label information and spot details to check on the original package.
           </p>
           <div className="flex justify-center pt-2">
             <Link href="/check">
@@ -153,28 +153,28 @@ export default function ProductPage() {
         >
           <h2 className="text-2xl font-semibold text-foreground tracking-tight mb-2">What EatInformed Screens For</h2>
           <p className="text-xs sm:text-sm text-muted-foreground mb-6 leading-relaxed">
-            Every label scan cross-references ingredients against established food safety databases:
+            When label text is readable, the analysis may highlight ingredients such as these. It does not verify product safety or cross-contact:
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 text-left">
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-foreground">Emulsifiers & Gums</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Polysorbate 80, carboxymethylcellulose (CMC), and thickeners that impact gut mucosal barriers.
+                Look for named emulsifiers and thickeners in the declared ingredient list.
               </p>
             </div>
 
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-foreground">Industrial Sweeteners</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                High-fructose corn syrup, sucralose, and artificial sweeteners that influence insulin sensitivity.
+                Review the sweeteners declared on the package and the nutrition panel when available.
               </p>
             </div>
 
             <div className="space-y-2">
               <h4 className="text-sm font-semibold text-foreground">Preservatives & Dyes</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                TBHQ, BHA/BHT, Red 40, and Yellow 5 flagged by international safety agencies.
+                Check preservative and color names or codes against the label and reference catalogue.
               </p>
             </div>
           </div>
