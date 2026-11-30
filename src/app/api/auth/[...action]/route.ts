@@ -19,6 +19,7 @@ const mobileSchema = z.discriminatedUnion('type', [
 ]);
 export async function POST(request: NextRequest, context: Context) {
   const requestId = randomUUID();
+  let stage = 'request';
   try {
     checkOrigin(request);
     const { action } = await context.params;
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest, context: Context) {
       : data.type === 'guest'
       ? { returnSecureToken: true }
       : { email: data.email, password: data.password, returnSecureToken: true, ...(data.type === 'link' ? { idToken: data.idToken } : {}) };
+    stage = 'provider_exchange';
     const upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
     const result = await upstream.json();
     if (!upstream.ok) {
@@ -124,14 +126,27 @@ export async function POST(request: NextRequest, context: Context) {
       const conflict = result.error?.message === 'EMAIL_EXISTS';
       throw new ApiError(conflict ? 409 : upstream.status === 429 ? 429 : 401, conflict ? 'account_exists' : 'authentication_failed', conflict ? 'This account already exists. Sign in to it; guest records will remain separate.' : 'Authentication failed. Check your details or try again later.');
     }
+    stage = 'provider_response';
+    if (result.needConfirmation || result.errorMessage === 'EMAIL_EXISTS' || result.errorMessage === 'FEDERATED_USER_ID_ALREADY_LINKED') {
+      throw new ApiError(409, 'account_exists', 'This Google account already belongs to an account. Your guest data is unchanged. Sign in to the existing account separately.');
+    }
+    if (result.mfaPendingCredential) {
+      throw new ApiError(409, 'additional_verification_required', 'This account requires additional verification. Use the website to sign in.');
+    }
     const token = result.idToken || result.id_token;
+    if (typeof token !== 'string' || !token || typeof (result.refreshToken || result.refresh_token) !== 'string') {
+      throw new ApiError(502, 'invalid_provider_response', 'Google did not return a complete application session. Please retry.');
+    }
+    stage = 'verify_session';
     const claims = await adminAuth.verifyIdToken(token, true);
+    stage = 'load_identity';
     const user = await adminAuth.getUser(claims.uid);
 
     if (googleGuestUid && claims.uid !== googleGuestUid) {
       throw new ApiError(409, 'account_link_failed', 'Google could not be linked to this guest account. Your guest data is unchanged; try another Google account or switch accounts explicitly.');
     }
 
+    stage = 'profile';
     const profile = isGoogle
       ? await ensureGoogleProfile(adminDb!, claims.uid, user.email || '', user.displayName || user.email?.split('@')[0] || 'Shopper')
       : adminDb ? await adminDb.collection('profiles').doc(claims.uid).get().then(record => record.data()).catch(() => undefined) : undefined;
@@ -139,7 +154,9 @@ export async function POST(request: NextRequest, context: Context) {
       expiresAt: Date.now() + Number(result.expiresIn || result.expires_in || 3600) * 1000,
       user: { uid: claims.uid, email: user.email || '', name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Guest Explorer', isAnonymous: claims.firebase?.sign_in_provider === 'anonymous', photoUrl: user.photoURL || null, handle: profile?.handle, allergens: profile?.allergens || [] } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.warn(JSON.stringify({ event: 'auth_request_failed', requestId, code: error instanceof ApiError ? error.code : 'internal_error', status: error instanceof ApiError ? error.status : 500 }));
+    const rawCode = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    const diagnosticCode = /^[a-zA-Z0-9/_-]{1,80}$/.test(rawCode) ? rawCode : undefined;
+    console.warn(JSON.stringify({ event: 'auth_request_failed', requestId, stage, diagnosticCode, code: error instanceof ApiError ? error.code : 'internal_error', status: error instanceof ApiError ? error.status : 500 }));
     return apiFailure(error, requestId);
   }
 }
