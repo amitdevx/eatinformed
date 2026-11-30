@@ -125,7 +125,12 @@ object AuthBridge {
                     }
                 }
                 "signOut" -> {
-                    scope.launch {
+                    val authScope = scope
+                    if (authScope == null) {
+                        result.error("bridge_detached", "Authentication bridge is unavailable", null)
+                        return@setMethodCallHandler
+                    }
+                    authScope.launch {
                         try {
                             credentialManager.clearCredentialState(ClearCredentialStateRequest())
                             result.success(true)
