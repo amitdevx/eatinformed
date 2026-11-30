@@ -13,7 +13,7 @@ const faqs = [
   },
   {
     q: "What is the NOVA classification standard?",
-    a: "The NOVA standard was developed by researchers at the University of Sao Paulo. It categorizes foods into four distinct groups: Group 1 (Unprocessed/Minimally Processed Whole Foods), Group 2 (Culinary Ingredients like oils and salt), Group 3 (Processed Foods like cheeses and canned goods), and Group 4 (Ultra-Processed Formulations containing industrial additives, emulsifiers, and synthetic flavorings)."
+    a: "NOVA groups foods by the extent and purpose of processing. EatInformed may provide a model-estimated group when the label contains enough readable information. This estimate is not an authoritative product classification."
   },
   {
     q: "Is my personal food scan data private?",
@@ -155,15 +155,15 @@ export default function SupportPage() {
           })}
         </div>
 
-        {/* Local-First Privacy Policy Card */}
+        {/* Privacy summary */}
         <div id="privacy" className="text-left mt-12 bg-card border border-border rounded-2xl p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <ShieldCheck className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground tracking-tight">Local-First Privacy Policy</h2>
+            <h2 className="text-lg font-semibold text-foreground tracking-tight">Privacy summary</h2>
           </div>
           <div className="text-xs text-muted-foreground space-y-3 leading-relaxed">
             <p>
-              EatInformed stores completed scan results under the account or guest session used for analysis. The Android app also keeps saved results on this device by account. Uploaded label images are sent to the analysis provider; the scan service does not retain raw images.
+              Completed scan results are stored under the account or guest session used for analysis. The Android app also caches saved results on this device by account. Label photos are sent to the analysis service; review the full privacy notice for handling and retention details.
             </p>
             <p>
               The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. See the full privacy notice for how submitted data is handled.

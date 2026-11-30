@@ -50,9 +50,15 @@ export function CheckPageClient() {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyCursor, setHistoryCursor] = useState<string | null>(null);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyReloadToken, setHistoryReloadToken] = useState(0);
   const [clearingHistory, setClearingHistory] = useState(false);
   const activeHistoryUid = useRef<string | null>(user?.uid ?? null);
   activeHistoryUid.current = user?.uid ?? null;
+  const activeScanController = useRef<AbortController | null>(null);
 
   // Pre-warm /api/scan on mount so serverless runtime & sharp are warm before the user clicks Analyze
   useEffect(() => {
@@ -80,17 +86,67 @@ export function CheckPageClient() {
   const activeTabRef = useRef('upload');
 
   useEffect(() => {
+    activeScanController.current?.abort();
     let active = true;
     setRecentScans([]);
+    setHistoryCursor(null);
+    setHistoryError(null);
+    setHistoryLoading(Boolean(user));
     if (!searchParams.get('sample')) {
       setAnalysisData(null);
     }
     if (user) user.getIdToken().then(token => fetch('/api/history', { headers: { Authorization: `Bearer ${token}` } }))
-      .then(response => response.ok ? response.json() : null)
-      .then(data => { if (active && data) setRecentScans(data.items.slice(0, 6)); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [user?.uid, searchParams]);
+      .then(async response => {
+        if (!response.ok) throw new Error('Could not load scan history. Retry when connected.');
+        return response.json();
+      })
+      .then(data => {
+        if (active && activeHistoryUid.current === user.uid) {
+          setRecentScans(data.items);
+          setHistoryCursor(data.nextCursor);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active && activeHistoryUid.current === user.uid) setHistoryError(error instanceof Error ? error.message : 'Could not load scan history.');
+      })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    else setHistoryLoading(false);
+    return () => {
+      active = false;
+      activeScanController.current?.abort();
+    };
+  }, [user?.uid, searchParams, historyReloadToken]);
+
+  const handleLoadMoreHistory = async () => {
+    if (!user || !historyCursor || historyLoadingMore) return;
+    const ownerUid = user.uid;
+    setHistoryLoadingMore(true);
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(`/api/history?cursor=${encodeURIComponent(historyCursor)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Could not load older scan history. Retry.');
+      const page: { items: HistoryItem[]; nextCursor: string | null } = await response.json();
+      if (activeHistoryUid.current !== ownerUid) return;
+      setRecentScans(current => {
+        const known = new Set(current.map(item => item.id));
+        return [...current, ...page.items.filter(item => !known.has(item.id))];
+      });
+      setHistoryCursor(page.nextCursor);
+      setHistoryError(null);
+    } catch (error) {
+      if (activeHistoryUid.current === ownerUid) setHistoryError(error instanceof Error ? error.message : 'Could not load older scan history.');
+    } finally {
+      setHistoryLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    activeScanController.current?.abort();
+    setIsLoading(false);
+    setError(null);
+  }, [user?.uid]);
 
   const saveToHistory = useCallback((data: ProductAnalysisOutput & { scanId?: string }, _previewUrl: string | null) => {
     setRecentScans(prev => [{ id: data.scanId || crypto.randomUUID(), timestamp: Date.now(), productName: data.productName, brand: data.brand, rating: data.rating, novaGroup: data.novaGroup, data }, ...prev].slice(0, 6));
@@ -350,6 +406,11 @@ export function CheckPageClient() {
 
     // ponytail: release camera hardware stream immediately so it doesn't run in the background during scan
     stopCameraStream();
+    const ownerUid = user.uid;
+    const controller = new AbortController();
+    activeScanController.current?.abort();
+    activeScanController.current = controller;
+    const stillOwner = () => activeHistoryUid.current === ownerUid;
     setIsLoading(true);
     setError(null);
     setAnalysisData(null);
@@ -360,7 +421,9 @@ export function CheckPageClient() {
     let token = '';
     try {
       token = await user.getIdToken();
+      if (!stillOwner()) return;
     } catch (tokenErr) {
+      if (!stillOwner()) return;
       console.warn('Failed to retrieve user auth token:', tokenErr);
     }
 
@@ -379,11 +442,17 @@ export function CheckPageClient() {
           method: 'POST',
           headers,
           body: JSON.stringify({ image: photoDataUri }),
+          signal: controller.signal,
         });
+        if (!stillOwner()) return;
 
         const data = await response.json();
+        if (!stillOwner()) return;
 
         if (response.ok && data.status === 'success') {
+          if (typeof data.scanId !== 'string' || !/^[a-f0-9]{64}$/.test(data.scanId)) {
+            throw new Error('The server did not return a valid saved scan record. Please retry.');
+          }
           setProgress(100);
           setAnalysisData(data);
           saveToHistory(data, photoDataUri);
@@ -416,6 +485,7 @@ export function CheckPageClient() {
           await new Promise((r) => setTimeout(r, 800));
         }
       } catch (e: any) {
+        if (controller.signal.aborted || !stillOwner()) return;
         lastError = e;
         if (attempt < 2) {
           await new Promise((r) => setTimeout(r, 800));
@@ -434,6 +504,7 @@ export function CheckPageClient() {
         description: lastError?.message || 'Could not process the image.',
       });
     }
+    if (!stillOwner()) return;
     setIsLoading(false);
   }, [user, toast, saveToHistory, stopCameraStream]);
   
@@ -740,8 +811,8 @@ export function CheckPageClient() {
         </Card>
       </motion.div>
 
-      {/* Instant local scan history */}
-      {recentScans.length > 0 && !imagePreviewUrl && !isLoading && (
+      {/* Account-scoped scan history */}
+      {!imagePreviewUrl && !isLoading && (historyLoading || historyError || recentScans.length > 0) && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -755,16 +826,22 @@ export function CheckPageClient() {
                 {recentScans.length}
               </span>
             </div>
-            <Button
+            {recentScans.length > 0 && <Button
               variant="ghost"
               size="sm"
               onClick={handleClearHistory}
               className="h-7 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5 mr-1" />
-              Clear
-            </Button>
+              Delete all history
+            </Button>}
           </div>
+          {historyLoading && recentScans.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">Loading scan history…</p>}
+          {historyError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 text-sm text-destructive">
+            <span>{historyError}</span>
+            <Button variant="outline" size="sm" onClick={() => setHistoryReloadToken(value => value + 1)}>Retry</Button>
+          </div>}
+          {!historyLoading && !historyError && recentScans.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No completed scans are saved to this account yet.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {recentScans.map((scan) => (
               <button
@@ -800,6 +877,12 @@ export function CheckPageClient() {
               </button>
             ))}
           </div>
+          {historyCursor && (
+            <Button variant="outline" onClick={handleLoadMoreHistory} disabled={historyLoadingMore} className="mt-4 w-full rounded-full">
+              {historyLoadingMore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Load older scans
+            </Button>
+          )}
         </motion.div>
       )}
 

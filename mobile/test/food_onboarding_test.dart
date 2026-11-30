@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:eatinformed/app/gymmane_app.dart';
@@ -11,7 +12,21 @@ import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    FoodAuthService.instance.testChallengeHandler = (_) async => 'n' * 64;
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'test-guest-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'onboarding-guest', 'isAnonymous': true, 'name': 'Guest'},
+    };
+  });
+  tearDown(() {
+    FoodAuthService.instance.testHandler = null;
+    FoodAuthService.instance.testChallengeHandler = null;
+  });
   testWidgets('onboarding has no fitness setup or place creation', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await Store.instance.init();
@@ -48,7 +63,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('authentication failure never automatically creates a guest account or advances', (tester) async {
+  testWidgets('authentication failure never automatically creates a guest account or advances', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await Store.instance.init();
     fit.onboarded = false;
@@ -65,8 +82,9 @@ void main() {
 
     // Mock platform channel to throw an error on Google sign-in
     const channel = MethodChannel('com.eatinformed.app/auth');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
       throw PlatformException(code: 'auth_failed', message: 'Simulated sign-in error');
     });
 
@@ -79,12 +97,13 @@ void main() {
     // Must NOT have advanced to name step
     expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('backend failure after native Google auth succeeds stays on sign-in step with error', (tester) async {
+  testWidgets('backend failure after native Google auth succeeds stays on sign-in step with error', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await Store.instance.init();
     fit.onboarded = false;
@@ -93,8 +112,9 @@ void main() {
 
     // Mock native channel to succeed returning Google credentials
     const channel = MethodChannel('com.eatinformed.app/auth');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
       return {
         'idToken': 'mock-google-id-token',
         'id': 'test@gmail.com',
@@ -106,6 +126,14 @@ void main() {
 
     // Mock FoodAuthService to reject backend exchange
     FoodAuthService.instance.testHandler = (body, {guestToken}) async {
+      if (body['type'] == 'guest') {
+        return {
+          'status': 'success',
+          'token': 'test-guest-token',
+          'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+          'user': {'uid': 'onboarding-guest', 'isAnonymous': true, 'name': 'Guest'},
+        };
+      }
       return {'status': 'error', 'code': 'invalid_credentials', 'message': 'Token rejected by server'};
     };
 
@@ -129,8 +157,42 @@ void main() {
     expect(FoodFixtureRepository.instance.account.isGuest, isTrue);
 
     FoodAuthService.instance.testHandler = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('onboarding navigation is locked while Google authentication is pending', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.lowEndAsked = true;
+    FoodFixtureRepository.instance.reset();
+
+    final pending = Completer<Map<String, dynamic>>();
+    const channel = MethodChannel('com.eatinformed.app/auth');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (_) => pending.future,
+    );
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pump();
+
+    await tester.tap(find.text('NEXT'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(find.byType(PageView), const Offset(-350, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+    expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
+
+    pending.completeError(PlatformException(code: 'test_cancelled'));
+    await tester.pumpAndSettle();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -155,9 +217,7 @@ void main() {
     expect(normalized, ['Milk', 'PEANUTS', 'Soy']);
     expect(normalized.length, 3);
 
-    final capped = FoodAllergies.normalize([
-      for (int i = 0; i < 25; i++) 'Allergen_$i',
-    ]);
+    final capped = FoodAllergies.normalize([for (int i = 0; i < 25; i++) 'Allergen_$i']);
     expect(capped.length, 20);
   });
 }

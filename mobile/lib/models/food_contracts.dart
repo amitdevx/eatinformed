@@ -154,6 +154,9 @@ class FoodScanResult {
     this.ingredients = const [],
     this.additives = const [],
     this.warnings = const [],
+    this.containsStatements = const [],
+    this.mayContainStatements = const [],
+    this.allergenEvidenceStatus = 'not_seen',
     this.nutrition = const {},
     this.novaGroup,
     this.healthRating,
@@ -168,6 +171,9 @@ class FoodScanResult {
   final List<String> ingredients;
   final List<String> additives;
   final List<String> warnings;
+  final List<String> containsStatements;
+  final List<String> mayContainStatements;
+  final String allergenEvidenceStatus;
   final Map<String, String> nutrition;
   final int? novaGroup; // 1 to 4
   final String? healthRating; // e.g. 'A', 'B', 'C', 'D', 'E'
@@ -182,6 +188,9 @@ class FoodScanResult {
     List<String>? ingredients,
     List<String>? additives,
     List<String>? warnings,
+    List<String>? containsStatements,
+    List<String>? mayContainStatements,
+    String? allergenEvidenceStatus,
     Map<String, String>? nutrition,
     int? novaGroup,
     String? healthRating,
@@ -195,6 +204,9 @@ class FoodScanResult {
     ingredients: ingredients ?? this.ingredients,
     additives: additives ?? this.additives,
     warnings: warnings ?? this.warnings,
+    containsStatements: containsStatements ?? this.containsStatements,
+    mayContainStatements: mayContainStatements ?? this.mayContainStatements,
+    allergenEvidenceStatus: allergenEvidenceStatus ?? this.allergenEvidenceStatus,
     nutrition: nutrition ?? this.nutrition,
     novaGroup: novaGroup ?? this.novaGroup,
     healthRating: healthRating ?? this.healthRating,
@@ -210,6 +222,11 @@ class FoodScanResult {
     'ingredients': ingredients,
     'additives': additives,
     'warnings': warnings,
+    'allergenEvidence': {
+      'containsStatements': containsStatements,
+      'mayContainStatements': mayContainStatements,
+      'status': allergenEvidenceStatus,
+    },
     'nutrition': nutrition,
     if (novaGroup != null) 'novaGroup': novaGroup,
     if (healthRating != null) 'healthRating': healthRating,
@@ -218,21 +235,29 @@ class FoodScanResult {
     if (imagePath != null) 'imagePath': imagePath,
   };
 
-  factory FoodScanResult.fromJson(Map<String, dynamic> j) => FoodScanResult(
-    scanId: j['scanId'] as String? ?? 'scan-${DateTime.now().millisecondsSinceEpoch}',
-    productName: j['productName'] as String? ?? 'Unknown Product',
-    brand: j['brand'] as String?,
-    ingredients: (j['ingredients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-    additives: (j['additives'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-    warnings: (j['warnings'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
-    nutrition:
-        (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
-    novaGroup: (j['novaGroup'] as num?)?.toInt(),
-    healthRating: j['healthRating'] as String?,
-    isFixture: j['isFixture'] as bool? ?? false,
-    scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
-    imagePath: j['imagePath'] as String?,
-  );
+  factory FoodScanResult.fromJson(Map<String, dynamic> j) {
+    final evidence = j['allergenEvidence'] is Map ? j['allergenEvidence'] as Map : const {};
+    return FoodScanResult(
+      scanId: j['scanId'] as String? ?? 'scan-${DateTime.now().millisecondsSinceEpoch}',
+      productName: j['productName'] as String? ?? 'Unknown Product',
+      brand: j['brand'] as String?,
+      ingredients: (j['ingredients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      additives: (j['additives'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      warnings: (j['warnings'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      containsStatements:
+          (evidence['containsStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      mayContainStatements:
+          (evidence['mayContainStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_seen',
+      nutrition:
+          (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
+      novaGroup: (j['novaGroup'] as num?)?.toInt(),
+      healthRating: j['healthRating'] as String?,
+      isFixture: j['isFixture'] as bool? ?? false,
+      scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
+      imagePath: j['imagePath'] as String?,
+    );
+  }
 }
 
 /// Food milestone model for inline Passport achievements.
@@ -272,22 +297,10 @@ class FoodMilestone {
       icon: PhosphorIconsRegular.scan,
     ),
     FoodMilestone(
-      id: 'clean_label',
-      title: 'Clean Explorer',
-      description: 'Analyze a label with verified additive evidence.',
-      icon: PhosphorIconsRegular.leaf,
-    ),
-    FoodMilestone(
       id: 'additive_detective',
       title: 'Additive Detective',
       description: 'Identify an additive in a completed label analysis.',
       icon: PhosphorIconsRegular.magnifyingGlass,
-    ),
-    FoodMilestone(
-      id: 'allergen_shield',
-      title: 'Allergen Shield',
-      description: 'Match a saved allergy preference to declared label evidence.',
-      icon: PhosphorIconsRegular.shieldCheck,
     ),
     FoodMilestone(
       id: 'grocery_pro',
@@ -348,8 +361,6 @@ class FoodFixtureRepository extends ChangeNotifier {
           if (dt != null) _earnedMilestones[k] = dt;
         });
       }
-      _earnedMilestones.remove('clean_label');
-      _earnedMilestones.remove('allergen_shield');
       _evaluateMilestones();
       notifyListeners();
     } catch (e) {
@@ -409,8 +420,6 @@ class FoodFixtureRepository extends ChangeNotifier {
           if (date != null) _earnedMilestones[k] = date;
         });
       }
-      _earnedMilestones.remove('clean_label');
-      _earnedMilestones.remove('allergen_shield');
       _evaluateMilestones();
       notifyListeners();
     } catch (e) {
@@ -429,7 +438,7 @@ class FoodFixtureRepository extends ChangeNotifier {
     SharedPreferences.getInstance()
         .then((prefs) {
           prefs.setString(_key('food_allergies', uid), allergiesJson);
-      prefs.setBool(_key('food_allergies_edited', uid), true);
+          prefs.setBool(_key('food_allergies_edited', uid), true);
           prefs.setString(_key('food_milestones', uid), milestonesJson);
         })
         .catchError((_) {});
@@ -445,6 +454,25 @@ class FoodFixtureRepository extends ChangeNotifier {
     _persistScans();
     notifyListeners();
     return true;
+  }
+
+  void applyServerHistoryPage(List<FoodScanResult> page, {required bool replace}) {
+    final byId = <String, FoodScanResult>{
+      if (!replace)
+        for (final scan in _scans) scan.scanId: scan,
+    };
+    for (final scan in page) {
+      if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) {
+        byId[scan.scanId] = scan;
+      }
+    }
+    _scans
+      ..clear()
+      ..addAll(byId.values)
+      ..sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+    _evaluateMilestones();
+    _persistScans();
+    notifyListeners();
   }
 
   void deleteScan(String scanId) {
@@ -472,7 +500,7 @@ class FoodFixtureRepository extends ChangeNotifier {
           prefs.remove(_key('food_scans', uid));
           prefs.remove(_key('food_milestones', uid));
           prefs.remove(_key('food_allergies', uid));
-      prefs.remove(_key('food_allergies_edited', uid));
+          prefs.remove(_key('food_allergies_edited', uid));
           prefs.remove('food_scans');
           prefs.remove('food_milestones');
           prefs.remove('food_allergies');

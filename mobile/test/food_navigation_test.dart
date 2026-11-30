@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:eatinformed/app/gymmane_app.dart';
 import 'package:eatinformed/screens/about_screen.dart';
 import 'package:eatinformed/screens/additives_screen.dart';
@@ -11,15 +12,33 @@ import 'package:eatinformed/screens/scan_history_screen.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
 import 'package:eatinformed/screens/settings_screen.dart';
 import 'package:eatinformed/services/local_store.dart';
+import 'package:eatinformed/services/food_auth_service.dart';
+import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:eatinformed/state/fit_state.dart';
 
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     await Store.instance.init();
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'navigation-guest-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'navigation-guest', 'isAnonymous': true},
+    };
+    FoodScanService.instance.testHistoryHandler = (method, {cursor, id}) async => {
+      'items': <Map<String, dynamic>>[],
+      'nextCursor': null,
+    };
     fit.onboarded = true;
     fit.lowEndAsked = true;
     fit.route = 'home';
+  });
+
+  tearDown(() {
+    FoodAuthService.instance.testHandler = null;
+    FoodScanService.instance.testHistoryHandler = null;
   });
 
   testWidgets('food destinations stay mapped at narrow phone width', (tester) async {
@@ -107,7 +126,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('obsolete fitness routes fallback gracefully without crashing or starting workouts', (tester) async {
+  testWidgets('obsolete fitness routes fallback gracefully without crashing or starting workouts', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -143,4 +164,3 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
-

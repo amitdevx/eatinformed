@@ -10,12 +10,23 @@ import '../models/food_contracts.dart';
 import 'food_auth_service.dart';
 
 typedef ScanRequestHandler = Future<Map<String, dynamic>> Function(String imageBase64, String idempotencyKey);
+typedef HistoryRequestHandler =
+    Future<Map<String, dynamic>> Function(String method, {String? cursor, String? id});
+typedef QuotaRequestHandler = Future<Map<String, dynamic>> Function();
+
+class FoodHistoryPage {
+  const FoodHistoryPage({required this.scans, this.nextCursor});
+  final List<FoodScanResult> scans;
+  final String? nextCursor;
+}
 
 class FoodScanService {
   FoodScanService._();
   static final FoodScanService instance = FoodScanService._();
 
   ScanRequestHandler? testHandler;
+  HistoryRequestHandler? testHistoryHandler;
+  QuotaRequestHandler? testQuotaHandler;
 
   static String _generateKey() {
     final rand = Random.secure();
@@ -24,6 +35,151 @@ class FoodScanService {
   }
 
   String newSubmissionKey() => _generateKey();
+
+  static FoodHistoryPage parseHistoryPage(Map<String, dynamic> response) {
+    final rawItems = response['items'];
+    if (rawItems is! List) throw const FormatException('History response is invalid.');
+    final scans = <FoodScanResult>[];
+    for (final raw in rawItems) {
+      if (raw is! Map) continue;
+      final record = Map<String, dynamic>.from(raw);
+      final data = record['data'];
+      if (data is! Map) continue;
+      final result = Map<String, dynamic>.from(data);
+      final id = record['id'] ?? result['scanId'];
+      if (id is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) continue;
+      result['scanId'] = id;
+      result['isFixture'] = false;
+      final timestamp = record['timestamp'];
+      result['scannedAt'] = timestamp is num
+          ? DateTime.fromMillisecondsSinceEpoch(timestamp.toInt()).toIso8601String()
+          : timestamp?.toString() ?? result['scannedAt'];
+      result['healthRating'] =
+          result['healthRating'] ?? (result['rating'] == null ? null : '${result['rating']}/5');
+      final nutrition = result['nutrition'];
+      if (nutrition is Map) {
+        final summary = <String, String>{};
+        final serving = nutrition['servingSizeLabel'];
+        if (serving is String && serving.isNotEmpty) summary['Serving size'] = serving;
+        final nutrients = nutrition['nutrients'];
+        if (nutrients is List) {
+          for (final nutrient in nutrients) {
+            if (nutrient is! Map || nutrient['nutrient'] is! String) continue;
+            for (final basis in ['perServing', 'per100g', 'per100mL']) {
+              final value = nutrient[basis];
+              if (value is String && value.isNotEmpty) {
+                final label = switch (basis) {
+                  'perServing' => 'per serving',
+                  'per100g' => 'per 100 g',
+                  _ => 'per 100 mL',
+                };
+                summary['${nutrient['nutrient']} · $label'] = value;
+              }
+            }
+          }
+        }
+        final rawText = nutrition['rawText'];
+        if (summary.isEmpty && rawText is String && rawText.trim().isNotEmpty) {
+          summary['Nutrition label text'] = rawText.trim();
+        }
+        result['nutrition'] = summary;
+      }
+      scans.add(FoodScanResult.fromJson(result));
+    }
+    scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+    return FoodHistoryPage(
+      scans: scans,
+      nextCursor: response['nextCursor'] is String ? response['nextCursor'] as String : null,
+    );
+  }
+
+  Future<FoodHistoryPage> loadHistory({String? cursor}) async {
+    final token = await FoodAuthService.instance.ensureGuestSession();
+    final ownerUid = FoodFixtureRepository.instance.account.uid;
+    final response = testHistoryHandler != null
+        ? await testHistoryHandler!('GET', cursor: cursor)
+        : await _historyRequest('GET', token, cursor: cursor);
+    if (FoodFixtureRepository.instance.account.uid != ownerUid) {
+      throw Exception('Account changed. Refresh History to load the current account.');
+    }
+    return parseHistoryPage(response);
+  }
+
+  Future<void> deleteHistoryScan(String scanId) async {
+    final token = await FoodAuthService.instance.ensureGuestSession();
+    final ownerUid = FoodFixtureRepository.instance.account.uid;
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) throw Exception('Invalid scan record.');
+    if (testHistoryHandler != null) {
+      await testHistoryHandler!('DELETE', id: scanId);
+    } else {
+      await _historyRequest('DELETE', token, id: scanId);
+    }
+    if (FoodFixtureRepository.instance.account.uid != ownerUid) {
+      throw Exception('Account changed. Refresh History before deleting a scan.');
+    }
+  }
+
+  Future<Map<String, dynamic>> loadQuota() async {
+    final token = await FoodAuthService.instance.ensureGuestSession();
+    final response = testQuotaHandler != null ? await testQuotaHandler!() : await _quotaRequest(token);
+    final quota = response['quota'];
+    if (response['status'] != 'success' || quota is! Map<String, dynamic>) {
+      throw Exception('Scan allowance is unavailable.');
+    }
+    return quota;
+  }
+
+  Future<Map<String, dynamic>> _quotaRequest(String token) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final uri = Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan?quota=true');
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 15));
+      request.headers.set('Authorization', 'Bearer $token');
+      request.headers.set('Accept', 'application/json');
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) throw const FormatException('Quota response is invalid.');
+      if (response.statusCode != 200) {
+        throw Exception(
+          decoded['error'] is String ? decoded['error'] as String : 'Scan allowance is unavailable.',
+        );
+      }
+      return decoded;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<Map<String, dynamic>> _historyRequest(
+    String method,
+    String token, {
+    String? cursor,
+    String? id,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final query = method == 'DELETE'
+          ? '?id=${Uri.encodeQueryComponent(id!)}'
+          : cursor == null
+          ? ''
+          : '?cursor=${Uri.encodeQueryComponent(cursor)}';
+      final uri = Uri.parse('${FoodAuthService.defaultApiOrigin}/api/history$query');
+      final request = await client.openUrl(method, uri).timeout(const Duration(seconds: 15));
+      request.headers.set('Authorization', 'Bearer $token');
+      request.headers.set('Accept', 'application/json');
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) throw const FormatException('History response is invalid.');
+      if (response.statusCode != 200) {
+        throw Exception(decoded['error'] is String ? decoded['error'] as String : 'History request failed.');
+      }
+      return decoded;
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// Sends captured image to POST /api/scan with Idempotency-Key and session credentials.
   Future<FoodScanResult> scanImage(File imageFile, {String? idempotencyKey}) async {
@@ -90,6 +246,7 @@ class FoodScanService {
       throw Exception('The server returned an invalid scan record. Please retry.');
     }
 
+    final evidence = data['allergenEvidence'] is Map ? data['allergenEvidence'] as Map : const {};
     return FoodScanResult(
       scanId: scanId,
       productName: (data['productName'] as String?)?.trim().isNotEmpty == true
@@ -99,6 +256,11 @@ class FoodScanService {
       ingredients: ingredientsList,
       additives: (data['additives'] as List?)?.map((e) => e.toString()).toList() ?? [],
       warnings: rawWarnings,
+      containsStatements:
+          (evidence['containsStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      mayContainStatements:
+          (evidence['mayContainStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_seen',
       nutrition: nutritionMap,
       novaGroup: (data['novaGroup'] as num?)?.toInt(),
       healthRating: data['rating'] is num ? '${data['rating']}/5' : null,

@@ -8,6 +8,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
 import '../services/food_scan_service.dart';
+import '../services/food_auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
@@ -40,14 +41,26 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   int _cameraGeneration = 0;
   String? _cameraError;
   bool _torchOn = false;
+  bool _cameraPermissionDenied = false;
   String? _capturedPath;
   String? _submissionKey;
+  Map<String, dynamic>? _quota;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initCamera();
+    _loadQuota();
+  }
+
+  Future<void> _loadQuota() async {
+    try {
+      final quota = await FoodScanService.instance.loadQuota();
+      if (mounted) setState(() => _quota = quota);
+    } catch (_) {
+      // Quota read is informative; scan submission still enforces the server limit.
+    }
   }
 
   @override
@@ -107,6 +120,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       setState(() {
         _controller = next;
         _cameraError = null;
+        _cameraPermissionDenied = false;
       });
     } catch (e) {
       await next?.dispose();
@@ -116,10 +130,35 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   ? 'Camera permission denied. Choose a photo from gallery.'
                   : 'Camera unavailable on this device.')
             : 'Camera could not be started.';
+        _cameraPermissionDenied = e is CameraException && e.code.toLowerCase().contains('denied');
       }
     } finally {
       if (mounted && generation == _cameraGeneration) {
         setState(() => _initializing = false);
+      }
+    }
+  }
+
+  Future<void> _openCameraSettings() async {
+    try {
+      await const MethodChannel('eatinformed/app_settings').invokeMethod<bool>('open');
+    } on PlatformException {
+      if (mounted) {
+        showNotchToast(
+          context,
+          'Could not open app settings.',
+          icon: PhosphorIconsRegular.info,
+          accent: context.gc.accent,
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        showNotchToast(
+          context,
+          'Camera settings are available in Android App info.',
+          icon: PhosphorIconsRegular.info,
+          accent: context.gc.accent,
+        );
       }
     }
   }
@@ -224,13 +263,17 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       return;
     }
     setState(() => _analyzing = true);
-    final ownerUid = FoodFixtureRepository.instance.account.uid;
+    late final String ownerUid;
 
     final rootNav = Navigator.of(context, rootNavigator: true);
     final navContext = rootNav.context;
 
     late final FoodScanResult result;
     try {
+      if (FoodFixtureRepository.instance.account.isGuest) {
+        await FoodAuthService.instance.ensureGuestSession();
+      }
+      ownerUid = FoodFixtureRepository.instance.account.uid;
       _submissionKey ??= FoodScanService.instance.newSubmissionKey();
       result = await FoodScanService.instance.scanImage(File(path), idempotencyKey: _submissionKey);
       if (!mounted || FoodFixtureRepository.instance.account.uid != ownerUid) return;
@@ -296,6 +339,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                       'Aim at ingredients or nutrition facts',
                       style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
                     ),
+                    if (_quota?['remaining'] is num && _quota?['limit'] is num) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '${_quota!['remaining']} scans remaining of ${_quota!['limit']}',
+                        style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -404,6 +454,14 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                       ),
                                     ),
                                   ),
+                                  if (_cameraPermissionDenied)
+                                    TextButton(
+                                      onPressed: _openCameraSettings,
+                                      child: Text(
+                                        'Open app settings',
+                                        style: AppTheme.f(12, weight: FontWeight.w700, color: gc.accent),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ],

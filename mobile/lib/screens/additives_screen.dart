@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/sheet_page.dart';
+import '../widgets/additive_detail_sheet.dart';
 
 /// A label reference, independent of the legacy exercise catalogue.
 class AdditivesScreen extends StatefulWidget {
@@ -33,45 +34,73 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
         eyebrow: 'EATINFORMED',
         onBack: fit.goHome,
         children: [
-          Text('Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
-              style: AppTheme.f(14, color: gc.textSecondary, height: 1.5)),
+          Text(
+            'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
+            style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+          ),
           const SizedBox(height: 18),
           TextField(
             onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-            decoration: const InputDecoration(
-              labelText: 'Search additives',
-              prefixIcon: Icon(Icons.search),
-            ),
+            decoration: const InputDecoration(labelText: 'Search additives', prefixIcon: Icon(Icons.search)),
           ),
           const SizedBox(height: 18),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _items,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return TextButton(onPressed: () => setState(() => _items = _load()),
-                    child: const Text('Could not load the reference. Retry'));
+                return TextButton(
+                  onPressed: () => setState(() => _items = _load()),
+                  child: const Text('Could not load the reference. Retry'),
+                );
               }
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-              final items = snapshot.data!.where((item) =>
-                  '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase().contains(_query)).toList();
+              final compactQuery = _query.replaceAll(RegExp(r'[^a-z0-9]'), '');
+              final items = snapshot.data!.where((item) {
+                final haystack = '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase();
+                final compactHaystack = haystack.replaceAll(RegExp(r'[^a-z0-9]'), '');
+                return haystack.contains(_query) || compactHaystack.contains(compactQuery);
+              }).toList();
               if (items.isEmpty) return const Text('No matching additives.');
-              return Column(children: [
-                for (final item in items)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(item['name'] as String, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
-                        const SizedBox(height: 6),
-                        Text([item['code'], item['category']].whereType<String>().join(' · '),
-                            style: AppTheme.f(13, color: gc.textSecondary)),
-                      ]),
+              return Column(
+                children: [
+                  for (final item in items)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: gc.bgRaised,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => showAdditiveDetail(
+                            context,
+                            name: item['name'] as String,
+                            code: item['code'] as String?,
+                            category: item['category'] as String?,
+                          ),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['name'] as String,
+                                  style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  [item['code'], item['category']].whereType<String>().join(' · '),
+                                  style: AppTheme.f(13, color: gc.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-              ]);
+                ],
+              );
             },
           ),
           const SizedBox(height: 100),

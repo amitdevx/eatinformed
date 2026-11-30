@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
+import '../services/food_scan_service.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -20,6 +21,59 @@ class ScanHistoryScreen extends StatefulWidget {
 
 class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   String _searchQuery = '';
+  String? _nextCursor;
+  String? _historyError;
+  bool _loadingHistory = true;
+  bool _loadingMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory(replace: true);
+  }
+
+  Future<void> _loadHistory({required bool replace}) async {
+    if (_loadingMore || (!replace && _nextCursor == null)) return;
+    final cursor = replace ? null : _nextCursor;
+    setState(() {
+      _loadingHistory = replace;
+      _loadingMore = !replace;
+      _historyError = null;
+    });
+    try {
+      final page = await FoodScanService.instance.loadHistory(cursor: cursor);
+      if (!mounted) return;
+      FoodFixtureRepository.instance.applyServerHistoryPage(page.scans, replace: replace);
+      setState(() => _nextCursor = page.nextCursor);
+    } catch (error) {
+      if (mounted) setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted)
+        setState(() {
+          _loadingHistory = false;
+          _loadingMore = false;
+        });
+    }
+  }
+
+  Future<void> _deleteScan(BuildContext context, String scanId, String name) async {
+    try {
+      await FoodScanService.instance.deleteHistoryScan(scanId);
+      FoodFixtureRepository.instance.deleteScan(scanId);
+    } catch (error) {
+      if (!context.mounted) return;
+      final gc = context.gc;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: gc.bgRaised,
+          content: Text(
+            'Could not delete $name from server history. ${error.toString().replaceFirst('Exception: ', '')}',
+            style: AppTheme.f(13, color: gc.text),
+          ),
+        ),
+      );
+    }
+  }
 
   void _confirmDelete(BuildContext context, String scanId, String name) {
     final gc = context.gc;
@@ -28,8 +82,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Remove Local Copy?', style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
-        content: Text('Remove "$name" from this device? Its server record will remain.', style: AppTheme.f(14, color: gc.textSecondary)),
+        title: Text(
+          'Delete Scan?',
+          style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
+        ),
+        content: Text(
+          'Delete "$name" from this account’s scan history? This cannot be undone.',
+          style: AppTheme.f(14, color: gc.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -37,16 +97,15 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Remove', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger)),
+            child: Text(
+              'Delete',
+              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
+            ),
           ),
         ],
       ),
     ).then((confirmed) {
-      if (confirmed == true && mounted) {
-        setState(() {
-          FoodFixtureRepository.instance.deleteScan(scanId);
-        });
-      }
+      if (confirmed == true && mounted) _deleteScan(context, scanId, name);
     });
   }
 
@@ -57,9 +116,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Clear Local Cache?', style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text)),
-        content: Text('This removes saved scan results from this device. Server records are unchanged.',
-            style: AppTheme.f(14, color: gc.textSecondary)),
+        title: Text(
+          'Clear Local Cache?',
+          style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
+        ),
+        content: Text(
+          'This removes saved scan results from this device. Server records are unchanged.',
+          style: AppTheme.f(14, color: gc.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -67,7 +131,10 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Clear', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger)),
+            child: Text(
+              'Clear',
+              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
+            ),
           ),
         ],
       ),
@@ -102,7 +169,29 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             eyebrow: 'EATINFORMED',
             onBack: fit.goHome,
             children: [
-              if (allScans.isEmpty)
+              if (_historyError != null)
+                SoftCard(
+                  radius: 16,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'History could not refresh. $_historyError',
+                            style: AppTheme.f(13, color: gc.textSecondary),
+                          ),
+                        ),
+                        TextButton(onPressed: () => _loadHistory(replace: true), child: const Text('Retry')),
+                      ],
+                    ),
+                  ),
+                ),
+              if (_loadingHistory && allScans.isEmpty)
+                const Center(
+                  child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+                )
+              else if (allScans.isEmpty && _historyError == null)
                 SoftCard(
                   radius: 22,
                   child: Padding(
@@ -133,143 +222,171 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     ),
                   ),
                 )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: gc.bgRaised,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: gc.border, width: 1),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Row(
-                      children: [
-                        Icon(PhosphorIconsRegular.magnifyingGlass, size: 16, color: gc.textTertiary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                            style: AppTheme.f(14, color: gc.text),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              border: InputBorder.none,
-                              hintText: 'Search saved scans...',
-                              hintStyle: AppTheme.f(14, color: gc.textTertiary),
-                            ),
-                          ),
+              else if (allScans.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: gc.bgRaised,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: gc.border, width: 1),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: () => _confirmClearCache(context),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: gc.bgRaised,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: gc.border, width: 1),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'Clear',
-                      style: AppTheme.f(13, weight: FontWeight.w600, color: gc.danger),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text('No matching scans found.', style: AppTheme.f(14, color: gc.textSecondary)),
-                ),
-              )
-            else
-              for (final scan in filtered)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Pressable(
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => FoodResultScreen(result: scan),
-                        ),
-                      );
-                    },
-                    scale: 0.98,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: gc.bgRaised,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: gc.border, width: 1),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: gc.accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              scan.warnings.isEmpty ? PhosphorIconsRegular.shieldCheck : PhosphorIconsRegular.warningOctagon,
-                              color: scan.warnings.isEmpty ? gc.accent : gc.ember,
-                              size: 22,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (scan.brand != null)
-                                  Text(
-                                    scan.brand!.toUpperCase(),
-                                    style: AppTheme.f(10, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1),
-                                  ),
-                                Text(
-                                  scan.productName,
-                                  style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(
+                          children: [
+                            Icon(PhosphorIconsRegular.magnifyingGlass, size: 16, color: gc.textTertiary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                                style: AppTheme.f(14, color: gc.text),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: InputBorder.none,
+                                  hintText: 'Search saved scans...',
+                                  hintStyle: AppTheme.f(14, color: gc.textTertiary),
                                 ),
-                                const SizedBox(height: 3),
-                                Text(
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: () => _confirmClearCache(context),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: gc.bgRaised,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: gc.border, width: 1),
+                        ),
+                        alignment: Alignment.center,
+                        child: Tooltip(
+                          message: 'Clear local cache only',
+                          child: Text(
+                            'Clear cache',
+                            style: AppTheme.f(13, weight: FontWeight.w600, color: gc.danger),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Text('No matching scans found.', style: AppTheme.f(14, color: gc.textSecondary)),
+                    ),
+                  )
+                else
+                  for (final scan in filtered)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Pressable(
+                        onTap: () {
+                          Navigator.of(
+                            context,
+                          ).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: scan)));
+                        },
+                        scale: 0.98,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: gc.bgRaised,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: gc.border, width: 1),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: gc.accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
                                   scan.warnings.isEmpty
-                                      ? 'No flagged allergens'
-                                      : '${scan.warnings.length} ${scan.warnings.length == 1 ? 'warning flag' : 'warning flags'}',
-                                  style: AppTheme.f(12.5, color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember),
+                                      ? PhosphorIconsRegular.info
+                                      : PhosphorIconsRegular.warningOctagon,
+                                  color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember,
+                                  size: 22,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (scan.brand != null)
+                                      Text(
+                                        scan.brand!.toUpperCase(),
+                                        style: AppTheme.f(
+                                          10,
+                                          weight: FontWeight.w700,
+                                          color: gc.textTertiary,
+                                          letterSpacing: 1,
+                                        ),
+                                      ),
+                                    Text(
+                                      scan.productName,
+                                      style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      scan.warnings.isEmpty
+                                          ? 'No analysis note returned'
+                                          : 'Analysis notes available',
+                                      style: AppTheme.f(
+                                        12.5,
+                                        color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
+                                tooltip: 'Delete scan from history',
+                                onPressed: () => _confirmDelete(context, scan.scanId, scan.productName),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            icon: Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
-                            tooltip: 'Delete scan from history',
-                            onPressed: () => _confirmDelete(context, scan.scanId, scan.productName),
-                          ),
-                        ],
+                        ),
                       ),
+                    ),
+              ],
+              if (_nextCursor != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: TextButton.icon(
+                      onPressed: _loadingMore ? null : () => _loadHistory(replace: false),
+                      icon: _loadingMore
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.expand_more),
+                      label: Text(_loadingMore ? 'Loading…' : 'Load more scans'),
                     ),
                   ),
                 ),
-          ],
-          const SizedBox(height: 100),
-        ],
-      ),
+              const SizedBox(height: 100),
+            ],
+          ),
+        );
+      },
     );
-  },
-);
   }
 }

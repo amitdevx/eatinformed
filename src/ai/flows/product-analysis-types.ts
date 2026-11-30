@@ -45,6 +45,13 @@ export const ProductAnalysisOutputSchema = z.object({
     isGlutenFree: null,
     summary: '',
   }),
+  allergenEvidence: z.object({
+    containsStatements: z.array(z.string().max(1000)).max(20).nullable().optional().transform(v => v ?? []),
+    mayContainStatements: z.array(z.string().max(1000)).max(20).nullable().optional().transform(v => v ?? []),
+    status: z.enum(['readable', 'partial', 'unreadable', 'not_seen']).nullable().optional().transform(v => v ?? 'not_seen'),
+  }).nullable().optional().transform(v => v ?? {
+    containsStatements: [], mayContainStatements: [], status: 'not_seen' as const,
+  }),
   status: z.enum(['success', 'no_data', 'unreadable']),
 });
 

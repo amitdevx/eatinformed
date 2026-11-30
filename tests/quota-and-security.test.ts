@@ -23,6 +23,10 @@ test('malformed and truncated JSON is never repaired into success', () => {
 });
 test('unknown remains null; strings and invalid assessment ranges fail', () => {
   const result = ProductAnalysisOutputSchema.parse({ status: 'success', ingredients: ['oats'] });
+  assert.deepEqual(result.allergenEvidence, { containsStatements: [], mayContainStatements: [], status: 'not_seen' });
+  assert.deepEqual(ProductAnalysisOutputSchema.parse({ status: 'success', allergenEvidence: {
+    containsStatements: ['Contains milk.'], mayContainStatements: ['May contain soy.'], status: 'partial',
+  }}).allergenEvidence, { containsStatements: ['Contains milk.'], mayContainStatements: ['May contain soy.'], status: 'partial' });
   assert.equal(result.rating, null); assert.equal(result.novaGroup, null); assert.equal(result.dietaryInfo.isVegan, null);
   for (const data of [{ rating: '' }, { rating: 6 }, { novaGroup: 1.5 }, { dietaryInfo: { isVegan: 'false' } }, { ingredientAnalysis: [{ ingredient: 'oats', isAllergen: 'false' }] }]) assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', ...data }).success, false);
   assert.equal(ProductAnalysisOutputSchema.safeParse({ ingredients: ['oats'] }).success, false);

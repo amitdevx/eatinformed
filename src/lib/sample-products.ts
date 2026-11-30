@@ -73,7 +73,8 @@ export const SAMPLE_PRODUCTS: SampleProduct[] = [
         isVegan: false,
         isGlutenFree: true,
         summary: 'Nutrient-dense clean staple suitable for vegetarians and gluten-free diets.'
-      }
+      },
+      allergenEvidence: { containsStatements: [], mayContainStatements: [], status: 'not_seen' }
     }
   },
   {
@@ -198,7 +199,8 @@ export const SAMPLE_PRODUCTS: SampleProduct[] = [
         isVegan: false,
         isGlutenFree: true,
         summary: 'Wholesome grain snack with solid fiber, though portion control is advised due to sugar content.'
-      }
+      },
+      allergenEvidence: { containsStatements: [], mayContainStatements: [], status: 'not_seen' }
     }
   },
   {
@@ -387,7 +389,8 @@ export const SAMPLE_PRODUCTS: SampleProduct[] = [
         isVegan: false,
         isGlutenFree: false,
         summary: 'Ultra-processed snack containing synthetic dyes, flavor enhancers, and dairy allergens.'
-      }
+      },
+      allergenEvidence: { containsStatements: [], mayContainStatements: [], status: 'not_seen' }
     }
   }
 ];

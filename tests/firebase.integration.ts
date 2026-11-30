@@ -13,6 +13,8 @@ import { POST as authPost } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
 import { PATCH as profilePatch } from '../src/app/api/profile/route';
 import { ApiError } from '../src/lib/api-error';
+import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
+import { ensureGoogleProfile } from '../src/lib/google-profile';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.GCLOUD_PROJECT?.startsWith('demo-')) throw new Error('Integration tests require isolated demo emulators.');
 const origin = 'http://localhost';
 function req(path: string, token?: string, body?: unknown, method = 'POST', extra: Record<string,string> = {}) {
@@ -28,6 +30,57 @@ function alter(token: string, patch: Record<string, unknown>) {
   parts[1] = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(parts[1], 'base64url').toString()), ...patch })).toString('base64url');
   return parts.join('.');
 }
+test('Google nonce challenges are identity-bound, expire, and can only be consumed once', async () => {
+  const guest = await login();
+  const member = await login(true);
+  const nonce = await issueGoogleAuthChallenge(adminDb!, { uid: guest.user.uid, isGuest: true });
+  await assert.rejects(
+    consumeGoogleAuthChallenge(adminDb!, nonce, { uid: member.user.uid, isGuest: false }),
+    { code: 'challenge_identity_mismatch' },
+  );
+  await consumeGoogleAuthChallenge(adminDb!, nonce, { uid: guest.user.uid, isGuest: true });
+  await assert.rejects(
+    consumeGoogleAuthChallenge(adminDb!, nonce, { uid: guest.user.uid, isGuest: true }),
+    { code: 'invalid_nonce' },
+  );
+
+  const expired = await issueGoogleAuthChallenge(adminDb!, null, 1000);
+  await assert.rejects(consumeGoogleAuthChallenge(adminDb!, expired, null, 301001), { code: 'invalid_nonce' });
+});
+test('mobile challenge endpoint returns a no-store nonce bound to the authenticated guest', async () => {
+  const guest = await login();
+  const member = await login(true);
+  const response = await authPost(
+    req('/api/auth/challenge', guest.token, {}),
+    { params: Promise.resolve({ action: ['challenge'] }) },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const { nonce } = await response.json();
+  assert.match(nonce, /^[a-f0-9]{64}$/);
+  await assert.rejects(
+    consumeGoogleAuthChallenge(adminDb!, nonce, { uid: member.user.uid, isGuest: false }),
+    { code: 'challenge_identity_mismatch' },
+  );
+  await consumeGoogleAuthChallenge(adminDb!, nonce, { uid: guest.user.uid, isGuest: true });
+});
+test('Google profile claims a collision-safe normalized handle and preserves profile data', async () => {
+  const uid = `google-${randomUUID()}`;
+  const collision = 'ada';
+  await adminDb!.collection('handles').doc(collision).set({ uid: 'another-user' });
+  await adminDb!.collection('profiles').doc(uid).set({ allergens: ['Milk'], customPhoto: 'kept' });
+  const [first, concurrent] = await Promise.all([
+    ensureGoogleProfile(adminDb!, uid, 'Ada@example.test', 'Ada Brown'),
+    ensureGoogleProfile(adminDb!, uid, 'Ada@example.test', 'Ada Brown'),
+  ]);
+  assert.equal(first.handle, `ada_${uid.slice(0, 6)}`);
+  assert.equal(concurrent.handle, first.handle);
+  assert.equal(first.name, 'Ada Brown');
+  assert.deepEqual(first.allergens, ['Milk']);
+  assert.equal(first.customPhoto, 'kept');
+  assert.equal((await adminDb!.collection('handles').doc(first.handle).get()).data()?.uid, uid);
+  assert.equal((await adminDb!.collection('handles').doc(collision).get()).data()?.uid, 'another-user');
+});
 test('Firebase identities, invalid/expired/wrong-project tokens, disabled account and distinct session cookies', async () => {
   const guest = await login(), member = await login(true);
   assert.deepEqual(await authenticate(req('/api/scan', guest.token)), { uid: guest.user.uid, isGuest: true });

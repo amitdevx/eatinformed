@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:eatinformed/app/gymmane_app.dart';
@@ -10,6 +12,8 @@ import 'package:eatinformed/screens/profile_screen.dart';
 import 'package:eatinformed/screens/scan_history_screen.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
 import 'package:eatinformed/services/local_store.dart';
+import 'package:eatinformed/services/food_auth_service.dart';
+import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:eatinformed/state/fit_state.dart';
 import 'package:eatinformed/widgets/food_medal_shelf.dart';
 import 'package:eatinformed/widgets/ui_kit.dart';
@@ -17,9 +21,17 @@ import 'package:eatinformed/widgets/ui_kit.dart';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     await Store.instance.init();
     FoodFixtureRepository.instance.reset();
     fit.lowEndAsked = true;
+  });
+
+  tearDown(() {
+    FoodAuthService.instance.testHandler = null;
+    FoodAuthService.instance.testProfileHandler = null;
+    FoodScanService.instance.testHandler = null;
+    FoodScanService.instance.testHistoryHandler = null;
   });
 
   testWidgets('full food user journey: onboarding, home, scanner, result, history, medals', (tester) async {
@@ -43,7 +55,19 @@ void main() {
     expect(find.text('Continue as Guest'), findsOneWidget);
 
     // Tap Continue as Guest
+    const authChannel = MethodChannel('com.eatinformed.app/auth');
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'journey-guest-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'journey-guest', 'isAnonymous': true},
+    };
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      authChannel,
+      (_) async => null,
+    );
     await tester.tap(find.text('Continue as Guest'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
 
     // Advance to Name step
@@ -77,10 +101,33 @@ void main() {
     expect(find.byType(ScannerSheet), findsOneWidget);
 
     // Simulate analyzing sample / mock result
-    FoodFixtureRepository.instance.addScan(FoodFixtureRepository.sampleCleanOats.copyWith(
-      scanId: 'a' * 64,
-      isFixture: false,
-    ));
+    FoodFixtureRepository.instance.addScan(
+      FoodFixtureRepository.sampleCleanOats.copyWith(scanId: 'a' * 64, isFixture: false),
+    );
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'test-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'test-history-guest', 'isAnonymous': true, 'name': 'Guest'},
+    };
+    FoodScanService.instance.testHistoryHandler = (method, {cursor, id}) async => {
+      'items': [
+        {
+          'id': 'a' * 64,
+          'timestamp': DateTime.now().millisecondsSinceEpoch,
+          'data': {
+            'productName': 'Organic Rolled Oats',
+            'brand': 'Pure Harvest',
+            'ingredients': ['100% Whole Grain Rolled Oats'],
+            'additives': <String>[],
+            'warnings': <String>[],
+            'healthRating': 'A',
+            'nutrition': {'nutrients': []},
+          },
+        },
+      ],
+      'nextCursor': null,
+    };
     Navigator.of(tester.element(find.byType(ScannerSheet))).pop();
     await tester.pumpAndSettle();
 
@@ -107,5 +154,11 @@ void main() {
     expect(find.byType(FoodMedalShelf), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      authChannel,
+      null,
+    );
+    FoodAuthService.instance.testHandler = null;
+    FoodScanService.instance.testHistoryHandler = null;
   });
 }

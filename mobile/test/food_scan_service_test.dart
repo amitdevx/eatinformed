@@ -2,13 +2,18 @@ import 'dart:io';
 
 import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image/image.dart' as img;
+import 'package:eatinformed/services/food_auth_service.dart';
 
 void main() {
   late Directory directory;
   late File photo;
 
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
     directory = await Directory.systemTemp.createTemp('eatinformed-scan-test-');
     photo = File('${directory.path}/label.jpg');
     await photo.writeAsBytes(img.encodeJpg(img.Image(width: 8, height: 8)));
@@ -16,7 +21,69 @@ void main() {
 
   tearDown(() async {
     FoodScanService.instance.testHandler = null;
+    FoodScanService.instance.testHistoryHandler = null;
+    FoodScanService.instance.testQuotaHandler = null;
+    FoodAuthService.instance.testHandler = null;
     await directory.delete(recursive: true);
+  });
+
+  test('reads server quota values without hardcoding guest limits', () async {
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'test-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'quota-guest', 'isAnonymous': true},
+    };
+    FoodScanService.instance.testQuotaHandler = () async => {
+      'status': 'success',
+      'quota': {'remaining': 3, 'limit': 4, 'nextAvailableAt': null},
+    };
+
+    final quota = await FoodScanService.instance.loadQuota();
+
+    expect(quota['remaining'], 3);
+    expect(quota['limit'], 4);
+  });
+
+  test('parses account history records and preserves label nutrition basis', () {
+    final page = FoodScanService.parseHistoryPage({
+      'items': [
+        {
+          'id': 'b' * 64,
+          'timestamp': 1760000000000,
+          'data': {
+            'status': 'success',
+            'productName': 'Oats',
+            'ingredients': ['Rolled oats'],
+            'warnings': <String>[],
+            'allergenEvidence': {
+              'containsStatements': ['Contains: milk and soy.'],
+              'mayContainStatements': ['May contain peanuts.'],
+              'status': 'partial',
+            },
+            'additives': <String>[],
+            'rating': 4,
+            'nutrition': {
+              'servingSizeLabel': '40 g',
+              'nutrients': [
+                {'nutrient': 'Energy', 'perServing': '150 kcal'},
+              ],
+            },
+          },
+        },
+      ],
+      'nextCursor': 'c' * 64,
+    });
+
+    expect(page.scans, hasLength(1));
+    expect(page.scans.single.scanId, 'b' * 64);
+    expect(page.scans.single.isFixture, isFalse);
+    expect(page.scans.single.containsStatements, ['Contains: milk and soy.']);
+    expect(page.scans.single.mayContainStatements, ['May contain peanuts.']);
+    expect(page.scans.single.allergenEvidenceStatus, 'partial');
+    expect(page.scans.single.nutrition['Energy · per serving'], '150 kcal');
+    expect(page.scans.single.nutrition['Serving size'], '40 g');
+    expect(page.nextCursor, 'c' * 64);
   });
 
   test('uses the same submission key and renders only server evidence', () async {
@@ -30,6 +97,11 @@ void main() {
         'productName': 'Oats',
         'ingredients': ['Rolled oats'],
         'warnings': <String>[],
+        'allergenEvidence': {
+          'containsStatements': ['Contains milk.'],
+          'mayContainStatements': [],
+          'status': 'readable',
+        },
         'rating': 4.2,
         'nutrition': {
           'servingSizeLabel': '40 g',
@@ -45,6 +117,7 @@ void main() {
     expect(seenKeys, [key, key]);
     expect(first.scanId, replay.scanId);
     expect(first.warnings, isEmpty);
+    expect(first.containsStatements, ['Contains milk.']);
     expect(first.healthRating, '4.2/5');
     expect(first.nutrition['Energy · per serving'], '150 kcal');
   });
