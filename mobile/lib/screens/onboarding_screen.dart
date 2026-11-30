@@ -12,8 +12,8 @@ import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/device_kind.dart';
 import '../services/food_auth_service.dart';
+import '../services/food_account_media.dart';
 import '../services/native_google_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -21,7 +21,6 @@ import '../widgets/allergy_editor.dart';
 import '../widgets/app_background.dart';
 import '../widgets/entrance.dart';
 import '../widgets/photo_source_sheet.dart';
-import '../widgets/rolling_text.dart';
 import '../widgets/speed_panel.dart';
 import '../widgets/ui_kit.dart';
 
@@ -610,45 +609,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         return;
       }
 
-      final prefs = await SharedPreferences.getInstance();
-      final currentGuestToken = prefs.getString('auth_token');
+      final currentGuestToken = await FoodAuthService.instance.getSessionToken();
 
-      final emailPrefix = res.email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
-      final defaultHandle = emailPrefix.isNotEmpty ? emailPrefix : 'shopper';
-
-      // Establish verified Google account details immediately
-      var acc = FoodAccount(
-        uid: 'google-${res.email}',
-        isGuest: false,
-        name: res.displayName?.isNotEmpty == true ? res.displayName! : (emailPrefix.isNotEmpty ? emailPrefix : 'Shopper'),
-        email: res.email,
-        handle: defaultHandle,
-        photoUrl: res.photoUrl ?? '',
-        isVerified: false,
-        state: AccountState.preparing,
+      // Perform verified backend token exchange & session persistence
+      final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
+        res,
+        currentGuestToken: currentGuestToken,
       );
 
-      // Best-effort backend token exchange & session persistence
-      try {
-        final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
-          res,
-          currentGuestToken: currentGuestToken,
-        );
-        acc = serverAcc;
-      } catch (backendErr) {
-        debugPrint('Backend auth exchange skipped: $backendErr');
-        // Keep offline unverified state if backend is unreachable
-        acc = acc.copyWith(state: AccountState.offline);
+      await FoodFixtureRepository.instance.setAccount(serverAcc);
+      await FoodAccountMedia.switchTo(serverAcc.uid);
+      if (serverAcc.name.isNotEmpty) {
+        fit.updateProfile(name: serverAcc.name);
       }
-
-      FoodFixtureRepository.instance.setAccount(acc);
-      if (acc.name.isNotEmpty) {
-        fit.updateProfile(name: acc.name);
+      if (serverAcc.handle.isNotEmpty) {
+        fit.setProfileHandle(serverAcc.handle);
       }
-      if (acc.handle.isNotEmpty) {
-        fit.setProfileHandle(acc.handle);
-      }
-      _name.text = acc.name;
+      _name.text = serverAcc.name;
       _go(2);
     } on NativeGoogleAuthException catch (e) {
       if (mounted) {

@@ -50,6 +50,9 @@ export function CheckPageClient() {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
+  const [clearingHistory, setClearingHistory] = useState(false);
+  const activeHistoryUid = useRef<string | null>(user?.uid ?? null);
+  activeHistoryUid.current = user?.uid ?? null;
 
   // Pre-warm /api/scan on mount so serverless runtime & sharp are warm before the user clicks Analyze
   useEffect(() => {
@@ -464,17 +467,42 @@ export function CheckPageClient() {
     });
   };
 
-  const handleClearHistory = () => {
-    setRecentScans([]);
+  const handleClearHistory = async () => {
+    if (!user || clearingHistory) return;
+    const ownerUid = user.uid;
+    setClearingHistory(true);
     try {
-      // Clear the recent display only; account records remain available in history.
-    } catch (e) {
-      console.warn('Failed to clear scan history:', e);
+      const token = await user.getIdToken();
+      let cursor: string | null = null;
+      const ids: string[] = [];
+      do {
+        const url = `/api/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const response: Response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error('Could not load complete history.');
+        const page: { items: Array<{ id?: string }>; nextCursor: string | null } = await response.json();
+        for (const item of page.items) {
+          if (!item.id) throw new Error('A scan record is missing its ID.');
+          ids.push(item.id);
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
+      for (const id of ids) {
+        const response = await fetch(`/api/history?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
+      }
+      if (activeHistoryUid.current === ownerUid) {
+        setRecentScans([]);
+        toast({ title: 'History Cleared', description: 'Your saved scans have been deleted.' });
+      }
+    } catch (error) {
+      if (activeHistoryUid.current === ownerUid) {
+        toast({ title: 'Could not clear history', description: error instanceof Error ? error.message : 'Please retry.' });
+      }
+    } finally {
+      setClearingHistory(false);
     }
-    toast({
-      title: 'History Cleared',
-      description: 'Local scan history has been cleared.',
-    });
   };
 
   if (analysisData) {

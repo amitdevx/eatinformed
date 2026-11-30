@@ -96,12 +96,12 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       
       await createUserProfileDocument(userCredential.user);
       const idToken = await userCredential.user.getIdToken();
+      await handleAuthSuccess(idToken);
       
       toast({
         title: action === 'signUp' ? 'Account Created!' : 'Signed In!',
         description: 'You have been successfully logged in.',
       });
-      await handleAuthSuccess(idToken);
     } catch (err) {
       const msg = formatAuthError(err);
       if (msg) setError(msg);
@@ -125,12 +125,12 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       
       await createUserProfileDocument(result.user);
       const idToken = await result.user.getIdToken();
+      await handleAuthSuccess(idToken);
       
       toast({
         title: 'Signed In with Google!',
         description: 'You have been successfully logged in.',
       });
-      await handleAuthSuccess(idToken);
     } catch (err) {
       const msg = formatAuthError(err);
       if (msg) setError(msg);

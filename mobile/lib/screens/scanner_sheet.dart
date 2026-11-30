@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
+import '../services/food_scan_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
@@ -34,9 +35,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   CameraController? _controller;
   bool _initializing = false;
   bool _capturing = false;
+  bool _picking = false;
+  bool _analyzing = false;
+  int _cameraGeneration = 0;
   String? _cameraError;
   bool _torchOn = false;
   String? _capturedPath;
+  String? _submissionKey;
 
   @override
   void initState() {
@@ -47,12 +52,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       _disposeCamera();
     } else if (state == AppLifecycleState.resumed) {
-      _initCamera();
+      if (_controller == null || !_controller!.value.isInitialized) {
+        _initCamera();
+      }
     }
   }
 
@@ -64,6 +69,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   }
 
   Future<void> _disposeCamera() async {
+    _cameraGeneration++;
+    _initializing = false;
     final c = _controller;
     _controller = null;
     if (c != null) {
@@ -75,6 +82,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   Future<void> _initCamera() async {
     if (_initializing || !mounted) return;
+    final generation = ++_cameraGeneration;
     setState(() {
       _initializing = true;
       _cameraError = null;
@@ -90,29 +98,27 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      next = CameraController(
-        backCamera,
-        ResolutionPreset.high,
-        enableAudio: false,
-      );
+      next = CameraController(backCamera, ResolutionPreset.high, enableAudio: false);
       await next.initialize();
-      if (!mounted) {
+      if (!mounted || generation != _cameraGeneration) {
         await next.dispose();
         return;
       }
-      _controller = next;
-      _cameraError = null;
+      setState(() {
+        _controller = next;
+        _cameraError = null;
+      });
     } catch (e) {
       await next?.dispose();
-      if (mounted) {
+      if (mounted && generation == _cameraGeneration) {
         _cameraError = e is CameraException
             ? (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt'
-                ? 'Camera permission denied. Choose a photo from gallery.'
-                : 'Camera unavailable on this device.')
+                  ? 'Camera permission denied. Choose a photo from gallery.'
+                  : 'Camera unavailable on this device.')
             : 'Camera could not be started.';
       }
     } finally {
-      if (mounted) {
+      if (mounted && generation == _cameraGeneration) {
         setState(() => _initializing = false);
       }
     }
@@ -128,26 +134,37 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       if (mounted) setState(() => _torchOn = next);
     } catch (_) {
       if (mounted) {
-        showNotchToast(context, 'Torch not supported on this device',
-            icon: PhosphorIconsRegular.info, accent: context.gc.accent);
+        showNotchToast(
+          context,
+          'Torch not supported on this device',
+          icon: PhosphorIconsRegular.info,
+          accent: context.gc.accent,
+        );
       }
     }
   }
 
   Future<void> _takePhoto() async {
     final c = _controller;
-    if (c == null || !c.value.isInitialized || _capturing) return;
+    if (c == null || !c.value.isInitialized || _capturing || _picking || _analyzing) return;
     setState(() => _capturing = true);
     HapticFeedback.mediumImpact();
     try {
       final file = await c.takePicture();
       if (!mounted) return;
-      setState(() => _capturedPath = file.path);
+      setState(() {
+        _capturedPath = file.path;
+        _submissionKey = null;
+      });
       _notifyPhotoReady();
     } catch (_) {
       if (mounted) {
-        showNotchToast(context, 'Could not capture photo. Try gallery instead.',
-            icon: PhosphorIconsFill.warningOctagon, accent: context.gc.danger);
+        showNotchToast(
+          context,
+          'Could not capture photo. Try gallery instead.',
+          icon: PhosphorIconsFill.warningOctagon,
+          accent: context.gc.danger,
+        );
       }
     } finally {
       if (mounted) setState(() => _capturing = false);
@@ -155,6 +172,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   }
 
   Future<void> _pickGallery() async {
+    if (_picking || _capturing || _analyzing) return;
+    setState(() => _picking = true);
     HapticFeedback.selectionClick();
     try {
       final picker = ImagePicker();
@@ -165,12 +184,21 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         imageQuality: 85,
       );
       if (file == null || !mounted) return;
-      setState(() => _capturedPath = file.path);
+      setState(() {
+        _capturedPath = file.path;
+        _submissionKey = null;
+      });
       _notifyPhotoReady();
     } catch (_) {
       if (!mounted) return;
-      showNotchToast(context, 'Could not select photo from gallery.',
-          icon: PhosphorIconsFill.warningOctagon, accent: context.gc.danger);
+      showNotchToast(
+        context,
+        'Could not select photo from gallery.',
+        icon: PhosphorIconsFill.warningOctagon,
+        accent: context.gc.danger,
+      );
+    } finally {
+      if (mounted) setState(() => _picking = false);
     }
   }
 
@@ -183,24 +211,46 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     );
   }
 
-  void _analyzePhoto() {
+  Future<void> _analyzePhoto() async {
+    if (_analyzing) return;
+    final path = _capturedPath;
+    if (path == null || !File(path).existsSync()) {
+      showNotchToast(
+        context,
+        'Choose a readable food label photo first.',
+        icon: PhosphorIconsFill.warningOctagon,
+        accent: context.gc.danger,
+      );
+      return;
+    }
+    setState(() => _analyzing = true);
+    final ownerUid = FoodFixtureRepository.instance.account.uid;
+
     final rootNav = Navigator.of(context, rootNavigator: true);
     final navContext = rootNav.context;
+
+    late final FoodScanResult result;
+    try {
+      _submissionKey ??= FoodScanService.instance.newSubmissionKey();
+      result = await FoodScanService.instance.scanImage(File(path), idempotencyKey: _submissionKey);
+      if (!mounted || FoodFixtureRepository.instance.account.uid != ownerUid) return;
+      FoodFixtureRepository.instance.addScan(result);
+    } catch (err) {
+      if (mounted) {
+        showNotchToast(
+          context,
+          err.toString().replaceFirst('Exception: ', ''),
+          icon: PhosphorIconsFill.warningOctagon,
+          accent: context.gc.danger,
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _analyzing = false);
+    }
+
+    if (!mounted) return;
     Navigator.of(context).pop();
-
-    final allergies = FoodFixtureRepository.instance.allergies.items;
-    final hasNut = allergies.any((a) =>
-        a.toLowerCase().contains('nut') ||
-        a.toLowerCase().contains('peanut') ||
-        a.toLowerCase().contains('soy'));
-
-    final baseResult = hasNut
-        ? FoodFixtureRepository.sampleAllergenCereal
-        : FoodFixtureRepository.sampleCleanOats;
-
-    final result = baseResult.copyWith(
-      imagePath: _capturedPath,
-    );
 
     rootNav.push(
       MaterialPageRoute<void>(
@@ -274,10 +324,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   fit: StackFit.expand,
                   children: [
                     if (_capturedPath != null)
-                      Image.file(
-                        File(_capturedPath!),
-                        fit: BoxFit.cover,
-                      )
+                      Image.file(File(_capturedPath!), fit: BoxFit.cover)
                     else if (hasCamera)
                       CameraPreview(c)
                     else if (_initializing)
@@ -323,9 +370,20 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(PhosphorIconsRegular.image, size: 14, color: Colors.black),
+                                          const Icon(
+                                            PhosphorIconsRegular.image,
+                                            size: 14,
+                                            color: Colors.black,
+                                          ),
                                           const SizedBox(width: 6),
-                                          Text('Pick from gallery', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.black)),
+                                          Text(
+                                            'Pick from gallery',
+                                            style: AppTheme.f(
+                                              12,
+                                              weight: FontWeight.w700,
+                                              color: Colors.black,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -340,7 +398,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                         borderRadius: BorderRadius.circular(100),
                                         border: Border.all(color: Colors.white24),
                                       ),
-                                      child: Text('Retry camera', style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.white)),
+                                      child: Text(
+                                        'Retry camera',
+                                        style: AppTheme.f(12, weight: FontWeight.w700, color: Colors.white),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -371,7 +432,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         top: 12,
                         right: 12,
                         child: GestureDetector(
-                          onTap: () => setState(() => _capturedPath = null),
+                          onTap: _analyzing
+                              ? null
+                              : () => setState(() {
+                                  _capturedPath = null;
+                                  _submissionKey = null;
+                                }),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                             decoration: BoxDecoration(
@@ -381,9 +447,16 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 13, color: Colors.white),
+                                const Icon(
+                                  PhosphorIconsRegular.arrowCounterClockwise,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
                                 const SizedBox(width: 5),
-                                Text('Retake', style: AppTheme.f(11.5, weight: FontWeight.w700, color: Colors.white)),
+                                Text(
+                                  'Retake',
+                                  style: AppTheme.f(11.5, weight: FontWeight.w700, color: Colors.white),
+                                ),
                               ],
                             ),
                           ),
@@ -405,7 +478,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   button: true,
                   label: 'Retake or choose another photo',
                   child: Pressable(
-                    onTap: () => setState(() => _capturedPath = null),
+                    onTap: _analyzing
+                        ? null
+                        : () => setState(() {
+                            _capturedPath = null;
+                            _submissionKey = null;
+                          }),
                     scale: 0.92,
                     child: Container(
                       width: 48,
@@ -425,22 +503,26 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   button: true,
                   label: 'Analyze selected photo',
                   child: Pressable(
-                    onTap: _analyzePhoto,
+                    onTap: _analyzing ? null : _analyzePhoto,
                     scale: 0.93,
                     child: Container(
                       height: 48,
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      decoration: BoxDecoration(
-                        color: gc.accent,
-                        borderRadius: BorderRadius.circular(100),
-                      ),
+                      decoration: BoxDecoration(color: gc.accent, borderRadius: BorderRadius.circular(100)),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
+                          if (_analyzing)
+                            const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                            )
+                          else
+                            const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
                           const SizedBox(width: 8),
                           Text(
-                            'Analyze label',
+                            _analyzing ? 'Analyzing label...' : 'Analyze label',
                             style: AppTheme.f(13.5, weight: FontWeight.w800, color: Colors.black),
                           ),
                         ],
@@ -505,7 +587,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                           shape: BoxShape.circle,
                         ),
                         child: _capturing
-                            ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                ),
+                              )
                             : const SizedBox.shrink(),
                       ),
                     ),

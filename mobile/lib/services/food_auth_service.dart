@@ -2,12 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_contracts.dart';
 import 'native_google_auth.dart';
+import 'food_account_media.dart';
 
-typedef MobileAuthHandler = Future<Map<String, dynamic>> Function(Map<String, dynamic> body, {String? guestToken});
+typedef MobileAuthHandler =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> body, {String? guestToken});
+typedef ProfileHandler = Future<Map<String, dynamic>> Function(String method, String token, List<String>? allergens);
 
 class FoodAuthService {
   FoodAuthService._();
@@ -20,6 +24,157 @@ class FoodAuthService {
 
   /// Test hook to simulate backend responses in unit tests without network.
   MobileAuthHandler? testHandler;
+  ProfileHandler? testProfileHandler;
+  static const _secure = FlutterSecureStorage();
+  Future<String?>? _refreshInFlight;
+
+  Future<String?> getSessionToken() async {
+    final token = await _secure.read(key: 'auth_token');
+    if (token == null || token.isEmpty) return null;
+    final expires = int.tryParse(await _secure.read(key: 'auth_expires_at') ?? '') ?? 0;
+    if (expires > DateTime.now().millisecondsSinceEpoch + 60000) return token;
+    final refresh = await _secure.read(key: 'auth_refresh_token');
+    if (refresh == null || refresh.isEmpty) return null;
+    _refreshInFlight ??= _refreshSession(refresh);
+    try {
+      return await _refreshInFlight;
+    } finally {
+      _refreshInFlight = null;
+    }
+  }
+
+  Future<String?> _refreshSession(String refresh) async {
+    final data = testHandler != null
+        ? await testHandler!({'type': 'refresh', 'refreshToken': refresh})
+        : await _postMobileAuth({'type': 'refresh', 'refreshToken': refresh})
+            .timeout(const Duration(seconds: 30));
+    if (data['status'] != 'success') return null;
+    final user = data['user'];
+    final currentUid = await _secure.read(key: 'auth_uid');
+    if (user is! Map || user['uid'] is! String ||
+        (currentUid != null && user['uid'] != currentUid)) {
+      return null;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString('auth_user');
+    if (cached != null && user['uid'] != (jsonDecode(cached) as Map<String, dynamic>)['uid']) {
+      return null;
+    }
+    final next = data['token'];
+    if (next is! String || next.isEmpty) return null;
+    await _storeSession(data);
+    return next;
+  }
+
+  Future<String> ensureGuestSession() async {
+    final existing = await getSessionToken();
+    if (existing != null) {
+      final uid = await _secure.read(key: 'auth_uid');
+      final isGuest = await _secure.read(key: 'auth_is_guest');
+      if (uid != null && isGuest == 'true') await _adoptGuestIdentity(uid);
+      return existing;
+    }
+    final data = testHandler != null
+        ? await testHandler!({'type': 'guest'})
+        : await _postMobileAuth({'type': 'guest'}).timeout(const Duration(seconds: 30));
+    final user = data['user'];
+    if (data['status'] != 'success' ||
+        user is! Map ||
+        user['isAnonymous'] != true ||
+        user['uid'] is! String ||
+        (user['uid'] as String).isEmpty) {
+      throw Exception('Guest session unavailable. Please retry.');
+    }
+    await _storeSession(data);
+    await _adoptGuestIdentity(user['uid'] as String);
+    return data['token'] as String;
+  }
+
+  Future<void> syncAllergiesBeforeScan(String token) async {
+    final repo = FoodFixtureRepository.instance;
+    final uid = repo.account.uid;
+    if (await _secure.read(key: 'auth_uid') != uid) {
+      throw Exception('Account changed. Please retry the scan.');
+    }
+    if (repo.allergiesEdited) {
+      final items = repo.allergies.items;
+      final response = testProfileHandler != null
+          ? await testProfileHandler!('PATCH', token, items)
+          : await _profileRequest('PATCH', token, items);
+      if (response['status'] != 'success') throw Exception('Could not save allergy preferences. Retry the scan.');
+    } else {
+      final response = testProfileHandler != null
+          ? await testProfileHandler!('GET', token, null)
+          : await _profileRequest('GET', token, null);
+      if (repo.account.uid != uid) throw Exception('Account changed. Please retry the scan.');
+      final profile = response['profile'];
+      final raw = profile is Map ? profile['allergens'] : null;
+      if (raw is List && raw.isNotEmpty) {
+        repo.setAllergies(FoodAllergies(items: FoodAllergies.normalize(raw.map((e) => e.toString()))));
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _profileRequest(String method, String token, List<String>? allergens) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final uri = Uri.parse('$defaultApiOrigin/api/profile');
+      final request = await client.openUrl(method, uri).timeout(const Duration(seconds: 15));
+      request.headers.set('Authorization', 'Bearer $token');
+      request.headers.set('Accept', 'application/json');
+      if (method == 'PATCH') {
+        request.headers.set('Content-Type', 'application/json');
+        request.add(utf8.encode(jsonEncode({'allergens': allergens})));
+      }
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) throw Exception('Invalid preference response.');
+      if (response.statusCode != 200) {
+        throw Exception(decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.');
+      }
+      return decoded;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _adoptGuestIdentity(String uid) async {
+    final repo = FoodFixtureRepository.instance;
+    if (!repo.account.isGuest || repo.account.uid == uid) return;
+    final previousUid = repo.account.uid;
+    final localDraft = repo.account.uid == 'guest-local' ? repo.allergies : const FoodAllergies();
+    if (previousUid == 'guest-local') await FoodAccountMedia.reassignGuest(previousUid, uid);
+    await repo.setAccount(FoodAccount(uid: uid, isGuest: true));
+    if (repo.allergies.items.isEmpty && localDraft.items.isNotEmpty) repo.setAllergies(localDraft);
+  }
+
+  Future<void> _storeSession(Map<String, dynamic> data) async {
+    final token = data['token'];
+    final expires = data['expiresAt'];
+    final user = data['user'];
+    if (token is! String ||
+        token.isEmpty ||
+        expires is! num ||
+        expires.toInt() <= DateTime.now().millisecondsSinceEpoch ||
+        user is! Map || user['uid'] is! String || (user['uid'] as String).isEmpty) {
+      throw Exception('Server did not return a valid session.');
+    }
+    final refresh = data['refreshToken'];
+    if (refresh is String && refresh.isNotEmpty) {
+      await _secure.write(key: 'auth_refresh_token', value: refresh);
+    } else {
+      await _secure.delete(key: 'auth_refresh_token');
+    }
+    await _secure.write(key: 'auth_expires_at', value: expires.toInt().toString());
+    await _secure.write(key: 'auth_uid', value: user['uid'] as String);
+    await _secure.write(key: 'auth_is_guest', value: (user['isAnonymous'] == true).toString());
+    await _secure.write(key: 'auth_token', value: token);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('auth_token');
+    await prefs.remove('auth_refresh_token');
+    await prefs.remove('explicit_signed_out');
+  }
 
   /// Retrieves previously persisted account on app startup, if available.
   Future<FoodAccount?> getRestoredAccount() async {
@@ -28,8 +183,51 @@ class FoodAuthService {
       final userRaw = prefs.getString('auth_user');
       if (userRaw != null && userRaw.isNotEmpty) {
         final decoded = jsonDecode(userRaw) as Map<String, dynamic>;
-        return FoodAccount.fromJson(decoded);
+        final acc = FoodAccount.fromJson(decoded);
+        if (!acc.isGuest) {
+          String? token;
+          try {
+            token = await getSessionToken();
+          } catch (_) {
+            return acc.copyWith(state: AccountState.offline, isVerified: false);
+          }
+          if (token == null || token.isEmpty) {
+            await _secure.delete(key: 'auth_token');
+            await _secure.delete(key: 'auth_refresh_token');
+            await _secure.delete(key: 'auth_expires_at');
+            await _secure.delete(key: 'auth_uid');
+            await _secure.delete(key: 'auth_is_guest');
+            await prefs.remove('auth_user');
+            return null;
+          }
+          if (await _secure.read(key: 'auth_uid') != acc.uid) {
+            await _secure.delete(key: 'auth_token');
+            await _secure.delete(key: 'auth_refresh_token');
+            await _secure.delete(key: 'auth_expires_at');
+            await _secure.delete(key: 'auth_uid');
+            await _secure.delete(key: 'auth_is_guest');
+            await prefs.remove('auth_user');
+            return null;
+          }
+        }
+        return acc;
       }
+      final uid = await _secure.read(key: 'auth_uid');
+      if (uid != null && await _secure.read(key: 'auth_is_guest') == 'true') {
+        try {
+          if (await getSessionToken() != null) return FoodAccount(uid: uid, isGuest: true);
+        } catch (_) {
+          return FoodAccount(uid: uid, isGuest: true, state: AccountState.offline);
+        }
+      }
+      if (uid != null) {
+        await _secure.delete(key: 'auth_token');
+        await _secure.delete(key: 'auth_refresh_token');
+        await _secure.delete(key: 'auth_expires_at');
+        await _secure.delete(key: 'auth_uid');
+        await _secure.delete(key: 'auth_is_guest');
+      }
+      if (prefs.getBool('explicit_signed_out') == true) return FoodAccount.signedOut;
     } catch (e) {
       debugPrint('Failed to restore auth account: $e');
     }
@@ -43,31 +241,34 @@ class FoodAuthService {
   }) async {
     final Map<String, dynamic> data;
     if (testHandler != null) {
-      data = await testHandler!(
-        {'type': 'google', 'idToken': googleResult.idToken},
-        guestToken: currentGuestToken,
-      );
+      data = await testHandler!({
+        'type': 'google',
+        'idToken': googleResult.idToken,
+      }, guestToken: currentGuestToken).timeout(const Duration(seconds: 30));
     } else {
       data = await _postMobileAuth({
         'type': 'google',
         'idToken': googleResult.idToken,
-      }, guestToken: currentGuestToken);
+      }, guestToken: currentGuestToken).timeout(const Duration(seconds: 30));
     }
 
     if (data['status'] != 'success') {
-      final msg = data['error'] as String? ??
-          data['message'] as String? ??
-          'Authentication failed';
+      final msg = data['error'] as String? ?? data['message'] as String? ?? 'Authentication failed';
       throw Exception(msg);
     }
 
+    final token = data['token'] as String?;
     final user = (data['user'] as Map<String, dynamic>?) ?? {};
-    final uid = user['uid'] as String? ?? 'user-${googleResult.email}';
+    final uid = user['uid'] as String?;
+    if (token == null || token.isEmpty || uid == null || uid.isEmpty || user['isAnonymous'] == true) {
+      throw Exception('Server did not return a valid authenticated session');
+    }
+
     final name = (user['name'] as String?)?.isNotEmpty == true
         ? user['name'] as String
         : (googleResult.displayName?.isNotEmpty == true
-            ? googleResult.displayName!
-            : googleResult.email.split('@').first);
+              ? googleResult.displayName!
+              : googleResult.email.split('@').first);
     final email = user['email'] as String? ?? googleResult.email;
     final photoUrl = user['photoUrl'] as String? ?? googleResult.photoUrl ?? '';
     final defaultHandle = googleResult.email.split('@').first.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '');
@@ -86,14 +287,8 @@ class FoodAuthService {
       state: AccountState.signedIn,
     );
 
-    // Persist session tokens securely
+    await _storeSession(data);
     final prefs = await SharedPreferences.getInstance();
-    if (data['token'] != null) {
-      await prefs.setString('auth_token', data['token'] as String);
-    }
-    if (data['refreshToken'] != null) {
-      await prefs.setString('auth_refresh_token', data['refreshToken'] as String);
-    }
     await prefs.setString('auth_user', jsonEncode(account.toJson()));
 
     return account;
@@ -101,35 +296,42 @@ class FoodAuthService {
 
   /// Clears stored session tokens and signs out.
   Future<void> signOut() async {
+    try {
+      await _refreshInFlight;
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
+    await _secure.delete(key: 'auth_token');
+    await _secure.delete(key: 'auth_refresh_token');
+    await _secure.delete(key: 'auth_expires_at');
+    await _secure.delete(key: 'auth_uid');
+    await _secure.delete(key: 'auth_is_guest');
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('auth_user');
+    await prefs.setBool('explicit_signed_out', true);
     await NativeGoogleAuth.instance.signOut();
   }
 
-  Future<Map<String, dynamic>> _postMobileAuth(
-    Map<String, dynamic> body, {
-    String? guestToken,
-  }) async {
+  Future<Map<String, dynamic>> _postMobileAuth(Map<String, dynamic> body, {String? guestToken}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final uri = Uri.parse('$defaultApiOrigin/api/auth/mobile');
-      final request = await client.postUrl(uri);
+      final request = await client.postUrl(uri).timeout(const Duration(seconds: 15));
       request.headers.set('Content-Type', 'application/json');
       request.headers.set('Accept', 'application/json');
       if (guestToken != null && guestToken.isNotEmpty) {
         request.headers.set('Authorization', 'Bearer $guestToken');
       }
       request.add(utf8.encode(jsonEncode(body)));
-      final response = await request.close();
-      final resBody = await response.transform(utf8.decoder).join();
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      final resBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
       final dynamic decoded = jsonDecode(resBody);
       if (decoded is! Map<String, dynamic>) {
         throw Exception('Invalid server response format');
       }
       if (response.statusCode != 200) {
-        final err = decoded['error'] as String? ??
+        final err =
+            decoded['error'] as String? ??
             decoded['message'] as String? ??
             'Server returned ${response.statusCode}';
         throw Exception(err);

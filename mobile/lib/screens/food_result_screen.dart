@@ -93,7 +93,7 @@ class FoodResultScreen extends StatelessWidget {
                               border: Border.all(color: gc.accent, width: 1.2),
                             ),
                             child: Text(
-                              'Grade ${result.healthRating}',
+                              'Rating ${result.healthRating}',
                               style: AppTheme.f(12.5, weight: FontWeight.w800, color: gc.accent),
                             ),
                           ),
@@ -197,7 +197,7 @@ class FoodResultScreen extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'No configured allergens detected from declared label text. Always verify packaging for cross-contact.',
+                      'No allergen warning was returned for the readable label text. Check the original packaging for ingredients and cross-contact.',
                       style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
                     ),
                   ),
@@ -354,9 +354,9 @@ class FoodResultScreen extends StatelessWidget {
           Builder(builder: (context) {
             final isAlreadySaved = FoodFixtureRepository.instance.scans.any((s) => s.scanId == result.scanId);
             return PrimaryButton(
-              label: isAlreadySaved ? 'Saved in History' : 'Save Scan to History',
+              label: result.isFixture ? 'Demo result · cannot save' : (isAlreadySaved ? 'Saved in History' : 'Save Scan to History'),
               iconData: isAlreadySaved ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple,
-              onTap: isAlreadySaved
+              onTap: isAlreadySaved || result.isFixture
                   ? null
                   : () {
                       final saved = FoodFixtureRepository.instance.addScan(result);

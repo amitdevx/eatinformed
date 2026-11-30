@@ -17,6 +17,31 @@ env:
   FLUTTER_VERSION: '3.41.9'
 
 jobs:
+  backend-checks:
+    name: Web and Backend Acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build Next.js application
+        run: npm run build
+
   build:
     name: Build EatInformed APKs
     runs-on: ubuntu-latest
@@ -78,7 +103,7 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Run supported tests
-        run: flutter test test/scanner_honesty_test.dart test/food_onboarding_test.dart test/additives_screen_test.dart test/food_navigation_test.dart test/legacy_session_startup_test.dart test/food_full_journey_test.dart test/native_google_auth_test.dart
+        run: flutter test test/scanner_honesty_test.dart test/food_onboarding_test.dart test/additives_screen_test.dart test/food_navigation_test.dart test/legacy_session_startup_test.dart test/food_full_journey_test.dart test/native_google_auth_test.dart test/food_scan_service_test.dart test/food_account_isolation_test.dart
 
       - name: Build split APKs
         run: flutter build apk --release --split-per-abi

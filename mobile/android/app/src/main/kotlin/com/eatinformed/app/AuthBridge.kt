@@ -11,7 +11,6 @@ import androidx.credentials.exceptions.GetCredentialProviderConfigurationExcepti
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +61,10 @@ object AuthBridge {
                                     .addCredentialOption(option)
                                     .build()
                             } else {
-                                val option = GetSignInWithGoogleOption.Builder(serverClientId)
+                                val googleIdOption = GetGoogleIdOption.Builder()
+                                    .setFilterByAuthorizedAccounts(false)
+                                    .setServerClientId(serverClientId)
+                                    .setAutoSelectEnabled(false)
                                     .apply {
                                         if (!nonce.isNullOrBlank()) {
                                             setNonce(nonce)
@@ -70,7 +72,7 @@ object AuthBridge {
                                     }
                                     .build()
                                 GetCredentialRequest.Builder()
-                                    .addCredentialOption(option)
+                                    .addCredentialOption(googleIdOption)
                                     .build()
                             }
 
