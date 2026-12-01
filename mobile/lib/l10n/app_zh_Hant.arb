@@ -354,7 +354,7 @@
   "exportCsv": "匯出訓練（CSV）",
   "exportBackup": "匯出備份（ZIP）",
   "importBackup": "匯入備份",
-  "importHint": "選擇從 GymMane 匯出的 .zip 備份（或舊版 .json）。目前資料（包括媒體）將被取代。",
+  "importHint": "選擇從 EatInformed 匯出的 .zip 備份（或舊版 .json）。目前資料（包括媒體）將被取代。",
   "import": "匯入",
   "chooseFile": "選擇檔案",
   "importFromApp": "從其他應用程式匯入",

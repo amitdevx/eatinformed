@@ -354,7 +354,7 @@
   "exportCsv": "Antrenmanları dışa aktar (CSV)",
   "exportBackup": "Yedeği dışa aktar (ZIP)",
   "importBackup": "Yedeği içe aktar",
-  "importHint": "GymMane'den dışa aktarılmış bir .zip (veya eski .json) yedeği seç. Medya dâhil mevcut verilerinin üzerine yazılacak.",
+  "importHint": "EatInformed'den dışa aktarılmış bir .zip (veya eski .json) yedeği seç. Medya dâhil mevcut verilerinin üzerine yazılacak.",
   "import": "İçe aktar",
   "chooseFile": "Dosya seç",
   "importFromApp": "Başka bir uygulamadan içe aktar",

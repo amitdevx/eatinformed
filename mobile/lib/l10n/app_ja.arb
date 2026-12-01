@@ -354,7 +354,7 @@
   "exportCsv": "ワークアウトを書き出す（CSV）",
   "exportBackup": "バックアップを書き出す（ZIP）",
   "importBackup": "バックアップを読み込む",
-  "importHint": "GymManeから書き出した.zip（または旧.json）バックアップを選択してください。メディアを含む現在のデータが置き換わります。",
+  "importHint": "EatInformedから書き出した.zip（または旧.json）バックアップを選択してください。メディアを含む現在のデータが置き換わります。",
   "import": "読み込む",
   "chooseFile": "ファイルを選択",
   "importFromApp": "別のアプリから読み込む",

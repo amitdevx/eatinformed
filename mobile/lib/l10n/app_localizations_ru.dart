@@ -1458,7 +1458,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Выбери .zip (или старый .json), выгруженный из GymMane. Это заменит текущие данные вместе с медиа.';
+      'Выбери .zip (или старый .json), выгруженный из EatInformed. Это заменит текущие данные вместе с медиа.';
 
   @override
   String get import => 'Загрузить';

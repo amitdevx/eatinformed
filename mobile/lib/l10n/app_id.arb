@@ -413,7 +413,7 @@
   "exportCsv": "Ekspor latihan (CSV)",
   "exportBackup": "Ekspor cadangan (ZIP)",
   "importBackup": "Impor cadangan",
-  "importHint": "Pilih cadangan .zip (atau .json lama) yang diekspor dari GymMane. Ini menggantikan datamu saat ini, termasuk media.",
+  "importHint": "Pilih cadangan .zip (atau .json lama) yang diekspor dari EatInformed. Ini menggantikan datamu saat ini, termasuk media.",
   "import": "Impor",
   "chooseFile": "Pilih file",
   "importFromApp": "Impor dari aplikasi lain",

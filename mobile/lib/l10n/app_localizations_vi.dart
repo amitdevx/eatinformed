@@ -1377,7 +1377,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Chọn bản sao lưu .zip (hoặc .json cũ hơn) đã xuất từ GymMane. Thao tác này thay thế dữ liệu hiện tại, kể cả ảnh và video.';
+      'Chọn bản sao lưu .zip (hoặc .json cũ hơn) đã xuất từ EatInformed. Thao tác này thay thế dữ liệu hiện tại, kể cả ảnh và video.';
 
   @override
   String get import => 'Nhập';

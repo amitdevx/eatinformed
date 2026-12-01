@@ -354,7 +354,7 @@
   "exportCsv": "Exporter les séances (CSV)",
   "exportBackup": "Exporter une sauvegarde (ZIP)",
   "importBackup": "Importer une sauvegarde",
-  "importHint": "Choisis une sauvegarde .zip (ou un ancien .json) exportée depuis GymMane. Cela remplace tes données actuelles, médias compris.",
+  "importHint": "Choisis une sauvegarde .zip (ou un ancien .json) exportée depuis EatInformed. Cela remplace tes données actuelles, médias compris.",
   "import": "Importer",
   "chooseFile": "Choisir un fichier",
   "importFromApp": "Importer depuis une autre application",

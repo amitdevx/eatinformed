@@ -1416,7 +1416,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get importHint =>
-      'GymMane से एक्सपोर्ट किया गया .zip (या पुराना .json) बैकअप चुनो। इससे तुम्हारा मौजूदा डेटा, मीडिया समेत, बदल जाएगा।';
+      'EatInformed से एक्सपोर्ट किया गया .zip (या पुराना .json) बैकअप चुनो। इससे तुम्हारा मौजूदा डेटा, मीडिया समेत, बदल जाएगा।';
 
   @override
   String get import => 'इंपोर्ट करें';

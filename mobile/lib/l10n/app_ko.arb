@@ -354,7 +354,7 @@
   "exportCsv": "운동 내보내기(CSV)",
   "exportBackup": "백업 내보내기(ZIP)",
   "importBackup": "백업 가져오기",
-  "importHint": "GymMane에서 내보낸 .zip(또는 이전 .json) 백업을 선택하세요. 미디어를 포함한 현재 데이터가 대체됩니다.",
+  "importHint": "EatInformed에서 내보낸 .zip(또는 이전 .json) 백업을 선택하세요. 미디어를 포함한 현재 데이터가 대체됩니다.",
   "import": "가져오기",
   "chooseFile": "파일 선택",
   "importFromApp": "다른 앱에서 가져오기",
