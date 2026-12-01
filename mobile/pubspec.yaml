@@ -1,7 +1,7 @@
 name: eatinformed
 description: "EatInformed — The 5-Second Grocery Aisle Decision food scanner for Android and iOS."
 publish_to: 'none'
-version: 2.3.0+14
+version: 2.3.1+144
 
 environment:
   sdk: ^3.11.5
