@@ -462,18 +462,27 @@ class _ToastHostState extends State<_ToastHost> {
     super.dispose();
   }
 
-  static double _extraFor(_ToastRequest r) {
-    final sub = r.subtitle;
-    if (sub == null || sub.isEmpty) return 0;
+  static double _extraFor(_ToastRequest r, TextScaler scaler) {
     final room = 307 - 26 - (r.icon == null ? 0 : 46) - (r.action == null ? 0 : 60);
-    final painter = TextPainter(
-      text: TextSpan(text: sub, style: _ToastContent.subStyle),
+    final title = TextPainter(
+      text: TextSpan(text: r.title, style: _ToastContent.titleStyle),
       textDirection: TextDirection.ltr,
-      maxLines: 3,
+      textScaler: scaler,
+      maxLines: 5,
     )..layout(maxWidth: room.toDouble());
-    final lines = painter.computeLineMetrics().length.clamp(1, 3);
-    painter.dispose();
-    return (lines - 1) * 14.0;
+    final sub = r.subtitle;
+    final subtitle = sub == null || sub.isEmpty
+        ? null
+        : (TextPainter(
+            text: TextSpan(text: sub, style: _ToastContent.subStyle),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 3,
+          )..layout(maxWidth: room.toDouble()));
+    final contentHeight = title.height + (subtitle == null ? 0 : 3 + subtitle.height) + 18;
+    title.dispose();
+    subtitle?.dispose();
+    return math.max(0, contentHeight - 53);
   }
 
   static Rect sourceFor(MediaQueryData media, double width) {
@@ -507,7 +516,7 @@ class _ToastHostState extends State<_ToastHost> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final source = sourceFor(media, constraints.maxWidth);
-              final extra = _extraFor(widget.request);
+              final extra = _extraFor(widget.request, media.textScaler);
               return Align(
                 alignment: Alignment.topCenter,
                 child: SizedBox(
@@ -541,6 +550,7 @@ class _ToastContent extends StatelessWidget {
 
   static final subStyle = AppTheme.f(11.5,
       weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.6), height: 1.2);
+  static final titleStyle = AppTheme.f(14, weight: FontWeight.w800, color: Colors.white, height: 1.1);
 
   @override
   Widget build(BuildContext context) {
@@ -567,9 +577,9 @@ class _ToastContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(request.title,
-                      maxLines: 1,
+                      maxLines: 5,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.f(14, weight: FontWeight.w800, color: Colors.white, height: 1.1)),
+                      style: titleStyle),
                   if (request.subtitle != null && request.subtitle!.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(request.subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: subStyle),

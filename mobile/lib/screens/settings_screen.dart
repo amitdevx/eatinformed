@@ -190,6 +190,7 @@ class SettingsScreen extends StatelessWidget {
                         nonce: nonce,
                       );
                       await FoodRepository.instance.setAccount(serverAcc);
+                      await FoodRepository.instance.markWelcome();
                       await FoodAccountMedia.switchTo(serverAcc.uid);
                       fit.updateProfile(name: serverAcc.name);
                       if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
@@ -239,6 +240,7 @@ class SettingsScreen extends StatelessWidget {
                       nonce: nonce,
                     );
                     await FoodRepository.instance.setAccount(switched);
+                    await FoodRepository.instance.markWelcome();
                     await FoodAccountMedia.switchTo(switched.uid);
                     fit.updateProfile(name: switched.name);
                     fit.setProfileHandle(switched.handle);
