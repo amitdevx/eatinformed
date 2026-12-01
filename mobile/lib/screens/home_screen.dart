@@ -10,7 +10,6 @@ import '../widgets/entrance.dart';
 import '../widgets/home_folder.dart';
 import '../models/food_contracts.dart';
 import '../widgets/scroll_away.dart';
-import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
 import 'scanner_sheet.dart';
 
@@ -160,18 +159,24 @@ class HomeScreen extends StatelessWidget {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: fit.goProgress,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-            decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(100)),
-            child: Row(
-              children: [
-                SvgPathIcon(Ic.flame, size: 15, color: gc.accent),
-                const SizedBox(width: 6),
-                Text(
-                  '0',
-                  style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
+          child: ListenableBuilder(
+            listenable: FoodRepository.instance,
+            builder: (context, _) => Semantics(
+              label: '${FoodRepository.instance.scans.length} saved food scans on this device',
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(100)),
+                child: Row(
+                  children: [
+                    Icon(PhosphorIconsRegular.scan, size: 15, color: gc.accent),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${FoodRepository.instance.scans.length}',
+                      style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -297,7 +302,7 @@ class HomeScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: PrimaryButton(
-                          label: 'QUICK SCAN PRODUCT',
+                          label: t.foodScanLabel.toUpperCase(),
                           iconData: PhosphorIconsBold.scan,
                           height: 52,
                           onTap: () => showScannerSheet(context),
