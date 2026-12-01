@@ -336,8 +336,8 @@ class MainActivity : FlutterActivity() {
         val route = intent?.getStringExtra(OPEN_EXTRA)
             ?: intent?.getStringExtra(LEGACY_OPEN_EXTRA)
             ?: return null
-        intent.removeExtra(OPEN_EXTRA)
-        intent.removeExtra(LEGACY_OPEN_EXTRA)
+        intent?.removeExtra(OPEN_EXTRA)
+        intent?.removeExtra(LEGACY_OPEN_EXTRA)
         return route
     }
 
