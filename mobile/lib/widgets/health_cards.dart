@@ -55,7 +55,7 @@ IconData healthIcon(HealthMetric m) => switch (m) {
       HealthMetric.activeKcal => PhosphorIconsRegular.fire,
     };
 
-Color healthTone(GymColors gc, HealthGroup g) => switch (g) {
+Color healthTone(AppColors gc, HealthGroup g) => switch (g) {
       HealthGroup.heart => gc.accent,
       HealthGroup.vitals => gc.info,
       HealthGroup.sleep => gc.warn,
@@ -618,7 +618,7 @@ void showHealthPicker(BuildContext context) {
   );
 }
 
-Widget _stepsPickRow(GymColors gc) => GestureDetector(
+Widget _stepsPickRow(AppColors gc) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () async {
         if (!await fit.setStepsOn(!fit.stepsOn)) await HealthSteps.openSettings();
@@ -634,7 +634,7 @@ Widget _stepsPickRow(GymColors gc) => GestureDetector(
       ),
     );
 
-Widget _pickRow(GymColors gc, HealthMetric m) {
+Widget _pickRow(AppColors gc, HealthMetric m) {
   final on = fit.healthShown.contains(m);
   return GestureDetector(
     behavior: HitTestBehavior.opaque,

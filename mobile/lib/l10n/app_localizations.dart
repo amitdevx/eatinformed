@@ -8519,19 +8519,19 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionAboutWhat.
   ///
   /// In en, this message translates to:
-  /// **'A fast way to verify ingredients, additives, and nutrition right in the grocery aisle. EatInformed keeps everything private and on-device.'**
+  /// **'Review readable ingredients, additives, and nutrition from a food label photo. Results may be incomplete; check the original package.'**
   String get nutritionAboutWhat;
 
   /// No description provided for @nutritionAboutScanTitle.
   ///
   /// In en, this message translates to:
-  /// **'Private On-Device Scanning'**
+  /// **'Food Label Analysis'**
   String get nutritionAboutScanTitle;
 
   /// No description provided for @nutritionAboutScan.
   ///
   /// In en, this message translates to:
-  /// **'EatInformed decodes barcodes and ingredient labels using on-device processing. Your dietary profile and scan logs remain entirely private on your device.'**
+  /// **'Label photos are sent to the analysis service. Your dietary profile is used to check readable label evidence; analysis does not establish that a product is safe.'**
   String get nutritionAboutScan;
 
   /// No description provided for @nutritionAboutLocalTitle.
@@ -8543,7 +8543,7 @@ abstract class AppLocalizations {
   /// No description provided for @nutritionAboutLocal.
   ///
   /// In en, this message translates to:
-  /// **'Inside the app you get a comprehensive additive encyclopedia and clean food directory. It all stays on your phone, with zero telemetry.'**
+  /// **'The additive reference catalogue is bundled for offline browsing. Account and scan features may use network services.'**
   String get nutritionAboutLocal;
 
   /// No description provided for @nutritionAboutBetaTitle.
@@ -11963,7 +11963,7 @@ abstract class AppLocalizations {
   /// No description provided for @supportThanksBody.
   ///
   /// In en, this message translates to:
-  /// **'EatInformed is built to help you make informed grocery decisions in 5 seconds. 100% private, on-device, and ad-free.'**
+  /// **'EatInformed helps you review food labels. Photos you submit are sent to our analysis service; check the original package for allergen and cross-contact details.'**
   String get supportThanksBody;
 
   /// No description provided for @perfSetting.
@@ -13969,6 +13969,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the values before saving'**
   String get foodAiFilledHint;
+
+  /// No description provided for @foodScanHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan History'**
+  String get foodScanHistory;
+
+  /// No description provided for @foodAdditives.
+  ///
+  /// In en, this message translates to:
+  /// **'Additives'**
+  String get foodAdditives;
+
+  /// No description provided for @foodPassport.
+  ///
+  /// In en, this message translates to:
+  /// **'Food Passport'**
+  String get foodPassport;
+
+  /// No description provided for @foodScanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan food label'**
+  String get foodScanLabel;
+
+  /// No description provided for @foodLabelAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Label Analysis'**
+  String get foodLabelAnalysis;
+
+  /// No description provided for @foodAllergies.
+  ///
+  /// In en, this message translates to:
+  /// **'Food Allergies & Guard'**
+  String get foodAllergies;
+
+  /// No description provided for @foodSignInSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In & Sync'**
+  String get foodSignInSync;
+
+  /// No description provided for @foodKnowYourFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Know your food'**
+  String get foodKnowYourFood;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

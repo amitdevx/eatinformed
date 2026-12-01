@@ -9,11 +9,11 @@ class AppTheme {
   static const String sans = 'Nunito';
   static const String round = 'Nunito';
 
-  static ThemeData get dark => _build(Brightness.dark, GymColors.dark);
-  static ThemeData get amoled => _build(Brightness.dark, GymColors.amoled);
-  static ThemeData get light => _build(Brightness.light, GymColors.light);
+  static ThemeData get dark => _build(Brightness.dark, AppColors.dark);
+  static ThemeData get amoled => _build(Brightness.dark, AppColors.amoled);
+  static ThemeData get light => _build(Brightness.light, AppColors.light);
 
-  static ThemeData _build(Brightness brightness, GymColors gc) {
+  static ThemeData _build(Brightness brightness, AppColors gc) {
     final base = ThemeData(brightness: brightness, useMaterial3: true, fontFamily: sans);
     return base.copyWith(
       scaffoldBackgroundColor: gc.bg,

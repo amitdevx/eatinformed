@@ -13,6 +13,8 @@ import '../state/fit_state.dart';
 import 'alarm_store.dart';
 import 'local_store.dart';
 import 'media_store.dart';
+import 'food_backup.dart';
+import '../models/food_contracts.dart';
 
 const String kBackupJsonEntry = 'eatinformed.json';
 const String _imagesDir = 'media/images';
@@ -29,6 +31,7 @@ bool looksLikeZip(Uint8List b) =>
 
 Future<Uint8List> buildBackupZip() async {
   final data = fit.toJson();
+  data['foodAccountData'] = exportFoodBackup(FoodRepository.instance);
   final archive = Archive();
   final used = <String>{};
   final paths = <String, String>{};
@@ -160,6 +163,12 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
     return false;
   }
 
+  final foodData = data['foodAccountData'];
+  if (foodData != null) {
+    try {
+      validateFoodBackup(foodData as Map<String, dynamic>, FoodRepository.instance.account.uid);
+    } catch (_) { return false; }
+  }
   final previous = MediaStore.names();
   final wanted = <String, String>{};
   ((data['media'] as Map?) ?? {}).forEach((k, v) {
@@ -269,6 +278,9 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
   } else {
     await fit.clearAlarmSound();
   }
+  if (foodData is Map<String, dynamic>) {
+    await restoreFoodBackup(foodData, FoodRepository.instance);
+  }
   return true;
 }
 
@@ -287,6 +299,13 @@ Future<bool?> mergeBackupZip(Uint8List zipBytes, {required bool incomingNewer}) 
   }
   fit.persistNow();
   final local = jsonDecode(jsonEncode(Store.finite(fit.toJson()))) as Map<String, dynamic>;
+  final foodData = incoming['foodAccountData'];
+  if (foodData != null) {
+    try {
+      validateFoodBackup(foodData as Map<String, dynamic>, FoodRepository.instance.account.uid);
+    } catch (_) { return null; }
+  }
+  local['foodAccountData'] = exportFoodBackup(FoodRepository.instance);
   final have = MediaStore.names();
   final added = <String>[];
 
@@ -329,7 +348,14 @@ Future<bool?> mergeBackupZip(Uint8List zipBytes, {required bool incomingNewer}) 
     added.add(base);
   }
   final out = renameStrings(merged, renames) as Map<String, dynamic>;
-  if (fit.tryApplyBackup(out)) return true;
+  if (fit.tryApplyBackup(out)) {
+    if (foodData is Map<String, dynamic>) {
+      final mergedFood = Map<String, dynamic>.from(foodData);
+      if (!incomingNewer) mergedFood['allergies'] = FoodRepository.instance.allergies.toJson();
+      await restoreFoodBackup(mergedFood, FoodRepository.instance);
+    }
+    return true;
+  }
   for (final name in added) {
     await MediaStore.delete(name);
   }

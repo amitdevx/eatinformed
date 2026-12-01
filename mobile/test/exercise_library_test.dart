@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/catalog/exercise_catalog.dart';
 import 'package:eatinformed/l10n/l10n.dart';
 import 'package:eatinformed/models/workout.dart';
@@ -288,7 +288,7 @@ void main() {
       tester.view.devicePixelRatio = 2.75;
       addTearDown(tester.view.reset);
       fit.route = 'exercises';
-      await tester.pumpWidget(const GymManeApp());
+      await tester.pumpWidget(const EatInformedApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(t.filters));

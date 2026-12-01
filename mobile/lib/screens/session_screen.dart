@@ -51,9 +51,9 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _deloadNote(GymColors gc) => const SizedBox.shrink();
+  Widget _deloadNote(AppColors gc) => const SizedBox.shrink();
 
-  Widget _active(BuildContext context, GymColors gc) {
+  Widget _active(BuildContext context, AppColors gc) {
     final s = fit.session!;
     final ex = fit.currentExercise;
     final exIdx = s.currentIndex;
@@ -223,7 +223,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listScreen(BuildContext context, GymColors gc) {
+  Widget _listScreen(BuildContext context, AppColors gc) {
     final s = fit.session!;
     final docked = (fit.holding && fit.holdEx >= 0) || s.restRemaining != null;
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
@@ -271,7 +271,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listActive(BuildContext context, GymColors gc, WorkoutSession s) {
+  Widget _listActive(BuildContext context, AppColors gc, WorkoutSession s) {
     final locked = fit.sessionLocked && !s.manual;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -301,7 +301,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listStats(GymColors gc, WorkoutSession s) {
+  Widget _listStats(AppColors gc, WorkoutSession s) {
     final count = fit.sessionSetCount;
     Widget stat(String label, Widget value) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -322,7 +322,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _listExercise(BuildContext context, GymColors gc, WorkoutSession s, int i, bool locked) {
+  Widget _listExercise(BuildContext context, AppColors gc, WorkoutSession s, int i, bool locked) {
     final ex = s.exercises[i];
     final def = fit.exerciseById(ex.id);
     final mode = fit.modeOf(ex.id);
@@ -556,7 +556,7 @@ class SessionScreen extends StatelessWidget {
   }
 
   Widget _pillCell(
-    GymColors gc,
+    AppColors gc,
     String value,
     VoidCallback dec,
     VoidCallback inc,
@@ -591,7 +591,7 @@ class SessionScreen extends StatelessWidget {
     return p.weight > 0 ? fit.loggedSetLabel(p, id: id) : (p.sided ? '×${t.sidesReps(p.left!, p.right!)}' : '×${p.reps}');
   }
 
-  Widget _prevCell(GymColors gc, int exIdx, int j, LoggedSet? prev, bool locked) {
+  Widget _prevCell(AppColors gc, int exIdx, int j, LoggedSet? prev, bool locked) {
     final text = Text(
       prev == null ? '—' : _prevLabel(prev, exIdx),
       maxLines: 1,
@@ -640,7 +640,7 @@ class SessionScreen extends StatelessWidget {
     return ex != null && fit.runsClock(ex.id) && (st.sec ?? 30) > 0;
   }
 
-  Widget _holdCell(GymColors gc, int exIdx, int j) {
+  Widget _holdCell(AppColors gc, int exIdx, int j) {
     final live = fit.holding && fit.holdEx == exIdx && fit.holdSet == j;
     return Semantics(
       button: true,
@@ -665,7 +665,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _dockFrame(GymColors gc, {required double progress, required Color tint, required Widget child}) => Container(
+  Widget _dockFrame(AppColors gc, {required double progress, required Color tint, required Widget child}) => Container(
         height: 72,
         decoration: BoxDecoration(
           color: gc.bgRaised2,
@@ -690,7 +690,7 @@ class SessionScreen extends StatelessWidget {
         ),
       );
 
-  Widget _dockButton(GymColors gc, String label, VoidCallback onTap,
+  Widget _dockButton(AppColors gc, String label, VoidCallback onTap,
           {bool strong = false, String? semantic, IconData? icon}) =>
       Semantics(
         button: true,
@@ -716,9 +716,9 @@ class SessionScreen extends StatelessWidget {
         ),
       );
 
-  Widget _restDock(BuildContext context, GymColors gc, WorkoutSession s) => const SizedBox.shrink();
+  Widget _restDock(BuildContext context, AppColors gc, WorkoutSession s) => const SizedBox.shrink();
 
-  Widget _holdDock(GymColors gc) {
+  Widget _holdDock(AppColors gc) {
     final lead = fit.holdLead;
     final left = lead > 0 ? lead : fit.holdRemaining ?? 0;
     final total = lead > 0 ? WorkoutState.holdLeadIn : (fit.holdTotal <= 0 ? 1 : fit.holdTotal);
@@ -755,7 +755,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget? _secondAction(GymColors gc, SessionExercise? ex, int exIdx, String mode, bool repsOnly) {
+  Widget? _secondAction(AppColors gc, SessionExercise? ex, int exIdx, String mode, bool repsOnly) {
     if (mode == 'cardio') return null;
     if (ex != null && repsOnly) {
       return _dashedAction(gc, t.addWeightAction.toUpperCase(), () => fit.toggleRepsOnly(ex.id));
@@ -767,7 +767,7 @@ class SessionScreen extends StatelessWidget {
     return _dashedAction(gc, t.addWarmup, () => fit.addWarmupSets(exIdx));
   }
 
-  Widget _exerciseHeader(BuildContext context, GymColors gc, SessionExercise? ex) {
+  Widget _exerciseHeader(BuildContext context, AppColors gc, SessionExercise? ex) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -849,7 +849,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _progressStrip(BuildContext context, GymColors gc, WorkoutSession s, bool locked) {
+  Widget _progressStrip(BuildContext context, AppColors gc, WorkoutSession s, bool locked) {
     final n = s.exercises.length;
     return Semantics(
       button: true,
@@ -916,7 +916,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _stripSegment(GymColors gc, WorkoutSession s, int i) {
+  Widget _stripSegment(AppColors gc, WorkoutSession s, int i) {
     final sets = s.exercises[i].sets;
     final count = sets.where((st) => st.done).length;
     final part = sets.isEmpty ? 0.0 : count / sets.length;
@@ -943,7 +943,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _swipeSet(BuildContext context, GymColors gc, int exIdx, int j, SessionSet st,
+  Widget _swipeSet(BuildContext context, AppColors gc, int exIdx, int j, SessionSet st,
       bool locked, Widget child) {
     if (locked) return child;
     return Dismissible(
@@ -1017,7 +1017,7 @@ class SessionScreen extends StatelessWidget {
     fit.toggleSessionLock();
   }
 
-  Widget _nextRow(GymColors gc, String id) {
+  Widget _nextRow(AppColors gc, String id) {
     final up = fit.nextTarget(id)?.up ?? fit.holdGoesUp(id);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -1082,7 +1082,7 @@ class SessionScreen extends StatelessWidget {
   static const _prevFlex = 6;
   static const _cellFlex = 5;
 
-  Widget _setsHeader(GymColors gc, String mode, bool repsOnly, bool sided, {bool list = false, String? exId}) {
+  Widget _setsHeader(AppColors gc, String mode, bool repsOnly, bool sided, {bool list = false, String? exId}) {
     final s = AppTheme.f(11, weight: FontWeight.w600, color: gc.textSecondary, letterSpacing: 0.4);
 
     Widget label(String t) => FittedBox(
@@ -1112,7 +1112,7 @@ class SessionScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _liveBar(GymColors gc, bool locked) {
+  Widget _liveBar(AppColors gc, bool locked) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1210,15 +1210,15 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _lockedChip(GymColors gc) => _HoldToUnlock(onUnlock: () => _setLock(false));
+  Widget _lockedChip(AppColors gc) => _HoldToUnlock(onUnlock: () => _setLock(false));
 
-  Widget _stepOutButton(GymColors gc) => RoundAction(
+  Widget _stepOutButton(AppColors gc) => RoundAction(
         label: t.stepOutOfWorkout,
         onTap: fit.stepOutOfSession,
         child: Icon(PhosphorIconsBold.caretDown, size: 15, color: gc.text),
       );
 
-  Widget _manualBar(BuildContext context, GymColors gc, WorkoutSession s) {
+  Widget _manualBar(BuildContext context, AppColors gc, WorkoutSession s) {
     final start = fit.manualStart ?? s.loggedAt ?? DateTime.now();
     final minutes = fit.manualMinutes;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1279,7 +1279,7 @@ class SessionScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _manualChip(GymColors gc, IconData icon, String value, String label, VoidCallback onTap) => Semantics(
+  Widget _manualChip(AppColors gc, IconData icon, String value, String label, VoidCallback onTap) => Semantics(
         button: true,
         label: label,
         child: Pressable(
@@ -1300,10 +1300,10 @@ class SessionScreen extends StatelessWidget {
         ),
       );
 
-  List<Widget> _cells(GymColors gc, int exIdx, int j, SessionSet st, String mode, bool repsOnly, {bool list = false}) {
+  List<Widget> _cells(AppColors gc, int exIdx, int j, SessionSet st, String mode, bool repsOnly, {bool list = false}) {
     final cardio = mode == 'cardio';
     Widget Function(
-      GymColors gc,
+      AppColors gc,
       String value,
       VoidCallback dec,
       VoidCallback inc,
@@ -1447,7 +1447,7 @@ class SessionScreen extends StatelessWidget {
           ],
       };
 
-  Widget _setRow(GymColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool locked,
+  Widget _setRow(AppColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool locked,
       {bool list = false, LoggedSet? prev}) {
     final mode = fit.modeOf(fit.session?.exercises[exIdx].id ?? '');
     return Builder(
@@ -1464,7 +1464,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _setRowBody(GymColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool locked, String mode,
+  Widget _setRowBody(AppColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool locked, String mode,
       {bool list = false, LoggedSet? prev}) {
     final effort = _showsEffort(mode);
     final gap = effort ? _tightGap : _gap;
@@ -1560,7 +1560,7 @@ class SessionScreen extends StatelessWidget {
 
   bool _showsEffort(String mode) => fit.logRpe && mode != 'cardio';
 
-  Widget _effortCell(GymColors gc, int exIdx, int j, SessionSet st, String mode, bool locked) {
+  Widget _effortCell(AppColors gc, int exIdx, int j, SessionSet st, String mode, bool locked) {
     final ex = fit.session?.exercises[exIdx];
     final waiting = ex != null && _asksEffort(ex, j, mode);
     final rpe = st.rpe;
@@ -1617,7 +1617,7 @@ class SessionScreen extends StatelessWidget {
     fit.setSessionRpe(exIdx, j, v.isNaN ? null : (rir ? 10 - v : v));
   }
 
-  Widget _dashedAction(GymColors gc, String label, VoidCallback onTap) => GestureDetector(
+  Widget _dashedAction(AppColors gc, String label, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
@@ -1635,11 +1635,11 @@ class SessionScreen extends StatelessWidget {
         ),
       );
 
-  Widget _plateRow(BuildContext context, GymColors gc, SessionExercise ex) => const SizedBox.shrink();
+  Widget _plateRow(BuildContext context, AppColors gc, SessionExercise ex) => const SizedBox.shrink();
 
-  Color _kindColor(GymColors gc, SetKind kind) => setKindColor(gc, kind);
+  Color _kindColor(AppColors gc, SetKind kind) => setKindColor(gc, kind);
 
-  Widget _setBadge(GymColors gc, int exIdx, int j, SessionSet st) {
+  Widget _setBadge(AppColors gc, int exIdx, int j, SessionSet st) {
     final sets = fit.session?.exercises[exIdx].sets ?? const <SessionSet>[];
     var working = 0;
     for (var i = 0; i <= j && i < sets.length; i++) {
@@ -1668,7 +1668,7 @@ class SessionScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _setRestRow(BuildContext context, GymColors gc, int exIdx, int j, int? own, VoidCallback changed) {
+  Widget _setRestRow(BuildContext context, AppColors gc, int exIdx, int j, int? own, VoidCallback changed) {
     final normal = fit.normalRestAfter(exIdx, j);
     final value = own == null ? null : (own == 0 ? t.noRestTimer : clockLabel(own));
     Future<void> pick() async {
@@ -1797,7 +1797,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
   Widget _miniStepper(
-    GymColors gc,
+    AppColors gc,
     String value,
     VoidCallback dec,
     VoidCallback inc,
@@ -1879,9 +1879,9 @@ class SessionScreen extends StatelessWidget {
   Widget _ticking(Widget Function() build) =>
       ValueListenableBuilder<int>(valueListenable: fit.clock, builder: (_, _, _) => build());
 
-  Widget _holdCard(GymColors gc) => _ticking(() => _holdPanel(gc));
+  Widget _holdCard(AppColors gc) => _ticking(() => _holdPanel(gc));
 
-  Widget _holdPanel(GymColors gc) {
+  Widget _holdPanel(AppColors gc) {
     final count = fit.sessionSetCount;
     final lead = fit.holdLead;
     return TimerPanel(
@@ -1904,7 +1904,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _restCard(BuildContext context, GymColors gc, WorkoutSession s) => Dismissible(
+  Widget _restCard(BuildContext context, AppColors gc, WorkoutSession s) => Dismissible(
         key: ValueKey(s.restEndsAt ?? s.restFrozen),
         resizeDuration: null,
         onDismissed: (_) {
@@ -1934,7 +1934,7 @@ class SessionScreen extends StatelessWidget {
     }
   }
 
-  Widget _restPanel(BuildContext context, GymColors gc, WorkoutSession s) {
+  Widget _restPanel(BuildContext context, AppColors gc, WorkoutSession s) {
     final count = fit.sessionSetCount;
     return TimerPanel(
       label: s.restSwitch ? t.switchSides : t.liveResting,
@@ -1951,7 +1951,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _mainAction(GymColors gc, SessionExercise? ex, int exIdx, int total, bool locked) {
+  Widget _mainAction(AppColors gc, SessionExercise? ex, int exIdx, int total, bool locked) {
     final pending = ex == null ? -1 : ex.sets.indexWhere((st) => !st.done);
     if (pending >= 0 && ex != null && fit.runsClock(ex.id) && (ex.sets[pending].sec ?? 30) > 0) {
       if (fit.holding && fit.holdEx == exIdx) {
@@ -1984,7 +1984,7 @@ class SessionScreen extends StatelessWidget {
         locked, PrimaryButton(label: t.finishSession, onTap: fit.finishSession, height: 52));
   }
 
-  Widget _textAction(GymColors gc, String label, VoidCallback onTap) => Semantics(
+  Widget _textAction(AppColors gc, String label, VoidCallback onTap) => Semantics(
         button: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1998,7 +1998,7 @@ class SessionScreen extends StatelessWidget {
         ),
       );
 
-  Widget _circleBtn(GymColors gc, List<IconPath> icon, VoidCallback onTap, {bool enabled = true}) {
+  Widget _circleBtn(AppColors gc, List<IconPath> icon, VoidCallback onTap, {bool enabled = true}) {
     return Semantics(
       button: true,
       enabled: enabled,
@@ -2019,7 +2019,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _complete(BuildContext context, GymColors gc) {
+  Widget _complete(BuildContext context, AppColors gc) {
     final prs = fit.gamification ? fit.summaryPrs : 0;
     final streak = fit.currentStreak;
     final goalHit = fit.goalPct >= 100;
@@ -2147,7 +2147,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _nextRoutineCard(GymColors gc, Routine next) {
+  Widget _nextRoutineCard(AppColors gc, Routine next) {
     final today = fit.routinesOn(DateTime.now());
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -2257,7 +2257,7 @@ class SessionScreen extends StatelessWidget {
         builder: (context, v, _) => builder(v),
       );
 
-  Widget _finishHero(BuildContext context, GymColors gc,
+  Widget _finishHero(BuildContext context, AppColors gc,
       {required int prs, required int streak, required bool goalHit}) {
     final filed = fit.sessionRoutine == null ? fit.filedSession : null;
     return ClipRRect(
@@ -2332,7 +2332,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _namePill(BuildContext context, GymColors gc, LoggedSession filed) {
+  Widget _namePill(BuildContext context, AppColors gc, LoggedSession filed) {
     final name = filed.name;
     return Semantics(
       button: true,
@@ -2367,7 +2367,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _vsLastCard(GymColors gc, int pct) {
+  Widget _vsLastCard(AppColors gc, int pct) {
     final up = pct >= 0;
     return SoftCard(
       radius: 16,
@@ -2385,7 +2385,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _levelUpCard(BuildContext context, GymColors gc, ({Exercise from, Exercise to, int reps}) level) {
+  Widget _levelUpCard(BuildContext context, AppColors gc, ({Exercise from, Exercise to, int reps}) level) {
     final inRoutine = fit.levelUpInRoutine;
     Widget link(String label, VoidCallback onTap) => GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -2474,7 +2474,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _firstTimeCard(GymColors gc) {
+  Widget _firstTimeCard(AppColors gc) {
     return SoftCard(
       radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -2486,7 +2486,7 @@ class SessionScreen extends StatelessWidget {
     );
   }
 
-  Widget _sumCard(GymColors gc, String label, String value) {
+  Widget _sumCard(AppColors gc, String label, String value) {
     return SoftCard(
       radius: 16,
       padding: const EdgeInsets.all(14),
@@ -2669,7 +2669,7 @@ void showSwapExerciseSheet(BuildContext context, int exIdx) {
   );
 }
 
-Widget _swapRow(BuildContext sheetCtx, GymColors gc, Exercise ex, VoidCallback onTap) {
+Widget _swapRow(BuildContext sheetCtx, AppColors gc, Exercise ex, VoidCallback onTap) {
   final away = !fit.fitsHere(ex);
   final detail = [
     t.equipment(ex.equipment),
@@ -2720,7 +2720,7 @@ Widget _swapRow(BuildContext sheetCtx, GymColors gc, Exercise ex, VoidCallback o
   );
 }
 
-Widget _addRow(BuildContext sheetCtx, GymColors gc, Exercise ex) {
+Widget _addRow(BuildContext sheetCtx, AppColors gc, Exercise ex) {
   final already = fit.inSession(ex.id);
   return Padding(
     padding: const EdgeInsets.only(bottom: 10),
@@ -2903,7 +2903,7 @@ void showSessionOverview(BuildContext context) {
   );
 }
 
-Widget _overviewRow(BuildContext sheet, GymColors gc, WorkoutSession s, int i) {
+Widget _overviewRow(BuildContext sheet, AppColors gc, WorkoutSession s, int i) {
   final e = s.exercises[i];
   final def = fit.exerciseById(e.id);
   final done = e.sets.where((st) => st.done).length;
@@ -3221,7 +3221,7 @@ class _TuneCard extends StatelessWidget {
     );
   }
 
-  Widget _row(GymColors gc, Routine routine, ({String muscle, String exId}) m) {
+  Widget _row(AppColors gc, Routine routine, ({String muscle, String exId}) m) {
     final vote = fit.muscleVote(m.muscle);
     final ex = fit.exerciseById(m.exId);
     final sets = fit.routineSets(routine, m.exId);

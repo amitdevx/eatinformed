@@ -668,7 +668,7 @@ class _NfcSheetState extends State<_NfcSheet> with WidgetsBindingObserver {
     );
   }
 
-  List<Widget> _intro(BuildContext context, GymColors gc) {
+  List<Widget> _intro(BuildContext context, AppColors gc) {
     return [
       SheetTitle(t.nfcTitle, subtitle: t.nfcSubtitle),
       const SizedBox(height: 18),
@@ -722,7 +722,7 @@ class _NfcSheetState extends State<_NfcSheet> with WidgetsBindingObserver {
     ];
   }
 
-  List<Widget> _writing(BuildContext context, GymColors gc) {
+  List<Widget> _writing(BuildContext context, AppColors gc) {
     final (title, body) = switch (_step) {
       _Step.off => (t.nfcOffTitle, t.nfcOffBody),
       _Step.done => (t.nfcDoneTitle, t.nfcDoneBody),
@@ -855,7 +855,7 @@ class _WritePicture extends StatelessWidget {
     );
   }
 
-  Widget _badge(Color color, IconData icon, GymColors gc) => Container(
+  Widget _badge(Color color, IconData icon, AppColors gc) => Container(
         width: 24,
         height: 24,
         alignment: Alignment.center,

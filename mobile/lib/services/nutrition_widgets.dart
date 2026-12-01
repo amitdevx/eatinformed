@@ -26,8 +26,8 @@ class NutritionWidgets {
   static const levels = 48;
   static const kcalSize = Size(320, 150);
   static const _pendingKey = 'nutri_pending';
-  static const _route = MethodChannel('gymmane/open');
-  static const _device = MethodChannel('gymmane/device');
+  static const _route = MethodChannel('eatinformed/open');
+  static const _device = MethodChannel('eatinformed/device');
   static String _signature = '';
 
   static String signature() {
@@ -97,8 +97,8 @@ class NutritionWidgets {
   static Future<void> paint({
     required WidgetRender render,
     required bool Function(String provider) wants,
-    required GymColors day,
-    required GymColors night,
+    required AppColors day,
+    required AppColors night,
     required bool framed,
   }) async {
     final today = DateTime.now();
@@ -222,8 +222,8 @@ class NutritionWidgets {
     }
   }
 
-  static Future<void> _both(WidgetRender render, Widget Function(GymColors) build, String key, Size size,
-      GymColors day, GymColors night) async {
+  static Future<void> _both(WidgetRender render, Widget Function(AppColors) build, String key, Size size,
+      AppColors day, AppColors night) async {
     await render(build(day), key, size);
     if (!identical(day, night)) {
       await render(build(night), '${key}_night', size);

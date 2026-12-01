@@ -8169,4 +8169,28 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Historia skanowania';
+
+  @override
+  String get foodAdditives => 'Dodatki';
+
+  @override
+  String get foodPassport => 'Paszport żywieniowy';
+
+  @override
+  String get foodScanLabel => 'Skanuj etykietę żywności';
+
+  @override
+  String get foodLabelAnalysis => 'Analiza etykiety';
+
+  @override
+  String get foodAllergies => 'Alergie pokarmowe i ostrzeżenia';
+
+  @override
+  String get foodSignInSync => 'Zaloguj i synchronizuj';
+
+  @override
+  String get foodKnowYourFood => 'Poznaj swoją żywność';
 }

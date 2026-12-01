@@ -47,7 +47,7 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _content(GymColors gc) => [
+  List<Widget> _content(AppColors gc) => [
     _hero(gc),
     const SizedBox(height: 20),
     const SizedBox(height: 18),
@@ -80,12 +80,12 @@ class AboutScreen extends StatelessWidget {
     _credits(gc),
   ];
 
-  Widget _sectionLabel(GymColors gc, String label) => Text(
+  Widget _sectionLabel(AppColors gc, String label) => Text(
     label.toUpperCase(),
     style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
   );
 
-  Widget _hero(GymColors gc) {
+  Widget _hero(AppColors gc) {
     return Container(
       height: 178,
       clipBehavior: Clip.antiAlias,
@@ -151,7 +151,7 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _group(GymColors gc, List<(IconData, String, String)> rows) {
+  Widget _group(AppColors gc, List<(IconData, String, String)> rows) {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
@@ -201,7 +201,7 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _credits(GymColors gc) {
+  Widget _credits(AppColors gc) {
     final rows = <(IconData, String, String, String, Color?)>[
       (PhosphorIconsFill.heart, 'Made with care by', _kAuthor, _kAuthorUrl, gc.accent),
       (PhosphorIconsRegular.globe, 'Official Website', 'eatinformed.com', _kAuthorUrl, null),

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:async';
+import 'package:eatinformed/models/food_contracts.dart';
 
 import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +45,32 @@ void main() {
 
     expect(quota['remaining'], 3);
     expect(quota['limit'], 4);
+  });
+
+  test('late quota response is rejected after switching accounts', () async {
+    FoodRepository.instance.reset();
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'test-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'quota-owner', 'isAnonymous': true},
+    };
+    await FoodAuthService.instance.ensureGuestSession();
+    final response = Completer<Map<String, dynamic>>();
+    final started = Completer<void>();
+    FoodScanService.instance.testQuotaHandler = () {
+      started.complete();
+      return response.future;
+    };
+    final request = FoodScanService.instance.loadQuota();
+    final rejected = expectLater(request, throwsException);
+    await started.future;
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'other', isGuest: false));
+    response.complete({
+      'status': 'success',
+      'quota': {'remaining': 4, 'limit': 4},
+    });
+    await rejected;
   });
 
   test('parses account history records and preserves label nutrition basis', () {

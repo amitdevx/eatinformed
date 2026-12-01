@@ -7970,4 +7970,28 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Tarama geçmişi';
+
+  @override
+  String get foodAdditives => 'Katkı maddeleri';
+
+  @override
+  String get foodPassport => 'Beslenme pasaportu';
+
+  @override
+  String get foodScanLabel => 'Gıda etiketini tara';
+
+  @override
+  String get foodLabelAnalysis => 'Etiket analizi';
+
+  @override
+  String get foodAllergies => 'Gıda alerjileri ve uyarılar';
+
+  @override
+  String get foodSignInSync => 'Giriş yap ve eşitle';
+
+  @override
+  String get foodKnowYourFood => 'Gıdanı tanı';
 }

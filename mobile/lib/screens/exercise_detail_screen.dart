@@ -414,7 +414,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  List<Widget> _settingsRows(BuildContext context, GymColors gc, Exercise ex) {
+  List<Widget> _settingsRows(BuildContext context, AppColors gc, Exercise ex) {
     final mode = fit.modeOf(ex.id);
     final repsOnly = fit.isRepsOnly(ex.id);
     return [
@@ -473,7 +473,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     ];
   }
 
-  Widget _settingsRow(BuildContext context, GymColors gc, Exercise ex) {
+  Widget _settingsRow(BuildContext context, AppColors gc, Exercise ex) {
     return Semantics(
       button: true,
       child: Pressable(
@@ -548,7 +548,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _fold(GymColors gc, String label, bool open, VoidCallback onToggle, List<Widget> children,
+  Widget _fold(AppColors gc, String label, bool open, VoidCallback onToggle, List<Widget> children,
       {Widget? trailing}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -593,7 +593,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _heading(GymColors gc, String title, {VoidCallback? onMore}) {
+  Widget _heading(AppColors gc, String title, {VoidCallback? onMore}) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Row(children: [
@@ -616,7 +616,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _notHere(GymColors gc, Exercise ex) {
+  Widget _notHere(AppColors gc, Exercise ex) {
     final place = fit.activePlace!;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -673,7 +673,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     return durationLabel(working.fold<int>(0, (s, x) => (x.sec ?? 0) > s ? x.sec! : s));
   }
 
-  Widget _historyRow(GymColors gc, ({DateTime date, LoggedExercise ex}) h, bool border, String mode) {
+  Widget _historyRow(AppColors gc, ({DateTime date, LoggedExercise ex}) h, bool border, String mode) {
     final e = h.ex;
     if (mode.isNotEmpty) {
       return Container(
@@ -737,7 +737,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _notesRow(GymColors gc, String exId) {
+  Widget _notesRow(AppColors gc, String exId) {
     final n = fit.notesFor(exId).length;
     return Semantics(
       button: true,
@@ -774,7 +774,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _addToRoutineRow(BuildContext context, GymColors gc, Exercise ex) {
+  Widget _addToRoutineRow(BuildContext context, AppColors gc, Exercise ex) {
     final n = fit.routinesWith(ex.id);
     return Semantics(
       button: true,
@@ -869,7 +869,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _similarRow(GymColors gc, Exercise s) {
+  Widget _similarRow(AppColors gc, Exercise s) {
     return GestureDetector(
       onTap: () => fit.openExercise(s.id),
       behavior: HitTestBehavior.opaque,
@@ -908,7 +908,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _meta(GymColors gc, String label, String value, {VoidCallback? onTap}) {
+  Widget _meta(AppColors gc, String label, String value, {VoidCallback? onTap}) {
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1051,7 +1051,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _archivedBanner(GymColors gc, Exercise ex) => Container(
+  Widget _archivedBanner(AppColors gc, Exercise ex) => Container(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
         decoration: BoxDecoration(color: gc.accentSoft, borderRadius: BorderRadius.circular(16)),
         child: Row(children: [
@@ -1073,7 +1073,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
         ]),
       );
 
-  Widget _bests(GymColors gc, String id, PrKind record) {
+  Widget _bests(AppColors gc, String id, PrKind record) {
     final set = record == PrKind.weight ? fit.bestSet(id) : null;
     final kind = record == PrKind.weight && fit.isAssisted(id) ? PrKind.reps : record;
     final work = fit.bestWorkout(id, kind);
@@ -1097,13 +1097,13 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _cardLabel(GymColors gc, String label) => FitText(label.toUpperCase(),
+  Widget _cardLabel(AppColors gc, String label) => FitText(label.toUpperCase(),
       style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4));
 
-  Widget _section(GymColors gc, String label) => Text(titleCase(label),
+  Widget _section(AppColors gc, String label) => Text(titleCase(label),
       style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text));
 
-  Widget _group(GymColors gc, List<Widget> rows) {
+  Widget _group(AppColors gc, List<Widget> rows) {
     return Container(
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
       clipBehavior: Clip.antiAlias,
@@ -1123,7 +1123,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _step(GymColors gc, int n, String text) {
+  Widget _step(AppColors gc, int n, String text) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1143,9 +1143,9 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _star(GymColors gc, bool fav) => FavoriteStar(on: fav);
+  Widget _star(AppColors gc, bool fav) => FavoriteStar(on: fav);
 
-  Widget _stackRow(BuildContext context, GymColors gc, String id) {
+  Widget _stackRow(BuildContext context, AppColors gc, String id) {
     final stack = fit.ownStackFor(id);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1171,7 +1171,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _holdProgressRow(GymColors gc, String id) {
+  Widget _holdProgressRow(AppColors gc, String id) {
     final step = fit.holdStepFor(id);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1197,7 +1197,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _restRow(GymColors gc, String id) {
+  Widget _restRow(AppColors gc, String id) {
     final custom = fit.hasCustomRest(id);
     final seconds = fit.restFor(id);
     return Padding(
@@ -1251,7 +1251,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _barRow(GymColors gc, Exercise ex) {
+  Widget _barRow(AppColors gc, Exercise ex) {
     final own = fit.hasOwnBar(ex.id);
     final bar = fit.barFor(ex.id, equipment: ex.equipment);
     final step = fit.weightStep;
@@ -1295,7 +1295,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _rowIcon(GymColors gc, IconData icon, bool on) => Padding(
+  Widget _rowIcon(AppColors gc, IconData icon, bool on) => Padding(
         padding: const EdgeInsetsDirectional.only(end: 14),
         child: SizedBox(
           width: 22,
@@ -1303,7 +1303,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
         ),
       );
 
-  Widget _goalCard(BuildContext context, GymColors gc, String id) {
+  Widget _goalCard(BuildContext context, AppColors gc, String id) {
     final goal = fit.exerciseGoals[id];
     if (goal == null) {
       return GestureDetector(
@@ -1496,7 +1496,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _nextCard(GymColors gc, String id) {
+  Widget _nextCard(AppColors gc, String id) {
     final up = fit.nextTarget(id)?.up ?? fit.holdGoesUp(id);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1530,7 +1530,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _switchRow(GymColors gc, IconData icon, String title, String hint, bool on,
+  Widget _switchRow(AppColors gc, IconData icon, String title, String hint, bool on,
       VoidCallback onTap) {
     return Semantics(
       button: true,
@@ -1564,7 +1564,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _progressRow(BuildContext context, GymColors gc, String id) {
+  Widget _progressRow(BuildContext context, AppColors gc, String id) {
     final kind = fit.progressRule(id).kind;
     final on = fit.hasProgress(id);
     return GestureDetector(
@@ -1594,7 +1594,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _repsOnlyRow(GymColors gc, String id, bool on) {
+  Widget _repsOnlyRow(AppColors gc, String id, bool on) {
     return Semantics(
       button: true,
       toggled: on,
@@ -1634,7 +1634,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
         _ => t.typeReps,
       };
 
-  Widget _modeRow(BuildContext context, GymColors gc, String id, String mode) {
+  Widget _modeRow(BuildContext context, AppColors gc, String id, String mode) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _pickMode(context, id),
@@ -1705,7 +1705,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     );
   }
 
-  Widget _mediaBtn(GymColors gc, IconData icon, String semantic, VoidCallback onTap) {
+  Widget _mediaBtn(AppColors gc, IconData icon, String semantic, VoidCallback onTap) {
     return Semantics(
       button: true,
       label: semantic,

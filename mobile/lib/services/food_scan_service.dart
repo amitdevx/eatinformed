@@ -95,11 +95,11 @@ class FoodScanService {
 
   Future<FoodHistoryPage> loadHistory({String? cursor}) async {
     final token = await FoodAuthService.instance.ensureGuestSession();
-    final ownerUid = FoodFixtureRepository.instance.account.uid;
+    final ownerUid = FoodRepository.instance.account.uid;
     final response = testHistoryHandler != null
         ? await testHistoryHandler!('GET', cursor: cursor)
         : await _historyRequest('GET', token, cursor: cursor);
-    if (FoodFixtureRepository.instance.account.uid != ownerUid) {
+    if (FoodRepository.instance.account.uid != ownerUid) {
       throw Exception('Account changed. Refresh History to load the current account.');
     }
     return parseHistoryPage(response);
@@ -107,21 +107,25 @@ class FoodScanService {
 
   Future<void> deleteHistoryScan(String scanId) async {
     final token = await FoodAuthService.instance.ensureGuestSession();
-    final ownerUid = FoodFixtureRepository.instance.account.uid;
+    final ownerUid = FoodRepository.instance.account.uid;
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) throw Exception('Invalid scan record.');
     if (testHistoryHandler != null) {
       await testHistoryHandler!('DELETE', id: scanId);
     } else {
       await _historyRequest('DELETE', token, id: scanId);
     }
-    if (FoodFixtureRepository.instance.account.uid != ownerUid) {
+    if (FoodRepository.instance.account.uid != ownerUid) {
       throw Exception('Account changed. Refresh History before deleting a scan.');
     }
   }
 
   Future<Map<String, dynamic>> loadQuota() async {
     final token = await FoodAuthService.instance.ensureGuestSession();
+    final ownerUid = FoodRepository.instance.account.uid;
     final response = testQuotaHandler != null ? await testQuotaHandler!() : await _quotaRequest(token);
+    if (FoodRepository.instance.account.uid != ownerUid) {
+      throw Exception('Account changed. Refresh the scan allowance.');
+    }
     final quota = response['quota'];
     if (response['status'] != 'success' || quota is! Map<String, dynamic>) {
       throw Exception('Scan allowance is unavailable.');
@@ -275,9 +279,9 @@ class FoodScanService {
     try {
       final uri = Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan');
       final token = await FoodAuthService.instance.ensureGuestSession();
-      final ownerUid = FoodFixtureRepository.instance.account.uid;
+      final ownerUid = FoodRepository.instance.account.uid;
       await FoodAuthService.instance.syncAllergiesBeforeScan(token);
-      if (FoodFixtureRepository.instance.account.uid != ownerUid ||
+      if (FoodRepository.instance.account.uid != ownerUid ||
           await FoodAuthService.instance.getSessionToken() != token) {
         throw Exception('Account changed. Please retry the scan.');
       }

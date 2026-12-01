@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "ルーティンのメモ",
   "routineNotesAdded": "ルーティンのメモを追加しました",
   "todayNotNow": "今はしない",
-  "todayRestBody": "休むのもプランのうち。回復している間に筋肉は育ちます。"
+  "todayRestBody": "休むのもプランのうち。回復している間に筋肉は育ちます。",
+  "foodScanHistory": "スキャン履歴",
+  "foodAdditives": "添加物",
+  "foodPassport": "フードパスポート",
+  "foodScanLabel": "食品ラベルをスキャン",
+  "foodLabelAnalysis": "ラベル分析",
+  "foodAllergies": "食物アレルギーと注意事項",
+  "foodSignInSync": "ログインと同期",
+  "foodKnowYourFood": "食品について知る"
 }

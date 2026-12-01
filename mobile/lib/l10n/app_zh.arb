@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "训练计划备注",
   "routineNotesAdded": "已添加训练计划备注",
   "todayNotNow": "以后再说",
-  "todayRestBody": "休息也是计划的一部分。肌肉在你恢复时生长。"
+  "todayRestBody": "休息也是计划的一部分。肌肉在你恢复时生长。",
+  "foodScanHistory": "扫描历史",
+  "foodAdditives": "添加剂",
+  "foodPassport": "食品护照",
+  "foodScanLabel": "扫描食品标签",
+  "foodLabelAnalysis": "标签分析",
+  "foodAllergies": "食物过敏与提醒",
+  "foodSignInSync": "登录与同步",
+  "foodKnowYourFood": "了解你的食物"
 }

@@ -432,7 +432,7 @@ class _PlanEditorState extends State<_PlanEditor> {
         icon: PhosphorIconsFill.checkCircle, accent: context.gc.sage);
   }
 
-  Widget _item(GymColors gc, FoodEntry e) => Padding(
+  Widget _item(AppColors gc, FoodEntry e) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Pressable(
           scale: 0.98,

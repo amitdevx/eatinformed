@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -10,8 +9,8 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
-import '../services/device_kind.dart';
 import '../services/food_auth_service.dart';
+import '../services/graphics_mode.dart';
 import '../services/food_account_media.dart';
 import '../services/native_google_auth.dart';
 import '../state/fit_state.dart';
@@ -37,50 +36,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _at = ValueNotifier<int>(0);
 
   int get _index => _at.value;
-  int get _last => _slow ? 5 : 4;
+  int get _last => 5;
   FoodAllergies _allergies = const FoodAllergies();
-  final _frames = <FrameTiming>[];
-  bool _slow = false;
-  bool _probing = false;
   bool _blur = false;
   bool _motion = false;
+  bool _fine = false;
+  bool _highRefresh = false;
+  bool _graphicsCompat = false;
   bool _isSigningIn = false;
   bool _wide = false;
 
   @override
   void initState() {
     super.initState();
-    if (fit.lowEndAsked || !fit.blurOn) return;
-    DeviceKind.isLowEnd().then((low) {
-      if (low) _markSlow();
-    });
-    _probing = true;
-    SchedulerBinding.instance.addTimingsCallback(_timings);
-  }
-
-  void _timings(List<FrameTiming> list) {
-    _frames.addAll(list);
-    if (_frames.length < 45) return;
-    _stopProbe();
-    final heavy = _frames.where((f) => (f.buildDuration + f.rasterDuration).inMilliseconds > 24).length;
-    if (heavy > _frames.length * 0.25) _markSlow();
-  }
-
-  void _stopProbe() {
-    if (!_probing) return;
-    _probing = false;
-    SchedulerBinding.instance.removeTimingsCallback(_timings);
-  }
-
-  void _markSlow() {
-    if (!mounted || _slow) return;
-    _stopProbe();
-    setState(() => _slow = true);
+    _blur = fit.blurOn;
+    _motion = !fit.calmMotion;
+    _fine = fit.fineOn;
+    _highRefresh = fit.highRefresh;
+    _graphicsCompat = GraphicsMode.compat;
   }
 
   @override
   void dispose() {
-    _stopProbe();
     _page.dispose();
     _at.dispose();
     _name.dispose();
@@ -97,11 +74,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_isSigningIn) return;
     setState(() => _isSigningIn = true);
     try {
-      final current = FoodFixtureRepository.instance.account;
+      final current = FoodRepository.instance.account;
       if (!current.isGuest) await FoodAuthService.instance.signOut();
       await FoodAuthService.instance.ensureGuestSession();
       final guest = await FoodAuthService.instance.getRestoredAccount();
-      if (guest != null && guest.isGuest) await FoodFixtureRepository.instance.setAccount(guest);
+      if (guest != null && guest.isGuest) await FoodRepository.instance.setAccount(guest);
       if (mounted) {
         setState(() => _isSigningIn = false);
         _go(2);
@@ -129,8 +106,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _isSigningIn = true);
     final typed = _name.text.trim();
     try {
-      FoodFixtureRepository.instance.setAllergies(_allergies);
-      final account = FoodFixtureRepository.instance.account;
+      FoodRepository.instance.setAllergies(_allergies);
+      final account = FoodRepository.instance.account;
       if (!account.isGuest) {
         final saved = await FoodAuthService.instance.saveProfile(
           name: typed.isEmpty ? account.name : typed,
@@ -141,13 +118,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       } else if (typed.isNotEmpty) {
         fit.updateProfile(name: typed);
       }
-      if (_slow) {
-        fit.setPerfLevel(_blur ? 'balanced' : 'lite');
-        fit.setBlur(_blur);
-        fit.setCalmMotion(!_motion);
-        fit.markLowEndAsked();
-      }
+      fit.setBlur(_blur);
+      fit.setCalmMotion(!_motion);
+      fit.setFine(_fine);
+      fit.setHighRefresh(_highRefresh);
+      fit.markLowEndAsked();
       fit.completeOnboarding();
+      if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
+        await GraphicsMode.restartWith(_graphicsCompat);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -189,9 +168,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Widget _photo(GymColors gc, {double size = 104}) {
+  Widget _photo(AppColors gc, {double size = 104}) {
     final bytes = fit.profile.photo.isEmpty ? null : fit.profilePhoto;
-    final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
+    final photoUrl = FoodRepository.instance.account.photoUrl;
     final badge = size * 0.3;
     return Center(
       child: Semantics(
@@ -278,7 +257,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   _nameStep(gc),
                   _allergiesStep(gc),
                   _photoStep(gc),
-                  if (_slow) _speedStep(gc),
+                  _speedStep(gc),
                 ])
                   RepaintBoundary(child: page),
               ],
@@ -320,7 +299,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _topBar(GymColors gc) {
+  Widget _topBar(AppColors gc) {
     return Padding(
       padding: _wide ? const EdgeInsets.fromLTRB(44, 30, 36, 0) : const EdgeInsets.fromLTRB(24, 16, 16, 0),
       child: Row(
@@ -361,7 +340,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _bottomBar(GymColors gc) {
+  Widget _bottomBar(AppColors gc) {
     final next = PrimaryButton(
       label: _index == _last
           ? t.welcomeStart
@@ -393,7 +372,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _step(
-    GymColors gc, {
+    AppColors gc, {
     required int step,
     required String title,
     required String why,
@@ -462,7 +441,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _split(
-    GymColors gc, {
+    AppColors gc, {
     required int step,
     required String title,
     required String why,
@@ -551,12 +530,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _label(GymColors gc, String text) => Text(
+  Widget _label(AppColors gc, String text) => Text(
     text.toUpperCase(),
     style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
   );
 
-  Widget _group(GymColors gc, List<Widget> rows) {
+  Widget _group(AppColors gc, List<Widget> rows) {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
@@ -579,12 +558,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _rowIcon(GymColors gc, IconData icon, {Color? color}) => Padding(
+  Widget _rowIcon(AppColors gc, IconData icon, {Color? color}) => Padding(
     padding: const EdgeInsetsDirectional.only(end: 14),
     child: SizedBox(width: 22, child: Icon(icon, size: 19, color: color ?? gc.textSecondary)),
   );
 
-  Widget _welcome(GymColors gc) {
+  Widget _welcome(AppColors gc) {
     if (_wide) {
       return Row(
         children: [
@@ -756,7 +735,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _promise(GymColors gc, IconData icon, String title, String why) => Padding(
+  Widget _promise(AppColors gc, IconData icon, String title, String why) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -782,7 +761,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
   );
 
-  Future<void> _handleGoogleSignIn(GymColors gc) async {
+  Future<void> _handleGoogleSignIn(AppColors gc) async {
     if (_isSigningIn) return;
     setState(() => _isSigningIn = true);
 
@@ -793,7 +772,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
       final guestToken = await FoodAuthService.instance.ensureGuestSession();
       final nonce = await FoodAuthService.instance.createGoogleChallenge(guestToken: guestToken);
-      final res = await NativeGoogleAuth.instance.signIn(nonce: nonce);
+      final res = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
       if (res == null) {
         // User dismissed/canceled the account chooser. Stay on screen.
         return;
@@ -806,7 +785,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         nonce: nonce,
       );
 
-      await FoodFixtureRepository.instance.setAccount(serverAcc);
+      await FoodRepository.instance.setAccount(serverAcc);
+      _allergies = FoodRepository.instance.allergies;
       await FoodAccountMedia.switchTo(serverAcc.uid);
       if (serverAcc.name.isNotEmpty) {
         fit.updateProfile(name: serverAcc.name);
@@ -848,11 +828,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Widget _accountStep(GymColors gc) {
+  Widget _accountStep(AppColors gc) {
     return _step(
       gc,
       step: 1,
-      title: 'Sign In & Sync',
+      title: t.foodSignInSync,
       why: 'Google links your profile and preferences. Guest scans stay tied to a temporary guest session.',
       hero: (h) => Container(
         width: h * 0.75,
@@ -915,7 +895,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _nameStep(GymColors gc) {
+  Widget _nameStep(AppColors gc) {
     return _step(
       gc,
       step: 2,
@@ -926,7 +906,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         builder: (context, value, _) {
           final name = value.text.trim();
           final avatar = h * 0.46;
-          final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
+          final photoUrl = FoodRepository.instance.account.photoUrl;
           final hasPhoto =
               photoUrl.isNotEmpty && (photoUrl.startsWith('http://') || photoUrl.startsWith('https://'));
 
@@ -1020,17 +1000,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _allergiesStep(GymColors gc) {
+  Widget _allergiesStep(AppColors gc) {
     return _step(
       gc,
       step: 3,
-      title: 'Food Allergies & Guard',
+      title: t.foodAllergies,
       why: 'Select common allergens or add custom ingredients to flag on scanned food labels.',
       child: AllergyEditor(allergies: _allergies, onChanged: (a) => setState(() => _allergies = a)),
     );
   }
 
-  Widget _photoStep(GymColors gc) {
+  Widget _photoStep(AppColors gc) {
     return _step(
       gc,
       step: 4,
@@ -1041,17 +1021,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _speedStep(GymColors gc) {
+  Widget _speedStep(AppColors gc) {
     return _step(
       gc,
       step: 5,
       title: t.onbSpeedTitle,
-      why: t.onbSpeedWhy,
+      why: t.perfTweak,
       child: SpeedPanel(
         footer: t.onbSpeedLater,
         rows: [
           (t.blurSetting, t.onbSpeedBlurHint, _blur, () => setState(() => _blur = !_blur)),
           (t.onbSpeedMotion, t.onbSpeedMotionHint, _motion, () => setState(() => _motion = !_motion)),
+          (t.perfFine, t.perfFineHint, _fine, () => setState(() => _fine = !_fine)),
+          if (fit.canHighRefresh)
+            (
+              t.perfHz(fit.maxRefresh.round()),
+              t.perfHzHint,
+              _highRefresh,
+              () => setState(() => _highRefresh = !_highRefresh),
+            ),
+          if (GraphicsMode.available)
+            (
+              t.gfxCompat,
+              t.gfxCompatHint,
+              _graphicsCompat,
+              () => setState(() => _graphicsCompat = !_graphicsCompat),
+            ),
         ],
       ),
     );
@@ -1061,7 +1056,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 class _Glow extends StatelessWidget {
   const _Glow(this.gc);
 
-  final GymColors gc;
+  final AppColors gc;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(

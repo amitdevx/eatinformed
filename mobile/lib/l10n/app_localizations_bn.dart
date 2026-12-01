@@ -7965,4 +7965,28 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'স্ক্যানের ইতিহাস';
+
+  @override
+  String get foodAdditives => 'খাদ্য সংযোজক';
+
+  @override
+  String get foodPassport => 'খাদ্য পাসপোর্ট';
+
+  @override
+  String get foodScanLabel => 'খাদ্যের লেবেল স্ক্যান করুন';
+
+  @override
+  String get foodLabelAnalysis => 'লেবেল বিশ্লেষণ';
+
+  @override
+  String get foodAllergies => 'খাদ্য অ্যালার্জি ও সতর্কতা';
+
+  @override
+  String get foodSignInSync => 'সাইন ইন ও সিঙ্ক';
+
+  @override
+  String get foodKnowYourFood => 'আপনার খাবারকে জানুন';
 }

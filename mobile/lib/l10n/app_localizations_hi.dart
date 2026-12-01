@@ -7938,4 +7938,28 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'स्कैन इतिहास';
+
+  @override
+  String get foodAdditives => 'खाद्य योजक';
+
+  @override
+  String get foodPassport => 'फ़ूड पासपोर्ट';
+
+  @override
+  String get foodScanLabel => 'खाद्य लेबल स्कैन करें';
+
+  @override
+  String get foodLabelAnalysis => 'लेबल विश्लेषण';
+
+  @override
+  String get foodAllergies => 'खाद्य एलर्जी और सतर्कता';
+
+  @override
+  String get foodSignInSync => 'साइन इन और सिंक';
+
+  @override
+  String get foodKnowYourFood => 'अपने भोजन को जानें';
 }

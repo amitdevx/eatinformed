@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 @immutable
-class GymColors extends ThemeExtension<GymColors> {
-  const GymColors({
+class AppColors extends ThemeExtension<AppColors> {
+  const AppColors({
     required this.pageBg,
     required this.bg,
     required this.bgRaised,
@@ -54,7 +54,7 @@ class GymColors extends ThemeExtension<GymColors> {
   final Color warn;
   final Color danger;
 
-  static const dark = GymColors(
+  static const dark = AppColors(
     pageBg: Color(0xFF0A0908),
     bg: Color(0xFF0A0A0A),
     bgRaised: Color(0xFF1C1C1C),
@@ -81,7 +81,7 @@ class GymColors extends ThemeExtension<GymColors> {
     danger: Color(0xFFE5674C),
   );
 
-  static const amoled = GymColors(
+  static const amoled = AppColors(
     pageBg: Color(0xFF000000),
     bg: Color(0xFF000000),
     bgRaised: Color(0xFF111111),
@@ -108,7 +108,7 @@ class GymColors extends ThemeExtension<GymColors> {
     danger: Color(0xFFE5674C),
   );
 
-  static const light = GymColors(
+  static const light = AppColors(
     pageBg: Color(0xFFFFFEFD),
     bg: Color(0xFFF7F4F0),
     bgRaised: Color(0xFFFFFFFF),
@@ -136,7 +136,7 @@ class GymColors extends ThemeExtension<GymColors> {
   );
 
   @override
-  GymColors copyWith({
+  AppColors copyWith({
     Color? pageBg,
     Color? bg,
     Color? bgRaised,
@@ -162,7 +162,7 @@ class GymColors extends ThemeExtension<GymColors> {
     Color? warn,
     Color? danger,
   }) {
-    return GymColors(
+    return AppColors(
       pageBg: pageBg ?? this.pageBg,
       bg: bg ?? this.bg,
       bgRaised: bgRaised ?? this.bgRaised,
@@ -191,10 +191,10 @@ class GymColors extends ThemeExtension<GymColors> {
   }
 
   @override
-  GymColors lerp(GymColors? other, double t) {
+  AppColors lerp(AppColors? other, double t) {
     if (other == null) return this;
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
-    return GymColors(
+    return AppColors(
       pageBg: c(pageBg, other.pageBg),
       bg: c(bg, other.bg),
       bgRaised: c(bgRaised, other.bgRaised),
@@ -223,6 +223,6 @@ class GymColors extends ThemeExtension<GymColors> {
   }
 }
 
-extension GymColorsX on BuildContext {
-  GymColors get gc => Theme.of(this).extension<GymColors>()!;
+extension AppColorsX on BuildContext {
+  AppColors get gc => Theme.of(this).extension<AppColors>()!;
 }

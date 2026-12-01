@@ -128,7 +128,7 @@ class TimerPanel extends StatelessWidget {
     );
   }
 
-  Widget _stat(GymColors gc, String value, String caption, CrossAxisAlignment align) => Column(
+  Widget _stat(AppColors gc, String value, String caption, CrossAxisAlignment align) => Column(
         crossAxisAlignment: align,
         children: [
           RollingText(value, style: AppTheme.f(19, weight: FontWeight.w800, color: gc.text, height: 1.1)),
@@ -142,7 +142,7 @@ class TimerPanel extends StatelessWidget {
         ],
       );
 
-  Widget _nudge(GymColors gc, String glyph, VoidCallback? onTap) {
+  Widget _nudge(AppColors gc, String glyph, VoidCallback? onTap) {
     if (onTap == null) return const SizedBox(width: 56);
     return Semantics(
       button: true,

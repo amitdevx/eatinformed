@@ -131,7 +131,7 @@ class ToolDetailScreen extends StatelessWidget {
     }
   }
 
-  List<Widget> _inputs(BuildContext context, GymColors gc, String? id) {
+  List<Widget> _inputs(BuildContext context, AppColors gc, String? id) {
     switch (id) {
       case 'nova':
       case 'glycemic':
@@ -292,13 +292,13 @@ class ToolDetailScreen extends StatelessWidget {
     }
   }
 
-  Widget _sectionLabel(GymColors gc, String label) => Padding(
+  Widget _sectionLabel(AppColors gc, String label) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
         child: Text(label.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
       );
 
-  Widget _note(GymColors gc, String text) => Padding(
+  Widget _note(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
         child: Text(text, style: AppTheme.f(12, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5)),
       );
@@ -314,7 +314,7 @@ class ToolDetailScreen extends StatelessWidget {
     if (parsed != null) apply(parsed);
   }
 
-  Widget _activityCard(GymColors gc) {
+  Widget _activityCard(AppColors gc) {
     Widget pill(String label, double v) {
       final active = fit.calActivity == v;
       return Pill(
@@ -348,7 +348,7 @@ class ToolDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _macros(GymColors gc) {
+  Widget _macros(AppColors gc) {
     Widget card(String label, String value) => Expanded(
           child: SoftCard(
             radius: 22,
@@ -370,7 +370,7 @@ class ToolDetailScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _barWeightCard(BuildContext context, GymColors gc) {
+  Widget _barWeightCard(BuildContext context, AppColors gc) {
     final current = fit.plateBarDisplay;
     final bars = fit.barOptions;
     final own = !bars.contains(current);
@@ -413,7 +413,7 @@ class ToolDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _perSideCard(GymColors gc) {
+  Widget _perSideCard(AppColors gc) {
     final rows = fit.plateBreakdown;
     final target = fit.toDisplayWeight(fit.plateTarget);
     final loadable = fit.loadableTotal(target, fit.plateBarDisplay);
@@ -448,7 +448,7 @@ class ToolDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _rmPctCard(BuildContext context, GymColors gc) {
+  Widget _rmPctCard(BuildContext context, AppColors gc) {
     final weight = fit.rmAtPct;
     final bar = fit.defaultBar;
     final plates = weight > bar ? fit.platesPerSide(weight, bar) : const <({double weight, int count})>[];
@@ -483,7 +483,7 @@ class ToolDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _warmupCard(GymColors gc) {
+  Widget _warmupCard(AppColors gc) {
     final sets = fit.warmupSets;
     return SoftCard(
       radius: 22,
@@ -586,7 +586,7 @@ void showPlateSheet(BuildContext context, double displayTarget, {double? startBa
   );
 }
 
-Widget _sheetBarChip(GymColors gc, String label, bool active, VoidCallback onTap) => Expanded(
+Widget _sheetBarChip(AppColors gc, String label, bool active, VoidCallback onTap) => Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

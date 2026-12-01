@@ -7708,4 +7708,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'スキャン履歴';
+
+  @override
+  String get foodAdditives => '添加物';
+
+  @override
+  String get foodPassport => 'フードパスポート';
+
+  @override
+  String get foodScanLabel => '食品ラベルをスキャン';
+
+  @override
+  String get foodLabelAnalysis => 'ラベル分析';
+
+  @override
+  String get foodAllergies => '食物アレルギーと注意事項';
+
+  @override
+  String get foodSignInSync => 'ログインと同期';
+
+  @override
+  String get foodKnowYourFood => '食品について知る';
 }

@@ -122,7 +122,7 @@ class _MuscleRadarCardState extends State<MuscleRadarCard> {
 
   static const _gap = 6.0;
 
-  Widget _figure(GymColors gc, int i, double side, double radius, double size, Map<String, double> sets) {
+  Widget _figure(AppColors gc, int i, double side, double radius, double size, Map<String, double> sets) {
     final a = -math.pi / 2 + i * 2 * math.pi / _axes.length;
     final id = _axes[i];
     final on = _picked == id;
@@ -172,7 +172,7 @@ class _MuscleRadarCardState extends State<MuscleRadarCard> {
 class _RadarPainter extends CustomPainter {
   _RadarPainter({required this.gc, required this.values, required this.radius, required this.picked});
 
-  final GymColors gc;
+  final AppColors gc;
   final List<double> values;
   final double radius;
   final int picked;
@@ -229,7 +229,7 @@ class _RadarPainter extends CustomPainter {
 class MuscleFigurePainter extends CustomPainter {
   MuscleFigurePainter({required this.gc, required this.muscle}) : art = currentBody;
 
-  final GymColors gc;
+  final AppColors gc;
   final String muscle;
   final BodyArt art;
 

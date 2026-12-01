@@ -14,7 +14,7 @@ String _pct(double d) {
   return '${n > 0 ? '+' : ''}$n %';
 }
 
-Color _tone(GymColors gc, double d) => (d * 100).round() > 0 ? gc.sage : gc.textSecondary;
+Color _tone(AppColors gc, double d) => (d * 100).round() > 0 ? gc.sage : gc.textSecondary;
 
 IconData _icon(double d) {
   final n = (d * 100).round();
@@ -153,7 +153,7 @@ class _RaceSheet extends StatelessWidget {
     );
   }
 
-  Widget _pair(GymColors gc, String label, String value, Color color) {
+  Widget _pair(AppColors gc, String label, String value, Color color) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Text(label, style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary)),
       const SizedBox(width: 8),
@@ -161,7 +161,7 @@ class _RaceSheet extends StatelessWidget {
     ]);
   }
 
-  Widget _row(GymColors gc, ({String id, String name, double now, double then}) r) {
+  Widget _row(AppColors gc, ({String id, String name, double now, double then}) r) {
     final d = r.then > 0 ? (r.now - r.then) / r.then : null;
     final ex = fit.exerciseById(r.id);
     return ConstrainedBox(

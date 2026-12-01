@@ -161,7 +161,7 @@ class _ExerciseHistorySheetState extends State<ExerciseHistorySheet> {
 
   String _when(DateTime d) => d.year == DateTime.now().year ? t.shortDate(d) : t.shortMonthYear(d);
 
-  Widget _records(GymColors gc, PersonalRecord pr) {
+  Widget _records(AppColors gc, PersonalRecord pr) {
     final kind = _ladder.isNotEmpty
         ? PrKind.weight
         : pr.kind == PrKind.weight && fit.isAssisted(_id)
@@ -209,7 +209,7 @@ class _ExerciseHistorySheetState extends State<ExerciseHistorySheet> {
     );
   }
 
-  Widget _rung(GymColors gc, ({int reps, double kg, DateTime date}) r) => Column(
+  Widget _rung(AppColors gc, ({int reps, double kg, DateTime date}) r) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FitText(fit.weightValueFor(_id, r.kg), style: AppTheme.d(20, weight: FontWeight.w800, color: gc.text)),
@@ -220,7 +220,7 @@ class _ExerciseHistorySheetState extends State<ExerciseHistorySheet> {
         ],
       );
 
-  Widget _trend(GymColors gc) {
+  Widget _trend(AppColors gc) {
     final points = fit.exerciseTrend(_id, days: _range, relative: _relative);
     final values = [
       for (final p in points) _plain ? p.value : fit.toShownFor(_id, p.value),

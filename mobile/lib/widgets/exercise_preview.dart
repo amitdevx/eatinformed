@@ -188,7 +188,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
     );
   }
 
-  Widget _addButton(GymColors gc) {
+  Widget _addButton(AppColors gc) {
     final on = widget.added?.call() ?? false;
     return RoundAction(
       label: on ? t.removeFromRoutine : t.addToRoutine,
@@ -203,7 +203,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
     );
   }
 
-  Widget _suggestRow(GymColors gc) => GestureDetector(
+  Widget _suggestRow(AppColors gc) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => fit.toggleSuggest(ex.id),
         child: Container(
@@ -220,7 +220,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
         ),
       );
 
-  Widget _meta(GymColors gc, String label, String value) => Flexible(
+  Widget _meta(AppColors gc, String label, String value) => Flexible(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -235,7 +235,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
         ),
       );
 
-  Widget _step(GymColors gc, int i, String text, VideoPlayerController? video) {
+  Widget _step(AppColors gc, int i, String text, VideoPlayerController? video) {
     final mark = video == null ? null : fit.videoMark(ex.id, i);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -263,7 +263,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
     );
   }
 
-  Widget _pin(GymColors gc, VideoPlayerController video, int i) => Semantics(
+  Widget _pin(AppColors gc, VideoPlayerController video, int i) => Semantics(
         button: true,
         label: t.videoMarkHere,
         child: GestureDetector(
@@ -285,7 +285,7 @@ class _ExercisePreviewState extends State<_ExercisePreview> {
         ),
       );
 
-  Widget _chip(GymColors gc, int ms, int i) => GestureDetector(
+  Widget _chip(AppColors gc, int ms, int i) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _seek(ms),
         onLongPress: () {

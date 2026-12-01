@@ -2756,5 +2756,13 @@
   "foodAiCheck": "The form fills itself in. Check the values against the label before saving.",
   "foodAiFill": "Fill in the food",
   "foodAiFilled": "Food filled in",
-  "foodAiFilledHint": "Check the values before saving"
+  "foodAiFilledHint": "Check the values before saving",
+  "foodScanHistory": "Scan History",
+  "foodAdditives": "Additives",
+  "foodPassport": "Food Passport",
+  "foodScanLabel": "Scan food label",
+  "foodLabelAnalysis": "Label Analysis",
+  "foodAllergies": "Food Allergies & Guard",
+  "foodSignInSync": "Sign In & Sync",
+  "foodKnowYourFood": "Know your food"
 }

@@ -25,7 +25,8 @@ import '../widgets/medal_shelf.dart';
 import '../widgets/name_ticker.dart';
 import '../widgets/nutrition_art.dart';
 import '../widgets/profile_avatar.dart';
-import '../widgets/ui_kit.dart';
+import '../widgets/ui_kit.dart';
+
 import '../services/file_share.dart';
 
 const double kRecapAvatar = 150;
@@ -375,7 +376,7 @@ class _RecapScreenState extends State<RecapScreen> {
     );
   }
 
-  Widget _backdrop(GymColors gc, _Page page) {
+  Widget _backdrop(AppColors gc, _Page page) {
     if (page == _Page.lift && _wall.isNotEmpty) return _ExerciseWall(key: const ValueKey('wall'), ids: _wall);
     final text = _tickerText(page);
     return NameTicker(
@@ -386,7 +387,7 @@ class _RecapScreenState extends State<RecapScreen> {
     );
   }
 
-  Widget _slot(GymColors gc, Size size, EdgeInsets pad, _Page page) {
+  Widget _slot(AppColors gc, Size size, EdgeInsets pad, _Page page) {
     if (page == _Page.hello) return Stack(children: _hello(gc, size));
     final side = page == _Page.share ? 0.0 : 24.0;
     return Padding(
@@ -395,7 +396,7 @@ class _RecapScreenState extends State<RecapScreen> {
     );
   }
 
-  Widget _rail(GymColors gc) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget _rail(AppColors gc) => Column(mainAxisSize: MainAxisSize.min, children: [
         for (var i = 0; i < _pages.length; i++)
           AnimatedContainer(
             duration: const Duration(milliseconds: 280),
@@ -414,7 +415,7 @@ class _RecapScreenState extends State<RecapScreen> {
         child: Text(text.toUpperCase(), style: AppTheme.f(11, weight: FontWeight.w800, color: tone, letterSpacing: 1.8)),
       );
 
-  Widget _line(GymColors gc, String text, {Color? color, int delay = 900}) => _Enter(
+  Widget _line(AppColors gc, String text, {Color? color, int delay = 900}) => _Enter(
         delay: delay,
         child: Text(text, style: AppTheme.f(16, weight: FontWeight.w600, color: color ?? gc.textSecondary, height: 1.4)),
       );
@@ -436,7 +437,7 @@ class _RecapScreenState extends State<RecapScreen> {
         children: children,
       );
 
-  Widget _versus(GymColors gc, Color tone, double now, double before, String Function(double) say) {
+  Widget _versus(AppColors gc, Color tone, double now, double before, String Function(double) say) {
     if (_prev.empty) return const SizedBox.shrink();
     final diff = now - before;
     final up = diff > 0.0001;
@@ -465,7 +466,7 @@ class _RecapScreenState extends State<RecapScreen> {
     );
   }
 
-  Widget _page(GymColors gc, _Page page, Color tone) => switch (page) {
+  Widget _page(AppColors gc, _Page page, Color tone) => switch (page) {
         _Page.hello => const SizedBox.shrink(),
         _Page.workouts => _WorkoutsPage(
             recap: _recap,
@@ -493,7 +494,7 @@ class _RecapScreenState extends State<RecapScreen> {
         _Page.share => _sharePage(gc, tone),
       };
 
-  List<Widget> _hello(GymColors gc, Size size) {
+  List<Widget> _hello(AppColors gc, Size size) {
     final first = fit.displayName.split(' ').first;
     final y = recapAvatarY(size);
     return [
@@ -538,7 +539,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ];
   }
 
-  Widget _time(GymColors gc, Color tone) {
+  Widget _time(AppColors gc, Color tone) {
     final h = _recap.seconds ~/ 3600;
     final m = (_recap.seconds % 3600) ~/ 60;
     final mins = _recap.sessionMinutes;
@@ -590,7 +591,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _volume(GymColors gc, Color tone) {
+  Widget _volume(AppColors gc, Color tone) {
     final count = _recap.workouts == 0 ? 0 : _recap.workouts * 12;
     final shown = math.min(_recap.workouts == 0 ? 1 : _recap.workouts, 14);
     final top = _recap.topExercise == null ? null : fit.exerciseById(_recap.topExercise!);
@@ -620,7 +621,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _chip(GymColors gc, Widget value, String label, int delay) => Expanded(
+  Widget _chip(AppColors gc, Widget value, String label, int delay) => Expanded(
         child: _Enter(
           delay: delay,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -634,7 +635,7 @@ class _RecapScreenState extends State<RecapScreen> {
         ),
       );
 
-  Widget _peakPage(GymColors gc, Color tone) {
+  Widget _peakPage(AppColors gc, Color tone) {
     final s = _extras.peak!;
     final exs = [for (final e in s.exercises) ?fit.exerciseById(e.id)];
     final name = s.name?.trim() ?? '';
@@ -683,7 +684,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _freshPage(GymColors gc, Color tone) {
+  Widget _freshPage(AppColors gc, Color tone) {
     final exs = [for (final id in _extras.fresh) ?fit.exerciseById(id)];
     final shown = exs.take(6).toList();
     return _bottom([
@@ -731,7 +732,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _liftPage(GymColors gc, Color tone) {
+  Widget _liftPage(AppColors gc, Color tone) {
     final ex = _lift!;
     final l = _recap.lift!;
     final rest = [
@@ -816,7 +817,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _muscle(GymColors gc, Color tone) {
+  Widget _muscle(AppColors gc, Color tone) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Spacer(),
       Center(
@@ -855,7 +856,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _records(GymColors gc, Color tone) {
+  Widget _records(AppColors gc, Color tone) {
     final list = _recap.records.take(4).toList();
     return _bottom([
       _kicker(t.recapRecordsKicker, tone),
@@ -894,7 +895,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _medals(GymColors gc, Color tone) {
+  Widget _medals(AppColors gc, Color tone) {
     final won = _extras.medals;
     final shown = won.take(9).toList();
     return _bottom([
@@ -931,7 +932,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _cardio(GymColors gc, Color tone) {
+  Widget _cardio(AppColors gc, Color tone) {
     final c = _extras.cardio!;
     final top = c.topId == null ? null : fit.exerciseById(c.topId!);
     return _bottom([
@@ -960,7 +961,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _stepsPage(GymColors gc, Color tone) {
+  Widget _stepsPage(AppColors gc, Color tone) {
     final s = _extras.steps!;
     final group = MaterialLocalizations.of(context);
     return _bottom([
@@ -981,7 +982,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _sleepPage(GymColors gc, Color tone) {
+  Widget _sleepPage(AppColors gc, Color tone) {
     final s = _extras.sleep!;
     return _bottom([
       _kicker(t.recapSleepKicker, tone),
@@ -1001,7 +1002,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _food(GymColors gc, Color tone) {
+  Widget _food(AppColors gc, Color tone) {
     final f = _extras.food!;
     final star = f.star;
     final rest = f.top.where((e) => e.name != star).take(3).toList();
@@ -1087,7 +1088,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _habit(GymColors gc, Color tone) {
+  Widget _habit(AppColors gc, Color tone) {
     final start = _recap.usualStart;
     final days = _recap.weekdays;
     final top = days.fold(1, math.max);
@@ -1144,7 +1145,7 @@ class _RecapScreenState extends State<RecapScreen> {
     ]);
   }
 
-  Widget _sharePage(GymColors gc, Color tone) {
+  Widget _sharePage(AppColors gc, Color tone) {
     final names = [t.recapCardSummary, t.recapCardCalendar, t.recapCardLift];
     return Column(children: [
       _kicker(t.recapShareKicker, tone),
@@ -1949,7 +1950,7 @@ class RecapCard extends StatelessWidget {
     ]);
   }
 
-  Widget _header(GymColors gc, Color tone) => Row(children: [
+  Widget _header(AppColors gc, Color tone) => Row(children: [
         const ProfileAvatar(size: 46),
         const SizedBox(width: 11),
         Expanded(
@@ -1969,7 +1970,7 @@ class RecapCard extends StatelessWidget {
             style: AppTheme.f(9.5, weight: FontWeight.w800, color: tone, letterSpacing: 1.4)),
       ]);
 
-  Widget _mark(GymColors gc) => Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget _mark(AppColors gc) => Row(mainAxisSize: MainAxisSize.min, children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(5),
           child: Image.asset('assets/img/app_icon.png', width: 20, height: 20),
@@ -1978,7 +1979,7 @@ class RecapCard extends StatelessWidget {
         Text('EatInformed', style: AppTheme.f(14, weight: FontWeight.w900, color: gc.text, letterSpacing: -0.2, height: 1)),
       ]);
 
-  Widget _stat(GymColors gc, String value, String unit, String label, {double size = 28, bool soft = false}) => Column(
+  Widget _stat(AppColors gc, String value, String unit, String label, {double size = 28, bool soft = false}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FittedBox(
@@ -2006,7 +2007,7 @@ class RecapCard extends StatelessWidget {
     return h > 0 ? ('$h', 'h') : ('$m', 'min');
   }
 
-  Widget _summary(GymColors gc, Color tone) {
+  Widget _summary(AppColors gc, Color tone) {
     final time = _time;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Ltr(child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -2044,7 +2045,7 @@ class RecapCard extends StatelessWidget {
     ]);
   }
 
-  Widget _calendar(GymColors gc, Color tone) {
+  Widget _calendar(AppColors gc, Color tone) {
     final m = recap.month;
     final count = DateTime(m.year, m.month + 1, 0).day;
     final lead = (DateTime(m.year, m.month, 1).weekday - fit.weekStartDay + 7) % 7;
@@ -2100,7 +2101,7 @@ class RecapCard extends StatelessWidget {
     ]);
   }
 
-  Widget _lift(GymColors gc, Color tone, Exercise ex) {
+  Widget _lift(AppColors gc, Color tone, Exercise ex) {
     final l = recap.lift!;
     final heavy = l.bestKg > 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

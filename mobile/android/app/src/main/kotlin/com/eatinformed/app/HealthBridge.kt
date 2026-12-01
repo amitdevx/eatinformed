@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 object HealthBridge {
-    const val CHANNEL = "gymmane/health"
+    const val CHANNEL = "eatinformed/health"
     private const val REQUEST_CODE = 4271
     private var pending: MethodChannel.Result? = null
     var channel: MethodChannel? = null

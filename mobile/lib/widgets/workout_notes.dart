@@ -86,7 +86,7 @@ class WorkoutNoteStrip extends StatelessWidget {
   }
 }
 
-Widget _noteLine(GymColors gc, String text, IconData icon) => Row(
+Widget _noteLine(AppColors gc, String text, IconData icon) => Row(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
     Padding(
@@ -256,7 +256,7 @@ class _WorkoutNoteEditorState extends State<_WorkoutNoteEditor> {
     Navigator.of(context).pop();
   }
 
-  Widget _choice(GymColors gc, bool every) {
+  Widget _choice(AppColors gc, bool every) {
     final on = _every == every;
     return Expanded(
       child: Semantics(

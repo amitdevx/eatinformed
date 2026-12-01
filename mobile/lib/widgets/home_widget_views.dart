@@ -14,13 +14,13 @@ const _kDisplay = 'Nunito';
 const _kBody = 'Nunito';
 const _kBorder = 1.0;
 
-Color _heat(int level, GymColors gc) => level < 0
+Color _heat(int level, AppColors gc) => level < 0
     ? Colors.transparent
     : level == 0
         ? gc.heatEmpty
         : heatLevelColor(gc, level);
 
-BoxDecoration _card(GymColors gc, bool framed, double radius) => BoxDecoration(
+BoxDecoration _card(AppColors gc, bool framed, double radius) => BoxDecoration(
       color: gc.bgRaised,
       borderRadius: framed ? BorderRadius.circular(radius) : null,
       border: framed ? Border.all(color: gc.border, width: _kBorder) : null,
@@ -36,7 +36,7 @@ class HeatmapWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final List<int> levels;
   final int streak;
   final Size size;
@@ -144,7 +144,7 @@ class StatsWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final int streak;
   final int sessionsThisWeek;
   final int goalPct;
@@ -210,7 +210,7 @@ class StatsWidgetView extends StatelessWidget {
     );
   }
 
-  Widget _chip(GymColors gc, String value, String label) {
+  Widget _chip(AppColors gc, String value, String label) {
     return Expanded(
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
@@ -256,7 +256,7 @@ class TodayWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final bool done;
   final bool planned;
   final bool rest;
@@ -304,7 +304,7 @@ class WeekWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final List<bool> done;
   final int goal;
   final Size size;
@@ -439,7 +439,7 @@ class BodyWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final Map<String, double> intensity;
   final int days;
   final Size size;
@@ -547,7 +547,7 @@ class VesselWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final String title;
   final IconData icon;
   final Color tone;
@@ -680,7 +680,7 @@ class KcalWidgetView extends StatelessWidget {
     this.framed = true,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final int kcal;
   final int goal;
   final double protein, carbs, fat;

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/l10n/l10n.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
@@ -27,7 +27,7 @@ void main() {
       fit.moments.add(Moment(now.subtract(Duration(days: i)), 'missing-$i.jpg'));
     }
     fit.goMoments();
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     final built = find.byType(FileThumb).evaluate().length;

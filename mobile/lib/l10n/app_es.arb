@@ -2416,5 +2416,13 @@
 
   "routineExerciseNote": "Nota de la rutina",
   "importRoutineNotes": "Añadir las notas de rutina que falten",
-  "routineNotesAdded": "Notas de rutina añadidas"
+  "routineNotesAdded": "Notas de rutina añadidas",
+  "foodScanHistory": "Historial de escaneos",
+  "foodAdditives": "Aditivos",
+  "foodPassport": "Pasaporte alimentario",
+  "foodScanLabel": "Escanear etiqueta",
+  "foodLabelAnalysis": "Análisis de etiqueta",
+  "foodAllergies": "Alergias alimentarias y alertas",
+  "foodSignInSync": "Iniciar sesión y sincronizar",
+  "foodKnowYourFood": "Conoce tus alimentos"
 }

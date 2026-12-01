@@ -1,9 +1,10 @@
+import 'food_test_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/screens/food_result_screen.dart';
 import 'package:eatinformed/screens/home_screen.dart';
@@ -23,7 +24,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await Store.instance.init();
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
     fit.lowEndAsked = true;
   });
 
@@ -86,7 +87,9 @@ void main() {
     await tester.tap(find.byType(PrimaryButton).last);
     await tester.pumpAndSettle();
 
-    // Photo step -> Finish onboarding
+    // Photo step -> performance -> finish onboarding
+    await tester.tap(find.byType(PrimaryButton).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(PrimaryButton).last);
     await tester.pumpAndSettle();
 
@@ -101,8 +104,8 @@ void main() {
     expect(find.byType(ScannerSheet), findsOneWidget);
 
     // Simulate analyzing sample / mock result
-    FoodFixtureRepository.instance.addScan(
-      FoodFixtureRepository.sampleCleanOats.copyWith(scanId: 'a' * 64, isFixture: false),
+    FoodRepository.instance.addScan(
+      FoodTestFixtures.sampleCleanOats.copyWith(scanId: 'a' * 64, isFixture: false),
     );
     FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
       'status': 'success',
@@ -148,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Navigate to Passport / ProfileScreen
-    await tester.tap(find.bySemanticsLabel('Passport').last);
+    await tester.tap(find.bySemanticsLabel('Food Passport').last);
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.byType(FoodMedalShelf), findsOneWidget);

@@ -7,7 +7,7 @@ import 'package:eatinformed/widgets/ui_kit.dart';
 void main() {
   Future<void> rtl(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [GymColors.dark]),
+      theme: ThemeData(extensions: const [AppColors.dark]),
       home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: Center(child: child))),
     ));
     await tester.pump(const Duration(seconds: 1));

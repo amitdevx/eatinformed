@@ -8,7 +8,7 @@ import '../theme/app_theme.dart';
 import 'glass.dart';
 import 'ui_kit.dart';
 
-Color setKindColor(GymColors gc, SetKind kind) => switch (kind) {
+Color setKindColor(AppColors gc, SetKind kind) => switch (kind) {
       SetKind.warmup => gc.warn,
       SetKind.drop => gc.info,
       SetKind.failure => gc.danger,

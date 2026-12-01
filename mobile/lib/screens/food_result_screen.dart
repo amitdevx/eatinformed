@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -25,7 +26,7 @@ class FoodResultScreen extends StatelessWidget {
       body: RiseScope(
         id: 'food_result',
         child: SheetPage(
-          title: 'Label Analysis',
+          title: t.foodLabelAnalysis,
           eyebrow: 'EATINFORMED',
           onBack: () => Navigator.of(context).pop(),
           children: [
@@ -421,7 +422,7 @@ class FoodResultScreen extends StatelessWidget {
             // CTAs
             Builder(
               builder: (context) {
-                final isAlreadySaved = FoodFixtureRepository.instance.scans.any(
+                final isAlreadySaved = FoodRepository.instance.scans.any(
                   (s) => s.scanId == result.scanId,
                 );
                 return PrimaryButton(
@@ -434,7 +435,7 @@ class FoodResultScreen extends StatelessWidget {
                   onTap: isAlreadySaved || result.isFixture
                       ? null
                       : () {
-                          final saved = FoodFixtureRepository.instance.addScan(result);
+                          final saved = FoodRepository.instance.addScan(result);
                           if (saved) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -497,7 +498,7 @@ class FoodResultScreen extends StatelessWidget {
     showAdditiveDetail(context, name: additive, identifiedOnLabel: true);
   }
 
-  void _reportIssue(BuildContext context, GymColors gc) {
+  void _reportIssue(BuildContext context, AppColors gc) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,

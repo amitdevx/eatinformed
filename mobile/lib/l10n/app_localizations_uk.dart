@@ -8165,4 +8165,28 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Історія сканувань';
+
+  @override
+  String get foodAdditives => 'Добавки';
+
+  @override
+  String get foodPassport => 'Харчовий паспорт';
+
+  @override
+  String get foodScanLabel => 'Сканувати етикетку';
+
+  @override
+  String get foodLabelAnalysis => 'Аналіз етикетки';
+
+  @override
+  String get foodAllergies => 'Харчові алергії та попередження';
+
+  @override
+  String get foodSignInSync => 'Вхід і синхронізація';
+
+  @override
+  String get foodKnowYourFood => 'Дізнайтеся про свою їжу';
 }

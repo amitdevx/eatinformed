@@ -15,7 +15,8 @@ import '../widgets/sheet_page.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/file_thumb.dart';
 import '../widgets/photo_source_sheet.dart';
-import '../widgets/ui_kit.dart';
+import '../widgets/ui_kit.dart';
+
 import '../widgets/local_image.dart';
 
 class MomentsScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     if (ok) fit.deleteMoments([...fit.momentPicks]);
   }
 
-  Widget _picked(GymColors gc, Moment moment, Widget child) {
+  Widget _picked(AppColors gc, Moment moment, Widget child) {
     final on = fit.momentPicks.contains(moment.file);
     if (fit.momentPicks.isEmpty) return child;
     return Stack(
@@ -143,7 +144,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     );
   }
 
-  Widget _stats(GymColors gc, List<Moment> shots) {
+  Widget _stats(AppColors gc, List<Moment> shots) {
     final now = DateTime.now();
     final month = shots.where((m) => m.date.year == now.year && m.date.month == now.month).length;
     final days = {for (final m in shots) DateTime(m.date.year, m.date.month, m.date.day)}.length;
@@ -168,7 +169,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     );
   }
 
-  Widget _plainGrid(GymColors gc, List<Moment> shots) {
+  Widget _plainGrid(AppColors gc, List<Moment> shots) {
     return SliverGrid.builder(
       itemCount: shots.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -192,7 +193,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     return '${t.monthName(d.month)} ${d.year}';
   }
 
-  List<Widget> _byDate(GymColors gc, List<Moment> shots) {
+  List<Widget> _byDate(AppColors gc, List<Moment> shots) {
     final groups = <String, List<Moment>>{};
     for (final m in shots) {
       groups.putIfAbsent(_bucket(m.date), () => []).add(m);
@@ -219,7 +220,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     ];
   }
 
-  Widget _square(GymColors gc, Moment moment) {
+  Widget _square(AppColors gc, Moment moment) {
     final path = MediaStore.pathFor(moment.file) ?? '';
     return GestureDetector(
       onTap: () => _press(moment),
@@ -239,7 +240,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     );
   }
 
-  Widget _empty(GymColors gc) {
+  Widget _empty(AppColors gc) {
     return Padding(
       padding: const EdgeInsets.only(top: 60),
       child: Column(
@@ -263,7 +264,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
     );
   }
 
-  Widget _tile(GymColors gc, Moment moment) {
+  Widget _tile(AppColors gc, Moment moment) {
     final path = MediaStore.pathFor(moment.file) ?? '';
     return GestureDetector(
       onTap: () => _press(moment),

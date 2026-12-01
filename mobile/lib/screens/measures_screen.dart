@@ -435,7 +435,7 @@ class _MeasureSheetState extends State<_MeasureSheet> {
     );
   }
 
-  Widget _historyRow(GymColors gc, BodyMeasure m) => Padding(
+  Widget _historyRow(AppColors gc, BodyMeasure m) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
           children: [
@@ -503,7 +503,7 @@ class _NewMeasureSheetState extends State<_NewMeasureSheet> {
     Navigator.of(context).pop(id);
   }
 
-  Widget _field(GymColors gc, TextEditingController c, String hint, {bool autofocus = false, int max = 40}) =>
+  Widget _field(AppColors gc, TextEditingController c, String hint, {bool autofocus = false, int max = 40}) =>
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(16)),
@@ -525,7 +525,7 @@ class _NewMeasureSheetState extends State<_NewMeasureSheet> {
         ),
       );
 
-  Widget _kind(GymColors gc, bool length, String title, String hint) {
+  Widget _kind(AppColors gc, bool length, String title, String hint) {
     final on = _length == length;
     return Expanded(
       child: Semantics(

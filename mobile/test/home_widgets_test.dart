@@ -13,7 +13,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  for (final (name, gc) in [('dark', GymColors.dark), ('light', GymColors.light)]) {
+  for (final (name, gc) in [('dark', AppColors.dark), ('light', AppColors.light)]) {
     testWidgets('the four home widgets draw in $name without overflowing', (tester) async {
       await draw(tester, HeatmapWidgetView(gc: gc, levels: List.filled(182, 2), streak: 12));
       await draw(tester,
@@ -32,7 +32,7 @@ void main() {
   }
 
   testWidgets('the iOS sizes draw without a frame and without overflowing', (tester) async {
-    const gc = GymColors.dark;
+    const gc = AppColors.dark;
     await draw(tester,
         HeatmapWidgetView(gc: gc, levels: List.filled(182, 3), streak: 40, framed: false));
     await draw(tester,
@@ -54,6 +54,6 @@ void main() {
 
   testWidgets('the muscle map widget survives an empty history', (tester) async {
     await draw(tester,
-        const BodyWidgetView(gc: GymColors.dark, days: 7, intensity: {}));
+        const BodyWidgetView(gc: AppColors.dark, days: 7, intensity: {}));
   });
 }

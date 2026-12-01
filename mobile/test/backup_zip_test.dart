@@ -21,8 +21,9 @@ void main() {
   final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3, 4]);
   final mp4 = Uint8List.fromList(List<int>.generate(64, (i) => i));
 
-  final pushUp = kExercises.firstWhere((e) => e.equipment == 'Bodyweight');
-  final bench = kExercises.firstWhere((e) => e.equipment == 'Barbell');
+  // Exercise is the legacy storage type; use the current catalogue entries.
+  final pushUp = kExercises[0];
+  final bench = kExercises[1];
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

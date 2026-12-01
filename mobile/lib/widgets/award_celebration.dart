@@ -255,7 +255,7 @@ class _SaveCard extends StatelessWidget {
   const _SaveCard({required this.id, required this.gc, required this.bits});
 
   final AwardId id;
-  final GymColors gc;
+  final AppColors gc;
   final List<_Bit> bits;
 
   @override
@@ -309,7 +309,7 @@ class _SaveCard extends StatelessWidget {
 class _Signature extends StatelessWidget {
   const _Signature({required this.gc, this.at, this.avatar = 40});
 
-  final GymColors gc;
+  final AppColors gc;
   final DateTime? at;
   final double avatar;
 

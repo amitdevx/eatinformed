@@ -56,7 +56,7 @@ void clipMuscles(Canvas canvas, BodyArt art) {
   }));
 }
 
-Color idleMuscle(GymColors gc) => Color.lerp(gc.bgRaised2, gc.textSecondary, 0.32)!;
+Color idleMuscle(AppColors gc) => Color.lerp(gc.bgRaised2, gc.textSecondary, 0.32)!;
 
 const Map<String, List<Color>> kHeatRampsDark = {
   'ember': [Color(0xFF7A4028), Color(0xFFB4632C), Color(0xFFE38B3A), Color(0xFFFFC168)],
@@ -74,18 +74,18 @@ const Map<String, List<Color>> kHeatRampsLight = {
 
 const List<String> kHeatTones = ['ember', 'green', 'blue', 'mono'];
 
-List<Color> heatRamp(GymColors gc, String tone) {
+List<Color> heatRamp(AppColors gc, String tone) {
   final table = gc.bg.computeLuminance() < 0.5 ? kHeatRampsDark : kHeatRampsLight;
   return table[tone] ?? table['ember']!;
 }
 
-Color heatLevelColor(GymColors gc, int level, {String? tone}) {
+Color heatLevelColor(AppColors gc, int level, {String? tone}) {
   if (level <= 0) return idleMuscle(gc);
   final ramp = heatRamp(gc, tone ?? fit.heatTone);
   return ramp[(level - 1).clamp(0, heatLevels - 1)];
 }
 
-Color heatColor(GymColors gc, double v) => heatLevelColor(gc, heatLevel(v));
+Color heatColor(AppColors gc, double v) => heatLevelColor(gc, heatLevel(v));
 
 String heatToken(Map<String, double> intensity) {
   final keys = intensity.keys.toList()..sort();
@@ -137,7 +137,7 @@ class BodyHeatMap extends StatelessWidget {
   }
 }
 
-Color recoveryColor(GymColors gc, double recovered) {
+Color recoveryColor(AppColors gc, double recovered) {
   final v = recovered.clamp(0.0, 1.0);
   final fresh = Color.lerp(idleMuscle(gc), gc.sage, 0.62)!;
   if (v < 0.5) return Color.lerp(gc.danger, gc.warn, v / 0.5)!;
@@ -169,7 +169,7 @@ class BodyRecoveryMap extends StatelessWidget {
 class BodyHeatArt extends StatelessWidget {
   const BodyHeatArt({super.key, required this.gc, required this.intensity, required this.width});
 
-  final GymColors gc;
+  final AppColors gc;
   final Map<String, double> intensity;
   final double width;
 
@@ -218,7 +218,7 @@ class BodyPainter extends CustomPainter {
 
   final BodyArt art;
   final bool quiet;
-  final GymColors gc;
+  final AppColors gc;
   final Color Function(String id) color;
   final String token;
   final String? outline;
@@ -271,7 +271,7 @@ class BodyPainter extends CustomPainter {
       old.art != art;
 }
 
-Color untrainedColor(GymColors gc, int? days) {
+Color untrainedColor(AppColors gc, int? days) {
   final idle = idleMuscle(gc);
   if (days == null || days >= 14) return gc.danger;
   if (days >= 7) return Color.lerp(gc.warn, gc.danger, (days - 7) / 7)!;

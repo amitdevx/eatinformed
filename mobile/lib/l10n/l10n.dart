@@ -82,7 +82,7 @@ DateFormat _dates(DateFormat Function(String locale) build) {
   return build(intlLocale);
 }
 
-extension GymL10n on AppLocalizations {
+extension AppL10n on AppLocalizations {
   String finishHeadline({required int prs, required int streak, required bool goalHit}) {
     if (prs > 0) return finishHeadlinePr;
     if (goalHit) return finishHeadlineGoal;

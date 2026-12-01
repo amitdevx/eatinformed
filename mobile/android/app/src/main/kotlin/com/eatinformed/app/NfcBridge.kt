@@ -18,7 +18,7 @@ import android.provider.Settings
 import io.flutter.plugin.common.MethodChannel
 
 object NfcBridge {
-    const val CHANNEL = "gymmane/nfc"
+    const val CHANNEL = "eatinformed/nfc"
     private const val SCHEME = "gymmane"
     private const val HOST = "today"
     private const val ALIAS = "com.eatinformed.app.NfcToday"

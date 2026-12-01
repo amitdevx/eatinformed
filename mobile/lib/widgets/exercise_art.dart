@@ -221,7 +221,7 @@ class _ExerciseArtState extends State<ExerciseArt> with SingleTickerProviderStat
     );
   }
 
-  Widget _fallback(GymColors gc, double height) => Center(
+  Widget _fallback(AppColors gc, double height) => Center(
         child: Icon(widget.icon ?? PhosphorIconsRegular.barbell,
             size: height * (widget.icon == null ? 0.32 : 0.4), color: widget.icon == null ? gc.textTertiary : gc.textSecondary),
       );

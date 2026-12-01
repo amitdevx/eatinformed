@@ -7720,4 +7720,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => '스캔 기록';
+
+  @override
+  String get foodAdditives => '첨가물';
+
+  @override
+  String get foodPassport => '식품 패스포트';
+
+  @override
+  String get foodScanLabel => '식품 라벨 스캔';
+
+  @override
+  String get foodLabelAnalysis => '라벨 분석';
+
+  @override
+  String get foodAllergies => '식품 알레르기 및 알림';
+
+  @override
+  String get foodSignInSync => '로그인 및 동기화';
+
+  @override
+  String get foodKnowYourFood => '내 음식 알아보기';
 }

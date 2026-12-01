@@ -120,8 +120,8 @@ export async function POST(request: NextRequest, context: Context) {
     let upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
     let result = await upstream.json();
     let existingGoogleAccount = false;
-    const linkError = result.errorMessage || result.error?.message;
-    if (isGoogle && googleGuestUid && ['EMAIL_EXISTS', 'FEDERATED_USER_ID_ALREADY_LINKED'].includes(linkError)) {
+    const linkError = String(result.errorMessage || result.error?.message || '').split(' : ')[0];
+    if (isGoogle && googleGuestUid && (result.needConfirmation === true || ['EMAIL_EXISTS', 'FEDERATED_USER_ID_ALREADY_LINKED'].includes(linkError))) {
       // The selected Google credential proves the existing account. Sign in to
       // that account without moving or deleting the separate guest's records.
       const { idToken: _guestProof, ...signInPayload } = payload as Record<string, unknown>;

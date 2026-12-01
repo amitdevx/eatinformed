@@ -7819,4 +7819,28 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Riwayat pemindaian';
+
+  @override
+  String get foodAdditives => 'Bahan tambahan';
+
+  @override
+  String get foodPassport => 'Paspor makanan';
+
+  @override
+  String get foodScanLabel => 'Pindai label makanan';
+
+  @override
+  String get foodLabelAnalysis => 'Analisis label';
+
+  @override
+  String get foodAllergies => 'Alergi makanan dan peringatan';
+
+  @override
+  String get foodSignInSync => 'Masuk dan sinkronkan';
+
+  @override
+  String get foodKnowYourFood => 'Kenali makanan Anda';
 }

@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
     return RiseScope(
       id: 'additives',
       child: SheetPage(
-        title: 'Additives',
+        title: t.foodAdditives,
         eyebrow: 'EATINFORMED',
         onBack: fit.goHome,
         children: [

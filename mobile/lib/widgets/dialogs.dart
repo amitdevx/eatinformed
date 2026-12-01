@@ -11,7 +11,7 @@ import 'liquid_notch.dart';
 import 'ui_kit.dart';
 
 AlertDialog appDialog(
-  GymColors gc, {
+  AppColors gc, {
   required Widget title,
   required Widget content,
   required List<Widget> actions,

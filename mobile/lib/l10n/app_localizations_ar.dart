@@ -8065,4 +8065,28 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'سجل المسح';
+
+  @override
+  String get foodAdditives => 'المضافات';
+
+  @override
+  String get foodPassport => 'جواز الغذاء';
+
+  @override
+  String get foodScanLabel => 'مسح ملصق الطعام';
+
+  @override
+  String get foodLabelAnalysis => 'تحليل الملصق';
+
+  @override
+  String get foodAllergies => 'حساسية الطعام والتنبيهات';
+
+  @override
+  String get foodSignInSync => 'تسجيل الدخول والمزامنة';
+
+  @override
+  String get foodKnowYourFood => 'تعرّف على طعامك';
 }

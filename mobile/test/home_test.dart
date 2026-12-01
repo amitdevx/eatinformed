@@ -143,7 +143,7 @@ void main() {
     testWidgets('el widget de hoy dice hecho o no sin poner el día', (tester) async {
       Future<void> show(bool done) => tester.pumpWidget(Directionality(
             textDirection: TextDirection.ltr,
-            child: Center(child: TodayWidgetView(gc: GymColors.dark, done: done, planned: true, streak: 0)),
+            child: Center(child: TodayWidgetView(gc: AppColors.dark, done: done, planned: true, streak: 0)),
           ));
       await show(false);
       expect(find.text('${DateTime.now().day}'), findsNothing);
@@ -157,7 +157,7 @@ void main() {
         textDirection: TextDirection.ltr,
         child: Center(
           child: WeekWidgetView(
-            gc: GymColors.dark,
+            gc: AppColors.dark,
             done: const [true, false, true, false, false, false, false],
             goal: 4,
           ),

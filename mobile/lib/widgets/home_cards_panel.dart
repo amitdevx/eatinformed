@@ -174,7 +174,7 @@ void _showOrderSheet(BuildContext context) {
 class _HomeSketch extends StatelessWidget {
   const _HomeSketch({required this.gc});
 
-  final GymColors gc;
+  final AppColors gc;
 
   Widget _bar(double w, double h, Color color) => Container(
         width: w,

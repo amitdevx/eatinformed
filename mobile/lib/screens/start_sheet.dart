@@ -88,13 +88,13 @@ class StartSheet extends StatelessWidget {
     );
   }
 
-  Widget _label(GymColors gc, String text) => Padding(
+  Widget _label(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 8),
         child: Text(text.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
       );
 
-  Widget _plannedCard(BuildContext context, GymColors gc, Routine r) {
+  Widget _plannedCard(BuildContext context, AppColors gc, Routine r) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _go(context, () => fit.openRoutine(r.id)),
@@ -135,7 +135,7 @@ class StartSheet extends StatelessWidget {
     );
   }
 
-  Widget _routineRow(BuildContext context, GymColors gc, Routine r) {
+  Widget _routineRow(BuildContext context, AppColors gc, Routine r) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _go(context, () => fit.openRoutine(r.id)),
@@ -165,7 +165,7 @@ class StartSheet extends StatelessWidget {
   }
 
   Widget _option(
-      BuildContext context, GymColors gc, IconData icon, String label, VoidCallback action) {
+      BuildContext context, AppColors gc, IconData icon, String label, VoidCallback action) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _go(context, action),

@@ -11,7 +11,7 @@ void main() {
 
   test('local scans and allergies stay with their account UID', () async {
     SharedPreferences.setMockInitialValues({});
-    final repo = FoodFixtureRepository.instance;
+    final repo = FoodRepository.instance;
     const alice = FoodAccount(uid: 'alice', isGuest: false);
     const bob = FoodAccount(uid: 'bob', isGuest: false);
     await repo.setAccount(alice);

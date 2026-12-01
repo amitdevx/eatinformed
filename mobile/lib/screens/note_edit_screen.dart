@@ -275,7 +275,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
     if (picked != null && mounted) setState(() => _folder = picked);
   }
 
-  Widget _label(GymColors gc, String text) => Padding(
+  Widget _label(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(text,
             style: AppTheme.f(11,
@@ -283,7 +283,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
       );
 
   Widget _row(
-    GymColors gc, {
+    AppColors gc, {
     required IconData icon,
     required String label,
     required String value,
@@ -335,7 +335,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
         ),
       );
 
-  Widget _mediaGrid(GymColors gc) {
+  Widget _mediaGrid(AppColors gc) {
     return Wrap(
       spacing: 10,
       runSpacing: 10,

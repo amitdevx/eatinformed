@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/screens/about_screen.dart';
 import 'package:eatinformed/screens/additives_screen.dart';
 import 'package:eatinformed/screens/home_screen.dart';
@@ -15,6 +15,7 @@ import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:eatinformed/state/fit_state.dart';
+import 'package:eatinformed/widgets/award_celebration.dart';
 
 void main() {
   setUp(() async {
@@ -59,11 +60,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdditivesScreen), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Passport').last);
+    await tester.tap(find.bySemanticsLabel('Food Passport').last);
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.text('Flags Avoided'), findsNothing);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('legacy workout awards never overlay the food app', (tester) async {
+    fit.pendingAwards.clear();
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    fit.pendingAwards.add(AwardId.workouts10);
+    fit.setThemePref('light');
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.byType(AwardCelebration), findsNothing);
+    fit.pendingAwards.clear();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

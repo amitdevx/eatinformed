@@ -373,7 +373,7 @@ List<(String, String)> _plateOf(Iterable<FoodEntry> items) => [
       for (final e in [...items]..sort((a, b) => b.shownGrams.compareTo(a.shownGrams))) (fit.photoForEntry(e), e.name),
     ];
 
-Widget _kicker(GymColors gc, String text) =>
+Widget _kicker(AppColors gc, String text) =>
     Text(text, style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4));
 
 class _WeekStrip extends StatelessWidget {

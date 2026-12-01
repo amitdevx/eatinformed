@@ -7898,4 +7898,28 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'اسکین کی تاریخ';
+
+  @override
+  String get foodAdditives => 'غذائی اضافے';
+
+  @override
+  String get foodPassport => 'غذائی پاسپورٹ';
+
+  @override
+  String get foodScanLabel => 'کھانے کا لیبل اسکین کریں';
+
+  @override
+  String get foodLabelAnalysis => 'لیبل کا تجزیہ';
+
+  @override
+  String get foodAllergies => 'غذائی الرجی اور انتباہات';
+
+  @override
+  String get foodSignInSync => 'سائن ان اور ہم آہنگی';
+
+  @override
+  String get foodKnowYourFood => 'اپنی غذا کو جانیں';
 }

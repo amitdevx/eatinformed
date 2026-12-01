@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Routinennotiz",
   "routineNotesAdded": "Routinennotizen hinzugefügt",
   "todayNotNow": "Nicht jetzt",
-  "todayRestBody": "Ausruhen gehört zum Plan. Deine Muskeln wachsen, während du dich erholst."
+  "todayRestBody": "Ausruhen gehört zum Plan. Deine Muskeln wachsen, während du dich erholst.",
+  "foodScanHistory": "Scanverlauf",
+  "foodAdditives": "Zusatzstoffe",
+  "foodPassport": "Ernährungspass",
+  "foodScanLabel": "Lebensmitteletikett scannen",
+  "foodLabelAnalysis": "Etikettenanalyse",
+  "foodAllergies": "Lebensmittelallergien und Hinweise",
+  "foodSignInSync": "Anmelden und synchronisieren",
+  "foodKnowYourFood": "Kenne deine Lebensmittel"
 }

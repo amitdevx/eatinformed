@@ -30,7 +30,7 @@ class StepsCard extends StatelessWidget {
     );
   }
 
-  Widget _locked(GymColors gc) {
+  Widget _locked(AppColors gc) {
     return Row(
       children: [
         Icon(PhosphorIconsRegular.footprints, size: 19, color: gc.accent),
@@ -51,7 +51,7 @@ class StepsCard extends StatelessWidget {
     );
   }
 
-  Widget _counts(GymColors gc) {
+  Widget _counts(AppColors gc) {
     final today = fit.stepsToday;
     final goal = fit.stepsGoal;
     final pct = (today / goal).clamp(0.0, 1.0);
@@ -121,7 +121,7 @@ class StepsCard extends StatelessWidget {
     );
   }
 
-  Widget _bar(GymColors gc, DateTime day, int n, int top, bool today) {
+  Widget _bar(AppColors gc, DateTime day, int n, int top, bool today) {
     final reached = n >= fit.stepsGoal;
     final h = n <= 0 ? 3.0 : (34 * n / top).clamp(3.0, 34.0);
     return Column(

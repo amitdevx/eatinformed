@@ -2300,5 +2300,13 @@
   "routineExerciseNote": "Ghi chú giáo án",
   "routineNotesAdded": "Đã thêm ghi chú giáo án",
   "todayNotNow": "Để sau",
-  "todayRestBody": "Nghỉ ngơi cũng là một phần của kế hoạch. Cơ bắp phát triển khi bạn hồi phục."
+  "todayRestBody": "Nghỉ ngơi cũng là một phần của kế hoạch. Cơ bắp phát triển khi bạn hồi phục.",
+  "foodScanHistory": "Lịch sử quét",
+  "foodAdditives": "Phụ gia",
+  "foodPassport": "Hộ chiếu thực phẩm",
+  "foodScanLabel": "Quét nhãn thực phẩm",
+  "foodLabelAnalysis": "Phân tích nhãn",
+  "foodAllergies": "Dị ứng thực phẩm và cảnh báo",
+  "foodSignInSync": "Đăng nhập và đồng bộ",
+  "foodKnowYourFood": "Hiểu thực phẩm của bạn"
 }

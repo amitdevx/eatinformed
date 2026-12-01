@@ -378,7 +378,7 @@ class _AminoRadar extends CustomPainter {
   final List<double> scores;
   final int limiting;
   final double progress;
-  final GymColors gc;
+  final AppColors gc;
 
   static const _max = 1.5;
 
@@ -1925,7 +1925,7 @@ Future<void> _editWeightGoal(BuildContext context) async {
   fit.setWeightGoal(v <= 0 ? 0 : fit.fromDisplayWeight(v));
 }
 
-Color _dayTone(GymColors gc, double value, double goal) {
+Color _dayTone(AppColors gc, double value, double goal) {
   final r = goal <= 0 ? 0 : value / goal;
   if (r > 1.1) return gc.danger;
   if (r >= 0.9) return gc.sage;

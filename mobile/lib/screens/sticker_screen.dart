@@ -62,7 +62,7 @@ class _StickerEditorState extends State<StickerEditor> {
   double _startTurn = 0;
   bool _busy = false;
 
-  List<Color> _swatches(GymColors gc) => [
+  List<Color> _swatches(AppColors gc) => [
         Colors.white,
         const Color(0xFF111111),
         gc.accent,
@@ -169,7 +169,7 @@ class _StickerEditorState extends State<StickerEditor> {
     );
   }
 
-  Widget _stage(GymColors gc, Size size, Color color) {
+  Widget _stage(AppColors gc, Size size, Color color) {
     final unit = size.width / _base;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -227,7 +227,7 @@ class _StickerEditorState extends State<StickerEditor> {
     );
   }
 
-  Widget _controls(GymColors gc) {
+  Widget _controls(AppColors gc) {
     final swatches = _swatches(gc);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -318,7 +318,7 @@ class _StickerEditorState extends State<StickerEditor> {
     );
   }
 
-  Widget _chip(GymColors gc, IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
+  Widget _chip(AppColors gc, IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
         child: Pressable(
           onTap: onTap,
           child: AnimatedContainer(
@@ -343,7 +343,7 @@ class _StickerEditorState extends State<StickerEditor> {
         ),
       );
 
-  Widget _iconToggle(GymColors gc, IconData icon, bool on, VoidCallback onTap) => Pressable(
+  Widget _iconToggle(AppColors gc, IconData icon, bool on, VoidCallback onTap) => Pressable(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),

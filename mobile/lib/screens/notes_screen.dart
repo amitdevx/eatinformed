@@ -76,7 +76,7 @@ class NotesScreen extends StatelessWidget {
     );
   }
 
-  Widget _desktop(BuildContext context, GymColors gc, bool showExercise, {required bool folders}) {
+  Widget _desktop(BuildContext context, AppColors gc, bool showExercise, {required bool folders}) {
     final visible = fit.notesFiltered;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -107,7 +107,7 @@ class NotesScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _groupedGrid(GymColors gc, List<GymNote> notes, {required bool showExercise}) {
+  List<Widget> _groupedGrid(AppColors gc, List<GymNote> notes, {required bool showExercise}) {
     final out = <Widget>[];
     final groups = <(DateTime, List<GymNote>)>[];
     for (final n in notes) {
@@ -124,7 +124,7 @@ class NotesScreen extends StatelessWidget {
     return out;
   }
 
-  Widget _dayHeading(GymColors gc, DateTime d, {required bool first}) => Padding(
+  Widget _dayHeading(AppColors gc, DateTime d, {required bool first}) => Padding(
         padding: EdgeInsets.only(top: first ? 0 : 18, bottom: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -148,7 +148,7 @@ class NotesScreen extends StatelessWidget {
       );
 
   Widget _action(
-    GymColors gc, {
+    AppColors gc, {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
@@ -162,7 +162,7 @@ class NotesScreen extends StatelessWidget {
         child: Icon(icon, size: 16, color: filled ? gc.onEmber : gc.text),
       );
 
-  Widget _calendar(BuildContext context, GymColors gc, bool showExercise) {
+  Widget _calendar(BuildContext context, AppColors gc, bool showExercise) {
     final day = fit.noteDay;
     final notes = fit.notesOn(day);
 
@@ -238,7 +238,7 @@ class NotesScreen extends StatelessWidget {
     );
   }
 
-  Widget _folders(BuildContext context, GymColors gc) {
+  Widget _folders(BuildContext context, AppColors gc) {
     if (fit.noteFolders.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -306,7 +306,7 @@ class NotesScreen extends StatelessWidget {
       );
   }
 
-  Widget _allNotes(BuildContext context, GymColors gc, bool showExercise, {bool folders = false}) {
+  Widget _allNotes(BuildContext context, AppColors gc, bool showExercise, {bool folders = false}) {
     final visible = fit.notesFiltered;
 
     return Column(
@@ -331,7 +331,7 @@ class NotesScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _grouped(GymColors gc, List<GymNote> notes, {required bool showExercise}) {
+  List<Widget> _grouped(AppColors gc, List<GymNote> notes, {required bool showExercise}) {
     final out = <Widget>[];
     DateTime? day;
     for (final n in notes) {
@@ -367,7 +367,7 @@ class NotesScreen extends StatelessWidget {
     return out;
   }
 
-  Widget _empty(GymColors gc) => Center(
+  Widget _empty(AppColors gc) => Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 44),
           child: Column(

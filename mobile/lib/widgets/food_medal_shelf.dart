@@ -102,9 +102,9 @@ class FoodMedalShelf extends StatelessWidget {
     final gc = context.gc;
 
     return ListenableBuilder(
-      listenable: FoodFixtureRepository.instance,
+      listenable: FoodRepository.instance,
       builder: (context, _) {
-        final milestones = FoodFixtureRepository.instance.getMilestones();
+        final milestones = FoodRepository.instance.getMilestones();
         return SizedBox(
           height: 82,
           child: ListView.separated(

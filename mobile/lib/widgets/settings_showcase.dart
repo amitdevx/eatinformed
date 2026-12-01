@@ -73,7 +73,7 @@ class _Collage extends StatelessWidget {
   }
 }
 
-Widget _wideStat(GymColors gc, IconData icon, String value, String label, Color tone, {double h = 96}) => _Tile(
+Widget _wideStat(AppColors gc, IconData icon, String value, String label, Color tone, {double h = 96}) => _Tile(
       w: 330,
       h: h,
       child: Row(children: [
@@ -88,7 +88,7 @@ Widget _wideStat(GymColors gc, IconData icon, String value, String label, Color 
       ]),
     );
 
-Widget _bars(GymColors gc, List<double> values, {int hi = -1, double h = 120}) => _Tile(
+Widget _bars(AppColors gc, List<double> values, {int hi = -1, double h = 120}) => _Tile(
       w: 330,
       h: h,
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -107,7 +107,7 @@ Widget _bars(GymColors gc, List<double> values, {int hi = -1, double h = 120}) =
       ]),
     );
 
-Widget _chips(GymColors gc, List<String> labels, {int on = 0, double h = 96}) => _Tile(
+Widget _chips(AppColors gc, List<String> labels, {int on = 0, double h = 96}) => _Tile(
       w: 330,
       h: h,
       child: Center(
@@ -122,7 +122,7 @@ Widget _chips(GymColors gc, List<String> labels, {int on = 0, double h = 96}) =>
       ),
     );
 
-Widget _toggleTile(GymColors gc, IconData icon, bool on, {double h = 96}) => _Tile(
+Widget _toggleTile(AppColors gc, IconData icon, bool on, {double h = 96}) => _Tile(
       w: 150,
       h: h,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -143,7 +143,7 @@ Widget _toggleTile(GymColors gc, IconData icon, bool on, {double h = 96}) => _Ti
       ]),
     );
 
-Widget _gauge(GymColors gc, double value, String center, Color tone, {double h = 170}) => _Tile(
+Widget _gauge(AppColors gc, double value, String center, Color tone, {double h = 170}) => _Tile(
       w: 150,
       h: h,
       child: Center(
@@ -198,15 +198,15 @@ class _Tile extends StatelessWidget {
       ));
 }
 
-Widget _kicker(GymColors gc, String text) => Text(text.toUpperCase(),
+Widget _kicker(AppColors gc, String text) => Text(text.toUpperCase(),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
     style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.3));
 
-Widget _big(GymColors gc, String text, {double size = 30, Color? color}) =>
+Widget _big(AppColors gc, String text, {double size = 30, Color? color}) =>
     Text(text, maxLines: 1, style: AppTheme.f(size, weight: FontWeight.w800, color: color ?? gc.text, height: 1.05));
 
-Widget _iconTile(GymColors gc, IconData icon, String value, String label, Color tone, {double? h}) => _Tile(
+Widget _iconTile(AppColors gc, IconData icon, String value, String label, Color tone, {double? h}) => _Tile(
       w: 150,
       h: h ?? (label.isEmpty ? 92 : 108),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -217,7 +217,7 @@ Widget _iconTile(GymColors gc, IconData icon, String value, String label, Color 
       ]),
     );
 
-Widget _exerciseList(GymColors gc, int from, {List<String> sets = const ['3 × 8', '4 × 10', '3 × 12']}) {
+Widget _exerciseList(AppColors gc, int from, {List<String> sets = const ['3 × 8', '4 × 10', '3 × 12']}) {
   final picks = [for (var i = 0; i < 3; i++) kExercises[(from + i * 37) % kExercises.length]];
   return _Tile(
     w: 330,
@@ -245,7 +245,7 @@ Widget _exerciseList(GymColors gc, int from, {List<String> sets = const ['3 × 8
   );
 }
 
-Widget _calendar(GymColors gc, int seed, String value, Color tone) => _Tile(
+Widget _calendar(AppColors gc, int seed, String value, Color tone) => _Tile(
       w: 330,
       h: 150,
       pad: 14,
@@ -271,7 +271,7 @@ Widget _calendar(GymColors gc, int seed, String value, Color tone) => _Tile(
       ]),
     );
 
-Widget _spark(GymColors gc, List<double> values, Color tone, String value, String label) => _Tile(
+Widget _spark(AppColors gc, List<double> values, Color tone, String value, String label) => _Tile(
       w: 330,
       h: 124,
       pad: 0,
@@ -295,7 +295,7 @@ Widget _spark(GymColors gc, List<double> values, Color tone, String value, Strin
       ),
     );
 
-Widget _rings(GymColors gc, List<(double, Color, String)> rings) => _Tile(
+Widget _rings(AppColors gc, List<(double, Color, String)> rings) => _Tile(
       w: 330,
       h: 116,
       pad: 12,
@@ -315,7 +315,7 @@ Widget _rings(GymColors gc, List<(double, Color, String)> rings) => _Tile(
       ]),
     );
 
-Widget _macros(GymColors gc, List<(String, double, Color)> rows) => _Tile(
+Widget _macros(AppColors gc, List<(String, double, Color)> rows) => _Tile(
       w: 330,
       h: 124,
       pad: 14,
@@ -375,7 +375,7 @@ class _Ring extends StatelessWidget {
 class AlertsShowcase extends StatelessWidget {
   const AlertsShowcase({super.key});
 
-  Widget _note(GymColors gc,
+  Widget _note(AppColors gc,
           {required IconData icon,
           required Color tone,
           required String title,
@@ -416,7 +416,7 @@ class AlertsShowcase extends StatelessWidget {
         ]),
       ));
 
-  Widget _pill(GymColors gc, String label, {bool strong = false}) => Container(
+  Widget _pill(AppColors gc, String label, {bool strong = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(color: strong ? gc.text : gc.bgRaised, borderRadius: BorderRadius.circular(100)),
         child: Text(label, style: AppTheme.f(12.5, weight: FontWeight.w800, color: strong ? gc.bg : gc.text)),
@@ -849,7 +849,7 @@ class LookShowcase extends StatelessWidget {
     final gc = context.gc;
     final now = DateTime.now();
     final first = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7 * 15);
-    Widget swatch(GymColors c) => Container(
+    Widget swatch(AppColors c) => Container(
           width: 34,
           height: 60,
           padding: const EdgeInsets.all(5),
@@ -869,9 +869,9 @@ class LookShowcase extends StatelessWidget {
       h: 130,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          swatch(GymColors.dark),
-          swatch(GymColors.amoled),
-          swatch(GymColors.light),
+          swatch(AppColors.dark),
+          swatch(AppColors.amoled),
+          swatch(AppColors.light),
         ]),
         const Spacer(),
         _kicker(gc, t.theme),

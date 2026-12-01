@@ -7641,6 +7641,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => '扫描历史';
+
+  @override
+  String get foodAdditives => '添加剂';
+
+  @override
+  String get foodPassport => '食品护照';
+
+  @override
+  String get foodScanLabel => '扫描食品标签';
+
+  @override
+  String get foodLabelAnalysis => '标签分析';
+
+  @override
+  String get foodAllergies => '食物过敏与提醒';
+
+  @override
+  String get foodSignInSync => '登录与同步';
+
+  @override
+  String get foodKnowYourFood => '了解你的食物';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -15272,4 +15296,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String exerciseCopyName(String name) {
     return '$name（副本）';
   }
+
+  @override
+  String get foodScanHistory => '掃描記錄';
+
+  @override
+  String get foodAdditives => '添加劑';
+
+  @override
+  String get foodPassport => '食品護照';
+
+  @override
+  String get foodScanLabel => '掃描食品標籤';
+
+  @override
+  String get foodLabelAnalysis => '標籤分析';
+
+  @override
+  String get foodAllergies => '食物過敏與提醒';
+
+  @override
+  String get foodSignInSync => '登入與同步';
+
+  @override
+  String get foodKnowYourFood => '了解你的食物';
 }

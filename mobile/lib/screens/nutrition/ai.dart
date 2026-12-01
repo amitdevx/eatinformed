@@ -236,12 +236,12 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     }
   }
 
-  Widget _stepper(GymColors gc, String label, Widget control) => Row(children: [
+  Widget _stepper(AppColors gc, String label, Widget control) => Row(children: [
         Expanded(child: Text(label, style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text))),
         control,
       ]);
 
-  Widget _askPage(GymColors gc) {
+  Widget _askPage(AppColors gc) {
     final steppers = !_day;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _kicker(gc, t.mealAiTarget.toUpperCase()),
@@ -384,7 +384,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     ]);
   }
 
-  Widget _chipButton(GymColors gc, IconData icon, String label, VoidCallback onTap, {Color? bg}) => Pressable(
+  Widget _chipButton(AppColors gc, IconData icon, String label, VoidCallback onTap, {Color? bg}) => Pressable(
         onTap: onTap,
         scale: 0.95,
         child: Container(
@@ -398,7 +398,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
         ),
       );
 
-  Widget _pastePage(GymColors gc) {
+  Widget _pastePage(AppColors gc) {
     final empty = _answer.text.trim().isEmpty;
     final done = _reviewed && _drafts.isNotEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -436,7 +436,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     ]);
   }
 
-  Widget _result(GymColors gc) {
+  Widget _result(AppColors gc) {
     if (_drafts.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(16),
@@ -520,7 +520,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     ]);
   }
 
-  Widget _total(GymColors gc, String value, String label, {bool big = false}) => Column(
+  Widget _total(AppColors gc, String value, String label, {bool big = false}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FittedBox(
@@ -546,7 +546,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     return null;
   }
 
-  Widget _leading(GymColors gc, AiDraft d) {
+  Widget _leading(AppColors gc, AiDraft d) {
     final photo = fit.photoForEntry(d.entry);
     if (photo.isNotEmpty) return FoodSticker(photo: photo, name: d.name, size: 38, tilt: false, shadow: false);
     return Container(
@@ -557,7 +557,7 @@ class _MealAiSheetState extends State<_MealAiSheet> {
     );
   }
 
-  Widget _itemRow(GymColors gc, AiDraft d) {
+  Widget _itemRow(AppColors gc, AiDraft d) {
     final flag = _flagText(d);
     final bad = d.flags.contains(AiFlag.doubtful) || d.flags.contains(AiFlag.noValues);
     final tone = bad ? gc.warn : (d.source == AiSource.ai ? gc.textTertiary : gc.textSecondary);
@@ -764,7 +764,7 @@ class _FoodAiSheetState extends State<_FoodAiSheet> {
     showNotchToast(context, t.copiedDone, icon: PhosphorIconsFill.copy, accent: context.gc.sage);
   }
 
-  Widget _chipButton(GymColors gc, IconData icon, String label, VoidCallback onTap, {Color? bg}) => Pressable(
+  Widget _chipButton(AppColors gc, IconData icon, String label, VoidCallback onTap, {Color? bg}) => Pressable(
         onTap: onTap,
         scale: 0.95,
         child: Container(
@@ -778,7 +778,7 @@ class _FoodAiSheetState extends State<_FoodAiSheet> {
         ),
       );
 
-  Widget _askPage(GymColors gc) {
+  Widget _askPage(AppColors gc) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(t.foodAiHow, style: AppTheme.s(13.5, color: gc.textSecondary, height: 1.45)),
       const SizedBox(height: 10),
@@ -815,7 +815,7 @@ class _FoodAiSheetState extends State<_FoodAiSheet> {
     ]);
   }
 
-  Widget _pastePage(GymColors gc) {
+  Widget _pastePage(AppColors gc) {
     final empty = _answer.text.trim().isEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(

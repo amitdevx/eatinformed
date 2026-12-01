@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Note de la routine",
   "routineNotesAdded": "Notes de routine ajoutées",
   "todayNotNow": "Pas maintenant",
-  "todayRestBody": "Se reposer fait partie du plan. Tes muscles grandissent pendant que tu récupères."
+  "todayRestBody": "Se reposer fait partie du plan. Tes muscles grandissent pendant que tu récupères.",
+  "foodScanHistory": "Historique des scans",
+  "foodAdditives": "Additifs",
+  "foodPassport": "Passeport alimentaire",
+  "foodScanLabel": "Scanner une étiquette",
+  "foodLabelAnalysis": "Analyse de l’étiquette",
+  "foodAllergies": "Allergies alimentaires et alertes",
+  "foodSignInSync": "Connexion et synchronisation",
+  "foodKnowYourFood": "Connaissez vos aliments"
 }

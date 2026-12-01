@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/l10n/l10n.dart';
 import 'package:eatinformed/models/workout.dart';
 import 'package:eatinformed/state/fit_state.dart';
@@ -26,7 +26,7 @@ void main() {
 
   Future<void> visit(WidgetTester tester, String route) async {
     fit.route = route;
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull, reason: 'la pantalla $route reventó');
   }
@@ -55,7 +55,7 @@ void main() {
     for (final kind in ShareKind.values) {
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.dark,
-        home: Scaffold(body: Center(child: ShareCard(kind: kind, gc: GymColors.dark))),
+        home: Scaffold(body: Center(child: ShareCard(kind: kind, gc: AppColors.dark))),
       ));
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull, reason: 'la lámina $kind reventó');

@@ -300,7 +300,7 @@ Future<void> showFastingSheet(BuildContext context) => _sheet<void>(context, (co
       );
     });
 
-Widget _fastStat(GymColors gc, String label, String value) => Container(
+Widget _fastStat(AppColors gc, String label, String value) => Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "ملاحظة الروتين",
   "routineNotesAdded": "أُضيفت ملاحظات الروتين",
   "todayNotNow": "ليس الآن",
-  "todayRestBody": "الراحة جزء من الخطة. عضلاتك تنمو وأنت تتعافى."
+  "todayRestBody": "الراحة جزء من الخطة. عضلاتك تنمو وأنت تتعافى.",
+  "foodScanHistory": "سجل المسح",
+  "foodAdditives": "المضافات",
+  "foodPassport": "جواز الغذاء",
+  "foodScanLabel": "مسح ملصق الطعام",
+  "foodLabelAnalysis": "تحليل الملصق",
+  "foodAllergies": "حساسية الطعام والتنبيهات",
+  "foodSignInSync": "تسجيل الدخول والمزامنة",
+  "foodKnowYourFood": "تعرّف على طعامك"
 }

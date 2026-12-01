@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:camera/camera.dart';
@@ -39,6 +40,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   bool _picking = false;
   bool _analyzing = false;
   int _cameraGeneration = 0;
+  bool _backgrounded = false;
+  Future<void> _cameraDisposal = Future<void>.value();
   String? _cameraError;
   bool _torchOn = false;
   bool _cameraPermissionDenied = false;
@@ -65,6 +68,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _backgrounded = state != AppLifecycleState.resumed;
+    // Permission prompts may emit both inactive and paused. Keep the single
+    // pending initialization; dispose its result if we are still backgrounded.
+    if (_initializing) return;
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       _disposeCamera();
     } else if (state == AppLifecycleState.resumed) {
@@ -83,18 +90,17 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   Future<void> _disposeCamera() async {
     _cameraGeneration++;
-    _initializing = false;
     final c = _controller;
     _controller = null;
+    _torchOn = false;
     if (c != null) {
-      try {
-        await c.dispose();
-      } catch (_) {}
+      _cameraDisposal = c.dispose().catchError((Object _) {});
+      await _cameraDisposal;
     }
   }
 
   Future<void> _initCamera() async {
-    if (_initializing || !mounted) return;
+    if (_initializing || !mounted || _backgrounded || _picking || _capturedPath != null) return;
     final generation = ++_cameraGeneration;
     setState(() {
       _initializing = true;
@@ -103,6 +109,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
     CameraController? next;
     try {
+      await _cameraDisposal;
+      if (!mounted || generation != _cameraGeneration) return;
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         throw CameraException('unavailable', 'No camera detected on this device.');
@@ -114,6 +122,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       next = CameraController(backCamera, ResolutionPreset.high, enableAudio: false);
       await next.initialize();
       if (!mounted || generation != _cameraGeneration) {
+        await next.dispose();
+        return;
+      }
+      if (_backgrounded) {
         await next.dispose();
         return;
       }
@@ -133,8 +145,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         _cameraPermissionDenied = e is CameraException && e.code.toLowerCase().contains('denied');
       }
     } finally {
-      if (mounted && generation == _cameraGeneration) {
+      if (mounted) {
         setState(() => _initializing = false);
+        if (generation != _cameraGeneration) _initCamera();
       }
     }
   }
@@ -195,6 +208,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         _capturedPath = file.path;
         _submissionKey = null;
       });
+      await _disposeCamera();
+      if (!mounted) return;
       _notifyPhotoReady();
     } catch (_) {
       if (mounted) {
@@ -215,6 +230,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     setState(() => _picking = true);
     HapticFeedback.selectionClick();
     try {
+      await _disposeCamera();
+      if (!mounted) return;
       final picker = ImagePicker();
       final file = await picker.pickImage(
         source: ImageSource.gallery,
@@ -237,7 +254,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         accent: context.gc.danger,
       );
     } finally {
-      if (mounted) setState(() => _picking = false);
+      if (mounted) {
+        setState(() => _picking = false);
+        _initCamera();
+      }
     }
   }
 
@@ -270,14 +290,14 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
     late final FoodScanResult result;
     try {
-      if (FoodFixtureRepository.instance.account.isGuest) {
+      if (FoodRepository.instance.account.isGuest) {
         await FoodAuthService.instance.ensureGuestSession();
       }
-      ownerUid = FoodFixtureRepository.instance.account.uid;
+      ownerUid = FoodRepository.instance.account.uid;
       _submissionKey ??= FoodScanService.instance.newSubmissionKey();
       result = await FoodScanService.instance.scanImage(File(path), idempotencyKey: _submissionKey);
-      if (!mounted || FoodFixtureRepository.instance.account.uid != ownerUid) return;
-      FoodFixtureRepository.instance.addScan(result);
+      if (!mounted || FoodRepository.instance.account.uid != ownerUid) return;
+      FoodRepository.instance.addScan(result);
     } catch (err) {
       if (mounted) {
         showNotchToast(
@@ -331,7 +351,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Scan food label',
+                      t.foodScanLabel,
                       style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
                     ),
                     const SizedBox(height: 2),
@@ -376,7 +396,20 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                     if (_capturedPath != null)
                       Image.file(File(_capturedPath!), fit: BoxFit.cover)
                     else if (hasCamera)
-                      CameraPreview(c)
+                      ClipRect(
+                        child: FittedBox(
+                          fit: BoxFit.cover,
+                          child: SizedBox(
+                            width: MediaQuery.orientationOf(context) == Orientation.portrait
+                                ? c.value.previewSize!.height
+                                : c.value.previewSize!.width,
+                            height: MediaQuery.orientationOf(context) == Orientation.portrait
+                                ? c.value.previewSize!.width
+                                : c.value.previewSize!.height,
+                            child: CameraPreview(c),
+                          ),
+                        ),
+                      )
                     else if (_initializing)
                       Center(
                         child: Column(
@@ -492,10 +525,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         child: GestureDetector(
                           onTap: _analyzing
                               ? null
-                              : () => setState(() {
-                                  _capturedPath = null;
-                                  _submissionKey = null;
-                                }),
+                              : () {
+                                  setState(() {
+                                    _capturedPath = null;
+                                    _submissionKey = null;
+                                  });
+                                  _initCamera();
+                                },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                             decoration: BoxDecoration(

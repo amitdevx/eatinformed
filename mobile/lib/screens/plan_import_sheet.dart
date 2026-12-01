@@ -266,7 +266,7 @@ class _PlanImportSheetState extends State<_PlanImportSheet> {
     );
   }
 
-  Widget _action(GymColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
+  Widget _action(AppColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
@@ -280,7 +280,7 @@ class _PlanImportSheetState extends State<_PlanImportSheet> {
         ),
       );
 
-  Widget _planCard(GymColors gc, PlanRoutine p) {
+  Widget _planCard(AppColors gc, PlanRoutine p) {
     final meta = [
       if (p.group.isNotEmpty) p.group,
       if (p.days.isNotEmpty) _days(p.days),
