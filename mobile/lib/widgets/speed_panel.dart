@@ -18,6 +18,7 @@ class SpeedPanel extends StatelessWidget {
     final gc = context.gc;
     final blur = rows.isNotEmpty && rows.first.$3;
     final motion = rows.length > 1 && rows[1].$3;
+    final fine = rows.length > 2 && rows[2].$3;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(28)),
@@ -64,17 +65,18 @@ class SpeedPanel extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 12),
-        Expanded(flex: 9, child: AspectRatio(aspectRatio: 0.56, child: _SpeedSketch(blur: blur, motion: motion))),
+        Expanded(flex: 9, child: AspectRatio(aspectRatio: 0.56, child: _SpeedSketch(blur: blur, motion: motion, fine: fine))),
       ]),
     );
   }
 }
 
 class _SpeedSketch extends StatefulWidget {
-  const _SpeedSketch({required this.blur, required this.motion});
+  const _SpeedSketch({required this.blur, required this.motion, required this.fine});
 
   final bool blur;
   final bool motion;
+  final bool fine;
 
   @override
   State<_SpeedSketch> createState() => _SpeedSketchState();
@@ -204,7 +206,10 @@ class _SpeedSketchState extends State<_SpeedSketch> with SingleTickerProviderSta
                 return Stack(children: [
                   Positioned.fill(
                     child: blur
-                        ? ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 2.5 * v, sigmaY: 2.5 * v), child: page)
+                        ? ImageFiltered(imageFilter: ui.ImageFilter.blur(
+                            sigmaX: (widget.fine ? 3.2 : 2.5) * v,
+                            sigmaY: (widget.fine ? 3.2 : 2.5) * v,
+                          ), child: page)
                         : Opacity(opacity: 1 - 0.35 * v, child: page),
                   ),
                   Positioned(
@@ -216,7 +221,10 @@ class _SpeedSketchState extends State<_SpeedSketch> with SingleTickerProviderSta
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                       child: blur
                           ? BackdropFilter(
-                              filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                              filter: ui.ImageFilter.blur(
+                                sigmaX: widget.fine ? 12 : 9,
+                                sigmaY: widget.fine ? 12 : 9,
+                              ),
                               child: ColoredBox(color: gc.bgRaised.withValues(alpha: 0.55), child: _sheet(gc)),
                             )
                           : ColoredBox(color: gc.bgRaised2, child: _sheet(gc)),

@@ -92,14 +92,26 @@ class HomeScreen extends StatelessWidget {
                   detail: FoodRepository.instance.scans.isEmpty
                       ? 'No analyzed products yet'
                       : '${FoodRepository.instance.scans.length} ${FoodRepository.instance.scans.length == 1 ? 'saved product' : 'saved products'}',
-                  peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
+                  peek: const Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: Icon(PhosphorIconsRegular.clockCounterClockwise),
+                    ),
+                  ),
                   onTap: fit.goProgress,
                 ),
                 const SizedBox(height: 14),
                 HomeFolder(
                   title: t.foodAdditives,
                   detail: 'Search ingredient names and label codes',
-                  peek: const Icon(PhosphorIconsRegular.leaf),
+                  peek: const Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: Icon(PhosphorIconsRegular.leaf),
+                    ),
+                  ),
                   onTap: fit.goExercises,
                 ),
               ],
@@ -248,12 +260,13 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: 4,
-              top: 12,
-              bottom: 76,
+              right: 14,
+              top: 16,
+              width: 72,
+              height: 72,
               child: Opacity(
                 opacity: 0.6,
-                child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.fitHeight),
+                child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.contain),
               ),
             ),
             Padding(

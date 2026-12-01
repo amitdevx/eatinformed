@@ -17,6 +17,7 @@ import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:eatinformed/state/fit_state.dart';
 import 'package:eatinformed/widgets/award_celebration.dart';
+import 'package:eatinformed/widgets/home_folder.dart';
 
 void main() {
   setUp(() async {
@@ -69,6 +70,35 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Home hero logo clears its copy and folder icons at phone widths', (tester) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final width in [320.0, 390.0, 430.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpWidget(const EatInformedApp());
+      await tester.pumpAndSettle();
+
+      final logo = find.byWidgetPredicate((widget) =>
+          widget is Image && widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName == 'assets/img/eatinformed_logo.png');
+      final subtitle = find.textContaining('Scan food packages');
+      expect(logo, findsOneWidget);
+      expect(subtitle, findsOneWidget);
+      expect(tester.getBottomRight(logo).dy, lessThan(tester.getTopLeft(subtitle).dy), reason: '$width px');
+
+      final firstFolder = find.byType(HomeFolder).first;
+      final peek = find.descendant(
+        of: firstFolder,
+        matching: find.byIcon(PhosphorIconsRegular.clockCounterClockwise),
+      );
+      expect(peek, findsOneWidget);
+      expect(tester.getBottomRight(peek).dy, lessThan(tester.getTopLeft(firstFolder).dy + 60), reason: '$width px');
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

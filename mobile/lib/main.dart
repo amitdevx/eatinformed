@@ -39,6 +39,7 @@ Future<void> main() async {
   GraphicsMode.load();
   AppIcon.load();
   fit.loadFromStore(restoreFitnessSession: false);
+  if (fit.onboarded) await FoodRepository.instance.markWelcome();
   // Profile setters persist the full settings state, so restore settings first.
   if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
     fit.updateProfile(name: restoredAcc.name);

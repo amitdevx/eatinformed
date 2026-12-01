@@ -293,8 +293,8 @@ class FoodScanService {
       request.headers.set('Authorization', 'Bearer $token');
 
       request.add(utf8.encode(jsonEncode({'image': imageBase64})));
-      final response = await request.close().timeout(const Duration(seconds: 45));
-      final resBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 45));
+      final response = await request.close().timeout(const Duration(seconds: 65));
+      final resBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 65));
       final dynamic decoded = jsonDecode(resBody);
       if (decoded is! Map<String, dynamic>) {
         throw Exception('Invalid server response format');

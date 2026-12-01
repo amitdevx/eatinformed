@@ -123,6 +123,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       fit.setFine(_fine);
       fit.setHighRefresh(_highRefresh);
       fit.markLowEndAsked();
+      await FoodRepository.instance.markWelcome();
       fit.completeOnboarding();
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
         await GraphicsMode.restartWith(_graphicsCompat);
@@ -197,14 +198,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         border: Border.all(color: gc.border, width: 1.5),
                       ),
                       child: bytes != null
-                          ? Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true)
+                          ? ClipOval(child: Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true))
                           : (photoUrl.isNotEmpty &&
                                 (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')))
-                          ? Image.network(
-                              photoUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) =>
-                                  Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
+                          ? ClipOval(
+                              child: Image.network(
+                                photoUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
+                              ),
                             )
                           : Icon(PhosphorIconsRegular.user, size: size * 0.4, color: gc.textTertiary),
                     ),
@@ -926,14 +929,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   border: Border.all(color: gc.border, width: 2),
                 ),
                 child: hasPhoto
-                    ? Image.network(
-                        photoUrl,
-                        width: avatar,
-                        height: avatar,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Text(
-                          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-                          style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+                    ? ClipOval(
+                        child: Image.network(
+                          photoUrl,
+                          width: avatar,
+                          height: avatar,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Text(
+                            name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+                            style: AppTheme.f(avatar * 0.44, weight: FontWeight.w800, color: gc.onEmber),
+                          ),
                         ),
                       )
                     : AnimatedSwitcher(

@@ -11,6 +11,31 @@ import 'dart:typed_data';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Welcome and First Scan awards stay account scoped and ignore duplicates', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'medal-alice', isGuest: false));
+    await repo.markWelcome();
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'welcome').isEarned, isTrue);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').isEarned, isFalse);
+    final scan = FoodScanResult(
+      scanId: 'd' * 64,
+      productName: 'Test label',
+      scannedAt: DateTime.utc(2026, 12, 1),
+    );
+    expect(repo.addScan(scan), isTrue);
+    final firstEarnedAt = repo.getMilestones().firstWhere((m) => m.id == 'first_scan').earnedAt;
+    expect(repo.addScan(scan), isFalse);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').earnedAt, firstEarnedAt);
+    await repo.persistLocalSnapshot();
+
+    await repo.setAccount(const FoodAccount(uid: 'medal-bob', isGuest: false));
+    expect(repo.getMilestones().every((m) => !m.isEarned), isTrue);
+    await repo.setAccount(const FoodAccount(uid: 'medal-alice', isGuest: false));
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'welcome').isEarned, isTrue);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').earnedAt, firstEarnedAt);
+  });
+
   test('local scans and allergies stay with their account UID', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = FoodRepository.instance;

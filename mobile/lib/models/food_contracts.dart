@@ -291,6 +291,12 @@ class FoodMilestone {
 
   static const List<FoodMilestone> catalog = [
     FoodMilestone(
+      id: 'welcome',
+      title: 'Welcome',
+      description: 'Started your EatInformed Food Passport.',
+      icon: PhosphorIconsRegular.sparkle,
+    ),
+    FoodMilestone(
       id: 'first_scan',
       title: 'First Scan',
       description: 'Scanned your first food label.',
@@ -547,6 +553,29 @@ class FoodRepository extends ChangeNotifier {
       final earned = _earnedMilestones.containsKey(m.id);
       return m.copyWith(isEarned: earned, earnedAt: earned ? _earnedMilestones[m.id] : null);
     }).toList();
+  }
+
+  Future<void> markWelcome() async {
+    if (_earnedMilestones.containsKey('welcome')) return;
+    final earnedAt = DateTime.now();
+    _earnedMilestones['welcome'] = earnedAt;
+    notifyListeners();
+    final uid = _account.uid;
+    final json = jsonEncode(_earnedMilestones.map((key, value) => MapEntry(key, value.toIso8601String())));
+    try {
+      await _queueStorage(() async {
+        final prefs = await SharedPreferences.getInstance();
+        if (!await prefs.setString(_key('food_milestones', uid), json)) {
+          throw StateError('Could not save Welcome achievement.');
+        }
+      });
+    } catch (_) {
+      if (_account.uid == uid && _earnedMilestones['welcome'] == earnedAt) {
+        _earnedMilestones.remove('welcome');
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
   void _evaluateMilestones() {

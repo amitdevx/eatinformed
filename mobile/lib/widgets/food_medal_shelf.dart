@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
@@ -119,7 +120,10 @@ class FoodMedalShelf extends StatelessWidget {
                 button: true,
                 label: '${m.title} achievement, ${m.isEarned ? "unlocked" : "locked"}',
                 child: Pressable(
-                  onTap: () => showFoodMedalSheet(context, m),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    showFoodMedalSheet(context, m);
+                  },
                   scale: 0.92,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
