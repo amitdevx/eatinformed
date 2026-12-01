@@ -93,6 +93,11 @@ void main() {
     await tester.tap(find.byType(PrimaryButton).last);
     await tester.pumpAndSettle();
 
+    expect(find.text('Make it run smooth'), findsOneWidget);
+    await tester.tap(find.text('Start scanning'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
     // Now onboarded and at Home screen
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.text('Explore EatInformed'), findsOneWidget);
