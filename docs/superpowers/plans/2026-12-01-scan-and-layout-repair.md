@@ -28,7 +28,7 @@
 
 ## Tasks
 
-- [x] **Scan request policy:** A local fake-provider regression now confirms the strict JSON request disables model reasoning. Provider and client deadlines were aligned with the 60-second function budget. Production and signed-in device verification remain open.
+- [x] **Scan request policy:** Provider and client deadlines were aligned with the 60-second function budget. A live production probe rejected the proposed custom model option with HTTP 400, so that option was removed. Production success and signed-in device verification remain open.
 - [x] **Toast readability:** The notch measures wrapped title and subtitle height; a 320 px widget regression passes. Device animation and large-text review remain open.
 - [x] **Home geometry:** The existing logo is bounded, and shortcut icons sit above the folder front. Widget bounds pass at 320, 390, and 430 px. The reported “See all” surface still needs a screenshot because active Home does not render one.
 - [x] **Onboarding image and preview:** Provider/local photos have explicit circular clipping; the existing sketch responds to Fine effects. Device visual review remains open.
@@ -37,4 +37,4 @@
 
 ## Checkpoint
 
-Base `f33b6fd` on `main`; the starting tree was clean. Local checks so far: `npm test` 11/11 passed; `npm run typecheck` passed; `npm run lint` passed with one existing React hook warning; focused Flutter tests passed; targeted `flutter analyze --no-fatal-infos` passed with local Flutter 3.50 info lints. The phone is disconnected. Next: final diff and CI review, push, inspect GitHub APK and production deployment, run a synthetic production scan, then test the signed-in scan on the exact APK when the device is available.
+Base `f33b6fd` on `main`; the starting tree was clean. Local checks before the production probe: `npm test` 11/11 passed; `npm run typecheck` passed; `npm run lint` passed with one existing React hook warning; focused Flutter tests passed; targeted `flutter analyze --no-fatal-infos` passed with local Flutter 3.50 info lints. The probe on deployed `f62b0f1` returned 503 `provider_configuration` after NVIDIA rejected the new request option with HTTP 400; remove that option and rerun the checks. The phone is disconnected. Next: review CI, push the provider correction, inspect GitHub APK and production deployment, repeat the synthetic production scan, then test the signed-in scan on the exact APK when the device is available.
