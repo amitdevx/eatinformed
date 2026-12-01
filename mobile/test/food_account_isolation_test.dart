@@ -1,9 +1,11 @@
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/food_account_media.dart';
+import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:typed_data';
 
 void main() {
@@ -47,5 +49,41 @@ void main() {
     await FoodAccountMedia.switchTo('media-alice');
     expect(fit.profilePhoto, [1, 2, 3]);
     expect(fit.profileBanner, [4, 5, 6]);
+  });
+
+  test('guest reset completes only after account-scoped food data is removed', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'reset-guest', isGuest: true));
+    repo.setAllergies(const FoodAllergies(items: ['Milk']));
+    repo.addScan(
+      FoodScanResult(scanId: 'b' * 64, productName: 'Milk label', scannedAt: DateTime.utc(2026, 12, 1)),
+    );
+    await repo.persistLocalSnapshot();
+    await repo.reset();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('food_scans_reset-guest'), isNull);
+    expect(prefs.getString('food_allergies_reset-guest'), isNull);
+    expect(prefs.getString('food_milestones_reset-guest'), isNull);
+    expect(prefs.getBool('food_allergies_edited_reset-guest'), isNull);
+  });
+
+  test('guest profile reset clears the original guest UID before signing out', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'original-guest', isGuest: true));
+    repo.setAllergies(const FoodAllergies(items: ['Soy']));
+    repo.addScan(
+      FoodScanResult(scanId: 'c' * 64, productName: 'Soy label', scannedAt: DateTime.utc(2026, 12, 1)),
+    );
+    await repo.persistLocalSnapshot();
+
+    await FoodAuthService.instance.resetGuestProfile();
+    final prefs = await SharedPreferences.getInstance();
+    expect(repo.account.state, AccountState.signedOut);
+    expect(prefs.getString('food_scans_original-guest'), isNull);
+    expect(prefs.getString('food_allergies_original-guest'), isNull);
+    expect(prefs.getString('food_milestones_original-guest'), isNull);
   });
 }

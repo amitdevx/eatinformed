@@ -465,6 +465,18 @@ class FoodAuthService {
     return account;
   }
 
+  /// Removes the current device guest profile and its local food data.
+  Future<void> resetGuestProfile() async {
+    if (!FoodRepository.instance.account.isGuest) {
+      throw StateError('Only a guest profile can be reset.');
+    }
+    // Clear the current guest UID before signOut switches the repository to
+    // signed-out. Otherwise reset would remove the signed-out cache instead.
+    await FoodRepository.instance.reset();
+    await FoodAccountMedia.clearCurrent();
+    await signOut();
+  }
+
   /// Clears stored session tokens and signs out.
   Future<void> signOut() async {
     ++_authGeneration;

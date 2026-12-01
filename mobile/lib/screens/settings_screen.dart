@@ -276,73 +276,77 @@ class SettingsScreen extends StatelessWidget {
               ),
           ]),
           const SizedBox(height: 20),
-          _card(gc, [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    backgroundColor: gc.bgRaised,
-                    title: Text(
-                      acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
-                      style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
-                    ),
-                    content: Text(
-                      acc.isGuest
-                          ? 'This clears this device’s guest profile, saved allergy preferences, cached scans, and media. Server scan records are not deleted.'
-                          : 'Sign out from ${acc.email} on this device? The session will be cleared. This account’s saved local results will remain separate.',
-                      style: AppTheme.f(14, color: gc.textSecondary),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: Text('Cancel', style: AppTheme.f(14, color: gc.textSecondary)),
+          if (acc.state != AccountState.signedOut)
+            _card(gc, [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: gc.bgRaised,
+                      title: Text(
+                        acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
+                        style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
                       ),
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: Text(
-                          acc.isGuest ? 'Reset' : 'Sign Out',
-                          style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
+                      content: Text(
+                        acc.isGuest
+                            ? 'This clears this device’s guest profile, saved allergy preferences, cached scans, and media. Server scan records are not deleted.'
+                            : 'Sign out from ${acc.email} on this device? The session will be cleared. This account’s saved local results will remain separate.',
+                        style: AppTheme.f(14, color: gc.textSecondary),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: Text('Cancel', style: AppTheme.f(14, color: gc.textSecondary)),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed == true && context.mounted) {
-                  await FoodAuthService.instance.signOut();
-                  if (acc.isGuest) {
-                    FoodRepository.instance.reset();
-                    await FoodAccountMedia.clearCurrent();
-                  } else {
-                    await FoodRepository.instance.setAccount(FoodAccount.signedOut);
-                    await FoodAccountMedia.switchTo('signed-out');
-                  }
-                  fit.updateProfile(name: 'Shopper');
-                  fit.setProfileHandle('shopper');
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: gc.bgRaised,
-                        content: Text(
-                          acc.isGuest
-                              ? 'Guest profile & scan cache reset.'
-                              : 'Signed out successfully. Local session cleared.',
-                          style: AppTheme.f(13, color: gc.text),
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: Text(
+                            acc.isGuest ? 'Reset' : 'Sign Out',
+                            style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
+                          ),
                         ),
-                      ),
-                    );
+                      ],
+                    ),
+                  );
+                  if (confirmed == true && context.mounted) {
+                    try {
+                      if (acc.isGuest) {
+                        await FoodAuthService.instance.resetGuestProfile();
+                      } else {
+                        await FoodAuthService.instance.signOut();
+                        await FoodAccountMedia.switchTo('signed-out');
+                      }
+                      fit.updateProfile(name: 'Shopper');
+                      fit.setProfileHandle('shopper');
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: gc.bgRaised,
+                            content: Text(
+                              acc.isGuest
+                                  ? 'Guest profile & scan cache reset.'
+                                  : 'Signed out successfully. Local session cleared.',
+                              style: AppTheme.f(13, color: gc.text),
+                            ),
+                          ),
+                        );
+                      }
+                    } catch (_) {
+                      if (context.mounted)
+                        _snack(context, 'Could not finish this account action. Please retry.');
+                    }
                   }
-                }
-              },
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.signOut,
-                acc.isGuest ? 'Reset Guest Session' : 'Sign Out',
-                Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.danger),
+                },
+                child: _prefRow(
+                  gc,
+                  PhosphorIconsRegular.signOut,
+                  acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
+                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.danger),
+                ),
               ),
-            ),
-          ]),
+            ]),
         ];
       case 'general':
         return [
@@ -886,7 +890,15 @@ class SettingsScreen extends StatelessWidget {
     return [
       _Category('account', PhosphorIconsRegular.user, 'Account & Identity', [
         ('Account Status', PhosphorIconsRegular.user),
-        ('Sign Out', PhosphorIconsRegular.signOut),
+        if (FoodRepository.instance.account.isGuest)
+          ('Sign In with Google', PhosphorIconsRegular.signIn)
+        else
+          ('Switch Google Account', PhosphorIconsRegular.arrowsLeftRight),
+        if (FoodRepository.instance.account.state != AccountState.signedOut)
+          (
+            FoodRepository.instance.account.isGuest ? 'Reset Guest Profile' : 'Sign Out',
+            PhosphorIconsRegular.signOut,
+          ),
       ]),
       _Category('general', PhosphorIconsRegular.slidersHorizontal, _sectionTitle('general'), [
         (t.theme, PhosphorIconsRegular.moon),
@@ -1303,7 +1315,7 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!ok) return;
     fit.resetAllData();
-    FoodRepository.instance.reset();
+    await FoodRepository.instance.reset();
     await FoodAccountMedia.clearCurrent();
     await FoodAuthService.instance.signOut();
     if (context.mounted) _snack(context, t.resetDone);
@@ -1311,15 +1323,15 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _exportBackup(BuildContext context) async {
     try {
-    final stamp = DateTime.now().toIso8601String().split('T').first;
-    final zip = await buildBackupZip();
-    if (!context.mounted) return;
-    await shareFile(
-      'eatinformed-backup-$stamp.zip',
-      zip,
-      mime: 'application/zip',
-      subject: 'EatInformed backup',
-    );
+      final stamp = DateTime.now().toIso8601String().split('T').first;
+      final zip = await buildBackupZip();
+      if (!context.mounted) return;
+      await shareFile(
+        'eatinformed-backup-$stamp.zip',
+        zip,
+        mime: 'application/zip',
+        subject: 'EatInformed backup',
+      );
     } catch (_) {
       if (context.mounted) _snack(context, t.backupFailed);
     }

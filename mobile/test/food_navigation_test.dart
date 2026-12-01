@@ -11,6 +11,7 @@ import 'package:eatinformed/screens/profile_screen.dart';
 import 'package:eatinformed/screens/scan_history_screen.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
 import 'package:eatinformed/screens/settings_screen.dart';
+import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
@@ -40,6 +41,35 @@ void main() {
   tearDown(() {
     FoodAuthService.instance.testHandler = null;
     FoodScanService.instance.testHistoryHandler = null;
+  });
+
+  testWidgets('Home scan badge reflects completed scans instead of a fixed fitness stat', (tester) async {
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'home-scan-count', isGuest: true));
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '0 saved food scans on this device',
+      ),
+      findsOneWidget,
+    );
+
+    FoodRepository.instance.addScan(
+      FoodScanResult(
+        scanId: 'a' * 64,
+        productName: 'Test label',
+        ingredients: const ['Oats'],
+        scannedAt: DateTime.now(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == '1 saved food scans on this device',
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('food destinations stay mapped at narrow phone width', (tester) async {
@@ -98,7 +128,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(ScannerSheet), findsOneWidget);
-    expect(find.text('Scan food label'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ScannerSheet), matching: find.text('Scan food label')),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -136,6 +169,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Account category is visible and labels the guest reset accurately', (tester) async {
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'settings-guest', isGuest: true));
+    fit.goPreferences();
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Account & Identity'), findsOneWidget);
+    await tester.tap(find.text('Account & Identity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In with Google'), findsOneWidget);
+    expect(find.text('Reset Guest Profile'), findsOneWidget);
+    expect(find.text('Sign Out'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -322,14 +322,21 @@ class FoodRepository extends ChangeNotifier {
   bool _allergiesEdited = false;
   FoodAccount _account = FoodAccount.defaultGuest;
   int _accountGeneration = 0;
+  Future<void> _storageWrites = Future<void>.value();
   String _key(String name, String uid) => '${name}_$uid';
+
+  Future<void> _queueStorage(Future<void> Function() write) {
+    final next = _storageWrites.then((_) => write());
+    _storageWrites = next.catchError((Object _) {});
+    return next;
+  }
 
   List<FoodScanResult> get scans => List.unmodifiable(_scans);
   FoodAllergies get allergies => _allergies;
   bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
 
-  Future<void> persistLocalSnapshot() async {
+  Future<void> persistLocalSnapshot() {
     final uid = _account.uid;
     final snapshot = {
       _key('food_scans', uid): jsonEncode(_scans.map((scan) => scan.toJson()).toList()),
@@ -338,14 +345,18 @@ class FoodRepository extends ChangeNotifier {
         _earnedMilestones.map((key, value) => MapEntry(key, value.toIso8601String())),
       ),
     };
-    final prefs = await SharedPreferences.getInstance();
-    for (final entry in snapshot.entries) {
-      if (!await prefs.setString(entry.key, entry.value))
-        throw StateError('Could not save restored food data.');
-    }
-    if (!await prefs.setBool(_key('food_allergies_edited', uid), _allergiesEdited)) {
-      throw StateError('Could not save restored allergy preferences.');
-    }
+    final edited = _allergiesEdited;
+    return _queueStorage(() async {
+      final prefs = await SharedPreferences.getInstance();
+      for (final entry in snapshot.entries) {
+        if (!await prefs.setString(entry.key, entry.value)) {
+          throw StateError('Could not save restored food data.');
+        }
+      }
+      if (!await prefs.setBool(_key('food_allergies_edited', uid), edited)) {
+        throw StateError('Could not save restored allergy preferences.');
+      }
+    });
   }
 
   Future<void> load() async {
@@ -387,15 +398,15 @@ class FoodRepository extends ChangeNotifier {
     }
   }
 
-  void _persistScans() async {
+  void _persistScans() {
     final uid = _account.uid;
     final scansJson = jsonEncode(_scans.map((s) => s.toJson()).toList());
     final milestonesJson = jsonEncode(_earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String())));
-    try {
+    _queueStorage(() async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key('food_scans', uid), scansJson);
       await prefs.setString(_key('food_milestones', uid), milestonesJson);
-    } catch (_) {}
+    }).catchError((Object _) {});
   }
 
   Future<void> setAccount(FoodAccount acc) async {
@@ -454,13 +465,12 @@ class FoodRepository extends ChangeNotifier {
     notifyListeners();
     final allergiesJson = jsonEncode(a.toJson());
     final milestonesJson = jsonEncode(_earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String())));
-    SharedPreferences.getInstance()
-        .then((prefs) {
-          prefs.setString(_key('food_allergies', uid), allergiesJson);
-          prefs.setBool(_key('food_allergies_edited', uid), edited);
-          prefs.setString(_key('food_milestones', uid), milestonesJson);
-        })
-        .catchError((_) {});
+    _queueStorage(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key('food_allergies', uid), allergiesJson);
+      await prefs.setBool(_key('food_allergies_edited', uid), edited);
+      await prefs.setString(_key('food_milestones', uid), milestonesJson);
+    }).catchError((Object _) {});
   }
 
   bool addScan(FoodScanResult result) {
@@ -506,7 +516,7 @@ class FoodRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  void reset() {
+  Future<void> reset() async {
     final uid = _account.uid;
     _accountGeneration++;
     _scans.clear();
@@ -514,19 +524,22 @@ class FoodRepository extends ChangeNotifier {
     _allergies = const FoodAllergies();
     _allergiesEdited = false;
     _account = FoodAccount.defaultGuest;
-    SharedPreferences.getInstance()
-        .then((prefs) {
-          prefs.remove(_key('food_scans', uid));
-          prefs.remove(_key('food_milestones', uid));
-          prefs.remove(_key('food_allergies', uid));
-          prefs.remove(_key('food_allergies_edited', uid));
-          prefs.remove('food_scans');
-          prefs.remove('food_milestones');
-          prefs.remove('food_allergies');
-          prefs.remove('auth_user');
-        })
-        .catchError((_) {});
     notifyListeners();
+    await _queueStorage(() async {
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in [
+        _key('food_scans', uid),
+        _key('food_milestones', uid),
+        _key('food_allergies', uid),
+        _key('food_allergies_edited', uid),
+        'food_scans',
+        'food_milestones',
+        'food_allergies',
+        'auth_user',
+      ]) {
+        if (!await prefs.remove(key)) throw StateError('Could not clear local food data.');
+      }
+    });
   }
 
   List<FoodMilestone> getMilestones() {
