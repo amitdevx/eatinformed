@@ -3,14 +3,14 @@
     <shortcut
         android:shortcutId="quick_scan"
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_play"
+        android:icon="@drawable/ic_shortcut_scan"
         android:shortcutShortLabel="@string/shortcut_start_short"
         android:shortcutLongLabel="@string/shortcut_start_long">
         <intent
             android:action="android.intent.action.MAIN"
             android:targetPackage="com.eatinformed.app"
             android:targetClass="com.eatinformed.app.MainActivity">
-            <extra android:name="gymmane_open" android:value="scan" />
+            <extra android:name="eatinformed_open" android:value="scan" />
         </intent>
     </shortcut>
 </shortcuts>

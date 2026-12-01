@@ -333,8 +333,11 @@ class MainActivity : FlutterActivity() {
 
     private fun takeOpen(intent: Intent?): String? {
         if (NfcBridge.isToday(intent)) return "nfc/today"
-        val route = intent?.getStringExtra(OPEN_EXTRA) ?: return null
+        val route = intent?.getStringExtra(OPEN_EXTRA)
+            ?: intent?.getStringExtra(LEGACY_OPEN_EXTRA)
+            ?: return null
         intent.removeExtra(OPEN_EXTRA)
+        intent.removeExtra(LEGACY_OPEN_EXTRA)
         return route
     }
 
@@ -415,6 +418,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val SOUND_REQUEST = 7311
-        private const val OPEN_EXTRA = "gymmane_open"
+        private const val OPEN_EXTRA = "eatinformed_open"
+        private const val LEGACY_OPEN_EXTRA = "gymmane_open"
     }
 }
