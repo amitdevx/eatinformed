@@ -327,12 +327,27 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     );
   }
 
+  void _retakePhoto() {
+    if (_analyzing) return;
+    setState(() {
+      _capturedPath = null;
+      _submissionKey = null;
+    });
+    _initCamera();
+  }
+
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
     final h = MediaQuery.sizeOf(context).height;
     final c = _controller;
     final hasCamera = c != null && c.value.isInitialized;
+    final previewSize = hasCamera ? c.value.previewSize : null;
+    final previewOrientation = hasCamera
+        ? (c.value.previewPauseOrientation ?? c.value.lockedCaptureOrientation ?? c.value.deviceOrientation)
+        : DeviceOrientation.portraitUp;
+    final previewIsLandscape = previewOrientation == DeviceOrientation.landscapeLeft ||
+        previewOrientation == DeviceOrientation.landscapeRight;
 
     return Container(
       constraints: BoxConstraints(maxHeight: h * 0.90),
@@ -385,7 +400,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           const SizedBox(height: 16),
           // Viewfinder Camera Preview
           AspectRatio(
-            aspectRatio: 1.15,
+            aspectRatio: 0.9,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: Container(
@@ -395,17 +410,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   children: [
                     if (_capturedPath != null)
                       Image.file(File(_capturedPath!), fit: BoxFit.cover)
-                    else if (hasCamera)
+                    else if (hasCamera && previewSize != null)
                       ClipRect(
                         child: FittedBox(
                           fit: BoxFit.cover,
                           child: SizedBox(
-                            width: MediaQuery.orientationOf(context) == Orientation.portrait
-                                ? c.value.previewSize!.height
-                                : c.value.previewSize!.width,
-                            height: MediaQuery.orientationOf(context) == Orientation.portrait
-                                ? c.value.previewSize!.width
-                                : c.value.previewSize!.height,
+                            width: previewIsLandscape ? previewSize.width : previewSize.height,
+                            height: previewIsLandscape ? previewSize.height : previewSize.width,
                             child: CameraPreview(c),
                           ),
                         ),
@@ -523,15 +534,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         top: 12,
                         right: 12,
                         child: GestureDetector(
-                          onTap: _analyzing
-                              ? null
-                              : () {
-                                  setState(() {
-                                    _capturedPath = null;
-                                    _submissionKey = null;
-                                  });
-                                  _initCamera();
-                                },
+                          onTap: _analyzing ? null : _retakePhoto,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                             decoration: BoxDecoration(
@@ -572,12 +575,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   button: true,
                   label: 'Retake or choose another photo',
                   child: Pressable(
-                    onTap: _analyzing
-                        ? null
-                        : () => setState(() {
-                            _capturedPath = null;
-                            _submissionKey = null;
-                          }),
+                    onTap: _analyzing ? null : _retakePhoto,
                     scale: 0.92,
                     child: Container(
                       width: 48,
@@ -654,16 +652,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                       if (_capturing) return;
                       if (hasCamera) {
                         _takePhoto();
-                      } else if (_capturedPath != null) {
-                        _analyzePhoto();
                       } else {
                         showNotchToast(
                           context,
-                          'Choose photo from gallery or tap Pick from gallery above.',
-                          icon: PhosphorIconsRegular.image,
+                          'Camera unavailable. Use the gallery button or Retry camera.',
+                          icon: PhosphorIconsRegular.cameraSlash,
                           accent: gc.accent,
                         );
-                        _pickGallery();
                       }
                     },
                     scale: 0.93,
