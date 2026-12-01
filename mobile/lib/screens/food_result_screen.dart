@@ -259,7 +259,7 @@ class FoodResultScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'No match to your saved allergy preferences was found in the extracted ingredient text. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.',
+                        'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.',
                         style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
                       ),
                     ),
