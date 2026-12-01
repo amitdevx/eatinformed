@@ -16,7 +16,7 @@ export async function callNimWithFallback(models: string[], messages: OpenAI.Cha
     const model = models[Math.min(attempt, models.length - 1)];
     const start = Date.now();
     try {
-      const response = await client.chat.completions.create({ model, messages, max_tokens: options.max_tokens || 3800, temperature: options.temperature ?? 0.05, top_p: options.top_p ?? 0.9 }, { signal: AbortSignal.timeout(Math.min(32000, remaining)), body: { chat_template_kwargs: { enable_thinking: false } } });
+      const response = await client.chat.completions.create({ model, messages, max_tokens: options.max_tokens || 3800, temperature: options.temperature ?? 0.05, top_p: options.top_p ?? 0.9 }, { signal: AbortSignal.timeout(Math.min(32000, remaining)) });
       console.info(JSON.stringify({ event: 'provider_call', requestId: options.requestId, model, attempt: attempt + 1, durationMs: Date.now() - start, outcome: response.choices[0]?.finish_reason, tokens: response.usage?.total_tokens }));
       if (response.choices[0]?.finish_reason === 'length') throw new ApiError(502, 'ai_output_truncated', 'The analysis was incomplete. Please try again.');
       const content = response.choices[0]?.message.content?.trim();
