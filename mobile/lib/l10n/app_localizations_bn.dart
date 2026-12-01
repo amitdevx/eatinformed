@@ -1423,7 +1423,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get importHint =>
-      'GymMane থেকে এক্সপোর্ট করা একটা .zip (বা পুরোনো .json) ব্যাকআপ বেছে নাও। এতে তোমার বর্তমান ডেটা, মিডিয়াসহ, বদলে যাবে।';
+      'EatInformed থেকে এক্সপোর্ট করা একটা .zip (বা পুরোনো .json) ব্যাকআপ বেছে নাও। এতে তোমার বর্তমান ডেটা, মিডিয়াসহ, বদলে যাবে।';
 
   @override
   String get import => 'ইমপোর্ট করো';

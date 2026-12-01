@@ -411,7 +411,7 @@
   "exportCsv": "Xuất buổi tập (CSV)",
   "exportBackup": "Xuất bản sao lưu (ZIP)",
   "importBackup": "Nhập bản sao lưu",
-  "importHint": "Chọn bản sao lưu .zip (hoặc .json cũ hơn) đã xuất từ GymMane. Thao tác này thay thế dữ liệu hiện tại, kể cả ảnh và video.",
+  "importHint": "Chọn bản sao lưu .zip (hoặc .json cũ hơn) đã xuất từ EatInformed. Thao tác này thay thế dữ liệu hiện tại, kể cả ảnh và video.",
   "import": "Nhập",
   "chooseFile": "Chọn tệp",
   "importFromApp": "Nhập từ ứng dụng khác",

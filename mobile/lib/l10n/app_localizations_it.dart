@@ -1412,7 +1412,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Scegli un backup .zip (o il vecchio .json) esportato da GymMane. Sostituirà i dati attuali, media inclusi.';
+      'Scegli un backup .zip (o il vecchio .json) esportato da EatInformed. Sostituirà i dati attuali, media inclusi.';
 
   @override
   String get import => 'Importa';

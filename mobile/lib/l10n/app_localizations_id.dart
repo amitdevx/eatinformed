@@ -1382,7 +1382,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Pilih cadangan .zip (atau .json lama) yang diekspor dari GymMane. Ini menggantikan datamu saat ini, termasuk media.';
+      'Pilih cadangan .zip (atau .json lama) yang diekspor dari EatInformed. Ini menggantikan datamu saat ini, termasuk media.';
 
   @override
   String get import => 'Impor';

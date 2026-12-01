@@ -1417,7 +1417,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Escolha um backup .json exportado do GymMane. Isso substituirá seus dados atuais.';
+      'Escolha um backup .json exportado do EatInformed. Isso substituirá seus dados atuais.';
 
   @override
   String get import => 'Importar';

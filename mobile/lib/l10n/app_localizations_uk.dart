@@ -1413,7 +1413,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Обери резервну копію .zip (або старий .json), експортовану з GymMane. Поточні дані, включно з медіа, буде замінено.';
+      'Обери резервну копію .zip (або старий .json), експортовану з EatInformed. Поточні дані, включно з медіа, буде замінено.';
 
   @override
   String get import => 'Імпортувати';

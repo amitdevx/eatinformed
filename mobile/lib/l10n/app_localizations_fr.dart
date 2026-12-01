@@ -1418,7 +1418,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get importHint =>
-      'Choisis une sauvegarde .zip (ou un ancien .json) exportée depuis GymMane. Cela remplace tes données actuelles, médias compris.';
+      'Choisis une sauvegarde .zip (ou un ancien .json) exportée depuis EatInformed. Cela remplace tes données actuelles, médias compris.';
 
   @override
   String get import => 'Importer';

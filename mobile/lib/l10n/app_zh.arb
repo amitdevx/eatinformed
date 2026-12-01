@@ -354,7 +354,7 @@
   "exportCsv": "导出训练记录 (CSV)",
   "exportBackup": "导出完整备份 (JSON)",
   "importBackup": "导入备份",
-  "importHint": "选择从 GymMane 导出的 .json 备份文件。这将会覆盖你当前的数据。",
+  "importHint": "选择从 EatInformed 导出的 .json 备份文件。这将会覆盖你当前的数据。",
   "import": "导入",
   "chooseFile": "选择文件",
   "importFromApp": "从其他应用导入",
