@@ -9,7 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 object BackupBridge {
-    const val CHANNEL = "gymmane/backup"
+    const val CHANNEL = "eatinformed/backup"
     private const val REQUEST_CODE = 4272
     private var pending: MethodChannel.Result? = null
 

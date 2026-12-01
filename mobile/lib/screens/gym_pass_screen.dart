@@ -522,7 +522,7 @@ class _PassEditorState extends State<_PassEditor> {
     });
   }
 
-  Widget _field(GymColors gc, TextEditingController c, String hint, {bool numeric = false}) => Container(
+  Widget _field(AppColors gc, TextEditingController c, String hint, {bool numeric = false}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(16)),
         child: TextField(
@@ -540,7 +540,7 @@ class _PassEditorState extends State<_PassEditor> {
         ),
       );
 
-  Widget _label(GymColors gc, String text) => Padding(
+  Widget _label(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.only(left: 4, bottom: 8, top: 18),
         child: Text(text.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),

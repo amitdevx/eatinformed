@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/screens/onboarding_screen.dart';
@@ -39,7 +39,7 @@ void main() {
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
     final pages = tester.widget<PageView>(find.byType(PageView));
-    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 5);
+    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 6);
     expect(fit.places.length, places);
 
     // Verify Welcome step on page 0
@@ -53,7 +53,7 @@ void main() {
     expect(find.text('Continue as Guest'), findsOneWidget);
 
     // Verify initial account state is unchanged
-    expect(FoodFixtureRepository.instance.account.state, AccountState.guest);
+    expect(FoodRepository.instance.account.state, AccountState.guest);
 
     // Verify no gym equipment, weight or training goal text in onboarding
     expect(find.textContaining('barbell'), findsNothing);
@@ -70,7 +70,7 @@ void main() {
     await Store.instance.init();
     fit.onboarded = false;
     fit.lowEndAsked = true;
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
 
     await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
@@ -108,7 +108,7 @@ void main() {
     await Store.instance.init();
     fit.onboarded = false;
     fit.lowEndAsked = true;
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
 
     // Mock native channel to succeed returning Google credentials
     const channel = MethodChannel('com.eatinformed.app/auth');
@@ -154,7 +154,7 @@ void main() {
     // Must NOT have advanced to name step
     expect(find.text('Choose a name for your local Food Passport. You can change it later.'), findsNothing);
     // Account state must remain guest
-    expect(FoodFixtureRepository.instance.account.isGuest, isTrue);
+    expect(FoodRepository.instance.account.isGuest, isTrue);
 
     FoodAuthService.instance.testHandler = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
@@ -166,7 +166,7 @@ void main() {
     await Store.instance.init();
     fit.onboarded = false;
     fit.lowEndAsked = true;
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
 
     final pending = Completer<Map<String, dynamic>>();
     const channel = MethodChannel('com.eatinformed.app/auth');

@@ -124,7 +124,7 @@ class VolumeChart extends StatelessWidget {
 
 class _VolumePainter extends CustomPainter {
   _VolumePainter(this.gc, this.points, this.pad);
-  final GymColors gc;
+  final AppColors gc;
   final List<double> points;
   final double pad;
 
@@ -454,7 +454,7 @@ class Heatmap extends StatelessWidget {
   final double? cellSize;
   final bool weekdays;
 
-  Color _color(int level, GymColors gc) => level <= 0 ? gc.heatEmpty : heatLevelColor(gc, level);
+  Color _color(int level, AppColors gc) => level <= 0 ? gc.heatEmpty : heatLevelColor(gc, level);
 
   @override
   Widget build(BuildContext context) {
@@ -652,7 +652,7 @@ class Emblem extends StatelessWidget {
 
 class _EmblemPainter extends CustomPainter {
   _EmblemPainter(this.gc, this.variant, this.ringEmber);
-  final GymColors gc;
+  final AppColors gc;
   final EmblemVariant variant;
   final bool ringEmber;
 

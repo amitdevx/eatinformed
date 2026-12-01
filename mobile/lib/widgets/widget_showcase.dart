@@ -48,7 +48,7 @@ class WidgetShowcase extends StatelessWidget {
   };
 
   Widget _vessel(
-    GymColors gc, {
+    AppColors gc, {
     required String title,
     required IconData icon,
     required Color tone,

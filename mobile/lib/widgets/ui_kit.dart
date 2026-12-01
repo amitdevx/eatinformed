@@ -12,13 +12,13 @@ import 'svg_icon.dart';
 
 const kSheetRadius = 28.0;
 
-BoxDecoration sheetDecoration(GymColors gc) => BoxDecoration(
+BoxDecoration sheetDecoration(AppColors gc) => BoxDecoration(
       color: gc.bgRaised,
       border: Border.all(color: gc.border.withValues(alpha: 0.6)),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(kSheetRadius)),
     );
 
-ShapeBorder sheetShape(GymColors gc) => RoundedRectangleBorder(
+ShapeBorder sheetShape(AppColors gc) => RoundedRectangleBorder(
       side: BorderSide(color: gc.border.withValues(alpha: 0.6)),
       borderRadius: const BorderRadius.vertical(top: Radius.circular(kSheetRadius)),
     );
@@ -102,7 +102,7 @@ class SectionLabel extends StatelessWidget {
       );
 }
 
-TextStyle kickerStyle(GymColors gc, {Color? color}) =>
+TextStyle kickerStyle(AppColors gc, {Color? color}) =>
     AppTheme.f(10.5, weight: FontWeight.w700, color: color ?? gc.textTertiary, letterSpacing: 1.4);
 
 class Ltr extends StatelessWidget {

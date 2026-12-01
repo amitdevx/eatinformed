@@ -80,7 +80,7 @@ class _WeightStackSheetState extends State<_WeightStackSheet> {
     _save(next);
   }
 
-  Widget _field(GymColors gc, String label, TextEditingController c) => Expanded(
+  Widget _field(AppColors gc, String label, TextEditingController c) => Expanded(
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(14)),

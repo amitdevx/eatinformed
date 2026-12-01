@@ -98,7 +98,7 @@ class _StravaSheetState extends State<_StravaSheet> {
     );
   }
 
-  Widget _calendar(GymColors gc) {
+  Widget _calendar(AppColors gc) {
     final today = _key(DateTime.now());
     final days = DateTime(_month.year, _month.month + 1, 0).day;
     final lead = (_month.weekday - fit.weekStartDay + 7) % 7;
@@ -133,7 +133,7 @@ class _StravaSheetState extends State<_StravaSheet> {
     ]);
   }
 
-  Widget _arrow(GymColors gc, IconData icon, String label, int step) => Semantics(
+  Widget _arrow(AppColors gc, IconData icon, String label, int step) => Semantics(
         button: true,
         label: label,
         child: GestureDetector(
@@ -148,7 +148,7 @@ class _StravaSheetState extends State<_StravaSheet> {
         ),
       );
 
-  Widget _cell(GymColors gc, DateTime day, DateTime today) {
+  Widget _cell(AppColors gc, DateTime day, DateTime today) {
     final has = _byDay.containsKey(day);
     final on = has && day == _day;
     return Semantics(
@@ -185,7 +185,7 @@ class _StravaSheetState extends State<_StravaSheet> {
     );
   }
 
-  Widget _row(BuildContext context, GymColors gc, LoggedSession s) {
+  Widget _row(BuildContext context, AppColors gc, LoggedSession s) {
     final minutes = s.durationSec ~/ 60;
     return Pressable(
       onTap: () => shareWorkoutFit(s),

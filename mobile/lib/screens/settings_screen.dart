@@ -134,10 +134,10 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  List<Widget> _sectionBody(BuildContext context, GymColors gc, String id) {
+  List<Widget> _sectionBody(BuildContext context, AppColors gc, String id) {
     switch (id) {
       case 'account':
-        final acc = FoodFixtureRepository.instance.account;
+        final acc = FoodRepository.instance.account;
         return [
           _subhead(gc, 'ACCOUNT PROFILE', top: 6),
           _card(gc, [
@@ -182,14 +182,14 @@ class SettingsScreen extends StatelessWidget {
                     final nonce = await FoodAuthService.instance.createGoogleChallenge(
                       guestToken: guestToken,
                     );
-                    final res = await NativeGoogleAuth.instance.signIn(nonce: nonce);
+                    final res = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
                     if (res != null) {
                       final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
                         res,
                         currentGuestToken: guestToken,
                         nonce: nonce,
                       );
-                      await FoodFixtureRepository.instance.setAccount(serverAcc);
+                      await FoodRepository.instance.setAccount(serverAcc);
                       await FoodAccountMedia.switchTo(serverAcc.uid);
                       fit.updateProfile(name: serverAcc.name);
                       if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
@@ -238,7 +238,7 @@ class SettingsScreen extends StatelessWidget {
                       result,
                       nonce: nonce,
                     );
-                    await FoodFixtureRepository.instance.setAccount(switched);
+                    await FoodRepository.instance.setAccount(switched);
                     await FoodAccountMedia.switchTo(switched.uid);
                     fit.updateProfile(name: switched.name);
                     fit.setProfileHandle(switched.handle);
@@ -312,10 +312,10 @@ class SettingsScreen extends StatelessWidget {
                 if (confirmed == true && context.mounted) {
                   await FoodAuthService.instance.signOut();
                   if (acc.isGuest) {
-                    FoodFixtureRepository.instance.reset();
+                    FoodRepository.instance.reset();
                     await FoodAccountMedia.clearCurrent();
                   } else {
-                    await FoodFixtureRepository.instance.setAccount(FoodAccount.signedOut);
+                    await FoodRepository.instance.setAccount(FoodAccount.signedOut);
                     await FoodAccountMedia.switchTo('signed-out');
                   }
                   fit.updateProfile(name: 'Shopper');
@@ -381,18 +381,6 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-            _choiceRow(
-              context,
-              gc,
-              PhosphorIconsRegular.calendarBlank,
-              t.weekStartSetting,
-              [
-                for (final d in SettingsState.weekStarts)
-                  ('$d', t.weekday(d), PhosphorIconsRegular.calendarBlank),
-              ],
-              () => '${fit.weekStartDay}',
-              (v) => fit.setWeekStart(int.parse(v)),
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -495,7 +483,7 @@ class SettingsScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${FoodFixtureRepository.instance.allergies.items.length} active',
+                      '${FoodRepository.instance.allergies.items.length} active',
                       style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
                     ),
                     const SizedBox(width: 6),
@@ -864,7 +852,7 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Widget _subhead(GymColors gc, String label, {double top = 18}) => Padding(
+  Widget _subhead(AppColors gc, String label, {double top = 18}) => Padding(
     padding: EdgeInsets.fromLTRB(6, top, 0, 10),
     child: Text(
       label.toUpperCase(),
@@ -872,7 +860,7 @@ class SettingsScreen extends StatelessWidget {
     ),
   );
 
-  Widget _card(GymColors gc, List<Widget> rows) => Container(
+  Widget _card(AppColors gc, List<Widget> rows) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
     decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(26)),
     child: Column(children: rows),
@@ -903,7 +891,6 @@ class SettingsScreen extends StatelessWidget {
       _Category('general', PhosphorIconsRegular.slidersHorizontal, _sectionTitle('general'), [
         (t.theme, PhosphorIconsRegular.moon),
         (t.languageLabel, PhosphorIconsRegular.translate),
-        (t.weekStartSetting, PhosphorIconsRegular.calendarBlank),
         (t.background, PhosphorIconsRegular.image),
         if (AppIcon.available) (t.appIcon, PhosphorIconsRegular.appWindow),
         (t.perfSetting, PhosphorIconsRegular.lightning),
@@ -941,7 +928,7 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Widget _prefRow(GymColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) {
+  Widget _prefRow(AppColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) {
     if (hint == null) {
       return _Flash(
         label: label,
@@ -1013,7 +1000,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _choiceRow(
     BuildContext context,
-    GymColors gc,
+    AppColors gc,
     IconData icon,
     String label,
     List<(String, String, IconData)> options,
@@ -1230,7 +1217,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _rowIcon(GymColors gc, IconData icon, {Color? color}) => Padding(
+  Widget _rowIcon(AppColors gc, IconData icon, {Color? color}) => Padding(
     padding: const EdgeInsetsDirectional.only(end: 14),
     child: Container(
       width: 34,
@@ -1241,7 +1228,7 @@ class SettingsScreen extends StatelessWidget {
   );
 
   Widget _linkGroup(
-    GymColors gc,
+    AppColors gc,
     List<(IconData, String, VoidCallback)> items, {
     int? danger,
     List<String>? hints,
@@ -1316,13 +1303,14 @@ class SettingsScreen extends StatelessWidget {
     );
     if (!ok) return;
     fit.resetAllData();
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
     await FoodAccountMedia.clearCurrent();
     await FoodAuthService.instance.signOut();
     if (context.mounted) _snack(context, t.resetDone);
   }
 
   Future<void> _exportBackup(BuildContext context) async {
+    try {
     final stamp = DateTime.now().toIso8601String().split('T').first;
     final zip = await buildBackupZip();
     if (!context.mounted) return;
@@ -1332,6 +1320,9 @@ class SettingsScreen extends StatelessWidget {
       mime: 'application/zip',
       subject: 'EatInformed backup',
     );
+    } catch (_) {
+      if (context.mounted) _snack(context, t.backupFailed);
+    }
   }
 
   Future<void> _importBackup(BuildContext context) async {
@@ -1362,15 +1353,20 @@ class SettingsScreen extends StatelessWidget {
       _snack(context, t.backupFailed);
       return;
     }
-    final success = looksLikeZip(bytes)
-        ? await restoreBackupZip(bytes)
-        : fit.importJson(utf8.decode(bytes, allowMalformed: true));
+    bool success = false;
+    try {
+      success = looksLikeZip(bytes)
+          ? await restoreBackupZip(bytes)
+          : fit.importJson(utf8.decode(bytes, allowMalformed: true));
+    } catch (_) {
+      success = false;
+    }
     if (context.mounted) {
       _snack(context, success ? t.backupImported : t.backupFailed);
     }
   }
 
-  Widget _alarmWarning(BuildContext context, GymColors gc) {
+  Widget _alarmWarning(BuildContext context, AppColors gc) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: fit.openNotificationSettings,
@@ -1791,9 +1787,9 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               AllergyEditor(
-                allergies: FoodFixtureRepository.instance.allergies,
+                allergies: FoodRepository.instance.allergies,
                 onChanged: (updated) {
-                  FoodFixtureRepository.instance.setAllergies(updated);
+                  FoodRepository.instance.setAllergies(updated);
                   setSheetState(() {});
                 },
               ),
@@ -1910,7 +1906,7 @@ class _NotifSoundSheet extends StatelessWidget {
     await fit.setNotifSound(g, picked.uri, name: picked.name);
   }
 
-  Widget _group(BuildContext context, GymColors gc, SoundGroup g, IconData icon, String title) {
+  Widget _group(BuildContext context, AppColors gc, SoundGroup g, IconData icon, String title) {
     final uri = NotifSound.uriOf(g);
     final phone = uri.isNotEmpty && uri != NotifSound.silent;
     final name = fit.notifSoundNames[g] ?? '';
@@ -2164,8 +2160,8 @@ class _ProfileSheet extends StatefulWidget {
 class _ProfileSheetState extends State<_ProfileSheet> {
   late final TextEditingController _name = TextEditingController(text: fit.profile.name);
   late final TextEditingController _handle = TextEditingController(
-    text: FoodFixtureRepository.instance.account.handle != 'shopper'
-        ? FoodFixtureRepository.instance.account.handle
+    text: FoodRepository.instance.account.handle != 'shopper'
+        ? FoodRepository.instance.account.handle
         : fit.profileHandle,
   );
   bool _saving = false;
@@ -2260,9 +2256,9 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             ),
             const SizedBox(height: 10),
             AllergyEditor(
-              allergies: FoodFixtureRepository.instance.allergies,
+              allergies: FoodRepository.instance.allergies,
               onChanged: (updated) {
-                FoodFixtureRepository.instance.setAllergies(updated);
+                FoodRepository.instance.setAllergies(updated);
                 setState(() {});
               },
             ),
@@ -2297,7 +2293,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     setState(() {});
   }
 
-  Widget _top(GymColors gc, Color sheet) {
+  Widget _top(AppColors gc, Color sheet) {
     final banner = fit.profileBanner;
     final photo = fit.profilePhoto != null;
     Widget chip(IconData icon) => Container(
@@ -2383,7 +2379,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     );
   }
 
-  Widget _group(GymColors gc, List<Widget> rows) {
+  Widget _group(AppColors gc, List<Widget> rows) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
@@ -2398,7 +2394,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     );
   }
 
-  Widget _field(GymColors gc, String label, Widget input) {
+  Widget _field(AppColors gc, String label, Widget input) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -2440,7 +2436,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     _up(() => fit.setProfilePhoto(bytes));
   }
 
-  Widget _badgeDots(GymColors gc) {
+  Widget _badgeDots(AppColors gc) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2468,12 +2464,12 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     );
   }
 
-  Widget _label(GymColors gc, String t) => Text(
+  Widget _label(AppColors gc, String t) => Text(
     t.toUpperCase(),
     style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
   );
 
-  Widget _row(GymColors gc, String label, Widget control) {
+  Widget _row(AppColors gc, String label, Widget control) {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Row(
@@ -2740,7 +2736,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
     );
   }
 
-  Widget _header(GymColors gc, double pad, double titleTop, double pillTop) {
+  Widget _header(AppColors gc, double pad, double titleTop, double pillTop) {
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, box) {
@@ -2839,14 +2835,14 @@ class _SettingsHomeState extends State<_SettingsHome> {
     );
   }
 
-  Widget _circle(GymColors gc, IconData icon, {double size = 40}) => Container(
+  Widget _circle(AppColors gc, IconData icon, {double size = 40}) => Container(
     width: size,
     height: size,
     decoration: BoxDecoration(color: gc.text.withValues(alpha: 0.09), shape: BoxShape.circle),
     child: Icon(icon, size: size * 0.48, color: gc.text),
   );
 
-  Widget _search(GymColors gc) {
+  Widget _search(AppColors gc) {
     final on = _focus.hasFocus;
     return Container(
       height: 52,
@@ -2885,14 +2881,14 @@ class _SettingsHomeState extends State<_SettingsHome> {
     );
   }
 
-  Widget _bubble(GymColors gc, _Category c) {
+  Widget _bubble(AppColors gc, _Category c) {
     return ValueListenableBuilder<String>(
       valueListenable: SettingsScreen._desk,
       builder: (context, sec, _) => _bubbleBody(gc, c, SettingsScreen._deskOn && sec == c.id),
     );
   }
 
-  Widget _bubbleBody(GymColors gc, _Category c, bool on) {
+  Widget _bubbleBody(AppColors gc, _Category c, bool on) {
     return Pressable(
       onTap: () => _go(c, null),
       scale: 0.975,
@@ -2925,7 +2921,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
     );
   }
 
-  Widget _results(GymColors gc, List<(_Category, String, IconData)> hits, bool empty) {
+  Widget _results(AppColors gc, List<(_Category, String, IconData)> hits, bool empty) {
     if (empty) return const SizedBox(key: ValueKey('blank'), height: 200);
     if (hits.isEmpty) {
       return Padding(

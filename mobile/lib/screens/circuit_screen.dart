@@ -229,7 +229,7 @@ class _CircuitEditorState extends State<_CircuitEditor> {
     setState(() => set(v.isNaN ? 0 : v.round()));
   }
 
-  Widget _chip(GymColors gc, String label, String value, Color tone, VoidCallback onTap) => Pressable(
+  Widget _chip(AppColors gc, String label, String value, Color tone, VoidCallback onTap) => Pressable(
         scale: 0.95,
         onTap: onTap,
         child: Container(
@@ -239,7 +239,7 @@ class _CircuitEditorState extends State<_CircuitEditor> {
         ),
       );
 
-  Widget _stepRow(GymColors gc, int i) {
+  Widget _stepRow(AppColors gc, int i) {
     final step = _c.steps[i];
     final ex = fit.exerciseById(step.exerciseId);
     final last = i == _c.steps.length - 1;
@@ -315,7 +315,7 @@ class _CircuitEditorState extends State<_CircuitEditor> {
     );
   }
 
-  Widget _setting(GymColors gc, String label, Widget control) => Container(
+  Widget _setting(AppColors gc, String label, Widget control) => Container(
         padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
         decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(18)),
         child: Row(children: [
@@ -763,7 +763,7 @@ class _CircuitPlayerState extends State<_CircuitPlayer> {
     );
   }
 
-  Widget _runView(GymColors gc) {
+  Widget _runView(AppColors gc) {
     final phase = _phase;
     final working = phase.kind == _Kind.work;
     final tone = switch (phase.kind) {
@@ -965,7 +965,7 @@ class _CircuitPlayerState extends State<_CircuitPlayer> {
     });
   }
 
-  Widget _stepDots(GymColors gc, _Phase phase) {
+  Widget _stepDots(AppColors gc, _Phase phase) {
     final n = _c.steps.length;
     final current = phase.kind == _Kind.work ? phase.step : -1;
     final upTo = phase.kind == _Kind.work ? phase.step : (phase.kind == _Kind.ready || phase.kind == _Kind.roundRest ? 0 : phase.step);
@@ -990,7 +990,7 @@ class _CircuitPlayerState extends State<_CircuitPlayer> {
     ]);
   }
 
-  Widget _doneView(GymColors gc) => Padding(
+  Widget _doneView(AppColors gc) => Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
         child: Column(children: [
           const Spacer(),

@@ -65,7 +65,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
     );
   }
 
-  Widget _addTile(GymColors gc, {double size = 72}) => Pressable(
+  Widget _addTile(AppColors gc, {double size = 72}) => Pressable(
         onTap: _add,
         child: Container(
           width: size,
@@ -87,7 +87,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
         ),
       );
 
-  Widget _empty(GymColors gc) => Row(children: [
+  Widget _empty(AppColors gc) => Row(children: [
         _addTile(gc, size: 60),
         const SizedBox(width: 14),
         Expanded(
@@ -104,7 +104,7 @@ class _SessionPhotosState extends State<SessionPhotos> {
         ),
       ]);
 
-  Widget _strip(GymColors gc, List<Moment> photos) => SizedBox(
+  Widget _strip(AppColors gc, List<Moment> photos) => SizedBox(
         height: 72,
         child: ListView.separated(
           key: const PageStorageKey('h-session_photos-110'),

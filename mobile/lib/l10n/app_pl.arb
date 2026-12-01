@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Notatka planu",
   "routineNotesAdded": "Dodano notatki planu",
   "todayNotNow": "Nie teraz",
-  "todayRestBody": "Odpoczynek to część planu. Mięśnie rosną, gdy się regenerujesz."
+  "todayRestBody": "Odpoczynek to część planu. Mięśnie rosną, gdy się regenerujesz.",
+  "foodScanHistory": "Historia skanowania",
+  "foodAdditives": "Dodatki",
+  "foodPassport": "Paszport żywieniowy",
+  "foodScanLabel": "Skanuj etykietę żywności",
+  "foodLabelAnalysis": "Analiza etykiety",
+  "foodAllergies": "Alergie pokarmowe i ostrzeżenia",
+  "foodSignInSync": "Zaloguj i synchronizuj",
+  "foodKnowYourFood": "Poznaj swoją żywność"
 }

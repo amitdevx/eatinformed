@@ -150,7 +150,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _modeToggle(GymColors gc, bool body) {
+  Widget _modeToggle(AppColors gc, bool body) {
     Widget tab(String label, IconData icon, bool on, VoidCallback onTap) => Expanded(
           child: Semantics(
             button: true,
@@ -196,7 +196,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _bodyEmpty(GymColors gc) => Container(
+  Widget _bodyEmpty(AppColors gc) => Container(
         padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
         decoration: BoxDecoration(
           color: gc.bgRaised,
@@ -214,7 +214,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         ),
       );
 
-  Widget _heatLegend(GymColors gc) => Row(
+  Widget _heatLegend(AppColors gc) => Row(
         children: [
           Text(t.heatLow, style: AppTheme.s(10.5, color: gc.textTertiary)),
           const SizedBox(width: 8),
@@ -235,7 +235,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         ],
       );
 
-  Widget _bodyRow(GymColors gc, BodyWindow w, {required bool last, required int gap}) {
+  Widget _bodyRow(AppColors gc, BodyWindow w, {required bool last, required int gap}) {
     return LayoutBuilder(
       builder: (context, c) => IntrinsicHeight(
         child: Row(
@@ -279,7 +279,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _rail(GymColors gc, {required bool last, required int gap}) {
+  Widget _rail(AppColors gc, {required bool last, required int gap}) {
     final dash = Color.lerp(gc.border, gc.accent, 0.55)!;
     return SizedBox(
       width: 34,
@@ -318,7 +318,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _empty(GymColors gc) => Container(
+  Widget _empty(AppColors gc) => Container(
         padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
         decoration: BoxDecoration(
           color: gc.bgRaised,
@@ -348,7 +348,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         ),
       );
 
-  Widget _ghostTile(GymColors gc, String pose) => Container(
+  Widget _ghostTile(AppColors gc, String pose) => Container(
         width: 56,
         height: 72,
         decoration: BoxDecoration(
@@ -361,7 +361,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
         ),
       );
 
-  Widget _heroBand(GymColors gc) {
+  Widget _heroBand(AppColors gc) {
     final pair = fit.comparePair;
     if (pair == null) {
       final only = fit.lastEntry!;
@@ -459,7 +459,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     if (days != null) fit.setPhotoInterval(days.round());
   }
 
-  Widget _intervalPicker(GymColors gc, {required bool body}) {
+  Widget _intervalPicker(AppColors gc, {required bool body}) {
     final left = fit.daysUntilPhoto;
     final due = fit.photoDue;
     final current = fit.photoIntervalDays;
@@ -516,7 +516,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _intervalTab(GymColors gc,
+  Widget _intervalTab(AppColors gc,
       {required String label,
       required String semantics,
       required bool on,
@@ -551,7 +551,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _entryRow(GymColors gc, ProgressEntry entry, ProgressEntry? start,
+  Widget _entryRow(AppColors gc, ProgressEntry entry, ProgressEntry? start,
       {required bool last, required int gap}) {
     final dayNo = start == null ? 1 : daysBetween(start.date, entry.date) + 1;
 
@@ -609,7 +609,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _poseTile(GymColors gc, ProgressEntry entry, String pose) {
+  Widget _poseTile(AppColors gc, ProgressEntry entry, String pose) {
     final name = entry.shot(pose);
     final path = name == null ? null : MediaStore.pathFor(name);
 
@@ -663,7 +663,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  Widget _thumb(GymColors gc, String name, double w, double h) {
+  Widget _thumb(AppColors gc, String name, double w, double h) {
     final path = MediaStore.pathFor(name);
     return Container(
       width: w,

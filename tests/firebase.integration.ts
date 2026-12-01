@@ -51,7 +51,8 @@ test('HTTP-success provider conflicts and incomplete sessions never become verif
     globalThis.fetch = originalFetch;
   }
 });
-test('Google guest link conflict signs into the verified existing account without moving guest data', async () => {
+for (const conflict of [{ errorMessage: 'FEDERATED_USER_ID_ALREADY_LINKED' }, { needConfirmation: true }, { error: { message: 'EMAIL_EXISTS : credential conflict' } }]) {
+test(`Google link conflict ${JSON.stringify(conflict)} signs into the verified existing account without moving guest data`, async () => {
   const guest = await login();
   const member = await login(true);
   await adminDb!.collection('profiles').doc(guest.user.uid).set({ allergens: ['Milk'] });
@@ -67,7 +68,7 @@ test('Google guest link conflict signs into the verified existing account withou
       if (!String(url).includes('accounts:signInWithIdp')) return originalFetch(url, init);
       payloads.push(JSON.parse(String(init?.body)));
       return new Response(JSON.stringify(payloads.length === 1
-        ? { errorMessage: 'FEDERATED_USER_ID_ALREADY_LINKED' }
+        ? conflict
         : { idToken: member.token, refreshToken: member.refreshToken, expiresIn: '3600' }), { status: 200 });
     };
     const response = await authPost(req('/api/auth/mobile', guest.token, { type: 'google', idToken: googleToken, nonce }), { params: Promise.resolve({ action: ['mobile'] }) });
@@ -82,6 +83,7 @@ test('Google guest link conflict signs into the verified existing account withou
     globalThis.fetch = originalFetch;
   }
 });
+}
 
 test('Google nonce challenges are identity-bound, expire, and can only be consumed once', async () => {
   const guest = await login();

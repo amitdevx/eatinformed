@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/l10n/l10n.dart';
 import 'package:eatinformed/models/workout.dart';
 import 'package:eatinformed/screens/home_screen.dart';
@@ -35,7 +35,7 @@ void main() {
   }
 
   testWidgets('the screen being left is gone before the new one shows up', (tester) async {
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pump();
 
     fit.goProgress();
@@ -50,7 +50,7 @@ void main() {
   });
 
   testWidgets('a medal waits before taking over the screen', (tester) async {
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pump();
 
     fit.refreshAwards();
@@ -72,7 +72,7 @@ void main() {
   });
 
   testWidgets('medals queue up one after another with a pause in between', (tester) async {
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pump();
 
     fit.sessions.add(LoggedSession(DateTime.now(), 1200, [
@@ -100,7 +100,7 @@ void main() {
   });
 
   testWidgets('holding a tab lets the pill slide to another one', (tester) async {
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pump();
 
     final home = tester.getCenter(find.bySemanticsLabel(t.home));

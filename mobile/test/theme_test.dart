@@ -29,33 +29,33 @@ void main() {
     double warmth(Color c) => (c.r - c.b) * 255;
 
     test('light neutrals are warm, not cold grey', () {
-      for (final c in [GymColors.light.bg, GymColors.light.bgRaised2, GymColors.light.border]) {
+      for (final c in [AppColors.light.bg, AppColors.light.bgRaised2, AppColors.light.border]) {
         expect(warmth(c), greaterThan(6), reason: 'neutro frío: $c');
       }
     });
 
     test('every text colour on light is actually readable', () {
-      final bg = GymColors.light.bg;
-      expect(contrast(bg, GymColors.light.text), greaterThan(7), reason: 'principal, AAA');
-      expect(contrast(bg, GymColors.light.textSecondary), greaterThan(4.5), reason: 'secundario, AA');
+      final bg = AppColors.light.bg;
+      expect(contrast(bg, AppColors.light.text), greaterThan(7), reason: 'principal, AAA');
+      expect(contrast(bg, AppColors.light.textSecondary), greaterThan(4.5), reason: 'secundario, AA');
 
-      expect(contrast(bg, GymColors.light.textTertiary), greaterThan(3), reason: 'terciario');
+      expect(contrast(bg, AppColors.light.textTertiary), greaterThan(3), reason: 'terciario');
     });
 
     test('the light accent reads on bone', () {
 
-      expect(contrast(GymColors.light.bg, GymColors.light.accent), greaterThanOrEqualTo(4.5));
+      expect(contrast(AppColors.light.bg, AppColors.light.accent), greaterThanOrEqualTo(4.5));
     });
 
     test('dark text stays readable too', () {
-      final bg = GymColors.dark.bg;
-      expect(contrast(bg, GymColors.dark.text), greaterThan(7));
-      expect(contrast(bg, GymColors.dark.textSecondary), greaterThan(4.5));
+      final bg = AppColors.dark.bg;
+      expect(contrast(bg, AppColors.dark.text), greaterThan(7));
+      expect(contrast(bg, AppColors.dark.textSecondary), greaterThan(4.5));
     });
 
     test('action colour flips with the theme but keeps its contrast', () {
-      expect(contrast(GymColors.dark.ember, GymColors.dark.onEmber), greaterThan(7));
-      expect(contrast(GymColors.light.ember, GymColors.light.onEmber), greaterThan(7));
+      expect(contrast(AppColors.dark.ember, AppColors.dark.onEmber), greaterThan(7));
+      expect(contrast(AppColors.light.ember, AppColors.light.onEmber), greaterThan(7));
     });
   });
 }

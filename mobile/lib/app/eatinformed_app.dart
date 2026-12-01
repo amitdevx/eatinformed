@@ -10,18 +10,17 @@ import '../theme/app_theme.dart';
 import 'app_shell.dart';
 import 'desktop.dart';
 
-class GymManeApp extends StatefulWidget {
-  const GymManeApp({super.key});
+class EatInformedApp extends StatefulWidget {
+  const EatInformedApp({super.key});
 
   static const maxTextScale = 1.15;
 
   @override
-  State<GymManeApp> createState() => _GymManeAppState();
+  State<EatInformedApp> createState() => _EatInformedAppState();
 }
 
-typedef EatInformedApp = GymManeApp;
 
-class _GymManeAppState extends State<GymManeApp> {
+class _EatInformedAppState extends State<EatInformedApp> {
   var _look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
 
   @override
@@ -60,7 +59,7 @@ class _GymManeAppState extends State<GymManeApp> {
         ],
         builder: (context, child) {
           final media = MediaQuery.of(context);
-          final system = media.textScaler.clamp(maxScaleFactor: GymManeApp.maxTextScale).scale(100) / 100;
+          final system = media.textScaler.clamp(maxScaleFactor: EatInformedApp.maxTextScale).scale(100) / 100;
           return MediaQuery(
             data: media.copyWith(
               textScaler: TextScaler.linear(system * fit.textFactor),

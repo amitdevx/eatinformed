@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Routinenotitie",
   "routineNotesAdded": "Routinenotities toegevoegd",
   "todayNotNow": "Niet nu",
-  "todayRestBody": "Rust hoort bij het plan. Je spieren groeien terwijl je herstelt."
+  "todayRestBody": "Rust hoort bij het plan. Je spieren groeien terwijl je herstelt.",
+  "foodScanHistory": "Scangeschiedenis",
+  "foodAdditives": "Additieven",
+  "foodPassport": "Voedingspaspoort",
+  "foodScanLabel": "Voedseletiket scannen",
+  "foodLabelAnalysis": "Etiketanalyse",
+  "foodAllergies": "Voedselallergieën en meldingen",
+  "foodSignInSync": "Inloggen en synchroniseren",
+  "foodKnowYourFood": "Ken je voeding"
 }

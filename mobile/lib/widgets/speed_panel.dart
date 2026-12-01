@@ -110,7 +110,7 @@ class _SpeedSketchState extends State<_SpeedSketch> with SingleTickerProviderSta
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(h)),
       );
 
-  Widget _home(GymColors gc) {
+  Widget _home(AppColors gc) {
     final soft = gc.text.withValues(alpha: 0.22);
     Widget box(double h, Widget child, {Color? color}) => Container(
           height: h,
@@ -169,7 +169,7 @@ class _SpeedSketchState extends State<_SpeedSketch> with SingleTickerProviderSta
     );
   }
 
-  Widget _sheet(GymColors gc) => Padding(
+  Widget _sheet(AppColors gc) => Padding(
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Center(child: _bar(18, 3, gc.text.withValues(alpha: 0.3))),

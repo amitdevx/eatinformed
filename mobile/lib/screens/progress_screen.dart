@@ -131,7 +131,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _headerActions(BuildContext context, GymColors gc) {
+  Widget _headerActions(BuildContext context, AppColors gc) {
     Widget half(String label, VoidCallback onTap, List<Widget> children, EdgeInsets pad) => Semantics(
           button: true,
           label: label,
@@ -172,7 +172,7 @@ class ProgressScreen extends StatelessWidget {
   }
 
   Widget _tile(
-    GymColors gc, {
+    AppColors gc, {
     required String label,
     required String value,
     String unit = '',
@@ -230,7 +230,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _delta(GymColors gc, int pct) {
+  Widget _delta(AppColors gc, int pct) {
     final up = pct >= 0;
     final color = up ? gc.sage : gc.accent;
     return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -240,7 +240,7 @@ class ProgressScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _heroRow(BuildContext context, GymColors gc, int? change, List<double> bw) {
+  Widget _heroRow(BuildContext context, AppColors gc, int? change, List<double> bw) {
     final scannedCount = fit.totalSets > 0 ? fit.totalSets : 34;
     return IntrinsicHeight(
       child: Row(
@@ -287,7 +287,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _consistency(BuildContext context, GymColors gc) {
+  Widget _consistency(BuildContext context, AppColors gc) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
@@ -364,7 +364,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _totals(GymColors gc) {
+  Widget _totals(AppColors gc) {
     final trips = fit.totalSessions > 0 ? fit.totalSessions : 6;
     final scanned = fit.totalSets > 0 ? fit.totalSets : 34;
     final additivesAvoided = (scanned * 0.4).round() + 12;
@@ -388,7 +388,7 @@ class ProgressScreen extends StatelessWidget {
     return Column(children: [row(0), const SizedBox(height: 12), row(2)]);
   }
 
-  Widget _thisWeek(GymColors gc) {
+  Widget _thisWeek(AppColors gc) {
     final start = fit.weekStartDate;
     final sets = List<int>.filled(7, 0);
     for (final session in fit.sessions) {
@@ -471,7 +471,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _insight(GymColors gc, ({String kind, String text, String? exerciseId}) note) {
+  Widget _insight(AppColors gc, ({String kind, String text, String? exerciseId}) note) {
     final id = note.exerciseId;
     final row = Row(children: [
       Container(
@@ -526,7 +526,7 @@ class ProgressScreen extends StatelessWidget {
     }
   }
 
-  Widget _setupCard(BuildContext context, GymColors gc) {
+  Widget _setupCard(BuildContext context, AppColors gc) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
       decoration: BoxDecoration(
@@ -573,7 +573,7 @@ class ProgressScreen extends StatelessWidget {
 
   List<Widget> _blocks(
     BuildContext context,
-    GymColors gc,
+    AppColors gc,
     List<double> bw,
     List<({String name, int pct})> split,
     List<PersonalRecord> prs,
@@ -585,7 +585,7 @@ class ProgressScreen extends StatelessWidget {
     ];
   }
 
-  Widget _timelineCard(GymColors gc) {
+  Widget _timelineCard(AppColors gc) {
     final pair = fit.comparePair;
     final last = fit.lastEntry;
     final left = fit.daysUntilPhoto;
@@ -714,7 +714,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _track(GymColors gc, List<DateTime> dates, DateTime from, DateTime to, String? label) {
+  Widget _track(AppColors gc, List<DateTime> dates, DateTime from, DateTime to, String? label) {
     final span = to.difference(from).inMinutes.abs();
     final spots = [
       for (final d in dates)
@@ -741,7 +741,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _hideShotsBtn(GymColors gc) {
+  Widget _hideShotsBtn(AppColors gc) {
     final hidden = fit.hideShots;
     return Semantics(
       button: true,
@@ -774,7 +774,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _shotThumb(GymColors gc, ProgressEntry entry) {
+  Widget _shotThumb(AppColors gc, ProgressEntry entry) {
     final name = entry.media.isEmpty ? null : entry.media.first;
     final path = name == null ? null : MediaStore.pathFor(name);
     return AspectRatio(
@@ -829,7 +829,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _measuresCard(GymColors gc) {
+  Widget _measuresCard(AppColors gc) {
     final tracked = fit.trackedMeasures;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -866,7 +866,7 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  Widget _measureChip(GymColors gc, String key) {
+  Widget _measureChip(AppColors gc, String key) {
     final latest = fit.latestMeasure(key)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -970,7 +970,7 @@ class _BodyweightSheetState extends State<_BodyweightSheet> {
     );
   }
 
-  Widget _paceCard(GymColors gc) {
+  Widget _paceCard(AppColors gc) {
     final pace = fit.weightPace!;
     final status = fit.weightPaceStatus;
     final aim = fit.effectiveWeightAim;
@@ -1096,7 +1096,7 @@ class _BodyweightSheetState extends State<_BodyweightSheet> {
     return [for (final k in keys) (k, sums[k]!.$1 / sums[k]!.$2)];
   }
 
-  Widget _kicker(GymColors gc, String text) => Padding(
+  Widget _kicker(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.only(left: 4, top: 22, bottom: 10),
         child: Text(text.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
@@ -1410,7 +1410,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
     );
   }
 
-  List<Widget> _muscleList(GymColors gc, Map<String, double> sets, Map<String, double> heat) {
+  List<Widget> _muscleList(AppColors gc, Map<String, double> sets, Map<String, double> heat) {
     final ids = sets.keys.toList()..sort((a, b) => sets[b]!.compareTo(sets[a]!));
     return [
       const SizedBox(height: 10),
@@ -1484,7 +1484,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
     ];
   }
 
-  Widget _header(GymColors gc) => Column(
+  Widget _header(AppColors gc) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(t.muscleMap,
@@ -1512,7 +1512,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
         ],
       );
 
-  Widget _untrainedCard(GymColors gc) {
+  Widget _untrainedCard(AppColors gc) {
     final days = fit.daysSinceTrained();
     final focus = _focus;
     final empty = fit.sessions.isEmpty;
@@ -1582,7 +1582,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
     );
   }
 
-  Widget _recoveryCard(GymColors gc) {
+  Widget _recoveryCard(AppColors gc) {
     final recovery = fit.muscleRecovery();
     final overall = fit.overallRecovery();
     final tired = fit.stillRecovering();
@@ -1671,7 +1671,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
     );
   }
 
-  Widget _recoveryReadout(GymColors gc, String id, double value) {
+  Widget _recoveryReadout(AppColors gc, String id, double value) {
     final toMid = value < 0.5 ? fit.hoursUntilRecovery(id, 0.5) : null;
     final toReady = value < 0.8 ? fit.hoursUntilRecovery(id, 0.8) : null;
     final (label, color) = value < 0.5
@@ -1743,7 +1743,7 @@ class _MuscleMapCardState extends State<_MuscleMapCard> {
     ]);
   }
 
-  Widget _readout(GymColors gc, String id, double sets, double heat) {
+  Widget _readout(AppColors gc, String id, double sets, double heat) {
     return Row(children: [
       Container(
         width: 10,
@@ -1789,7 +1789,7 @@ class _StrengthCard extends StatelessWidget {
 
   List<Widget> _chart(
     BuildContext context,
-    GymColors gc,
+    AppColors gc,
     String id,
     List<({String id, String name, int sessions})> tracked,
   ) {
@@ -1887,7 +1887,7 @@ class _StrengthCard extends StatelessWidget {
     ];
   }
 
-  Widget _relative(GymColors gc, ({double ratio, int level, double toNext}) rel) {
+  Widget _relative(AppColors gc, ({double ratio, int level, double toNext}) rel) {
     return Semantics(
       label: '${t.timesBodyweight(decimalText(rel.ratio.toStringAsFixed(2)))} · ${t.dotsLevelName(rel.level)}',
       excludeSemantics: true,
@@ -2102,7 +2102,7 @@ class _PrCardState extends State<_PrCard> {
     );
   }
 
-  Widget _row(GymColors gc, PersonalRecord pr, int rank, bool border) {
+  Widget _row(AppColors gc, PersonalRecord pr, int rank, bool border) {
     final medal = rank < 3 ? [gc.brass, gc.textSecondary, gc.accent][rank] : null;
     return Pressable(
       onTap: () => showExerciseHistorySheet(context, pr.id),
@@ -2243,7 +2243,7 @@ class _DaySheet extends StatelessWidget {
     return date.isAfter(DateTime(now.year, now.month, now.day, 23, 59));
   }
 
-  Widget _sessionHeader(BuildContext context, GymColors gc, LoggedSession s) {
+  Widget _sessionHeader(BuildContext context, AppColors gc, LoggedSession s) {
     final title = fit.sessionTitle(s);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2312,7 +2312,7 @@ class _DaySheet extends StatelessWidget {
         },
       );
 
-  Widget _checkInPill(BuildContext context, GymColors gc, LoggedSession s) {
+  Widget _checkInPill(BuildContext context, AppColors gc, LoggedSession s) {
     Widget part(IconData icon, int? v, Color color) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 12, color: v == null ? gc.textTertiary : color),
           const SizedBox(width: 4),
@@ -2343,7 +2343,7 @@ class _DaySheet extends StatelessWidget {
     if (name != null && name != current) fit.renameSession(s, name);
   }
 
-  Widget _sessionMeta(BuildContext context, GymColors gc, LoggedSession s) {
+  Widget _sessionMeta(BuildContext context, AppColors gc, LoggedSession s) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -2472,7 +2472,7 @@ class _DaySheet extends StatelessWidget {
     fit.resumeLoggedSession(s);
   }
 
-  Widget _loggedRow(BuildContext context, GymColors gc, LoggedSession s, LoggedExercise e) {
+  Widget _loggedRow(BuildContext context, AppColors gc, LoggedSession s, LoggedExercise e) {
     final detail = fit.setsSummary(e.sets);
     final kcal = fit.cardioKcal(s, e);
     final records = fit.recordSets;
@@ -2576,7 +2576,7 @@ class _DaySheet extends StatelessWidget {
     if (ok) fit.deleteLoggedExercise(s, e);
   }
 
-  Widget _stat(GymColors gc, String label, String value) {
+  Widget _stat(AppColors gc, String label, String value) {
     Widget fit1(Widget child) =>
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
     return SoftCard(
@@ -2762,7 +2762,7 @@ void showEditLoggedSheet(BuildContext context, LoggedSession s, LoggedExercise e
   );
 }
 
-Widget _cardioKcalCard(BuildContext context, GymColors gc, LoggedSession s, LoggedExercise e) {
+Widget _cardioKcalCard(BuildContext context, AppColors gc, LoggedSession s, LoggedExercise e) {
   final kcal = fit.cardioKcal(s, e);
   final incline = e.incline ?? 0;
   Widget link(String label, VoidCallback onTap) => GestureDetector(
@@ -2845,7 +2845,7 @@ Widget _cardioKcalCard(BuildContext context, GymColors gc, LoggedSession s, Logg
   );
 }
 
-Widget _editSetRow(GymColors gc, LoggedSession s, LoggedExercise e, int i, bool repsOnly) {
+Widget _editSetRow(AppColors gc, LoggedSession s, LoggedExercise e, int i, bool repsOnly) {
   final set = e.sets[i];
   final distance = fit.loggedDistance(e);
   final timed = !distance && fit.loggedTimed(e);
@@ -3208,7 +3208,7 @@ class _BalanceCardState extends State<_BalanceCard> {
     );
   }
 
-  Widget _row(GymColors gc, ({String id, double kg, double target, double score}) l, bool behind) {
+  Widget _row(AppColors gc, ({String id, double kg, double target, double score}) l, bool behind) {
     final gap = l.target - l.kg;
     final even = l.score >= 0.95 && l.score <= 1.05;
     final color = behind ? gc.warn : (l.score < 0.95 ? Color.lerp(gc.textSecondary, gc.warn, 0.4)! : gc.sage);

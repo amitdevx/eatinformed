@@ -78,7 +78,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _startBar(BuildContext context, GymColors gc) {
+  Widget _startBar(BuildContext context, AppColors gc) {
     final n = fit.sessionPicks.length;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 8, 20, 14 + MediaQuery.of(context).padding.bottom),
@@ -91,7 +91,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _select(BuildContext context, GymColors gc) {
+  Widget _select(BuildContext context, AppColors gc) {
     final hasSel = fit.selectedMuscles.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,7 +154,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _kindCard(GymColors gc, String kind, IconData icon, String title, String hint) => Pressable(
+  Widget _kindCard(AppColors gc, String kind, IconData icon, String title, String hint) => Pressable(
         onTap: () => fit.startKindWorkout(kind),
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -174,7 +174,7 @@ class _TrainScreenState extends State<TrainScreen> {
         ),
       );
 
-  Widget _chip(GymColors gc, String id) {
+  Widget _chip(AppColors gc, String id) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: gc.emberSoft, borderRadius: BorderRadius.circular(100)),
@@ -189,7 +189,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _review(BuildContext context, GymColors gc) {
+  Widget _review(BuildContext context, AppColors gc) {
     final searching = _q.trim().isNotEmpty;
 
     final all = searching ? fit.trainSearchResults(_q) : fit.reviewExercises();
@@ -266,13 +266,13 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _sectionLabel(GymColors gc, String label) => Padding(
+  Widget _sectionLabel(AppColors gc, String label) => Padding(
         padding: const EdgeInsets.only(bottom: 10, left: 2),
         child: Text(label.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
       );
 
-  Widget _gearChip(GymColors gc, String label, bool on, String? value) => Padding(
+  Widget _gearChip(AppColors gc, String label, bool on, String? value) => Padding(
         padding: const EdgeInsetsDirectional.only(end: 8),
         child: Pill(
           label: label,
@@ -285,7 +285,7 @@ class _TrainScreenState extends State<TrainScreen> {
         ),
       );
 
-  Widget _searchRow(BuildContext context, GymColors gc) {
+  Widget _searchRow(BuildContext context, AppColors gc) {
     final hasQuery = _q.isNotEmpty;
     return Row(
       children: [
@@ -366,7 +366,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _emptyReview(BuildContext context, GymColors gc, bool searching) {
+  Widget _emptyReview(BuildContext context, AppColors gc, bool searching) {
     if (searching) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 8),
@@ -405,7 +405,7 @@ class _TrainScreenState extends State<TrainScreen> {
     );
   }
 
-  Widget _pickRow(BuildContext context, GymColors gc, Exercise ex) {
+  Widget _pickRow(BuildContext context, AppColors gc, Exercise ex) {
     final picked = fit.isPicked(ex.id);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

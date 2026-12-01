@@ -20,7 +20,7 @@ import 'note_folder.dart';
 import 'ui_kit.dart';
 import 'local_image.dart';
 
-Color noteKindColor(GymColors gc, NoteKind k) => switch (k) {
+Color noteKindColor(AppColors gc, NoteKind k) => switch (k) {
       NoteKind.note => gc.info,
       NoteKind.plan => gc.warn,
       NoteKind.done => gc.sage,
@@ -118,7 +118,7 @@ class NoteCalendar extends StatelessWidget {
     );
   }
 
-  Widget _arrow(GymColors gc, IconData icon, String label, VoidCallback onTap) => Semantics(
+  Widget _arrow(AppColors gc, IconData icon, String label, VoidCallback onTap) => Semantics(
         button: true,
         label: label,
         child: GestureDetector(
@@ -133,7 +133,7 @@ class NoteCalendar extends StatelessWidget {
         ),
       );
 
-  Widget _cell(GymColors gc, DateTime day, DateTime today) {
+  Widget _cell(AppColors gc, DateTime day, DateTime today) {
     final kinds = kindsOn(day);
     final isToday = day.year == today.year && day.month == today.month && day.day == today.day;
     final on = day == DateTime(selected.year, selected.month, selected.day);

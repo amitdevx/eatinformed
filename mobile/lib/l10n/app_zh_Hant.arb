@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "訓練計畫備註",
   "routineNotesAdded": "已新增訓練計畫備註",
   "todayNotNow": "以後再說",
-  "todayRestBody": "休息也是計畫的一部分。肌肉在你恢復時生長。"
+  "todayRestBody": "休息也是計畫的一部分。肌肉在你恢復時生長。",
+  "foodScanHistory": "掃描記錄",
+  "foodAdditives": "添加劑",
+  "foodPassport": "食品護照",
+  "foodScanLabel": "掃描食品標籤",
+  "foodLabelAnalysis": "標籤分析",
+  "foodAllergies": "食物過敏與提醒",
+  "foodSignInSync": "登入與同步",
+  "foodKnowYourFood": "了解你的食物"
 }

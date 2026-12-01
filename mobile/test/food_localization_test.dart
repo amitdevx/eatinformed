@@ -1,0 +1,35 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
+import 'package:eatinformed/l10n/l10n.dart';
+import 'package:eatinformed/services/local_store.dart';
+import 'package:eatinformed/state/fit_state.dart';
+
+void main() {
+  testWidgets('changing language updates active onboarding food titles', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.setLanguage('en');
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+    fit.setLanguage('es');
+    await tester.pumpAndSettle();
+    expect(find.text('Iniciar sesión y sincronizar'), findsOneWidget);
+    expect(find.text('Sign In & Sync'), findsNothing);
+    fit.setLanguage('en');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+  });
+
+  test('all offered locales have food-specific navigation translations', () {
+    for (final code in appLanguages.where((code) => code != 'en')) {
+      final strings = lookupAppLocalizations(localeOf(code));
+      expect(strings.foodScanHistory, isNot('Scan History'), reason: code);
+      expect(strings.foodSignInSync, isNot('Sign In & Sync'), reason: code);
+    }
+  });
+}

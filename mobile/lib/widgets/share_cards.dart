@@ -22,7 +22,7 @@ class ShareCard extends StatelessWidget {
   const ShareCard({super.key, required this.kind, required this.gc});
 
   final ShareKind kind;
-  final GymColors gc;
+  final AppColors gc;
 
   static const _tabular = [FontFeature.tabularFigures()];
 

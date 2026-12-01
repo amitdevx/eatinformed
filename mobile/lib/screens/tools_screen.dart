@@ -52,7 +52,7 @@ class ToolsScreen extends StatelessWidget {
     );
   }
 
-  Widget _desktop(GymColors gc, double scale) {
+  Widget _desktop(AppColors gc, double scale) {
     final picked = kToolMeta.any((m) => m.id == fit.activeToolId) ? fit.activeToolId! : kToolMeta.first.id;
     if (fit.activeToolId != picked) fit.activeToolId = picked;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -104,7 +104,7 @@ class ToolsScreen extends StatelessWidget {
     ]);
   }
 
-  Widget _row(GymColors gc, ToolMeta tool) {
+  Widget _row(AppColors gc, ToolMeta tool) {
     final on = fit.activeToolId == tool.id;
     return Pressable(
       onTap: () => fit.selectTool(tool.id),
@@ -139,7 +139,7 @@ class ToolsScreen extends StatelessWidget {
     );
   }
 
-  Widget _card(GymColors gc, ToolMeta tool, double scale) {
+  Widget _card(AppColors gc, ToolMeta tool, double scale) {
     return Pressable(
       onTap: () => fit.openTool(tool.id),
       scale: 0.96,

@@ -12,7 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'local_image.dart';
 
-extension NutritionColors on GymColors {
+extension NutritionColors on AppColors {
   Color get water => info;
   Color get protein => accent;
   Color get carbs => warn;
@@ -270,7 +270,7 @@ class _Placeholder extends StatelessWidget {
 
   final String name;
   final double size;
-  final GymColors gc;
+  final AppColors gc;
 
   @override
   Widget build(BuildContext context) {
@@ -1034,7 +1034,7 @@ class _ValueLinePainter extends CustomPainter {
   final bool fromZero;
   final Color Function(double)? tone;
   final double progress;
-  final GymColors gc;
+  final AppColors gc;
 
   static const _top = 30.0, _bottom = 26.0;
 

@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "루틴 메모",
   "routineNotesAdded": "루틴 메모를 추가했어요",
   "todayNotNow": "나중에",
-  "todayRestBody": "쉬는 것도 계획의 일부예요. 회복하는 동안 근육이 자라요."
+  "todayRestBody": "쉬는 것도 계획의 일부예요. 회복하는 동안 근육이 자라요.",
+  "foodScanHistory": "스캔 기록",
+  "foodAdditives": "첨가물",
+  "foodPassport": "식품 패스포트",
+  "foodScanLabel": "식품 라벨 스캔",
+  "foodLabelAnalysis": "라벨 분석",
+  "foodAllergies": "식품 알레르기 및 알림",
+  "foodSignInSync": "로그인 및 동기화",
+  "foodKnowYourFood": "내 음식 알아보기"
 }

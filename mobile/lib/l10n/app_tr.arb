@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Rutin notu",
   "routineNotesAdded": "Rutin notları eklendi",
   "todayNotNow": "Şimdi değil",
-  "todayRestBody": "Dinlenmek de planın bir parçası. Kasların sen toparlanırken büyür."
+  "todayRestBody": "Dinlenmek de planın bir parçası. Kasların sen toparlanırken büyür.",
+  "foodScanHistory": "Tarama geçmişi",
+  "foodAdditives": "Katkı maddeleri",
+  "foodPassport": "Beslenme pasaportu",
+  "foodScanLabel": "Gıda etiketini tara",
+  "foodLabelAnalysis": "Etiket analizi",
+  "foodAllergies": "Gıda alerjileri ve uyarılar",
+  "foodSignInSync": "Giriş yap ve eşitle",
+  "foodKnowYourFood": "Gıdanı tanı"
 }

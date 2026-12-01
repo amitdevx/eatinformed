@@ -21,15 +21,12 @@ import '../services/auto_backup.dart';
 import '../services/device_kind.dart';
 import '../services/nutrition_widgets.dart';
 import '../services/server/server_link.dart';
-import '../services/supplement_reminder.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
-import '../widgets/award_celebration.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/glass.dart';
-import '../widgets/start_countdown.dart';
 import '../widgets/ui_kit.dart';
 import 'desktop.dart';
 
@@ -56,17 +53,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     'nutrition',
   };
 
-  static const _pillSpace = 68.0;
-  static const _firstAwardWait = Duration(milliseconds: 4000);
-  static const _nextAwardWait = Duration(milliseconds: 6000);
 
   String _lastRoute = fit.route;
   int _lastDepth = fit.routeDepth;
   bool _sideways = false;
   bool _forward = true;
-  AwardId? _celebrating;
-  bool _celebratedOne = false;
-  Timer? _awardWait;
   late final AnimationController _collapse;
   bool _collapsed = false;
   final _snap = SnapshotController();
@@ -84,7 +75,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     glassShown.addListener(_syncSnap);
     sheetRecede.addListener(_syncBlurSnap);
     fit.addListener(_fitChanged);
-    fit.addListener(_queueCelebration);
     NutritionWidgets.listenOpen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final open = await NutritionWidgets.takeOpen();
@@ -210,30 +200,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     fit.removeListener(_fitChanged);
     _snap.dispose();
     _collapse.dispose();
-    fit.removeListener(_queueCelebration);
-    _awardWait?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  void _queueCelebration() {
-    if (fit.nextCelebration == null) {
-      _celebratedOne = false;
-      return;
-    }
-    if (_celebrating != null || _awardWait != null || fit.route == 'session') return;
-    _awardWait = Timer(_celebratedOne ? _nextAwardWait : _firstAwardWait, () {
-      _awardWait = null;
-      final next = fit.nextCelebration;
-      if (!mounted || next == null || fit.route == 'session') return;
-      setState(() => _celebrating = next);
-    });
-  }
-
-  void _closeCelebration() {
-    setState(() => _celebrating = null);
-    _celebratedOne = true;
-    fit.celebrationShown();
   }
 
   @override
@@ -248,14 +216,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     }
     if (state == AppLifecycleState.paused) AutoBackup.instance.onLeave();
     if (state == AppLifecycleState.resumed) {
-      fit.rollNutritionDay();
-      NutritionWidgets.takePending();
-      SupplementReminder.instance.takePending();
       fit.refreshAlarmPermission();
-      fit.syncRest();
       fit.refreshWidgets();
-      fit.refreshSteps();
-      fit.refreshHealth();
     }
   }
 
@@ -268,24 +230,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
           return const OnboardingScreen();
         }
         final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
-        final parked = fit.sessionParked && fit.showNav && !wide;
 
         return PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
-            if (fit.isSessionActive && fit.sessionLocked) {
-              HapticFeedback.mediumImpact();
-              return;
-            }
-            if (fit.isSessionActive) {
-              if (await _confirmDiscard(context)) fit.discardSession();
-              return;
-            }
-            if (fit.isSessionComplete) {
-              fit.saveAndExit();
-              return;
-            }
             if (!fit.handleBack()) await SystemNavigator.pop();
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -321,7 +270,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                               bottom: (MediaQuery.viewInsetsOf(context).bottom > 0
                                       ? 0
                                       : MediaQuery.viewPaddingOf(context).bottom) +
-                                  (parked ? _pillSpace : 0)),
+                                  0),
                           child: DesktopScope(
                             wide: wide,
                             child: NotificationListener<ScrollNotification>(
@@ -356,7 +305,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                     right: 0,
                     bottom: 0,
                     child: EdgeBlur(
-                        top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom + (parked ? _pillSpace : 0)),
+                        top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom + 0),
                   ),
                 if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
                   Positioned(
@@ -367,37 +316,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                       child: Directionality(textDirection: TextDirection.ltr, child: _NavBar()),
                     ),
                   ),
-                  Positioned(
-                    left: 24,
-                    right: 24,
-                    bottom: 18 + _NavBarState.height + 10 + MediaQuery.viewPaddingOf(context).bottom,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 320),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: SlideTransition(
-                          position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
-                          child: child,
-                        ),
-                      ),
-                      child: parked ? const _ParkedPill() : const SizedBox(width: double.infinity),
-                    ),
-                  ),
                 ],
-                if (fit.countdownUntil != null && fit.session != null)
-                  Positioned.fill(
-                    child: StartCountdown(key: ValueKey(fit.countdownUntil), until: fit.countdownUntil!),
-                  ),
-                if (fit.route != 'session' && _celebrating != null)
-                  Positioned.fill(
-                    child: AwardCelebration(
-                      key: ValueKey(_celebrating),
-                      id: _celebrating!,
-                      onClose: _closeCelebration,
-                    ),
-                  ),
               ],
               ),
             ),
@@ -446,14 +365,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       },
     );
   }
-
-  Future<bool> _confirmDiscard(BuildContext context) => askConfirm(
-        context,
-        title: t.discardTitle,
-        body: t.discardBody,
-        cancelLabel: t.keepTraining,
-        confirmLabel: t.discard,
-      );
 
   Widget _animatedScreen() {
     final route = fit.route;
@@ -510,8 +421,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   String? _compactTitle() => switch (fit.route) {
         'home' => t.longDate(DateTime.now()),
-        'progress' => 'Scan History',
-        'exercises' => 'Additives',
+        'progress' => t.foodScanHistory,
+        'exercises' => t.foodAdditives,
         'preferences' => t.settings,
         'routines' => t.routines,
         'tools' => t.tools,
@@ -622,69 +533,6 @@ class _CollapsedBar extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _ParkedPill extends StatelessWidget {
-  const _ParkedPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    final ex = fit.currentExercise;
-    return Pressable(
-      onTap: fit.stepBackIntoSession,
-      scale: 0.97,
-      child: Semantics(
-        button: true,
-        label: t.resumeWorkout,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 24, offset: Offset(0, 10))],
-          ),
-          child: GlassSurface(
-            radius: 22,
-            blur: 16,
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Material(
-              type: MaterialType.transparency,
-              child: Row(children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.paused,
-                        style: AppTheme.f(10.5,
-                            weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.2)),
-                    const SizedBox(height: 2),
-                    Text(ex == null ? '' : t.catalogName(ex.id, ex.name),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              ValueListenableBuilder<int>(
-                valueListenable: fit.clock,
-                builder: (_, _, _) =>
-                    Text(fit.elapsedLabel, style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary)),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: gc.ember, shape: BoxShape.circle),
-                child: Icon(PhosphorIconsBold.scan, size: 16, color: gc.onEmber),
-              ),
-              ]),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -829,12 +677,12 @@ class _NavBarState extends State<_NavBar> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _item(context, 0, PhosphorIconsRegular.house, PhosphorIconsFill.house, t.home, fit.goHome),
-                      _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, 'Scan History',
+                      _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, t.foodScanHistory,
                           fit.goProgress),
                       _fab(context),
-                      _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, 'Additives',
+                      _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, t.foodAdditives,
                           fit.goExercises),
-                      _item(context, 3, PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle, 'Passport',
+                      _item(context, 3, PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle, t.foodPassport,
                           fit.goSettings),
                     ],
                   ),
@@ -1089,9 +937,9 @@ class _Sidebar extends StatelessWidget {
 
   String _label(String id) => switch (id) {
         'home' => titleCase(t.home),
-        'progress' => 'Scan History',
-        'exercises' => 'Additives',
-        'settings' => 'Passport',
+        'progress' => t.foodScanHistory,
+        'exercises' => t.foodAdditives,
+        'settings' => t.foodPassport,
         'routines' => 'Shopping Lists',
         'notes' => titleCase(t.journal),
         'tools' => titleCase(t.tools),
@@ -1145,7 +993,6 @@ class _Sidebar extends StatelessWidget {
   Widget _panel(BuildContext context) {
     final gc = context.gc;
     final active = _active;
-    final live = fit.isSessionActive;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
       decoration: BoxDecoration(
@@ -1170,7 +1017,7 @@ class _Sidebar extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 24),
-        _StartButton(live: live),
+        const _StartButton(),
         const SizedBox(height: 22),
         for (final (id, icon, fill) in _main) ...[
           _SideItem(
@@ -1199,9 +1046,7 @@ class _Sidebar extends StatelessWidget {
 }
 
 class _StartButton extends StatelessWidget {
-  const _StartButton({required this.live});
-
-  final bool live;
+  const _StartButton();
 
   @override
   Widget build(BuildContext context) {
@@ -1219,7 +1064,7 @@ class _StartButton extends StatelessWidget {
             Icon(PhosphorIconsBold.scan, size: 15, color: gc.onEmber),
             const SizedBox(width: 9),
             Flexible(
-              child: FitText('Scan Food Item',
+              child: FitText(t.foodScanLabel,
                   style: AppTheme.f(14.5, weight: FontWeight.w800, color: gc.onEmber)),
             ),
           ]),

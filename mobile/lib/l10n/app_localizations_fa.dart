@@ -7871,4 +7871,28 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'تاریخچه اسکن';
+
+  @override
+  String get foodAdditives => 'افزودنی‌ها';
+
+  @override
+  String get foodPassport => 'گذرنامه غذایی';
+
+  @override
+  String get foodScanLabel => 'اسکن برچسب غذا';
+
+  @override
+  String get foodLabelAnalysis => 'تحلیل برچسب';
+
+  @override
+  String get foodAllergies => 'حساسیت‌های غذایی و هشدارها';
+
+  @override
+  String get foodSignInSync => 'ورود و همگام‌سازی';
+
+  @override
+  String get foodKnowYourFood => 'غذای خود را بشناسید';
 }

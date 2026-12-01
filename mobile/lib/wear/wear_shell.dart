@@ -19,7 +19,7 @@ import '../widgets/ui_kit.dart' show sentenceCase;
 class WearRotary {
   WearRotary._();
 
-  static const _channel = MethodChannel('gymmane/rotary');
+  static const _channel = MethodChannel('eatinformed/rotary');
   static final List<ScrollController> _stack = [];
   static VoidCallback? onTurn;
 
@@ -82,7 +82,7 @@ class _WearShellState extends State<WearShell> with WidgetsBindingObserver {
     });
   }
 
-  static const _open = MethodChannel('gymmane/open');
+  static const _open = MethodChannel('eatinformed/open');
 
   void _openRoute(String? route) {
     if (!mounted || route != 'play') return;
@@ -504,7 +504,7 @@ class WearHome extends StatelessWidget {
 class _WeekRing extends StatelessWidget {
   const _WeekRing({required this.gc, required this.done, required this.goal});
 
-  final GymColors gc;
+  final AppColors gc;
   final int done;
   final int goal;
 
@@ -646,7 +646,7 @@ class WearIconButton extends StatelessWidget {
   }
 }
 
-Widget _heading(GymColors gc, String text) => Center(
+Widget _heading(AppColors gc, String text) => Center(
       child: Text(_cap(text),
           style: AppTheme.f(17, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.2)),
     );
@@ -685,7 +685,7 @@ class WearRoutines extends StatelessWidget {
     ]);
   }
 
-  Widget _row(GymColors gc, String title, String detail, IconData icon, bool today, VoidCallback? onTap) {
+  Widget _row(AppColors gc, String title, String detail, IconData icon, bool today, VoidCallback? onTap) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Semantics(
@@ -796,7 +796,7 @@ class WearSettings extends StatelessWidget {
     ]);
   }
 
-  Widget _label(GymColors gc, String text) => Padding(
+  Widget _label(AppColors gc, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Center(
           child: Text(_cap(text),
@@ -892,7 +892,7 @@ class WearSession extends StatelessWidget {
     return fit.isSessionComplete ? _complete(gc) : _active(gc);
   }
 
-  Widget _active(GymColors gc) {
+  Widget _active(AppColors gc) {
     final s = fit.session!;
     final ex = fit.currentExercise;
     final exIdx = s.currentIndex;
@@ -1003,7 +1003,7 @@ class WearSession extends StatelessWidget {
     return '${set.reps} × ${fit.weightValue(set.weight)} ${fit.units}';
   }
 
-  List<Widget> _editors(GymColors gc, SessionExercise ex, int exIdx, int pending, String mode, bool repsOnly) {
+  List<Widget> _editors(AppColors gc, SessionExercise ex, int exIdx, int pending, String mode, bool repsOnly) {
     final set = ex.sets[pending];
     final steppers = switch (mode) {
       'cardio' => [
@@ -1050,7 +1050,7 @@ class WearSession extends StatelessWidget {
     ];
   }
 
-  Widget _restCard(GymColors gc, WorkoutSession s) {
+  Widget _restCard(AppColors gc, WorkoutSession s) {
     final left = s.restRemaining ?? 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
@@ -1070,7 +1070,7 @@ class WearSession extends StatelessWidget {
     );
   }
 
-  Widget _holdCard(GymColors gc) {
+  Widget _holdCard(AppColors gc) {
     final lead = fit.holdLead;
     final left = fit.holdRemaining ?? 0;
     return Container(
@@ -1089,7 +1089,7 @@ class WearSession extends StatelessWidget {
     );
   }
 
-  Widget _tiny(GymColors gc, String label, VoidCallback onTap, {bool strong = false}) {
+  Widget _tiny(AppColors gc, String label, VoidCallback onTap, {bool strong = false}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -1112,7 +1112,7 @@ class WearSession extends StatelessWidget {
     );
   }
 
-  Widget _setRow(GymColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool current) {
+  Widget _setRow(AppColors gc, int exIdx, int j, SessionSet st, bool repsOnly, bool current) {
     final load = st.sec != null || st.km != null
         ? fit.loggedSetLabel(st.logged)
         : repsOnly
@@ -1167,7 +1167,7 @@ class WearSession extends StatelessWidget {
     );
   }
 
-  Widget _mainAction(GymColors gc, SessionExercise? ex, int exIdx, int total, int pending) {
+  Widget _mainAction(AppColors gc, SessionExercise? ex, int exIdx, int total, int pending) {
     if (pending >= 0 && ex != null && fit.isTimed(ex.id)) {
       if (fit.holding && fit.holdEx == exIdx) {
         return WearButton(label: t.stopLabel, icon: PhosphorIconsFill.stop, filled: true, onTap: fit.stopHold);
@@ -1196,7 +1196,7 @@ class WearSession extends StatelessWidget {
     return WearButton(label: t.finishSession, icon: PhosphorIconsBold.flagCheckered, filled: true, onTap: fit.finishSession);
   }
 
-  Widget _textAction(GymColors gc, String label, VoidCallback onTap) => Semantics(
+  Widget _textAction(AppColors gc, String label, VoidCallback onTap) => Semantics(
         button: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1211,7 +1211,7 @@ class WearSession extends StatelessWidget {
         ),
       );
 
-  Widget _complete(GymColors gc) {
+  Widget _complete(AppColors gc) {
     final s = fit.session!;
     final prs = fit.gamification ? fit.summaryPrs : 0;
     return WearPage(children: [
@@ -1235,7 +1235,7 @@ class WearSession extends StatelessWidget {
     ]);
   }
 
-  Widget _stat(GymColors gc, String label, String value) {
+  Widget _stat(AppColors gc, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),
       child: Container(

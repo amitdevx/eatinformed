@@ -2307,5 +2307,13 @@
   "routineExerciseNote": "रूटीन नोट",
   "routineNotesAdded": "रूटीन नोट जोड़ दिए गए",
   "todayNotNow": "अभी नहीं",
-  "todayRestBody": "आराम भी प्लान का हिस्सा है। रिकवरी के दौरान मांसपेशियाँ बढ़ती हैं।"
+  "todayRestBody": "आराम भी प्लान का हिस्सा है। रिकवरी के दौरान मांसपेशियाँ बढ़ती हैं।",
+  "foodScanHistory": "स्कैन इतिहास",
+  "foodAdditives": "खाद्य योजक",
+  "foodPassport": "फ़ूड पासपोर्ट",
+  "foodScanLabel": "खाद्य लेबल स्कैन करें",
+  "foodLabelAnalysis": "लेबल विश्लेषण",
+  "foodAllergies": "खाद्य एलर्जी और सतर्कता",
+  "foodSignInSync": "साइन इन और सिंक",
+  "foodKnowYourFood": "अपने भोजन को जानें"
 }

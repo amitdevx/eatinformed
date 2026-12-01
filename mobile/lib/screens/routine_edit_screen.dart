@@ -64,7 +64,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
         },
       );
 
-  Widget _createLink(GymColors gc) => Center(
+  Widget _createLink(AppColors gc) => Center(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _createExercise,
@@ -169,7 +169,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _colors(GymColors gc, Routine routine) {
+  Widget _colors(AppColors gc, Routine routine) {
     final current = folderHue(routine);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -203,7 +203,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _header(GymColors gc, int count) {
+  Widget _header(AppColors gc, int count) {
     final routine = fit.activeRoutine!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -315,13 +315,13 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _label(GymColors gc, String text) => Padding(
+  Widget _label(AppColors gc, String text) => Padding(
         padding: const EdgeInsetsDirectional.only(start: 4),
         child: Text(text.toUpperCase(),
             style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4)),
       );
 
-  Widget _chosenList(GymColors gc) {
+  Widget _chosenList(AppColors gc) {
     final routine = fit.activeRoutine!;
     final chosen = fit.routineExercises(routine);
     return SliverReorderableList(
@@ -334,7 +334,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _searchBar(GymColors gc) {
+  Widget _searchBar(AppColors gc) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -351,7 +351,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _filterChips(GymColors gc) {
+  Widget _filterChips(AppColors gc) {
     Widget chip(String label, bool active, VoidCallback onTap) => Padding(
           padding: const EdgeInsetsDirectional.only(end: 8),
           child: Pill(
@@ -384,7 +384,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _noMatches(GymColors gc) {
+  Widget _noMatches(AppColors gc) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
@@ -417,7 +417,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _dayToggle(GymColors gc, int i) {
+  Widget _dayToggle(AppColors gc, int i) {
     final weekday = fit.weekdayAt(i);
     final on = fit.plannedOn(weekday, _id);
     return Pressable(
@@ -445,7 +445,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _rail(GymColors gc, {required bool top, required bool bottom}) => Center(
+  Widget _rail(AppColors gc, {required bool top, required bool bottom}) => Center(
         child: Container(
           width: 4,
           margin: EdgeInsets.only(top: top ? 10 : 0, bottom: bottom ? 10 : 0),
@@ -557,7 +557,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _chosenRow(GymColors gc, Routine routine, Exercise ex, int index) {
+  Widget _chosenRow(AppColors gc, Routine routine, Exercise ex, int index) {
     final linksNext = fit.chainsToNext(routine, ex.id);
     final fromPrev = index > 0 && fit.chainsToNext(routine, routine.exerciseIds[index - 1]);
     final inChain = linksNext || fromPrev;
@@ -600,7 +600,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _chosenCard(GymColors gc, Routine routine, Exercise ex, int index, bool inChain,
+  Widget _chosenCard(AppColors gc, Routine routine, Exercise ex, int index, bool inChain,
       List<PlannedSet> plan, bool linksNext) {
     return Container(
       margin: EdgeInsets.only(bottom: linksNext ? 4 : 0),
@@ -742,7 +742,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
   void _preview(Exercise ex) => showExercisePreview(context, ex,
       added: () => fit.routineHas(_id, ex.id), onAdd: () => fit.toggleRoutineExercise(_id, ex.id));
 
-  Widget _pickRow(GymColors gc, Exercise ex) {
+  Widget _pickRow(AppColors gc, Exercise ex) {
     final inRoutine = fit.routineHas(_id, ex.id);
     return Pressable(
       scale: 0.98,
@@ -944,7 +944,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _progressRow(BuildContext sheet, GymColors gc, Exercise ex) {
+  Widget _progressRow(BuildContext sheet, AppColors gc, Exercise ex) {
     final kind = fit.progressRule(ex.id).kind;
     final on = fit.hasProgress(ex.id);
     return Pressable(
@@ -969,7 +969,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _altsRow(BuildContext sheet, GymColors gc, Routine routine, Exercise ex) {
+  Widget _altsRow(BuildContext sheet, AppColors gc, Routine routine, Exercise ex) {
     final alts = [for (final id in fit.routineAlts(routine.id, ex.id)) ?fit.exerciseById(id)];
     return Pressable(
       scale: 0.98,
@@ -1037,7 +1037,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _ladderRow(BuildContext sheet, GymColors gc, Routine routine, Exercise ex) {
+  Widget _ladderRow(BuildContext sheet, AppColors gc, Routine routine, Exercise ex) {
     final own = fit.ladderIn(routine, ex.id);
     final next = fit.nextStepIn(routine, ex.id);
     final nextEx = next == null ? null : fit.exerciseById(next);
@@ -1073,7 +1073,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _restRow(BuildContext sheet, GymColors gc, Routine routine, Exercise ex) {
+  Widget _restRow(BuildContext sheet, AppColors gc, Routine routine, Exercise ex) {
     final own = fit.routineRest(routine.id, ex.id);
     final seconds = own ?? fit.restFor(ex.id);
     String label(int s) => s == 0 ? t.restOff : clockLabel(s);
@@ -1126,7 +1126,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
     );
   }
 
-  Widget _planHeader(GymColors gc, String mode, bool repsOnly) {
+  Widget _planHeader(AppColors gc, String mode, bool repsOnly) {
     final labels = switch (mode) {
       'cardio' => [t.distanceCol(fit.distanceUnit.toUpperCase()), t.timeCol],
       'time' => [t.timeCol, if (!repsOnly) t.weightCol(fit.units.toUpperCase())],
@@ -1150,7 +1150,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
 
   Widget _planRow(
     BuildContext sheet,
-    GymColors gc,
+    AppColors gc,
     List<PlannedSet> plan,
     int i,
     int number,
@@ -1457,7 +1457,7 @@ class _RoutineEditScreenState extends State<RoutineEditScreen> {
 class _ShareArt extends StatelessWidget {
   const _ShareArt({required this.gc});
 
-  final GymColors gc;
+  final AppColors gc;
 
   Widget _bubble(IconData icon, Color bg, Color fg, double size) => Container(
         width: size,

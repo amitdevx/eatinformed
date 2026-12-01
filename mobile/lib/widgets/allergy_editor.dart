@@ -184,7 +184,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
     );
   }
 
-  Widget _buildAllergenChip(GymColors gc, String name, {required bool isSelected, required VoidCallback onTap}) {
+  Widget _buildAllergenChip(AppColors gc, String name, {required bool isSelected, required VoidCallback onTap}) {
     return Semantics(
       button: true,
       selected: isSelected,
@@ -225,7 +225,7 @@ class _AllergyEditorState extends State<AllergyEditor> {
     );
   }
 
-  Widget _buildActivePill(GymColors gc, String name, {required VoidCallback onRemove}) {
+  Widget _buildActivePill(AppColors gc, String name, {required VoidCallback onRemove}) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       decoration: BoxDecoration(

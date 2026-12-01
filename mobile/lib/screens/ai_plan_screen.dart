@@ -140,7 +140,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
 
   List<String> get _steps => [t.aiStepCopy, t.aiStepAsk, t.aiStepPaste];
 
-  Widget _chip(GymColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
+  Widget _chip(AppColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
@@ -154,7 +154,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
         ),
       );
 
-  Widget _step(GymColors gc, int n, String text) {
+  Widget _step(AppColors gc, int n, String text) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -172,7 +172,7 @@ class _AiPlanScreenState extends State<AiPlanScreen> {
     );
   }
 
-  Widget _result(GymColors gc) {
+  Widget _result(AppColors gc) {
     final good = _added > 0 || _notesAdded > 0;
     return Container(
       padding: const EdgeInsets.all(16),

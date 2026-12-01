@@ -7827,4 +7827,28 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Lịch sử quét';
+
+  @override
+  String get foodAdditives => 'Phụ gia';
+
+  @override
+  String get foodPassport => 'Hộ chiếu thực phẩm';
+
+  @override
+  String get foodScanLabel => 'Quét nhãn thực phẩm';
+
+  @override
+  String get foodLabelAnalysis => 'Phân tích nhãn';
+
+  @override
+  String get foodAllergies => 'Dị ứng thực phẩm và cảnh báo';
+
+  @override
+  String get foodSignInSync => 'Đăng nhập và đồng bộ';
+
+  @override
+  String get foodKnowYourFood => 'Hiểu thực phẩm của bạn';
 }

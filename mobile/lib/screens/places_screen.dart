@@ -74,7 +74,7 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
-  Widget _empty(BuildContext context, GymColors gc) => Container(
+  Widget _empty(BuildContext context, AppColors gc) => Container(
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
         decoration: BoxDecoration(
@@ -127,7 +127,7 @@ class PlacesScreen extends StatelessWidget {
         ),
       );
 
-  Widget _card(BuildContext context, GymColors gc, GymPlace place) {
+  Widget _card(BuildContext context, AppColors gc, GymPlace place) {
     final on = fit.activePlaceId == place.id;
 
     return Container(
@@ -250,7 +250,7 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
-  Widget _stockRow(GymColors gc, IconData icon, String label, String value, VoidCallback onTap) =>
+  Widget _stockRow(AppColors gc, IconData icon, String label, String value, VoidCallback onTap) =>
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -324,7 +324,7 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
-  Widget _dumbbellChip(GymColors gc, GymPlace place, double size) {
+  Widget _dumbbellChip(AppColors gc, GymPlace place, double size) {
     final kg = fit.fromDisplayWeight(size);
     final on = fit.ownsDumbbell(place, kg);
     return Semantics(
@@ -354,7 +354,7 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
-  Widget _addDumbbellChip(BuildContext context, GymColors gc, GymPlace place) => Semantics(
+  Widget _addDumbbellChip(BuildContext context, AppColors gc, GymPlace place) => Semantics(
         button: true,
         label: t.dumbbellOther,
         child: GestureDetector(
@@ -377,7 +377,7 @@ class PlacesScreen extends StatelessWidget {
         ),
       );
 
-  Widget _gearChip(GymColors gc, GymPlace place, String gear) {
+  Widget _gearChip(AppColors gc, GymPlace place, String gear) {
     final on = place.equipment.contains(gear) || gear == 'Bodyweight';
     final locked = gear == 'Bodyweight';
 
@@ -484,7 +484,7 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
-  Widget _plateRow(GymColors gc, String placeId, GymPlace place, double size,
+  Widget _plateRow(AppColors gc, String placeId, GymPlace place, double size,
       void Function(VoidCallback) setSheet) {
     final kg = fit.fromDisplayWeight(size);
     final pairs = fit.platePairs(place, kg);

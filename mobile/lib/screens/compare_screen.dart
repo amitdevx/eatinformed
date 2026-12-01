@@ -113,7 +113,7 @@ class _CompareScreenState extends State<CompareScreen> {
   }
 
   Widget _picker(
-    GymColors gc,
+    AppColors gc,
     List<ProgressEntry> entries,
     String selectedId,
     ValueChanged<String> onPick,
@@ -141,7 +141,7 @@ class _CompareScreenState extends State<CompareScreen> {
         ),
       );
 
-  Widget _shot(GymColors gc, ProgressEntry entry, String? pose) {
+  Widget _shot(AppColors gc, ProgressEntry entry, String? pose) {
     final name = pose == null ? (entry.media.isEmpty ? null : entry.media.first) : entry.shot(pose);
     final path = name == null ? null : MediaStore.pathFor(name);
     return Column(

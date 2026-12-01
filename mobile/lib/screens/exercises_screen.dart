@@ -162,7 +162,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     fit.clearExFilters();
   }
 
-  Widget _header(BuildContext context, GymColors gc, int count, double pad, double searchTop, double chipsTop) {
+  Widget _header(BuildContext context, AppColors gc, int count, double pad, double searchTop, double chipsTop) {
     final blur = EdgeBlur(height: pad + 70, sigma: 14);
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth;
@@ -313,7 +313,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     });
   }
 
-  Widget _quickChips(BuildContext context, GymColors gc) {
+  Widget _quickChips(BuildContext context, AppColors gc) {
     final sheetOn = _sheetFilters;
     final zoneOn = fit.exZoneFilter != null || fit.exMuscleFilter != null;
     final anyOn = sheetOn > 0 || zoneOn || fit.exFavouritesOnly;
@@ -378,7 +378,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     );
   }
 
-  Widget _empty(GymColors gc) {
+  Widget _empty(AppColors gc) {
     final noFavs = fit.exFavouritesOnly && fit.favouriteCount == 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 20),
@@ -418,7 +418,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     return n;
   }
 
-  Widget _grid(GymColors gc, List<Exercise> list, double top) {
+  Widget _grid(AppColors gc, List<Exercise> list, double top) {
     return LayoutBuilder(builder: (context, box) {
       final n = ((box.maxWidth - 40 + 12) / (340 + 12)).floor().clamp(1, 4);
       final items = <Object>[];
@@ -469,7 +469,7 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     });
   }
 
-  Widget _row(GymColors gc, Exercise ex, {required bool first, required bool last}) {
+  Widget _row(AppColors gc, Exercise ex, {required bool first, required bool last}) {
     final fav = fit.favorites[ex.id] ?? false;
     return Container(
       decoration: BoxDecoration(
@@ -533,9 +533,9 @@ class _ExercisesScreenState extends State<ExercisesScreen> {
     );
   }
 
-  Widget _star(GymColors gc, bool fav) => _StarPop(on: fav, child: _starIcon(gc, fav));
+  Widget _star(AppColors gc, bool fav) => _StarPop(on: fav, child: _starIcon(gc, fav));
 
-  Widget _starIcon(GymColors gc, bool fav) {
+  Widget _starIcon(AppColors gc, bool fav) {
     return SizedBox(
       width: 18,
       height: 18,
@@ -1238,7 +1238,7 @@ class _FilterSheet extends StatelessWidget {
   }
 }
 
-Widget _filterLabel(GymColors gc, String label) => Text(label.toUpperCase(),
+Widget _filterLabel(AppColors gc, String label) => Text(label.toUpperCase(),
     style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4));
 
 Future<void> showBodyZones(BuildContext context) => showAppSheet<void>(
@@ -1393,7 +1393,7 @@ class _ZoneCard extends StatelessWidget {
     );
   }
 
-  Widget _zoneIcon(GymColors gc, List<String> muscles) {
+  Widget _zoneIcon(AppColors gc, List<String> muscles) {
     final key = muscles.isEmpty ? '' : muscles.first;
     final (IconData icon, Color color) = switch (key) {
       'preservatives' => (PhosphorIconsFill.flask, gc.warn),

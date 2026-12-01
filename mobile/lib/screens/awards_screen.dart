@@ -69,7 +69,7 @@ class _AwardsScreenState extends State<AwardsScreen> {
     );
   }
 
-  Widget _summary(GymColors gc, int won, int total) {
+  Widget _summary(AppColors gc, int won, int total) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 18, 18),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(26)),
@@ -135,7 +135,7 @@ class _AwardsScreenState extends State<AwardsScreen> {
     );
   }
 
-  Widget _section(GymColors gc, String label, int count) {
+  Widget _section(AppColors gc, String label, int count) {
     final style = AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4);
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 4),

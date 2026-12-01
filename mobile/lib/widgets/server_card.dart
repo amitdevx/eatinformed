@@ -46,7 +46,7 @@ class _ServerCardState extends State<ServerCard> {
 
   String get _error => _sync['error'] as String? ?? '';
 
-  Widget _folderBox(GymColors gc) => Container(
+  Widget _folderBox(AppColors gc) => Container(
         padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
         decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

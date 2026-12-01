@@ -23,7 +23,6 @@ import '../widgets/name_ticker.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/ui_kit.dart';
-import 'gym_pass_screen.dart';
 import 'recap_screen.dart';
 import 'settings_screen.dart';
 
@@ -187,7 +186,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               children: [
                 const SizedBox(height: 6),
                 ListenableBuilder(
-                  listenable: FoodFixtureRepository.instance,
+                  listenable: FoodRepository.instance,
                   builder: (context, _) => Rise(index: 0, child: _pills(gc)),
                 ),
                 Padding(
@@ -213,7 +212,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         index: 2,
                         child: _box(
                           gc,
-                          title: 'Food Passport',
+                          title: t.foodPassport,
                           onMore: () => showProfileSheet(context),
                           child: Text(
                             'Your Food Passport brings together your saved preferences and completed label scans.',
@@ -226,14 +225,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         index: 3,
                         child: _box(
                           gc,
-                          title: 'Scan History',
+                          title: t.foodScanHistory,
                           onMore: fit.goProgress,
                           child: ListenableBuilder(
-                            listenable: FoodFixtureRepository.instance,
+                            listenable: FoodRepository.instance,
                             builder: (context, _) => Text(
-                              FoodFixtureRepository.instance.scans.isEmpty
+                              FoodRepository.instance.scans.isEmpty
                                   ? 'No scans are currently cached. Open Scan History to refresh this account’s records.'
-                                  : '${FoodFixtureRepository.instance.scans.length} scans are currently loaded for this account.',
+                                  : '${FoodRepository.instance.scans.length} scans are currently loaded for this account.',
                               style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
                             ),
                           ),
@@ -322,7 +321,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _traveller(GymColors gc, Size size, double top, double pull, double p) {
+  Widget _traveller(AppColors gc, Size size, double top, double pull, double p) {
     final big = 86 + (kRecapAvatar - 86) * Curves.easeInOutSine.transform(p);
     final center = Offset(size.width / 2, recapAvatarY(size));
     final ring = math.min(size.width / 2 - kRecapAvatar / 2 - 14, 120.0);
@@ -385,7 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _year(GymColors gc) {
+  Widget _year(AppColors gc) {
     final months = fit.sessionsByMonth;
     final peak = months.fold(1, math.max);
     final thisMonth = DateTime.now().month;
@@ -484,7 +483,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _yearStat(GymColors gc, String value, String unit, String label) {
+  Widget _yearStat(AppColors gc, String value, String unit, String label) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -520,7 +519,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _heading(GymColors gc, String title, {String? count, VoidCallback? onMore}) {
+  Widget _heading(AppColors gc, String title, {String? count, VoidCallback? onMore}) {
     final label = AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -542,7 +541,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _seeAll(GymColors gc, VoidCallback onTap) => Pressable(
+  Widget _seeAll(AppColors gc, VoidCallback onTap) => Pressable(
     onTap: onTap,
     scale: 0.94,
     child: Container(
@@ -558,7 +557,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   );
 
   Widget _box(
-    GymColors gc, {
+    AppColors gc, {
     required String title,
     String? count,
     VoidCallback? onMore,
@@ -616,15 +615,15 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _pills(GymColors gc) {
-    final account = FoodFixtureRepository.instance.account;
+  Widget _pills(AppColors gc) {
+    final account = FoodRepository.instance.account;
     final profileState = account.isGuest
         ? 'Guest'
         : account.state == AccountState.offline
         ? 'Offline'
         : 'Member';
     final cells = [
-      (PhosphorIconsRegular.scan, FoodFixtureRepository.instance.scans.length.toString(), 'Scans'),
+      (PhosphorIconsRegular.scan, FoodRepository.instance.scans.length.toString(), 'Scans'),
       (PhosphorIconsRegular.userCircle, profileState, 'Profile'),
     ];
     return SizedBox(
@@ -670,13 +669,13 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   static const _turns = [-0.06, 0.045, -0.03, 0.055];
 
-  Widget _photoCards(BuildContext context, GymColors gc) {
+  Widget _photoCards(BuildContext context, AppColors gc) {
     return LayoutBuilder(
       builder: (context, outer) => _photoFan(gc, DesktopScope.of(context) && outer.maxWidth < 640),
     );
   }
 
-  Widget _photoFan(GymColors gc, bool big) {
+  Widget _photoFan(AppColors gc, bool big) {
     final shots = fit.momentsNewest.take(4).map((m) => m.file).toList();
     final w = big ? 168.0 : 104.0, h = big ? 222.0 : 136.0;
     return Semantics(
@@ -742,7 +741,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _frame(GymColors gc, Widget child) {
+  Widget _frame(AppColors gc, Widget child) {
     final dark = gc.bg.computeLuminance() < 0.5;
     return Container(
       padding: const EdgeInsets.all(2),
@@ -761,7 +760,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _shot(GymColors gc, String file) => _frame(
+  Widget _shot(AppColors gc, String file) => _frame(
     gc,
     FileThumb(
       MediaStore.pathFor(file) ?? '',
@@ -771,7 +770,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     ),
   );
 
-  Widget _ghost(GymColors gc) => Opacity(opacity: 0.5, child: _frame(gc, ColoredBox(color: gc.bgRaised)));
+  Widget _ghost(AppColors gc) => Opacity(opacity: 0.5, child: _frame(gc, ColoredBox(color: gc.bgRaised)));
 }
 
 class _GrabberPainter extends CustomPainter {
@@ -814,7 +813,7 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
     required this.onEdit,
   });
 
-  final GymColors gc;
+  final AppColors gc;
   final double top;
   final ValueNotifier<double> pull;
   final double reach;

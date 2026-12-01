@@ -38,7 +38,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
-        MethodChannel(messenger, "gymmane/graphics").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "eatinformed/graphics").setMethodCallHandler { call, result ->
             when (call.method) {
                 "state" -> result.success(
                     mapOf("compat" to GraphicsMode.compat(this), "detected" to GraphicsMode.detected(this)),
@@ -52,7 +52,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "gymmane/haptics").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "eatinformed/haptics").setMethodCallHandler { call, result ->
             if (call.method != "buzz") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -61,7 +61,7 @@ class MainActivity : FlutterActivity() {
             result.success(null)
         }
 
-        val incoming = MethodChannel(messenger, "gymmane/incoming")
+        val incoming = MethodChannel(messenger, "eatinformed/incoming")
         incoming.setMethodCallHandler { call, result ->
             if (call.method != "take") {
                 result.notImplemented()
@@ -71,7 +71,7 @@ class MainActivity : FlutterActivity() {
         }
         incomingChannel = incoming
 
-        MethodChannel(messenger, "gymmane/gallery").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "eatinformed/gallery").setMethodCallHandler { call, result ->
             if (call.method != "savePng") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -89,7 +89,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "gymmane/screen").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "eatinformed/screen").setMethodCallHandler { call, result ->
             val on = call.argument<Boolean>("on") ?: false
             when (call.method) {
                 "keepOn" -> {
@@ -118,9 +118,9 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        rotaryChannel = MethodChannel(messenger, "gymmane/rotary")
+        rotaryChannel = MethodChannel(messenger, "eatinformed/rotary")
 
-        val open = MethodChannel(messenger, "gymmane/open")
+        val open = MethodChannel(messenger, "eatinformed/open")
         open.setMethodCallHandler { call, result ->
             if (call.method != "take") {
                 result.notImplemented()
@@ -130,7 +130,7 @@ class MainActivity : FlutterActivity() {
         }
         openChannel = open
 
-        val live = MethodChannel(messenger, "gymmane/live")
+        val live = MethodChannel(messenger, "eatinformed/live")
         live.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update", "end", "cancel" -> result.success(null)
@@ -138,7 +138,7 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(messenger, "gymmane/device").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "eatinformed/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isWatch" -> result.success(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
                 "pickSound" -> pickSound(call.argument<String>("current"), result)
@@ -389,7 +389,7 @@ class MainActivity : FlutterActivity() {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/GymMane")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/EatInformed")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
             val resolver = contentResolver
@@ -404,7 +404,7 @@ class MainActivity : FlutterActivity() {
 
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-            "GymMane",
+            "EatInformed",
         )
         if (!dir.exists() && !dir.mkdirs()) return false
         val file = File(dir, name)

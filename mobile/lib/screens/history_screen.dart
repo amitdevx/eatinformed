@@ -81,7 +81,7 @@ class HistoryScreen extends StatelessWidget {
     );
   }
 
-  Widget _empty(GymColors gc) => Container(
+  Widget _empty(AppColors gc) => Container(
         padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 24),
         decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
@@ -138,7 +138,7 @@ class _MonthCard extends StatelessWidget {
     );
   }
 
-  Widget _arrow(GymColors gc, IconData icon, String label, VoidCallback? onTap) => Semantics(
+  Widget _arrow(AppColors gc, IconData icon, String label, VoidCallback? onTap) => Semantics(
         button: true,
         enabled: onTap != null,
         label: label,
@@ -162,7 +162,7 @@ class _MonthCard extends StatelessWidget {
         ),
       );
 
-  Widget _stat(GymColors gc, String value, String label, int? delta) => Expanded(
+  Widget _stat(AppColors gc, String value, String label, int? delta) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -184,7 +184,7 @@ class _MonthCard extends StatelessWidget {
         ]),
       );
 
-  Widget _calendar(BuildContext context, GymColors gc, Set<int> trained) {
+  Widget _calendar(BuildContext context, AppColors gc, Set<int> trained) {
     final today = DateTime.now();
     final first = DateTime(month.year, month.month);
     final days = DateTime(month.year, month.month + 1, 0).day;
@@ -329,7 +329,7 @@ class WorkoutHistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _line(GymColors gc, LoggedExercise e) {
+  Widget _line(AppColors gc, LoggedExercise e) {
     final clean = !e.name.toLowerCase().contains('dye') && !e.name.toLowerCase().contains('syrup');
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

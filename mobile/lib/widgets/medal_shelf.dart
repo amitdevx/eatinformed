@@ -146,7 +146,7 @@ class _MedalSheet extends StatelessWidget {
     );
   }
 
-  Widget _progress(GymColors gc) {
+  Widget _progress(AppColors gc) {
     final value = fit.awardValue(id);
     final goal = fit.awardGoal(id);
     return Column(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,10 +24,53 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     FoodAuthService.instance.testHandler = null;
     FoodAuthService.instance.testProfileHandler = null;
-    FoodFixtureRepository.instance.reset();
+    FoodRepository.instance.reset();
   });
 
   group('NativeGoogleAuth Platform Channel', () {
+    test('concurrent guest consumers share one backend session creation', () async {
+      var calls = 0;
+      final response = Completer<Map<String, dynamic>>();
+      FoodRepository.instance.reset();
+      FoodAuthService.instance.testHandler = (body, {guestToken}) {
+        calls++;
+        return response.future;
+      };
+      final first = FoodAuthService.instance.ensureGuestSession();
+      final second = FoodAuthService.instance.ensureGuestSession();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      response.complete({
+        'status': 'success',
+        'token': 'guest-test',
+        'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        'user': {'uid': 'single-guest', 'isAnonymous': true},
+      });
+      expect(await first, 'guest-test');
+      expect(await second, 'guest-test');
+      expect(calls, 1);
+    });
+
+    test('a delayed Google exchange cannot restore a session after sign-out', () async {
+      final response = Completer<Map<String, dynamic>>();
+      FoodAuthService.instance.testHandler = (body, {guestToken}) => response.future;
+      final signingIn = FoodAuthService.instance.authenticateWithGoogle(
+        const GoogleAuthResult(idToken: 'provider-test', email: 'test@example.test'),
+        nonce: 'n' * 64,
+      );
+      final rejected = expectLater(signingIn, throwsException);
+      await FoodAuthService.instance.signOut();
+      response.complete({
+        'status': 'success',
+        'token': 'member-test',
+        'refreshToken': 'refresh-test',
+        'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        'user': {'uid': 'late-member', 'isAnonymous': false},
+      });
+      await rejected;
+      expect(await const FlutterSecureStorage().read(key: 'auth_token'), isNull);
+      expect((await SharedPreferences.getInstance()).getBool('explicit_signed_out'), isTrue);
+    });
+
     test('succeeds immediately when authorized account is found', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
         call,
@@ -235,7 +279,7 @@ void main() {
       };
 
       expect(await FoodAuthService.instance.ensureGuestSession(), 'guest-token');
-      expect(FoodFixtureRepository.instance.account.uid, 'firebase-guest-uid');
+      expect(FoodRepository.instance.account.uid, 'firebase-guest-uid');
       final restored = await FoodAuthService.instance.getRestoredAccount();
       expect(restored?.uid, 'firebase-guest-uid');
       expect(restored?.isGuest, isTrue);
@@ -249,7 +293,7 @@ void main() {
         'user': {'uid': 'allergy-guest', 'isAnonymous': true},
       };
       final token = await FoodAuthService.instance.ensureGuestSession();
-      FoodFixtureRepository.instance.setAllergies(const FoodAllergies(items: ['Milk']));
+      FoodRepository.instance.setAllergies(const FoodAllergies(items: ['Milk']));
       FoodAuthService.instance.testProfileHandler = (method, suppliedToken, body) async {
         expect(method, 'PATCH');
         expect(suppliedToken, token);
@@ -260,6 +304,7 @@ void main() {
       };
 
       await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+      expect(FoodRepository.instance.allergiesEdited, isFalse);
     });
 
     test('server allergies load when this account has no local edit', () async {
@@ -281,7 +326,16 @@ void main() {
       };
 
       await FoodAuthService.instance.syncAllergiesBeforeScan(token);
-      expect(FoodFixtureRepository.instance.allergies.items, ['Soy']);
+      expect(FoodRepository.instance.allergies.items, ['Soy']);
+      expect(FoodRepository.instance.allergiesEdited, isFalse);
+      FoodAuthService.instance.testProfileHandler = (method, _, body) async {
+        expect(method, 'GET');
+        return {
+          'profile': {'allergens': <String>[]},
+        };
+      };
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+      expect(FoodRepository.instance.allergies.items, isEmpty);
     });
   });
 }

@@ -2299,5 +2299,13 @@
   "routineExerciseNote": "روٹین کا نوٹ",
   "routineNotesAdded": "روٹین کے نوٹس شامل ہو گئے",
   "todayNotNow": "ابھی نہیں",
-  "todayRestBody": "آرام بھی پلان کا حصہ ہے۔ ریکوری کے دوران پٹھے بڑھتے ہیں۔"
+  "todayRestBody": "آرام بھی پلان کا حصہ ہے۔ ریکوری کے دوران پٹھے بڑھتے ہیں۔",
+  "foodScanHistory": "اسکین کی تاریخ",
+  "foodAdditives": "غذائی اضافے",
+  "foodPassport": "غذائی پاسپورٹ",
+  "foodScanLabel": "کھانے کا لیبل اسکین کریں",
+  "foodLabelAnalysis": "لیبل کا تجزیہ",
+  "foodAllergies": "غذائی الرجی اور انتباہات",
+  "foodSignInSync": "سائن ان اور ہم آہنگی",
+  "foodKnowYourFood": "اپنی غذا کو جانیں"
 }

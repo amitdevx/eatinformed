@@ -2300,5 +2300,13 @@
   "routineExerciseNote": "Nota da rotina",
   "routineNotesAdded": "Notas da rotina adicionadas",
   "todayNotNow": "Agora não",
-  "todayRestBody": "Descansar também faz parte do plano. Os músculos crescem enquanto você se recupera."
+  "todayRestBody": "Descansar também faz parte do plano. Os músculos crescem enquanto você se recupera.",
+  "foodScanHistory": "Histórico de leituras",
+  "foodAdditives": "Aditivos",
+  "foodPassport": "Passaporte alimentar",
+  "foodScanLabel": "Ler rótulo alimentar",
+  "foodLabelAnalysis": "Análise do rótulo",
+  "foodAllergies": "Alergias alimentares e alertas",
+  "foodSignInSync": "Entrar e sincronizar",
+  "foodKnowYourFood": "Conheça seus alimentos"
 }

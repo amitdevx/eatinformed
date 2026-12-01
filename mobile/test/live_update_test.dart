@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/state/fit_state.dart';
 
 void main() {
@@ -10,7 +10,7 @@ void main() {
     fit.trainStep = 'select';
     fit.selectedMuscles.clear();
 
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     expect(find.text('Chest'), findsNothing);

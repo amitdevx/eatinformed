@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
 
 object VoiceBridge {
-    const val CHANNEL = "gymmane/voice"
+    const val CHANNEL = "eatinformed/voice"
     private var tts: TextToSpeech? = null
     private var ready = false
     private var starting = false

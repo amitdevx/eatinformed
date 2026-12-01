@@ -124,7 +124,7 @@ class _LadderSheetState extends State<_LadderSheet> {
     );
   }
 
-  Widget _row(GymColors gc, int i, int current) {
+  Widget _row(AppColors gc, int i, int current) {
     final id = _steps[i];
     final ex = fit.exerciseById(id);
     final here = id == widget.ex.id;

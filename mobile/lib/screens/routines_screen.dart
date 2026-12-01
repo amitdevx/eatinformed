@@ -223,7 +223,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  TextStyle _label(GymColors gc) =>
+  TextStyle _label(AppColors gc) =>
       AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4);
 
   void _shareMenu(BuildContext context) {
@@ -283,7 +283,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _plansRow(BuildContext context, GymColors gc) {
+  Widget _plansRow(BuildContext context, AppColors gc) {
     Widget chip(String label, bool active, VoidCallback onTap, {IconData? icon}) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
@@ -393,7 +393,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _shareOption(GymColors gc, IconData icon, String title, String hint, VoidCallback onTap,
+  Widget _shareOption(AppColors gc, IconData icon, String title, String hint, VoidCallback onTap,
       {IconData trailing = PhosphorIconsRegular.shareNetwork}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -461,7 +461,7 @@ class RoutinesScreen extends StatelessWidget {
   }
 
   Widget _templateCard(
-      BuildContext context, GymColors gc, BuildContext sheet, ProgramTemplate template) {
+      BuildContext context, AppColors gc, BuildContext sheet, ProgramTemplate template) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -510,7 +510,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _rotationCard(BuildContext context, GymColors gc) {
+  Widget _rotationCard(BuildContext context, AppColors gc) {
     final list = fit.rotationSteps;
     final step = fit.rotationStep;
     final routines = fit.rotationRoutines;
@@ -597,7 +597,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _rotationAddRow(GymColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
+  Widget _rotationAddRow(AppColors gc, IconData icon, String label, VoidCallback onTap) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
@@ -618,7 +618,7 @@ class RoutinesScreen extends StatelessWidget {
         ),
       );
 
-  Widget _rotationRestRow(BuildContext context, GymColors gc, String id, int i, bool isNext) {
+  Widget _rotationRestRow(BuildContext context, AppColors gc, String id, int i, bool isNext) {
     final done = i < fit.rotationStep;
     final today = isNext && fit.restingToday;
     return Container(
@@ -729,7 +729,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _rotationAction(GymColors gc, IconData icon, String label, VoidCallback onTap) => Semantics(
+  Widget _rotationAction(AppColors gc, IconData icon, String label, VoidCallback onTap) => Semantics(
         button: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -750,7 +750,7 @@ class RoutinesScreen extends StatelessWidget {
         ),
       );
 
-  Widget _rotationRow(BuildContext context, GymColors gc, Routine r, int i, bool isNext, int order) {
+  Widget _rotationRow(BuildContext context, AppColors gc, Routine r, int i, bool isNext, int order) {
     final letter = String.fromCharCode(65 + order % 26);
     final done = i < fit.rotationStep;
     return Container(
@@ -923,7 +923,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _dayRow(BuildContext context, GymColors gc, int i) {
+  Widget _dayRow(BuildContext context, AppColors gc, int i) {
     final weekday = fit.weekdayAt(i);
     final day = fit.dateForWeekday(i);
     final assigned = fit.routinesOn(day);
@@ -960,7 +960,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _archivedHeader(GymColors gc) {
+  Widget _archivedHeader(AppColors gc) {
     final open = fit.showArchivedRoutines;
     return Semantics(
       button: true,
@@ -996,7 +996,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _groupBlock(BuildContext context, GymColors gc, String name) {
+  Widget _groupBlock(BuildContext context, AppColors gc, String name) {
     final list = fit.routinesInGroup(name);
     final open = !fit.collapsedGroups.contains(name);
     return SoftCard(
@@ -1020,7 +1020,7 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _groupHeader(BuildContext context, GymColors gc, String name, int count, bool open) {
+  Widget _groupHeader(BuildContext context, AppColors gc, String name, int count, bool open) {
     return Row(
       children: [
         Expanded(

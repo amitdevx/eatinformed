@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "یادداشت روتین",
   "routineNotesAdded": "یادداشت‌های روتین اضافه شد",
   "todayNotNow": "الان نه",
-  "todayRestBody": "استراحت هم بخشی از برنامه است. عضله‌هایت وقتی ریکاوری می‌کنی رشد می‌کنند."
+  "todayRestBody": "استراحت هم بخشی از برنامه است. عضله‌هایت وقتی ریکاوری می‌کنی رشد می‌کنند.",
+  "foodScanHistory": "تاریخچه اسکن",
+  "foodAdditives": "افزودنی‌ها",
+  "foodPassport": "گذرنامه غذایی",
+  "foodScanLabel": "اسکن برچسب غذا",
+  "foodLabelAnalysis": "تحلیل برچسب",
+  "foodAllergies": "حساسیت‌های غذایی و هشدارها",
+  "foodSignInSync": "ورود و همگام‌سازی",
+  "foodKnowYourFood": "غذای خود را بشناسید"
 }

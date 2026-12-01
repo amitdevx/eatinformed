@@ -264,7 +264,7 @@ class _BatchLogSheetState extends State<_BatchLogSheet> {
         _ => math.min(_grams, _b.leftGrams),
       };
 
-  Widget _chip(GymColors gc, bool on, String label, String sub, VoidCallback onTap) => Pressable(
+  Widget _chip(AppColors gc, bool on, String label, String sub, VoidCallback onTap) => Pressable(
         onTap: onTap,
         scale: 0.94,
         child: AnimatedContainer(

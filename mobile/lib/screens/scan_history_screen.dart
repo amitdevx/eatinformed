@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -43,7 +44,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     try {
       final page = await FoodScanService.instance.loadHistory(cursor: cursor);
       if (!mounted) return;
-      FoodFixtureRepository.instance.applyServerHistoryPage(page.scans, replace: replace);
+      FoodRepository.instance.applyServerHistoryPage(page.scans, replace: replace);
       setState(() => _nextCursor = page.nextCursor);
     } catch (error) {
       if (mounted) setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
@@ -59,7 +60,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   Future<void> _deleteScan(BuildContext context, String scanId, String name) async {
     try {
       await FoodScanService.instance.deleteHistoryScan(scanId);
-      FoodFixtureRepository.instance.deleteScan(scanId);
+      FoodRepository.instance.deleteScan(scanId);
     } catch (error) {
       if (!context.mounted) return;
       final gc = context.gc;
@@ -93,12 +94,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: AppTheme.f(14, color: gc.textSecondary)),
+            child: Text(t.cancel, style: AppTheme.f(14, color: gc.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
-              'Delete',
+              t.delete,
               style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
             ),
           ),
@@ -127,7 +128,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: AppTheme.f(14, color: gc.textSecondary)),
+            child: Text(t.cancel, style: AppTheme.f(14, color: gc.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -141,7 +142,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     ).then((confirmed) {
       if (confirmed == true && mounted) {
         setState(() {
-          FoodFixtureRepository.instance.clearLocalCache();
+          FoodRepository.instance.clearLocalCache();
         });
       }
     });
@@ -151,9 +152,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   Widget build(BuildContext context) {
     final gc = context.gc;
     return ListenableBuilder(
-      listenable: FoodFixtureRepository.instance,
+      listenable: FoodRepository.instance,
       builder: (context, _) {
-        final allScans = FoodFixtureRepository.instance.scans;
+        final allScans = FoodRepository.instance.scans;
         final filtered = allScans.where((s) {
           if (_searchQuery.isEmpty) return true;
           final q = _searchQuery.toLowerCase();
@@ -165,7 +166,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         return RiseScope(
           id: 'scan-history',
           child: SheetPage(
-            title: 'Scan History',
+            title: t.foodScanHistory,
             eyebrow: 'EATINFORMED',
             onBack: fit.goHome,
             children: [

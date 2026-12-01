@@ -5,7 +5,7 @@ const String kBgPhotoId = 'bg';
 const List<String> kHomeBlocks = ['weekdays', 'steps', 'week', 'routines', 'activity', 'recommended', 'folders', 'nutrition'];
 
 mixin SettingsState on FitCore, ToolsState, LibraryState {
-  String themePref = 'dark';
+  String themePref = 'system';
 
   bool get dark => themePref == 'system'
       ? PlatformDispatcher.instance.platformBrightness == Brightness.dark

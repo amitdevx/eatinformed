@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-import 'app/gymmane_app.dart';
+import 'app/eatinformed_app.dart';
 import 'models/food_contracts.dart';
 import 'services/local_store.dart';
 import 'services/media_store.dart';
@@ -27,13 +27,13 @@ Future<void> main() async {
 
   await initializeDateFormatting();
   await Store.instance.init();
-  await FoodFixtureRepository.instance.load();
-  final previousAccount = FoodFixtureRepository.instance.account;
+  await FoodRepository.instance.load();
+  final previousAccount = FoodRepository.instance.account;
   final restoredAcc = await FoodAuthService.instance.getRestoredAccount();
   if (restoredAcc == null) {
-    await FoodFixtureRepository.instance.setAccount(FoodAccount.defaultGuest);
+    await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
   } else {
-    await FoodFixtureRepository.instance.setAccount(restoredAcc);
+    await FoodRepository.instance.setAccount(restoredAcc);
   }
   await MediaStore.init();
   GraphicsMode.load();
@@ -45,7 +45,7 @@ Future<void> main() async {
     if (restoredAcc.handle.isNotEmpty) fit.setProfileHandle(restoredAcc.handle);
   }
   await FoodAccountMedia.switchTo(
-    FoodFixtureRepository.instance.account.uid,
+    FoodRepository.instance.account.uid,
     adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
   );
   runApp(const EatInformedApp());

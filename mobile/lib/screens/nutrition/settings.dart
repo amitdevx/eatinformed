@@ -98,7 +98,7 @@ Future<void> showTrackersSheet(BuildContext context) => _sheet<void>(context, (c
       ]);
     });
 
-Widget _miniBtn(GymColors gc, IconData icon, VoidCallback? onTap, {bool danger = false}) => GestureDetector(
+Widget _miniBtn(AppColors gc, IconData icon, VoidCallback? onTap, {bool danger = false}) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
@@ -182,7 +182,7 @@ Future<void> showWeekSheet(BuildContext context) => _sheet<void>(context, (conte
       ]);
     });
 
-Widget _value(GymColors gc, String text) =>
+Widget _value(AppColors gc, String text) =>
     Text(text, style: AppTheme.f(15, weight: FontWeight.w800, color: gc.text));
 
 List<ToolRow> _waterRows(BuildContext context) {

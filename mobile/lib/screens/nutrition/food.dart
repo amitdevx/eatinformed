@@ -124,7 +124,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
     ];
   }
 
-  Widget _section(GymColors gc, String title, {String? trailing}) => Padding(
+  Widget _section(AppColors gc, String title, {String? trailing}) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 10, left: 2),
         child: Row(children: [
           Expanded(child: _kicker(gc, title.toUpperCase())),
@@ -165,7 +165,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
         ),
       );
 
-  Widget _cats(GymColors gc) => SizedBox(
+  Widget _cats(AppColors gc) => SizedBox(
         height: 92,
         child: ListView(
           key: const PageStorageKey('h-food-171'),
@@ -247,7 +247,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
         ),
       );
 
-  Widget _groupArt(GymColors gc, FoodGroup g) {
+  Widget _groupArt(AppColors gc, FoodGroup g) {
     final withPhoto = [for (final f in fit.foodsInGroup(g.id)) if (f.photo.isNotEmpty) f];
     if (withPhoto.isNotEmpty) {
       return FoodSticker(photo: withPhoto.first.photo, name: withPhoto.first.name, size: 46, tilt: false, shadow: false);
@@ -293,7 +293,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
     if (mounted) setState(() {});
   }
 
-  Widget _catChip(GymColors gc,
+  Widget _catChip(AppColors gc,
           {required bool selected, required String label, required Widget art, required VoidCallback onTap}) =>
       Pressable(
         onTap: () {
@@ -2098,7 +2098,7 @@ class _FoodEditorState extends State<_FoodEditor> with _StickerDrafts {
     setState(() => _per100 = on);
   }
 
-  Widget _catPicker(GymColors gc) => SizedBox(
+  Widget _catPicker(AppColors gc) => SizedBox(
         height: 40,
         child: ListView(
           key: const PageStorageKey('h-food-2035'),

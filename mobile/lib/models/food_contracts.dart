@@ -311,10 +311,10 @@ class FoodMilestone {
   ];
 }
 
-/// Singleton/fixture repository providing unified projections across History, Home, and Passport.
-class FoodFixtureRepository extends ChangeNotifier {
-  FoodFixtureRepository._();
-  static final FoodFixtureRepository instance = FoodFixtureRepository._();
+/// Account-scoped repository providing unified projections across History, Home, and Passport.
+class FoodRepository extends ChangeNotifier {
+  FoodRepository._();
+  static final FoodRepository instance = FoodRepository._();
 
   final List<FoodScanResult> _scans = [];
   final Map<String, DateTime> _earnedMilestones = {};
@@ -328,6 +328,25 @@ class FoodFixtureRepository extends ChangeNotifier {
   FoodAllergies get allergies => _allergies;
   bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
+
+  Future<void> persistLocalSnapshot() async {
+    final uid = _account.uid;
+    final snapshot = {
+      _key('food_scans', uid): jsonEncode(_scans.map((scan) => scan.toJson()).toList()),
+      _key('food_allergies', uid): jsonEncode(_allergies.toJson()),
+      _key('food_milestones', uid): jsonEncode(
+        _earnedMilestones.map((key, value) => MapEntry(key, value.toIso8601String())),
+      ),
+    };
+    final prefs = await SharedPreferences.getInstance();
+    for (final entry in snapshot.entries) {
+      if (!await prefs.setString(entry.key, entry.value))
+        throw StateError('Could not save restored food data.');
+    }
+    if (!await prefs.setBool(_key('food_allergies_edited', uid), _allergiesEdited)) {
+      throw StateError('Could not save restored allergy preferences.');
+    }
+  }
 
   Future<void> load() async {
     try {
@@ -364,7 +383,7 @@ class FoodFixtureRepository extends ChangeNotifier {
       _evaluateMilestones();
       notifyListeners();
     } catch (e) {
-      debugPrint('FoodFixtureRepository.load error: $e');
+      debugPrint('FoodRepository.load error: $e');
     }
   }
 
@@ -427,10 +446,10 @@ class FoodFixtureRepository extends ChangeNotifier {
     }
   }
 
-  void setAllergies(FoodAllergies a) {
+  void setAllergies(FoodAllergies a, {bool edited = true}) {
     final uid = _account.uid;
     _allergies = a;
-    _allergiesEdited = true;
+    _allergiesEdited = edited;
     _evaluateMilestones();
     notifyListeners();
     final allergiesJson = jsonEncode(a.toJson());
@@ -438,7 +457,7 @@ class FoodFixtureRepository extends ChangeNotifier {
     SharedPreferences.getInstance()
         .then((prefs) {
           prefs.setString(_key('food_allergies', uid), allergiesJson);
-          prefs.setBool(_key('food_allergies_edited', uid), true);
+          prefs.setBool(_key('food_allergies_edited', uid), edited);
           prefs.setString(_key('food_milestones', uid), milestonesJson);
         })
         .catchError((_) {});
@@ -529,66 +548,4 @@ class FoodFixtureRepository extends ChangeNotifier {
       _earnedMilestones['grocery_pro'] = now;
     }
   }
-
-  /// Inject standard sample fixture for tests / previews
-  static final FoodScanResult sampleCleanOats = FoodScanResult(
-    scanId: 'fixture-oats-101',
-    productName: 'Organic Rolled Oats',
-    brand: 'Pure Harvest',
-    ingredients: ['100% Whole Grain Rolled Oats'],
-    additives: const [],
-    warnings: const [],
-    nutrition: const {
-      'Serving Size': '40g',
-      'Calories': '150 kcal',
-      'Total Fat': '3g',
-      'Carbohydrates': '27g',
-      'Fiber': '4g',
-      'Sugars': '1g',
-      'Protein': '5g',
-      'Sodium': '0mg',
-    },
-    novaGroup: 1,
-    healthRating: 'A',
-    isFixture: true,
-    scannedAt: DateTime.now().subtract(const Duration(minutes: 15)),
-  );
-
-  static final FoodScanResult sampleAllergenCereal = FoodScanResult(
-    scanId: 'fixture-cereal-202',
-    productName: 'Crunchy Nut Granola',
-    brand: 'Morning Crunch',
-    ingredients: [
-      'Rolled Oats',
-      'Sugar',
-      'Palm Oil',
-      'Roasted Peanuts (8%)',
-      'Almonds (4%)',
-      'High-Fructose Corn Syrup',
-      'Soy Lecithin',
-      'Allura Red (E129)',
-      'Natural Flavouring',
-    ],
-    additives: const ['E129 (Allura Red)', 'Soy Lecithin (E322)'],
-    warnings: const [
-      'Contains Peanuts',
-      'Contains Tree Nuts (Almonds)',
-      'Contains Soy',
-      'Artificial Food Dye Detected (E129)',
-    ],
-    nutrition: const {
-      'Serving Size': '50g',
-      'Calories': '230 kcal',
-      'Total Fat': '11g',
-      'Carbohydrates': '28g',
-      'Fiber': '3g',
-      'Sugars': '12g',
-      'Protein': '6g',
-      'Sodium': '85mg',
-    },
-    novaGroup: 4,
-    healthRating: 'D',
-    isFixture: true,
-    scannedAt: DateTime.now().subtract(const Duration(hours: 2)),
-  );
 }

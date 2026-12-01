@@ -77,9 +77,9 @@ class HomeWidgetBridge {
         _groupReady = true;
       }
       final pref = fit.themePref;
-      final darkColors = pref == 'amoled' ? GymColors.amoled : GymColors.dark;
-      final day = pref == 'dark' || pref == 'amoled' ? darkColors : GymColors.light;
-      final night = pref == 'light' ? GymColors.light : darkColors;
+      final darkColors = pref == 'amoled' ? AppColors.amoled : AppColors.dark;
+      final day = pref == 'dark' || pref == 'amoled' ? darkColors : AppColors.light;
+      final night = pref == 'light' ? AppColors.light : darkColors;
       final framed = !_ios;
       const heatmapSize = Size(320, 150);
       const statsSize = Size(155, 155);
@@ -91,7 +91,7 @@ class HomeWidgetBridge {
       final heat = fit.muscleHeatOver(bodyDays);
       final plannedToday = fit.todayRoutine != null;
 
-      final views = <(String, String, Size, Widget Function(GymColors))>[
+      final views = <(String, String, Size, Widget Function(AppColors))>[
         (
           'HeatmapWidgetProvider',
           heatmapKey,

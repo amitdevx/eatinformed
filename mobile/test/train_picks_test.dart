@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/state/fit_state.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -12,7 +12,7 @@ void main() {
     fit.trainContinue();
     fit.route = 'train';
 
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     final iconFinder = find.byIcon(PhosphorIconsRegular.arrowCounterClockwise);

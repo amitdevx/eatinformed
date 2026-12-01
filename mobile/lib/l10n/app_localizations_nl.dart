@@ -8001,4 +8001,28 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Scangeschiedenis';
+
+  @override
+  String get foodAdditives => 'Additieven';
+
+  @override
+  String get foodPassport => 'Voedingspaspoort';
+
+  @override
+  String get foodScanLabel => 'Voedseletiket scannen';
+
+  @override
+  String get foodLabelAnalysis => 'Etiketanalyse';
+
+  @override
+  String get foodAllergies => 'Voedselallergieën en meldingen';
+
+  @override
+  String get foodSignInSync => 'Inloggen en synchroniseren';
+
+  @override
+  String get foodKnowYourFood => 'Ken je voeding';
 }

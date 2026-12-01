@@ -1,5 +1,6 @@
 
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart';
+
 import 'host.dart';
 
 enum HealthGroup { heart, vitals, sleep, activity }
@@ -36,7 +37,7 @@ enum HealthMetric {
 class HealthMetrics {
   const HealthMetrics._();
 
-  static const _channel = MethodChannel('gymmane/health');
+  static const _channel = MethodChannel('eatinformed/health');
 
   static Future<Set<HealthMetric>> granted() async {
     if (!onMobile) return {};

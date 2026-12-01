@@ -17,7 +17,7 @@ class ProfileAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
     final bytes = fit.profilePhoto;
-    final photoUrl = FoodFixtureRepository.instance.account.photoUrl;
+    final photoUrl = FoodRepository.instance.account.photoUrl;
 
     final ImageProvider image;
     if (bytes != null) {

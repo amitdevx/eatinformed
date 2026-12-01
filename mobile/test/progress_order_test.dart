@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:eatinformed/app/gymmane_app.dart';
+import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/catalog/exercise_catalog.dart';
 import 'package:eatinformed/l10n/l10n.dart';
 import 'package:eatinformed/models/workout.dart';
@@ -45,7 +45,7 @@ void main() {
   testWidgets('the numbers come first, then the grid, then the body', (tester) async {
     logSessions();
     fit.route = 'progress';
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     final volume = await yOf(tester, t.tileVolume30.toUpperCase());
@@ -59,7 +59,7 @@ void main() {
   testWidgets('a card with nothing in it is not drawn at all', (tester) async {
     logSessions();
     fit.route = 'progress';
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     expect(find.text(t.measures), findsNothing, reason: 'sin medidas, no hay tarjeta de medidas');
@@ -72,7 +72,7 @@ void main() {
     fit.addMeasure('chest', 100);
     fit.persistNow();
     fit.route = 'progress';
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     expect(find.text(t.measures), findsWidgets);
@@ -82,7 +82,7 @@ void main() {
 
   testWidgets('a fresh install leads with what to fill in and still shows the empty grid', (tester) async {
     fit.route = 'progress';
-    await tester.pumpWidget(const GymManeApp());
+    await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
     final setup = await yOf(tester, t.setupTitle);

@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Нотатка програми",
   "routineNotesAdded": "Нотатки програми додано",
   "todayNotNow": "Не зараз",
-  "todayRestBody": "Відпочинок теж частина плану. М’язи ростуть, поки ви відновлюєтеся."
+  "todayRestBody": "Відпочинок теж частина плану. М’язи ростуть, поки ви відновлюєтеся.",
+  "foodScanHistory": "Історія сканувань",
+  "foodAdditives": "Добавки",
+  "foodPassport": "Харчовий паспорт",
+  "foodScanLabel": "Сканувати етикетку",
+  "foodLabelAnalysis": "Аналіз етикетки",
+  "foodAllergies": "Харчові алергії та попередження",
+  "foodSignInSync": "Вхід і синхронізація",
+  "foodKnowYourFood": "Дізнайтеся про свою їжу"
 }

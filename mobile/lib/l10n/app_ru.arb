@@ -2300,5 +2300,13 @@
   "routineExerciseNote": "Заметка программы",
   "routineNotesAdded": "Заметки программы добавлены",
   "todayNotNow": "Не сейчас",
-  "todayRestBody": "Отдых тоже часть плана. Мышцы растут, пока вы восстанавливаетесь."
+  "todayRestBody": "Отдых тоже часть плана. Мышцы растут, пока вы восстанавливаетесь.",
+  "foodScanHistory": "История сканирований",
+  "foodAdditives": "Добавки",
+  "foodPassport": "Пищевой паспорт",
+  "foodScanLabel": "Сканировать этикетку",
+  "foodLabelAnalysis": "Анализ этикетки",
+  "foodAllergies": "Пищевые аллергии и предупреждения",
+  "foodSignInSync": "Вход и синхронизация",
+  "foodKnowYourFood": "Узнайте о своей еде"
 }

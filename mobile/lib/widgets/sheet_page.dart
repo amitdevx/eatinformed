@@ -47,10 +47,10 @@ class _SheetPageState extends State<SheetPage> {
 
   double get _y => _scroll.hasClients ? _scroll.offset : 0.0;
 
-  TextStyle _titleStyle(GymColors gc, double size) =>
+  TextStyle _titleStyle(AppColors gc, double size) =>
       AppTheme.f(size, weight: FontWeight.w800, color: gc.text, letterSpacing: -size * 0.03, height: 1.0);
 
-  (double, double) _fitTitle(GymColors gc, double maxWidth) {
+  (double, double) _fitTitle(AppColors gc, double maxWidth) {
     final words = widget.title.split(' ');
     TextPainter lay(double size) => TextPainter(
           text: TextSpan(text: widget.title, style: _titleStyle(gc, size)),

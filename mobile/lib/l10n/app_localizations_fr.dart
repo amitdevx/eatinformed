@@ -8023,4 +8023,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'Historique des scans';
+
+  @override
+  String get foodAdditives => 'Additifs';
+
+  @override
+  String get foodPassport => 'Passeport alimentaire';
+
+  @override
+  String get foodScanLabel => 'Scanner une étiquette';
+
+  @override
+  String get foodLabelAnalysis => 'Analyse de l’étiquette';
+
+  @override
+  String get foodAllergies => 'Allergies alimentaires et alertes';
+
+  @override
+  String get foodSignInSync => 'Connexion et synchronisation';
+
+  @override
+  String get foodKnowYourFood => 'Connaissez vos aliments';
 }

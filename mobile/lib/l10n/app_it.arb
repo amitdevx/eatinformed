@@ -2310,5 +2310,13 @@
   "routineExerciseNote": "Nota della routine",
   "routineNotesAdded": "Note della routine aggiunte",
   "todayNotNow": "Non ora",
-  "todayRestBody": "Riposare fa parte del piano. I muscoli crescono mentre recuperi."
+  "todayRestBody": "Riposare fa parte del piano. I muscoli crescono mentre recuperi.",
+  "foodScanHistory": "Cronologia scansioni",
+  "foodAdditives": "Additivi",
+  "foodPassport": "Passaporto alimentare",
+  "foodScanLabel": "Scansiona etichetta",
+  "foodLabelAnalysis": "Analisi etichetta",
+  "foodAllergies": "Allergie alimentari e avvisi",
+  "foodSignInSync": "Accedi e sincronizza",
+  "foodKnowYourFood": "Conosci i tuoi alimenti"
 }

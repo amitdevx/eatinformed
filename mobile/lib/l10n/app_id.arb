@@ -2307,5 +2307,13 @@
   "routineExerciseNote": "Catatan rutinitas",
   "routineNotesAdded": "Catatan rutinitas ditambahkan",
   "todayNotNow": "Nanti saja",
-  "todayRestBody": "Istirahat juga bagian dari rencana. Ototmu tumbuh saat kamu pulih."
+  "todayRestBody": "Istirahat juga bagian dari rencana. Ototmu tumbuh saat kamu pulih.",
+  "foodScanHistory": "Riwayat pemindaian",
+  "foodAdditives": "Bahan tambahan",
+  "foodPassport": "Paspor makanan",
+  "foodScanLabel": "Pindai label makanan",
+  "foodLabelAnalysis": "Analisis label",
+  "foodAllergies": "Alergi makanan dan peringatan",
+  "foodSignInSync": "Masuk dan sinkronkan",
+  "foodKnowYourFood": "Kenali makanan Anda"
 }

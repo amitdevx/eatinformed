@@ -8277,4 +8277,28 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
+  String get foodScanHistory => 'История сканирований';
+
+  @override
+  String get foodAdditives => 'Добавки';
+
+  @override
+  String get foodPassport => 'Пищевой паспорт';
+
+  @override
+  String get foodScanLabel => 'Сканировать этикетку';
+
+  @override
+  String get foodLabelAnalysis => 'Анализ этикетки';
+
+  @override
+  String get foodAllergies => 'Пищевые аллергии и предупреждения';
+
+  @override
+  String get foodSignInSync => 'Вход и синхронизация';
+
+  @override
+  String get foodKnowYourFood => 'Узнайте о своей еде';
 }
