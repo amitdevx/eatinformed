@@ -2,12 +2,14 @@
 'use client';
 
 import { useState } from 'react';
+import type { FirebaseError } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider, linkWithCredential, linkWithPopup,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signInWithPopup,
+  signInWithCredential,
   signInAnonymously,
   GoogleAuthProvider,
   setPersistence,
@@ -123,7 +125,22 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       const provider = new GoogleAuthProvider();
       // Set persistence to 'local' to survive browser restarts
       await setPersistence(auth, browserLocalPersistence);
-      const result = auth.currentUser?.isAnonymous ? await linkWithPopup(auth.currentUser, provider) : await signInWithPopup(auth, provider);
+      let result;
+      if (auth.currentUser?.isAnonymous) {
+        try {
+          result = await linkWithPopup(auth.currentUser, provider);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          if (code !== 'auth/credential-already-in-use') throw error;
+          const credential = GoogleAuthProvider.credentialFromError(error as FirebaseError);
+          if (!credential) throw error;
+          // The selected Google identity already owns a member account. Sign in to
+          // that account; the anonymous account's data remains under its own UID.
+          result = await signInWithCredential(auth, credential);
+        }
+      } else {
+        result = await signInWithPopup(auth, provider);
+      }
       
       await createUserProfileDocument(result.user);
       const idToken = await result.user.getIdToken();
