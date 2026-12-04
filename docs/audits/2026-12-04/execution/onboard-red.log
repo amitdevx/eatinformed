@@ -1,0 +1,41 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart
+00:00 +0: returning guest keeps its UID and allergies when resuming onboarding
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: 'returning-guest'
+  Actual: 'guest-local'
+   Which: is different.
+          Expected: returning- ...
+            Actual: guest-loca ...
+                    ^
+           Differ at offset 0
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart:56:5)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart line 56
+The test description was:
+  returning guest keeps its UID and allergies when resuming onboarding
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:04 +0 -1: returning guest keeps its UID and allergies when resuming onboarding [E]
+  Test failed. See exception logs above.
+  The test description was: returning guest keeps its UID and allergies when resuming onboarding
+  
+00:04 +0 -1: onboarding has no fitness setup or place creation
+00:04 +1 -1: authentication failure never automatically creates a guest account or advances
+00:05 +2 -1: backend failure after native Google auth succeeds stays on sign-in step with error
+00:05 +3 -1: onboarding navigation is locked while Google authentication is pending
+00:05 +4 -1: completing onboarding marks onboarded without gym data creation
+00:05 +5 -1: allergy editor deduplicates, trims and bounds items to 20
+00:05 +6 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: returning guest keeps its UID and allergies when resuming onboarding

@@ -1,0 +1,62 @@
+
+> eatinformed@0.1.0 test:integration
+> GCLOUD_PROJECT=demo-eatinformed FIREBASE_API_KEY=demo-key firebase emulators:exec --project demo-eatinformed --only auth,firestore 'tsx --test tests/firebase.integration.ts'
+
+i  emulators: Starting emulators: auth, firestore
+i  emulators: Detected demo project ID "demo-eatinformed", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+i  firestore: Firestore Emulator logging to firestore-debug.log
+✔  firestore: Firestore Emulator was started in standard edition.
+✔  firestore: Firestore Emulator UI websocket is running on 9150.
+i  Running script: tsx --test tests/firebase.integration.ts
+✔ Firestore deny-all rules reject direct client reads and writes (2837.973083ms)
+✔ history cursors survive deletion of the cursor record and stop at the last page (8821.187387ms)
+{"event":"auth_request_failed","requestId":"ca25b979-7f0a-496e-8218-1b6e9234013a","stage":"request","diagnosticCode":"too_many_requests","code":"too_many_requests","status":429}
+{"event":"auth_request_failed","requestId":"b5da6d83-8438-41c0-8cb5-7bb039c42096","stage":"provider_response","diagnosticCode":"account_exists","code":"account_exists","status":409}
+{"event":"auth_request_failed","requestId":"c463ad21-e6b4-4c46-8653-3dda2a7670e4","stage":"provider_response","diagnosticCode":"account_exists","code":"account_exists","status":409}
+{"event":"auth_request_failed","requestId":"bc9ca248-6831-4d77-baba-afeb5f246b14","stage":"provider_response","diagnosticCode":"additional_verification_required","code":"additional_verification_required","status":409}
+{"event":"auth_request_failed","requestId":"0aa6d409-7430-4453-879a-080db9aaaa44","stage":"provider_response","diagnosticCode":"invalid_provider_response","code":"invalid_provider_response","status":502}
+✔ guest creation requests are atomically rate-limited per client address (3489.730562ms)
+✔ HTTP-success provider conflicts and incomplete sessions never become verified login (6.834088ms)
+✔ Google link conflict {"errorMessage":"FEDERATED_USER_ID_ALREADY_LINKED"} signs into the verified existing account without moving guest data (173.941577ms)
+✔ Google link conflict {"needConfirmation":true} signs into the verified existing account without moving guest data (197.635184ms)
+✔ Google link conflict {"error":{"message":"EMAIL_EXISTS : credential conflict"}} signs into the verified existing account without moving guest data (192.261219ms)
+✔ Google nonce challenges are identity-bound, expire, and can only be consumed once (228.599338ms)
+✔ Google challenge rate limit is atomic across concurrent requests and client scoped (3639.97908ms)
+✔ mobile challenge endpoint returns a no-store nonce bound to the authenticated guest (133.058347ms)
+✔ Google profile claims a collision-safe normalized handle and preserves profile data (3611.860412ms)
+✔ Firebase identities, invalid/expired/wrong-project tokens, disabled account and distinct session cookies (798.658372ms)
+✔ revoked tokens are rejected and refresh preserves guest UID (278.61183ms)
+✔ real Firestore admission admits exactly one concurrent final slot across store instances (7846.148168ms)
+{"event":"scan_complete","requestId":"c102dd6c-b4e5-438c-a2eb-e465fcc1b9ca","status":415,"code":"unsupported_format","stage":"analysis","durationMs":57}
+{"event":"scan_complete","requestId":"fe3a8981-8f93-482a-b754-5a049a02c814","status":200,"code":"success","stage":"persistence","durationMs":65}
+{"event":"scan_complete","requestId":"d7c33c76-d3c4-4312-9449-5c795db32bd4","status":200,"code":"success","stage":"persistence","durationMs":88}
+{"event":"scan_failed","requestId":"e3870afc-64e8-42b0-9181-ea96764d9021","stage":"authentication","code":"origin_denied","durationMs":0}
+✔ route validation, headers, idempotency, persistence, deletion and account isolation (494.013134ms)
+✔ payload-bound pending keys, exact failure accounting, rolling time and account upgrade (87.147013ms)
+{"event":"scan_complete","requestId":"2ab0f7ce-950f-40ac-b56c-a15f8d695fc9","status":503,"code":"provider_authentication","stage":"analysis","durationMs":40}
+✔ provider error remains 503, never unreadable; profile handles enforce ownership (149.454305ms)
+✔ profile update never removes a handle claim owned by another account (81.598002ms)
+✔ profile PATCH returns the full canonical profile after a partial update (95.754156ms)
+✔ account export and deletion cover the canonical per-account scan collections (345.36721ms)
+✔ crashed scans settle as interrupted without a second provider execution or quota charge (55.854177ms)
+{"event":"auth_provider_failure","requestId":"e60ae491-dc64-452b-8e52-6a9c3a27c50a","status":400,"code":"EMAIL_EXISTS"}
+{"event":"auth_request_failed","requestId":"e60ae491-dc64-452b-8e52-6a9c3a27c50a","stage":"provider_exchange","diagnosticCode":"account_exists","code":"account_exists","status":409}
+✔ web account can sign in on mobile while the browser session stays signed in (241.271827ms)
+{"event":"auth_request_failed","requestId":"6e6fd300-5e0e-47b7-bee6-ad2888d13bc1","stage":"request","diagnosticCode":"invalid_exchange","code":"invalid_exchange","status":401}
+{"event":"auth_request_failed","requestId":"d2ac85ef-6984-473a-9687-6245641c551c","stage":"request","diagnosticCode":"invalid_exchange","code":"invalid_exchange","status":401}
+{"event":"auth_request_failed","requestId":"f3ba01bd-e2be-447f-b21f-0c529872f33f","stage":"provider_exchange","diagnosticCode":"invalid_exchange","code":"invalid_exchange","status":401}
+✔ browser-to-app exchange uses the same UID and is verifier-protected and single-use (232.405946ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56441.497779
+✔  Script exited successfully (code 0)
+i  emulators: Shutting down emulators.
+i  firestore: Stopping Firestore Emulator
+i  auth: Stopping Authentication Emulator
+i  hub: Stopping emulator hub
+i  logging: Stopping Logging Emulator

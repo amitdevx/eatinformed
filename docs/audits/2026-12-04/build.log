@@ -1,0 +1,56 @@
+
+> eatinformed@0.1.0 build
+> next build --webpack
+
+▲ Next.js 16.4.6 (webpack)
+- Environments: .env.local
+⚠ turbopack.root should be absolute, using: /home/amitdevx/Code/eatinformed
+⚠ React 18 support is deprecated in Next.js 16 and will be removed in Next.js 17. Please upgrade to React 19. Learn more: https://nextjs.org/docs/messages/react-version
+✓ Running next.config.mjs took 687ms
+- Experiments (use with caution):
+  · serverActions
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 43s
+  Running TypeScript ...
+  Finished TypeScript in 21.4s ...
+  Collecting page data using 3 workers ...
+{"event":"firebase_configuration_missing","code":"no_supported_admin_credentials"}
+{"event":"firebase_configuration_missing","code":"no_supported_admin_credentials"}
+{"event":"firebase_configuration_missing","code":"no_supported_admin_credentials"}
+  Generating static pages using 3 workers (0/20) ...
+  Generating static pages using 3 workers (5/20) 
+  Generating static pages using 3 workers (10/20) 
+  Generating static pages using 3 workers (15/20) 
+✓ Generating static pages using 3 workers (20/20) in 1185ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/auth/[...action]
+├ ƒ /api/history
+├ ƒ /api/profile
+├ ƒ /api/scan
+├ ○ /check
+├ ○ /docs
+├ ○ /feedback
+├ ○ /how-it-works
+├ ○ /login
+├ ○ /mobile-auth
+├ ○ /pricing
+├ ○ /privacy
+├ ○ /product
+├ ○ /robots.txt
+├ ○ /selfhost
+├ ○ /signup
+├ ○ /sitemap.xml
+├ ○ /suggest
+├ ○ /support
+└ ○ /terms
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

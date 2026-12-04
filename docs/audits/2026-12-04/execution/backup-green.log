@@ -1,0 +1,4 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_backup_test.dart
+00:00 +0: invalid milestone metadata rejects the whole backup before editing preferences
+00:00 +1: food backup roundtrip preserves preferences without restoring identity
+00:00 +2: All tests passed!

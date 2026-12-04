@@ -1,0 +1,68 @@
+ D .eslintrc.json
+ M .github/workflows/build-apk.yml
+ M README.md
+ M firebase.json
+ M mobile/README.md
+ M mobile/SELFHOST.md
+ M mobile/android/app/build.gradle.kts
+ M mobile/compose.yaml
+ M mobile/lib/app/eatinformed_app.dart
+ M mobile/lib/main.dart
+ M mobile/lib/models/food_contracts.dart
+ M mobile/lib/screens/about_screen.dart
+ M mobile/lib/screens/additives_screen.dart
+ M mobile/lib/screens/food_result_screen.dart
+ M mobile/lib/screens/home_screen.dart
+ M mobile/lib/screens/onboarding_screen.dart
+ M mobile/lib/screens/scan_history_screen.dart
+ M mobile/lib/screens/scanner_sheet.dart
+ M mobile/lib/screens/settings_screen.dart
+ M mobile/lib/services/food_account_media.dart
+ M mobile/lib/services/food_auth_service.dart
+ M mobile/lib/services/food_backup.dart
+ M mobile/lib/services/food_library.dart
+ M mobile/lib/services/food_scan_service.dart
+ M mobile/lib/services/graphics_mode.dart
+ M mobile/lib/services/native_google_auth.dart
+ M mobile/lib/widgets/food_medal_shelf.dart
+ M mobile/pubspec.yaml
+ M mobile/server/lib/src/config.dart
+ M mobile/server/lib/src/media_store.dart
+ M mobile/server/lib/src/server.dart
+ M mobile/server/test/server_test.dart
+ M mobile/test/additives_screen_test.dart
+ M mobile/test/food_account_isolation_test.dart
+ M mobile/test/food_navigation_test.dart
+ M mobile/test/food_onboarding_test.dart
+ M mobile/test/food_scan_service_test.dart
+ M mobile/test/native_google_auth_test.dart
+ M mobile/web/manifest.json
+ M package-lock.json
+ M package.json
+ M src/ai/flows/product-analysis-types.ts
+ M src/ai/flows/product-analysis.ts
+ M src/app/api/auth/[...action]/route.ts
+ M src/app/api/history/route.ts
+ M src/app/api/profile/route.ts
+ M src/app/privacy/page.tsx
+ M src/app/support/page.tsx
+ M src/components/features/ImageUploadForm.tsx
+ M src/components/features/ResultsDisplay.tsx
+ M src/context/AuthContext.tsx
+ M src/lib/allergens.ts
+ M src/lib/firebase.ts
+ M src/lib/google-auth-challenges.ts
+ M src/lib/image-validation.ts
+ M src/lib/quota.ts
+ M src/lib/request.ts
+ M src/lib/scan-service.ts
+ M src/utils/authActions.ts
+ M tests/firebase.integration.ts
+ M tests/quota-and-security.test.ts
+?? .github/workflows/mobile-compatibility.yml
+?? docs/audits/
+?? docs/superpowers/plans/2026-12-03-p1-critical-fixes.md
+?? eslint.config.mjs
+?? firestore.indexes.json
+?? mobile/test/LEGACY_TESTS.md
+?? mobile/test/startup_resilience_test.dart

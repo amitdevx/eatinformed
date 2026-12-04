@@ -1,0 +1,9 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart
+00:00 +0: returning guest keeps its UID and allergies when resuming onboarding
+00:03 +1: onboarding has no fitness setup or place creation
+00:03 +2: authentication failure never automatically creates a guest account or advances
+00:04 +3: backend failure after native Google auth succeeds stays on sign-in step with error
+00:04 +4: onboarding navigation is locked while Google authentication is pending
+00:04 +5: completing onboarding marks onboarded without gym data creation
+00:04 +6: allergy editor deduplicates, trims and bounds items to 20
+00:04 +7: All tests passed!

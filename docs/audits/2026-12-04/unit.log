@@ -1,0 +1,27 @@
+
+> eatinformed@0.1.0 test
+> tsx --test tests/*.test.ts
+
+✔ validateGoogleIdToken enforces valid audience, issuer, expiry, and subject (4.747774ms)
+{"event":"firebase_configuration_missing","code":"no_supported_admin_credentials"}
+✔ rolling quota expires each event independently at 7200 seconds (2.002268ms)
+✔ quota reset time uses the earliest active event even when stored events are out of order (0.30522ms)
+✔ malformed and truncated JSON is never repaired into success (1.872526ms)
+✔ unknown remains null; strings and invalid assessment ranges fail (5.416495ms)
+✔ provider arrays and text fields have bounded sizes (3.277699ms)
+✔ decoder accepts real pixels, rejects MIME mismatch, damaged data and oversized dimensions (28.083836ms)
+✔ body limits work without Content-Length (13.739852ms)
+{"event":"scan_failed","requestId":"3bb3426b-aa29-4f77-8b4f-96121fd63107","stage":"authentication","code":"auth_required","durationMs":1}
+✔ request body reader times out when the client stops sending data (12.781442ms)
+✔ missing auth and public test headers never grant access (7.776456ms)
+✔ missing Admin configuration fails closed for forged legacy guest token (0.933354ms)
+✔ allergen aliases use whole words and never promise safety (2.581568ms)
+✔ service-account serialization supports escaped PEM, camel case and double-encoded JSON (0.596576ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7290.229709

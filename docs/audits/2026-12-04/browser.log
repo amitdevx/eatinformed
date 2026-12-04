@@ -1,0 +1,19 @@
+
+> eatinformed@0.1.0 test:browser
+> playwright test
+
+[WebServer] (node:12977) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:13086) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] ⚠ turbopack.root should be absolute, using: /home/amitdevx/Code/eatinformed
+
+Running 3 tests using 1 worker
+
+(node:13158) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/browser/layout.spec.ts:3:3 › public pages fit 360px (20.6s)
+  ✓  2 tests/browser/layout.spec.ts:3:3 › public pages fit 768px (7.8s)
+  ✓  3 tests/browser/layout.spec.ts:3:3 › public pages fit 1440px (4.9s)
+
+  3 passed (1.5m)

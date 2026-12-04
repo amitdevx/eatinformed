@@ -1,0 +1,28 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_scan_service_test.dart
+00:00 +0: reads server quota values without hardcoding guest limits
+00:00 +1: late quota response is rejected after switching accounts
+00:00 +2: parses account history records and preserves label nutrition basis
+00:01 +3: missing allergen evidence remains unassessed
+00:01 +4: uses the same submission key and renders only server evidence
+00:01 +5: accepts valid image bytes when a gallery filename has no extension
+00:02 +6: rejects unsuccessful or incomplete analysis without a saved result
+00:03 +6 -1: rejects unsuccessful or incomplete analysis without a saved result [E]
+  Expected: throws <Instance of 'FoodScanFailure'> with `terminal`: true
+    Actual: <Instance of 'Future<FoodScanResult>'>
+     Which: threw FoodScanFailure:<This attempt failed and was finalized.>
+            stack package:eatinformed/services/food_scan_service.dart 296:7  FoodScanService.scanImage
+                  ===== asynchronous gap ===========================
+                  package:matcher                                            expectLater
+                  package:flutter_test/src/widget_tester.dart 507:8          expectLater
+                  test/food_scan_service_test.dart 187:11                    main.<fn>
+                  
+            which has `terminal` with value <false>
+  
+  package:matcher                                    expectLater
+  package:flutter_test/src/widget_tester.dart 507:8  expectLater
+  test/food_scan_service_test.dart 187:11            main.<fn>
+  
+00:03 +6 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/food_scan_service_test.dart: rejects unsuccessful or incomplete analysis without a saved result

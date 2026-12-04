@@ -1,0 +1,19 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_backup_test.dart
+00:00 +0: invalid milestone metadata rejects the whole backup before editing preferences
+00:00 +0 -1: invalid milestone metadata rejects the whole backup before editing preferences [E]
+  Expected: throws <Instance of 'FormatException'>
+    Actual: <Instance of 'Future<void>'>
+     Which: emitted <null>
+  
+  package:matcher                                    expectLater
+  package:flutter_test/src/widget_tester.dart 507:8  expectLater
+  test/food_backup_test.dart 25:13                   main.<fn>
+  ===== asynchronous gap ===========================
+  dart:async                                         Zone.registerUnaryCallback
+  test/food_backup_test.dart 11:5                    main.<fn>
+  
+00:00 +0 -1: food backup roundtrip preserves preferences without restoring identity
+00:00 +1 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/food_backup_test.dart: invalid milestone metadata rejects the whole backup before editing preferences

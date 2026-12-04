@@ -1,0 +1,33 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/native_google_auth_test.dart
+00:00 +0: NativeGoogleAuth Platform Channel concurrent guest consumers share one backend session creation
+00:00 +1: NativeGoogleAuth Platform Channel a delayed Google exchange cannot restore a session after sign-out
+00:00 +2: NativeGoogleAuth Platform Channel succeeds immediately when authorized account is found
+00:00 +3: NativeGoogleAuth Platform Channel ignores overlapping Google sign-in attempts
+00:00 +4: NativeGoogleAuth Platform Channel falls back to full picker when authorized-only returns no_credentials
+00:00 +5: NativeGoogleAuth Platform Channel returns null when user cancels sign-in prompt
+00:00 +6: NativeGoogleAuth Platform Channel throws NativeGoogleAuthException on configuration error
+00:00 +7: NativeGoogleAuth Platform Channel throws NativeGoogleAuthException on network error
+00:00 +8: FoodAuthService & Session Persistence local guest promotion preserves Welcome without importing another account data
+00:00 +9: FoodAuthService & Session Persistence authenticates with backend, persists session, and sets signed-in account
+00:00 +10: FoodAuthService & Session Persistence existing member sign-in does not import another guest allergies
+00:00 +10 -1: FoodAuthService & Session Persistence existing member sign-in does not import another guest allergies [E]
+  Expected: ['Milk']
+    Actual: ['Milk', 'Peanuts']
+     Which: at location [1] is ['Milk', 'Peanuts'] which longer than expected
+  
+  package:matcher                                     expect
+  package:flutter_test/src/widget_tester.dart 473:18  expect
+  test/native_google_auth_test.dart 264:7             main.<fn>.<fn>
+  
+00:00 +10 -1: FoodAuthService & Session Persistence linking a guest account merges pending local allergies with the member profile
+00:00 +11 -1: FoodAuthService & Session Persistence throws exception and does not persist session on server rejection
+00:00 +12 -1: FoodAuthService & Session Persistence signOut clears stored session tokens
+00:00 +13 -1: FoodAuthService & Session Persistence cached member JSON without a secure token is not restored
+00:00 +14 -1: FoodAuthService & Session Persistence refresh cannot replace the cached account with a different UID
+00:00 +15 -1: FoodAuthService & Session Persistence backend guest session restores its real UID after restart
+00:00 +16 -1: FoodAuthService & Session Persistence local allergy choices reach the server before a scan
+00:00 +17 -1: FoodAuthService & Session Persistence server allergies load when this account has no local edit
+00:00 +18 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/native_google_auth_test.dart: FoodAuthService & Session Persistence existing member sign-in does not import another guest allergies

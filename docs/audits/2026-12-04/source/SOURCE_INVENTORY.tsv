@@ -1,0 +1,1970 @@
+path	bytes	lines_if_text
+.env.example	617	
+.eslintrc.json	42	3
+.github/workflows/build-apk.yml	3917	123
+.gitignore	1212	
+.idx/dev.nix	1175	
+.modified	0	
+.vscode/settings.json	88	4
+AUDIT_FOLLOWUP_2026-11-30.md	8436	66
+AUDIT_REMEDIATION_HANDOFF.md	5623	44
+DEVICE_VERIFICATION_2026-11-30.md	2043	20
+LICENSE.txt	1069	
+README.md	20899	612
+audit_screens/.gitignore	71	
+components.json	447	21
+docs/ANDROID_DEVICE_CHECK_2026-11-16.md	8126	81
+docs/APPLE_HIG_DESIGN_AND_ANIMATION_GUIDE.md	10420	81
+docs/AUTH_SYNC_REPAIR.md	4589	23
+docs/BACKEND_API_CONTRACT.md	2902	17
+docs/BACKEND_ARCHITECTURE_AUDIT.md	2206	27
+docs/BACKEND_DEFECT_REGISTER.md	2896	24
+docs/BACKEND_FINAL_VERIFICATION.md	3826	27
+docs/BACKEND_IMPLEMENTATION_PLAN.md	1125	9
+docs/BACKEND_SECURITY_FINDINGS.md	2896	24
+docs/BACKEND_TEST_RESULTS.md	3746	27
+docs/EATINFORMED_DEFECT_REGISTER.md	17551	221
+docs/EATINFORMED_FINAL_AUDIT.md	11295	142
+docs/EATINFORMED_IMPLEMENTATION_PLAN.md	8639	93
+docs/EATINFORMED_TARGETED_UX_AND_QUOTA_REPAIR.md	8554	107
+docs/EATINFORMED_VERIFICATION_MATRIX.md	3961	40
+docs/FLUTTER_FOUNDATION_VERIFICATION.md	5838	62
+docs/FLUTTER_SCREEN_PORT_VERIFICATION.md	12749	86
+docs/FLUTTER_THREE_WAY_MAPPING_2026-11-18.md	11382	67
+docs/FLUTTER_UI_FIDELITY_LEDGER.md	17137	48
+docs/FLUTTER_UI_MIGRATION_PLAN.md	10480	93
+docs/MOTION_ARCHITECTURE.md	2460	9
+docs/PRODUCTION_SETUP.md	2218	12
+docs/REPAIR_PLAN_2026-11-16.md	2180	16
+docs/SECOND_PASS_AUDIT.md	4503	31
+docs/blueprint.md	2289	31
+docs/flutter-ui-evidence/eatinformed-b493f27-home.png	91609	
+docs/flutter-ui-evidence/eatinformed-e08865e-home.png	91288	
+docs/flutter-ui-evidence/eatinformed-e08865e-passport-test2.png	104481	
+docs/flutter-ui-evidence/eatinformed-e08865e-scan-failed.png	62136	
+docs/flutter-ui-evidence/eatinformed-e08865e-settings.png	67879	
+docs/flutter-ui-evidence/eatinformed-e08865e-theme.png	102406	
+docs/flutter-ui-evidence/flutter-guide-e98555d.png	111064	
+docs/flutter-ui-evidence/flutter-history-e98555d.png	48536	
+docs/flutter-ui-evidence/flutter-home-d0eef9a.png	88009	
+docs/flutter-ui-evidence/flutter-onboarding-avatar-82b611d.png	26313	
+docs/flutter-ui-evidence/flutter-onboarding-profile-82b611d.png	26793	
+docs/flutter-ui-evidence/flutter-onboarding-review-82b611d.png	36060	
+docs/flutter-ui-evidence/flutter-passport-d0eef9a.png	105391	
+docs/flutter-ui-evidence/flutter-passport-e98555d.png	108184	
+docs/flutter-ui-evidence/flutter-profile-d0eef9a.png	104615	
+docs/flutter-ui-evidence/flutter-scan-e98555d.png	24447	
+docs/flutter-ui-evidence/react-native-home.png	77224	
+docs/flutter-ui-evidence/react-native-profile.png	78272	
+docs/superpowers/plans/2026-11-28-camera-settings-followup.md	21536	131
+docs/superpowers/plans/2026-11-28-eatinformed-adaptation.md	16356	149
+docs/superpowers/plans/2026-11-29-unified-eatinformed-plan.md	31879	194
+docs/superpowers/plans/2026-12-01-scan-and-layout-repair.md	4294	40
+docs/ui-previews-png/auth-screen-dark.png	77020	
+docs/ui-previews-png/auth-screen-light.png	77365	
+docs/ui-previews-png/guide-screen-dark.png	321373	
+docs/ui-previews-png/guide-screen-light.png	316781	
+docs/ui-previews-png/history-screen-dark.png	152744	
+docs/ui-previews-png/history-screen-light.png	150919	
+docs/ui-previews-png/home-screen-dark.png	224973	
+docs/ui-previews-png/home-screen-light.png	223046	
+docs/ui-previews-png/master-artboards-dark.png	1588943	
+docs/ui-previews-png/master-artboards-light.png	1588197	
+docs/ui-previews-png/profile-screen-dark.png	182948	
+docs/ui-previews-png/profile-screen-light.png	182083	
+docs/ui-previews-png/result-screen-dark.png	251612	
+docs/ui-previews-png/result-screen-light.png	250467	
+docs/ui-previews-png/scan-screen-dark.png	179086	
+docs/ui-previews-png/scan-screen-light.png	178370	
+docs/ui-vectors/auth-screen-dark.svg	5963	
+docs/ui-vectors/auth-screen-light.svg	5963	
+docs/ui-vectors/guide-screen-dark.svg	15985	
+docs/ui-vectors/guide-screen-light.svg	15985	
+docs/ui-vectors/history-screen-dark.svg	14646	
+docs/ui-vectors/history-screen-light.svg	14646	
+docs/ui-vectors/home-screen-dark.svg	18591	
+docs/ui-vectors/home-screen-light.svg	18591	
+docs/ui-vectors/master-artboards-dark.svg	107378	
+docs/ui-vectors/master-artboards-light.svg	107372	
+docs/ui-vectors/profile-screen-dark.svg	12945	
+docs/ui-vectors/profile-screen-light.svg	12945	
+docs/ui-vectors/result-screen-dark.svg	22192	
+docs/ui-vectors/result-screen-light.svg	22192	
+docs/ui-vectors/scan-screen-dark.svg	14062	
+docs/ui-vectors/scan-screen-light.svg	14062	
+docs/ui-vectors-outlined/auth-screen-dark.svg	54543	
+docs/ui-vectors-outlined/auth-screen-light.svg	54543	
+docs/ui-vectors-outlined/guide-screen-dark.svg	476984	
+docs/ui-vectors-outlined/guide-screen-light.svg	476984	
+docs/ui-vectors-outlined/history-screen-dark.svg	137182	
+docs/ui-vectors-outlined/history-screen-light.svg	137182	
+docs/ui-vectors-outlined/home-screen-dark.svg	219756	
+docs/ui-vectors-outlined/home-screen-light.svg	219756	
+docs/ui-vectors-outlined/master-artboards-dark.svg	1621325	
+docs/ui-vectors-outlined/master-artboards-light.svg	1619857	
+docs/ui-vectors-outlined/profile-screen-dark.svg	203146	
+docs/ui-vectors-outlined/profile-screen-light.svg	203146	
+docs/ui-vectors-outlined/result-screen-dark.svg	269568	
+docs/ui-vectors-outlined/result-screen-light.svg	269568	
+docs/ui-vectors-outlined/scan-screen-dark.svg	177736	
+docs/ui-vectors-outlined/scan-screen-light.svg	177736	
+docs/verification/api-contract.md	3564	119
+docs/verification/device-matrix.md	2749	28
+docs/verification/food-adaptation-full-suite.log	204330	
+docs/verification/food-final-analysis.log	65141	
+docs/verification/food-ui-five-tests.log	1142	
+docs/verification/food-ui-four-tests.log	903	
+docs/verification/route-inventory.md	3532	53
+docs/verification/screenshots/waydroid_additives.png	101878	
+docs/verification/screenshots/waydroid_eatinformed_live.png	229737	
+docs/verification/screenshots/waydroid_fresh_launch.png	509993	
+docs/verification/screenshots/waydroid_history.png	72934	
+docs/verification/screenshots/waydroid_home_screen.png	133166	
+docs/verification/screenshots/waydroid_launch.png	511888	
+docs/verification/screenshots/waydroid_passport.png	270075	
+docs/verification/screenshots/waydroid_scanner.png	96764	
+docs/verification/test-triage.md	5539	87
+firebase.json	151	1
+firestore.rules	247	7
+mobile/.dockerignore	145	
+mobile/.gitattributes	324	
+mobile/.gitignore	1073	
+mobile/.metadata	1260	
+mobile/ADDITIONAL_TERMS.md	1675	41
+mobile/CONTRIBUTING.md	2822	82
+mobile/CREDITS.md	1699	37
+mobile/Dockerfile	1072	
+mobile/LICENSE	35149	
+mobile/README.md	11861	244
+mobile/SELFHOST.md	8563	184
+mobile/TRANSLATING.md	2282	59
+mobile/analysis_options.yaml	298	18
+mobile/android/.gitignore	253	
+mobile/android/app/build.gradle.kts	3471	99
+mobile/android/app/src/debug/AndroidManifest.xml	148	3
+mobile/android/app/src/main/AndroidManifest.xml	9790	225
+mobile/android/app/src/main/kotlin/com/eatinformed/app/AppIconBridge.kt	2430	67
+mobile/android/app/src/main/kotlin/com/eatinformed/app/AuthBridge.kt	8207	154
+mobile/android/app/src/main/kotlin/com/eatinformed/app/BackupBridge.kt	8935	215
+mobile/android/app/src/main/kotlin/com/eatinformed/app/EatInformedApplication.kt	516	17
+mobile/android/app/src/main/kotlin/com/eatinformed/app/GraphicsMode.kt	3565	87
+mobile/android/app/src/main/kotlin/com/eatinformed/app/HealthBridge.kt	22302	454
+mobile/android/app/src/main/kotlin/com/eatinformed/app/MainActivity.kt	17533	424
+mobile/android/app/src/main/kotlin/com/eatinformed/app/NfcBridge.kt	6112	169
+mobile/android/app/src/main/kotlin/com/eatinformed/app/SoundBridge.kt	2743	84
+mobile/android/app/src/main/kotlin/com/eatinformed/app/VoiceBridge.kt	5279	147
+mobile/android/app/src/main/res/drawable/ic_complication.xml	370	10
+mobile/android/app/src/main/res/drawable/ic_launcher_monochrome.xml	1557	13
+mobile/android/app/src/main/res/drawable/ic_live_tracker.xml	579	15
+mobile/android/app/src/main/res/drawable/ic_shortcut_scan.xml	654	17
+mobile/android/app/src/main/res/drawable/launch_background.xml	179	5
+mobile/android/app/src/main/res/drawable/preview_body.png	49804	
+mobile/android/app/src/main/res/drawable/preview_heatmap.png	6945	
+mobile/android/app/src/main/res/drawable/preview_kcal.png	72140	
+mobile/android/app/src/main/res/drawable/preview_protein.png	109784	
+mobile/android/app/src/main/res/drawable/preview_stats.png	3305	
+mobile/android/app/src/main/res/drawable/preview_today.png	7855	
+mobile/android/app/src/main/res/drawable/preview_water.png	152844	
+mobile/android/app/src/main/res/drawable/preview_week.png	21939	
+mobile/android/app/src/main/res/drawable/tile_preview.xml	1375	34
+mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_foreground.png	13744	
+mobile/android/app/src/main/res/drawable-hdpi/ic_stat_gymmane.png	492	
+mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_foreground.png	7342	
+mobile/android/app/src/main/res/drawable-mdpi/ic_stat_gymmane.png	335	
+mobile/android/app/src/main/res/drawable-nodpi/icon_glass.webp	7482	
+mobile/android/app/src/main/res/drawable-nodpi/icon_graphite.webp	5716	
+mobile/android/app/src/main/res/drawable-nodpi/icon_light.webp	6442	
+mobile/android/app/src/main/res/drawable-nodpi/icon_marble.webp	7548	
+mobile/android/app/src/main/res/drawable-nodpi/icon_material.webp	6530	
+mobile/android/app/src/main/res/drawable-nodpi/icon_medal.webp	7028	
+mobile/android/app/src/main/res/drawable-nodpi/icon_night.webp	6132	
+mobile/android/app/src/main/res/drawable-nodpi/icon_sage.webp	5622	
+mobile/android/app/src/main/res/drawable-nodpi/icon_sand.webp	6058	
+mobile/android/app/src/main/res/drawable-nodpi/icon_stopwatch.webp	8036	
+mobile/android/app/src/main/res/drawable-v21/launch_background.xml	183	5
+mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png	16541	
+mobile/android/app/src/main/res/drawable-xhdpi/ic_stat_gymmane.png	645	
+mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_foreground.png	27418	
+mobile/android/app/src/main/res/drawable-xxhdpi/ic_stat_gymmane.png	974	
+mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png	38060	
+mobile/android/app/src/main/res/drawable-xxxhdpi/ic_stat_gymmane.png	1285	
+mobile/android/app/src/main/res/font/nunito_extrabold.ttf	132224	
+mobile/android/app/src/main/res/layout/live_big.xml	2599	68
+mobile/android/app/src/main/res/layout/live_small.xml	1710	47
+mobile/android/app/src/main/res/layout/widget_body.xml	833	23
+mobile/android/app/src/main/res/layout/widget_heatmap.xml	833	23
+mobile/android/app/src/main/res/layout/widget_kcal.xml	833	23
+mobile/android/app/src/main/res/layout/widget_stats.xml	833	23
+mobile/android/app/src/main/res/layout/widget_today.xml	833	23
+mobile/android/app/src/main/res/layout/widget_vessel.xml	1839	54
+mobile/android/app/src/main/res/layout/widget_week.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_body.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_heatmap.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_kcal.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_stats.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_today.xml	833	23
+mobile/android/app/src/main/res/layout-night/widget_vessel.xml	1839	54
+mobile/android/app/src/main/res/layout-night/widget_week.xml	833	23
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml	335	9
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_glass.xml	317	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_graphite.xml	320	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_light.xml	317	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_marble.xml	318	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_material.xml	320	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_medal.xml	317	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_night.xml	317	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_sage.xml	316	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_sand.xml	316	6
+mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_stopwatch.xml	321	6
+mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png	6135	
+mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png	3193	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_glass.webp	7482	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_graphite.webp	5716	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_light.webp	6442	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_marble.webp	7548	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_material.webp	6530	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_medal.webp	7028	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_night.webp	6132	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_sage.webp	5622	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_sand.webp	6058	
+mobile/android/app/src/main/res/mipmap-nodpi/ic_launcher_stopwatch.webp	8036	
+mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png	8415	
+mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png	15493	
+mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png	21973	
+mobile/android/app/src/main/res/values/colors.xml	120	4
+mobile/android/app/src/main/res/values/live.xml	440	11
+mobile/android/app/src/main/res/values/shortcuts.xml	191	5
+mobile/android/app/src/main/res/values/styles.xml	405	9
+mobile/android/app/src/main/res/values/wear.xml	409	11
+mobile/android/app/src/main/res/values-es/shortcuts.xml	207	5
+mobile/android/app/src/main/res/values-es/wear.xml	475	12
+mobile/android/app/src/main/res/values-night/live.xml	440	11
+mobile/android/app/src/main/res/values-night/styles.xml	405	9
+mobile/android/app/src/main/res/values-watch/styles.xml	394	9
+mobile/android/app/src/main/res/values-watch-v31/styles.xml	480	10
+mobile/android/app/src/main/res/xml/body_widget_info.xml	464	11
+mobile/android/app/src/main/res/xml/heatmap_widget_info.xml	470	11
+mobile/android/app/src/main/res/xml/kcal_widget_info.xml	464	11
+mobile/android/app/src/main/res/xml/protein_widget_info.xml	469	11
+mobile/android/app/src/main/res/xml/shortcuts.xml	694	16
+mobile/android/app/src/main/res/xml/stats_widget_info.xml	466	11
+mobile/android/app/src/main/res/xml/today_widget_info.xml	449	11
+mobile/android/app/src/main/res/xml/water_widget_info.xml	467	11
+mobile/android/app/src/main/res/xml/week_widget_info.xml	464	11
+mobile/android/app/src/profile/AndroidManifest.xml	148	3
+mobile/android/build.gradle.kts	537	24
+mobile/android/gradle/wrapper/gradle-wrapper.properties	201	
+mobile/android/gradle.properties	320	
+mobile/android/settings.gradle.kts	839	27
+mobile/assets/art/ab-wheel.txt	26257	
+mobile/assets/art/active-hang.txt	49306	
+mobile/assets/art/archer-push-up.txt	44954	
+mobile/assets/art/arm-circles.txt	73321	
+mobile/assets/art/arnold-press.txt	70671	
+mobile/assets/art/assault-bike.txt	212779	
+mobile/assets/art/assisted-chin-up.txt	151005	
+mobile/assets/art/assisted-dip.txt	32019	
+mobile/assets/art/assisted-pistol-squat.txt	48242	
+mobile/assets/art/assisted-pull-up.txt	126217	
+mobile/assets/art/back-extension.txt	19430	
+mobile/assets/art/ball-curl-leg-raised.txt	21903	
+mobile/assets/art/ball-seated-curl.txt	21971	
+mobile/assets/art/ball-side-bend.txt	17127	
+mobile/assets/art/band-biceps-curl.txt	23181	
+mobile/assets/art/band-calf-raise.txt	20805	
+mobile/assets/art/band-chest-fly.txt	19371	
+mobile/assets/art/band-pull-apart.txt	58820	
+mobile/assets/art/band-reverse-fly.txt	14429	
+mobile/assets/art/band-upright-row.txt	21870	
+mobile/assets/art/banded-clamshell.txt	36717	
+mobile/assets/art/banded-dead-bug.txt	48876	
+mobile/assets/art/banded-donkey-kick.txt	33881	
+mobile/assets/art/banded-face-pull.txt	40881	
+mobile/assets/art/banded-fire-hydrant.txt	60878	
+mobile/assets/art/banded-frog-pump.txt	38259	
+mobile/assets/art/banded-glute-bridge.txt	32723	
+mobile/assets/art/banded-hip-thrust.txt	70548	
+mobile/assets/art/banded-kickback.txt	30234	
+mobile/assets/art/banded-lat-pulldown.txt	73775	
+mobile/assets/art/banded-lateral-walk.txt	33268	
+mobile/assets/art/banded-monster-walk.txt	86554	
+mobile/assets/art/banded-pallof-press.txt	66743	
+mobile/assets/art/banded-row.txt	43431	
+mobile/assets/art/banded-seated-hip-abduction.txt	53588	
+mobile/assets/art/banded-squat.txt	43193	
+mobile/assets/art/banded-standing-hip-abduction.txt	65408	
+mobile/assets/art/banded-woodchop.txt	109792	
+mobile/assets/art/barbell-behind-head-triceps-extension.txt	22173	
+mobile/assets/art/barbell-bench-front-squat.txt	23091	
+mobile/assets/art/barbell-bench-squat.txt	25395	
+mobile/assets/art/barbell-bent-arm-pullover.txt	22350	
+mobile/assets/art/barbell-close-grip-curl.txt	24253	
+mobile/assets/art/barbell-concentration-curl.txt	23986	
+mobile/assets/art/barbell-decline-wide-grip-press.txt	25732	
+mobile/assets/art/barbell-decline-wide-grip-pullover.txt	24661	
+mobile/assets/art/barbell-front-raise-and-pullover.txt	21347	
+mobile/assets/art/barbell-glute-bridge.txt	67351	
+mobile/assets/art/barbell-hack-squat.txt	23420	
+mobile/assets/art/barbell-incline-triceps-extension.txt	25819	
+mobile/assets/art/barbell-lunge.txt	28175	
+mobile/assets/art/barbell-one-arm-snatch.txt	15411	
+mobile/assets/art/barbell-one-leg-squat.txt	17365	
+mobile/assets/art/barbell-rear-delt-row.txt	23370	
+mobile/assets/art/barbell-reverse-lunge.txt	28240	
+mobile/assets/art/barbell-row.txt	28129	
+mobile/assets/art/barbell-seated-overhead-press.txt	25107	
+mobile/assets/art/barbell-seated-overhead-triceps-extension.txt	26057	
+mobile/assets/art/barbell-single-leg-split-squat.txt	20745	
+mobile/assets/art/barbell-step-up.txt	25662	
+mobile/assets/art/barbell-wide-bench-press.txt	25942	
+mobile/assets/art/barbell-wide-squat.txt	24625	
+mobile/assets/art/battle-ropes.txt	180945	
+mobile/assets/art/bear-crawl.txt	29211	
+mobile/assets/art/bear-plank.txt	82473	
+mobile/assets/art/belt-squat.txt	234116	
+mobile/assets/art/bench-dip.txt	29167	
+mobile/assets/art/bench-leg-raise.txt	15384	
+mobile/assets/art/bench-press.txt	64278	
+mobile/assets/art/bicep-curl.txt	29539	
+mobile/assets/art/bicycle-crunch.txt	20581	
+mobile/assets/art/bird-dog.txt	53740	
+mobile/assets/art/bodyweight-squat.txt	59714	
+mobile/assets/art/bulgarian-split-squat.txt	58471	
+mobile/assets/art/burpee.txt	30646	
+mobile/assets/art/butterfly-stretch.txt	57444	
+mobile/assets/art/cable-bent-over-rear-delt-raise.txt	17611	
+mobile/assets/art/cable-crunch.txt	44690	
+mobile/assets/art/cable-curl.txt	31059	
+mobile/assets/art/cable-fly.txt	35785	
+mobile/assets/art/cable-front-raise.txt	30683	
+mobile/assets/art/cable-incline-triceps-extension.txt	22532	
+mobile/assets/art/cable-internal-rotation.txt	19955	
+mobile/assets/art/cable-kickback.txt	22234	
+mobile/assets/art/cable-kneeling-concentration-extension.txt	19208	
+mobile/assets/art/cable-lateral-raise.txt	89209	
+mobile/assets/art/cable-lying-close-grip-curl.txt	19782	
+mobile/assets/art/cable-lying-curl.txt	16152	
+mobile/assets/art/cable-lying-triceps-extension.txt	21220	
+mobile/assets/art/cable-pallof-hold.txt	79111	
+mobile/assets/art/cable-preacher-curl.txt	20639	
+mobile/assets/art/cable-pull-through.txt	99890	
+mobile/assets/art/cable-rear-delt-fly.txt	185750	
+mobile/assets/art/cable-shrug.txt	20961	
+mobile/assets/art/cable-standing-hip-abduction.txt	168000	
+mobile/assets/art/cable-standing-hip-adduction.txt	87868	
+mobile/assets/art/cable-upright-row.txt	21632	
+mobile/assets/art/cable-woodchop.txt	111110	
+mobile/assets/art/calf-raise.txt	67067	
+mobile/assets/art/captains-chair-knee-raise.txt	58069	
+mobile/assets/art/cat-cow-stretch.txt	31462	
+mobile/assets/art/chair-dip.txt	31135	
+mobile/assets/art/chest-dip.txt	28813	
+mobile/assets/art/chest-supported-row.txt	113809	
+mobile/assets/art/childs-pose.txt	26458	
+mobile/assets/art/chin-up.txt	24902	
+mobile/assets/art/clamshell.txt	31550	
+mobile/assets/art/close-grip-bench-press.txt	37461	
+mobile/assets/art/close-grip-lat-pulldown.txt	26776	
+mobile/assets/art/commando-pull-up.txt	49369	
+mobile/assets/art/concentration-curl.txt	28021	
+mobile/assets/art/copenhagen-plank.txt	48855	
+mobile/assets/art/cossack-squat.txt	58330	
+mobile/assets/art/crab-walk.txt	77542	
+mobile/assets/art/cross-body-crunch.txt	13200	
+mobile/assets/art/cross-body-hammer-curl.txt	19902	
+mobile/assets/art/cross-body-shoulder-stretch.txt	38640	
+mobile/assets/art/crunch.txt	21737	
+mobile/assets/art/curtsy-lunge.txt	41109	
+mobile/assets/art/cycling.txt	171256	
+mobile/assets/art/dead-bug.txt	36283	
+mobile/assets/art/dead-hang.txt	60955	
+mobile/assets/art/deadlift.txt	26391	
+mobile/assets/art/decline-bench-press.txt	42640	
+mobile/assets/art/decline-chest-press-machine.txt	22429	
+mobile/assets/art/decline-close-grip-skull-press.txt	24157	
+mobile/assets/art/decline-dumbbell-press.txt	42523	
+mobile/assets/art/decline-push-up.txt	35702	
+mobile/assets/art/decline-sit-up.txt	86117	
+mobile/assets/art/deficit-reverse-lunge.txt	75708	
+mobile/assets/art/diamond-push-up.txt	52955	
+mobile/assets/art/dip.txt	27448	
+mobile/assets/art/donkey-calf-raise.txt	30945	
+mobile/assets/art/donkey-kick.txt	35742	
+mobile/assets/art/doorway-chest-stretch.txt	43236	
+mobile/assets/art/doorway-row.txt	54747	
+mobile/assets/art/drag-curl.txt	36895	
+mobile/assets/art/dragon-flag.txt	66172	
+mobile/assets/art/dumbbell-bench-press.txt	39542	
+mobile/assets/art/dumbbell-bench-squat.txt	21162	
+mobile/assets/art/dumbbell-bent-over-row.txt	49704	
+mobile/assets/art/dumbbell-curtsy-lunge.txt	56895	
+mobile/assets/art/dumbbell-decline-fly.txt	23705	
+mobile/assets/art/dumbbell-fly.txt	37313	
+mobile/assets/art/dumbbell-glute-bridge.txt	65419	
+mobile/assets/art/dumbbell-hammer-preacher-curl.txt	17635	
+mobile/assets/art/dumbbell-hip-thrust.txt	80699	
+mobile/assets/art/dumbbell-lateral-lunge.txt	71146	
+mobile/assets/art/dumbbell-lying-triceps-extension.txt	22672	
+mobile/assets/art/dumbbell-one-arm-preacher-curl.txt	17012	
+mobile/assets/art/dumbbell-overhead-tricep-extension.txt	27214	
+mobile/assets/art/dumbbell-preacher-curl.txt	17777	
+mobile/assets/art/dumbbell-pullover.txt	20232	
+mobile/assets/art/dumbbell-reverse-curl.txt	20066	
+mobile/assets/art/dumbbell-romanian-deadlift.txt	33226	
+mobile/assets/art/dumbbell-seated-one-leg-calf-raise.txt	16376	
+mobile/assets/art/dumbbell-shrug.txt	35532	
+mobile/assets/art/dumbbell-side-bend.txt	43830	
+mobile/assets/art/dumbbell-skull-crusher.txt	28567	
+mobile/assets/art/dumbbell-squat.txt	17750	
+mobile/assets/art/dumbbell-sumo-deadlift.txt	53165	
+mobile/assets/art/dumbbell-sumo-squat.txt	66875	
+mobile/assets/art/dumbbell-upright-row.txt	20164	
+mobile/assets/art/elliptical.txt	110092	
+mobile/assets/art/explosive-push-up.txt	29261	
+mobile/assets/art/ez-bar-curl.txt	36643	
+mobile/assets/art/face-pull.txt	121107	
+mobile/assets/art/farmer-carry.txt	94536	
+mobile/assets/art/fast-feet.txt	66298	
+mobile/assets/art/feet-elevated-pike-push-up.txt	41634	
+mobile/assets/art/fire-hydrant.txt	33127	
+mobile/assets/art/flat-bench-cable-fly.txt	22702	
+mobile/assets/art/flutter-kick.txt	33465	
+mobile/assets/art/forward-lunge.txt	30915	
+mobile/assets/art/frog-pump.txt	57846	
+mobile/assets/art/front-foot-elevated-split-squat.txt	93605	
+mobile/assets/art/front-raise.txt	31159	
+mobile/assets/art/front-squat.txt	27961	
+mobile/assets/art/glute-bridge-march.txt	29939	
+mobile/assets/art/glute-bridge.txt	19346	
+mobile/assets/art/glute-focused-back-extension.txt	82150	
+mobile/assets/art/goblet-squat.txt	40544	
+mobile/assets/art/good-morning.txt	24881	
+mobile/assets/art/hack-squat.txt	32939	
+mobile/assets/art/half-burpee.txt	37826	
+mobile/assets/art/half-kneeling-pallof-press.txt	115012	
+mobile/assets/art/hammer-curl.txt	31233	
+mobile/assets/art/hamstring-stretch.txt	59315	
+mobile/assets/art/handstand-push-up.txt	61840	
+mobile/assets/art/hanging-knee-raise.txt	45136	
+mobile/assets/art/hanging-leg-raise.txt	92086	
+mobile/assets/art/heel-elevated-goblet-squat.txt	38145	
+mobile/assets/art/heel-tap.txt	29780	
+mobile/assets/art/high-knees.txt	60028	
+mobile/assets/art/hiking.txt	59663	
+mobile/assets/art/hindu-push-up.txt	28258	
+mobile/assets/art/hip-abduction-machine.txt	210147	
+mobile/assets/art/hip-adduction-machine.txt	114277	
+mobile/assets/art/hip-airplane.txt	36134	
+mobile/assets/art/hip-thrust.txt	63452	
+mobile/assets/art/hollow-body-hold.txt	30110	
+mobile/assets/art/hollow-rock.txt	29342	
+mobile/assets/art/inchworm.txt	52489	
+mobile/assets/art/incline-bench-press.txt	63593	
+mobile/assets/art/incline-cable-fly.txt	33208	
+mobile/assets/art/incline-chest-press-machine.txt	31668	
+mobile/assets/art/incline-dumbbell-curl.txt	28233	
+mobile/assets/art/incline-dumbbell-fly.txt	21922	
+mobile/assets/art/incline-dumbbell-hammer-press.txt	22353	
+mobile/assets/art/incline-dumbbell-press.txt	34447	
+mobile/assets/art/incline-push-up.txt	23318	
+mobile/assets/art/inverted-row.txt	31206	
+mobile/assets/art/jm-press.txt	22812	
+mobile/assets/art/jump-rope.txt	72408	
+mobile/assets/art/jump-squat.txt	49120	
+mobile/assets/art/jumping-jack.txt	52397	
+mobile/assets/art/kettlebell-romanian-deadlift.txt	51436	
+mobile/assets/art/kettlebell-swing.txt	30155	
+mobile/assets/art/knee-push-up.txt	34430	
+mobile/assets/art/kneeling-hip-flexor-stretch.txt	31999	
+mobile/assets/art/l-sit-hold.txt	85786	
+mobile/assets/art/l-sit-pull-up.txt	61823	
+mobile/assets/art/landmine-press.txt	81772	
+mobile/assets/art/landmine-romanian-deadlift.txt	81018	
+mobile/assets/art/landmine-squat.txt	84734	
+mobile/assets/art/lat-pulldown.txt	28663	
+mobile/assets/art/lateral-lunge.txt	34329	
+mobile/assets/art/lateral-raise.txt	33815	
+mobile/assets/art/lateral-shuffle.txt	37877	
+mobile/assets/art/leg-curl.txt	29211	
+mobile/assets/art/leg-extension.txt	30626	
+mobile/assets/art/leg-press-calf-raise.txt	41272	
+mobile/assets/art/leg-press.txt	30154	
+mobile/assets/art/leg-swings-stretch.txt	57526	
+mobile/assets/art/lying-hamstring-walkout.txt	55564	
+mobile/assets/art/lying-leg-curl.txt	27268	
+mobile/assets/art/lying-leg-raise.txt	35375	
+mobile/assets/art/lying-rear-lateral-raise.txt	20555	
+mobile/assets/art/machine-biceps-curl.txt	30822	
+mobile/assets/art/machine-chest-press.txt	39148	
+mobile/assets/art/machine-glute-kickback.txt	154005	
+mobile/assets/art/machine-lateral-raise.txt	160483	
+mobile/assets/art/machine-row.txt	106367	
+mobile/assets/art/machine-shoulder-press.txt	123937	
+mobile/assets/art/machine-triceps-extension.txt	22691	
+mobile/assets/art/meadows-row.txt	72774	
+mobile/assets/art/mountain-climber.txt	38459	
+mobile/assets/art/negative-pull-up.txt	51065	
+mobile/assets/art/neutral-grip-pull-up.txt	25903	
+mobile/assets/art/nordic-hamstring-curl.txt	89620	
+mobile/assets/art/one-arm-dumbbell-row.txt	39112	
+mobile/assets/art/overhead-press.txt	44706	
+mobile/assets/art/overhead-squat.txt	22219	
+mobile/assets/art/overhead-tricep-extension.txt	90469	
+mobile/assets/art/pallof-press.txt	110040	
+mobile/assets/art/pec-deck.txt	119938	
+mobile/assets/art/pendlay-row.txt	52877	
+mobile/assets/art/pike-push-up.txt	48053	
+mobile/assets/art/pistol-squat.txt	41889	
+mobile/assets/art/plank-jack.txt	71265	
+mobile/assets/art/plank-shoulder-tap.txt	31951	
+mobile/assets/art/plank.txt	34220	
+mobile/assets/art/plate-front-raise.txt	31388	
+mobile/assets/art/preacher-curl.txt	30171	
+mobile/assets/art/prone-t-raise.txt	41921	
+mobile/assets/art/prone-y-raise.txt	41944	
+mobile/assets/art/pull-up.txt	27484	
+mobile/assets/art/push-press.txt	103763	
+mobile/assets/art/push-up-shoulder-tap.txt	49601	
+mobile/assets/art/push-up.txt	24066	
+mobile/assets/art/rack-pull.txt	107916	
+mobile/assets/art/rear-delt-fly.txt	38741	
+mobile/assets/art/reverse-crunch.txt	23723	
+mobile/assets/art/reverse-curl.txt	64227	
+mobile/assets/art/reverse-grip-bench-press.txt	25655	
+mobile/assets/art/reverse-grip-lat-pulldown.txt	19085	
+mobile/assets/art/reverse-grip-triceps-pushdown.txt	19214	
+mobile/assets/art/reverse-hyperextension.txt	164726	
+mobile/assets/art/reverse-lunge.txt	31532	
+mobile/assets/art/reverse-pec-deck.txt	176919	
+mobile/assets/art/reverse-snow-angel.txt	62932	
+mobile/assets/art/rocking-calf-raise.txt	23780	
+mobile/assets/art/romanian-deadlift.txt	22954	
+mobile/assets/art/rope-hammer-curl.txt	33702	
+mobile/assets/art/rope-tricep-pushdown.txt	28136	
+mobile/assets/art/rowing.txt	179791	
+mobile/assets/art/running.txt	95788	
+mobile/assets/art/russian-twist.txt	36353	
+mobile/assets/art/scapular-pull-up.txt	52909	
+mobile/assets/art/scapular-push-up.txt	56315	
+mobile/assets/art/seal-jack.txt	100331	
+mobile/assets/art/seated-calf-raise.txt	27789	
+mobile/assets/art/seated-dumbbell-curl.txt	23361	
+mobile/assets/art/seated-dumbbell-press.txt	92463	
+mobile/assets/art/seated-forward-fold-stretch.txt	34628	
+mobile/assets/art/seated-knee-tuck.txt	73679	
+mobile/assets/art/seated-leg-curl.txt	37807	
+mobile/assets/art/seated-row.txt	24499	
+mobile/assets/art/shrimp-squat.txt	58355	
+mobile/assets/art/shrug.txt	66752	
+mobile/assets/art/side-lying-hip-abduction.txt	30311	
+mobile/assets/art/side-lying-leg-raise.txt	37949	
+mobile/assets/art/side-plank-hip-dip.txt	38984	
+mobile/assets/art/side-plank.txt	25372	
+mobile/assets/art/single-arm-cable-curl.txt	22978	
+mobile/assets/art/single-arm-cable-pushdown.txt	18692	
+mobile/assets/art/single-arm-cable-row.txt	137927	
+mobile/assets/art/single-arm-dumbbell-bench-press.txt	22164	
+mobile/assets/art/single-arm-dumbbell-shoulder-press.txt	17520	
+mobile/assets/art/single-arm-dumbbell-tricep-extension.txt	38197	
+mobile/assets/art/single-dumbbell-skullcrusher.txt	146642	
+mobile/assets/art/single-leg-box-squat.txt	73003	
+mobile/assets/art/single-leg-calf-raise.txt	30227	
+mobile/assets/art/single-leg-glute-bridge.txt	70268	
+mobile/assets/art/single-leg-romanian-deadlift.txt	107738	
+mobile/assets/art/sissy-squat.txt	68716	
+mobile/assets/art/skater-hop.txt	42679	
+mobile/assets/art/skater-squat.txt	29472	
+mobile/assets/art/skierg.txt	94947	
+mobile/assets/art/skull-crusher.txt	34602	
+mobile/assets/art/smith-close-grip-bench-press.txt	26699	
+mobile/assets/art/smith-good-morning.txt	19968	
+mobile/assets/art/smith-hack-squat.txt	25504	
+mobile/assets/art/smith-incline-bench-press.txt	29922	
+mobile/assets/art/smith-machine-bench-press.txt	42749	
+mobile/assets/art/smith-machine-bulgarian-split-squat.txt	189327	
+mobile/assets/art/smith-machine-hip-thrust.txt	153871	
+mobile/assets/art/smith-machine-reverse-lunge.txt	98230	
+mobile/assets/art/smith-machine-romanian-deadlift.txt	140875	
+mobile/assets/art/smith-machine-split-squat.txt	149573	
+mobile/assets/art/smith-machine-squat.txt	34640	
+mobile/assets/art/smith-rear-delt-row.txt	22394	
+mobile/assets/art/smith-reverse-calf-raise.txt	24743	
+mobile/assets/art/smith-shrug.txt	26081	
+mobile/assets/art/smith-upright-row.txt	26557	
+mobile/assets/art/spider-curl.txt	34139	
+mobile/assets/art/split-squat.txt	36384	
+mobile/assets/art/sprawl.txt	39341	
+mobile/assets/art/squat-thrust.txt	45870	
+mobile/assets/art/squat.txt	32847	
+mobile/assets/art/stability-ball-hamstring-curl.txt	70869	
+mobile/assets/art/stair-climber.txt	99735	
+mobile/assets/art/standing-calf-raise.txt	51103	
+mobile/assets/art/standing-dumbbell-press.txt	51766	
+mobile/assets/art/standing-quad-stretch.txt	32672	
+mobile/assets/art/step-down.txt	49406	
+mobile/assets/art/step-up.txt	32690	
+mobile/assets/art/straight-arm-pulldown.txt	23928	
+mobile/assets/art/sumo-deadlift.txt	159627	
+mobile/assets/art/superman-hold.txt	25234	
+mobile/assets/art/superman.txt	39494	
+mobile/assets/art/swimming.txt	73433	
+mobile/assets/art/t-bar-row.txt	42446	
+mobile/assets/art/tate-press.txt	23278	
+mobile/assets/art/toe-touch.txt	29508	
+mobile/assets/art/towel-hamstring-curl.txt	37687	
+mobile/assets/art/towel-pull-up.txt	58205	
+mobile/assets/art/towel-row.txt	41534	
+mobile/assets/art/trap-bar-deadlift.txt	153340	
+mobile/assets/art/treadmill-incline-walk.txt	36373	
+mobile/assets/art/tricep-kickback.txt	30908	
+mobile/assets/art/tricep-pushdown.txt	26196	
+mobile/assets/art/typewriter-push-up.txt	36571	
+mobile/assets/art/upright-row.txt	36791	
+mobile/assets/art/v-bar-pushdown.txt	18809	
+mobile/assets/art/v-up.txt	27620	
+mobile/assets/art/walking-lunge.txt	31104	
+mobile/assets/art/walking.txt	155782	
+mobile/assets/art/wall-calf-stretch.txt	31694	
+mobile/assets/art/wall-handstand-push-up.txt	42449	
+mobile/assets/art/wall-push-up.txt	25052	
+mobile/assets/art/wall-sit.txt	46656	
+mobile/assets/art/wall-walk.txt	37129	
+mobile/assets/art/weighted-chin-up.txt	123305	
+mobile/assets/art/weighted-crunch.txt	38111	
+mobile/assets/art/weighted-dip.txt	61711	
+mobile/assets/art/weighted-pull-up.txt	65336	
+mobile/assets/art/weighted-push-up.txt	58526	
+mobile/assets/art/weighted-russian-twist.txt	37300	
+mobile/assets/art/weighted-sissy-squat.txt	18026	
+mobile/assets/art/wide-grip-barbell-curl.txt	26354	
+mobile/assets/art/wide-grip-lat-pulldown.txt	113976	
+mobile/assets/art/wide-push-up.txt	35708	
+mobile/assets/art/worlds-greatest-stretch.txt	34216	
+mobile/assets/art/wrist-curl.txt	70296	
+mobile/assets/art/wrist-extension.txt	34208	
+mobile/assets/art/zercher-squat.txt	21639	
+mobile/assets/art/zottman-curl.txt	21786	
+mobile/assets/audio/rest_over.wav	143810	
+mobile/assets/badges/firstRecord.webp	15122	
+mobile/assets/badges/firstRecord_off.webp	9398	
+mobile/assets/badges/firstRoutine.webp	13348	
+mobile/assets/badges/firstRoutine_off.webp	7986	
+mobile/assets/badges/firstStep.webp	12898	
+mobile/assets/badges/firstStep_off.webp	7872	
+mobile/assets/badges/firstWorkout.webp	15436	
+mobile/assets/badges/firstWorkout_off.webp	9530	
+mobile/assets/badges/hours10.webp	10110	
+mobile/assets/badges/hours100.webp	15936	
+mobile/assets/badges/hours100_off.webp	10030	
+mobile/assets/badges/hours10_off.webp	7246	
+mobile/assets/badges/hours50.webp	15118	
+mobile/assets/badges/hours50_off.webp	9970	
+mobile/assets/badges/sets100.webp	13082	
+mobile/assets/badges/sets1000.webp	11890	
+mobile/assets/badges/sets1000_off.webp	8926	
+mobile/assets/badges/sets100_off.webp	7904	
+mobile/assets/badges/streak100.webp	13256	
+mobile/assets/badges/streak100_off.webp	10464	
+mobile/assets/badges/streak3.webp	13326	
+mobile/assets/badges/streak30.webp	13328	
+mobile/assets/badges/streak30_off.webp	8394	
+mobile/assets/badges/streak3_off.webp	7920	
+mobile/assets/badges/streak7.webp	10464	
+mobile/assets/badges/streak7_off.webp	7322	
+mobile/assets/badges/tonne1.webp	16014	
+mobile/assets/badges/tonne1_off.webp	9700	
+mobile/assets/badges/tonnes10.webp	10940	
+mobile/assets/badges/tonnes100.webp	13926	
+mobile/assets/badges/tonnes100_off.webp	10210	
+mobile/assets/badges/tonnes10_off.webp	7544	
+mobile/assets/badges/workouts10.webp	12158	
+mobile/assets/badges/workouts100.webp	13856	
+mobile/assets/badges/workouts100_off.webp	8620	
+mobile/assets/badges/workouts10_off.webp	8840	
+mobile/assets/badges/workouts365.webp	14094	
+mobile/assets/badges/workouts365_off.webp	11468	
+mobile/assets/badges/workouts50.webp	12492	
+mobile/assets/badges/workouts50_off.webp	8938	
+mobile/assets/data/additives.json	2323	111
+mobile/assets/data/dishes.tsv	2801	
+mobile/assets/data/foods.tsv	194047	
+mobile/assets/fonts/Nunito-Black.ttf	132164	
+mobile/assets/fonts/Nunito-Bold.ttf	132268	
+mobile/assets/fonts/Nunito-ExtraBold.ttf	132224	
+mobile/assets/fonts/Nunito-Italic.ttf	135284	
+mobile/assets/fonts/Nunito-Medium.ttf	132444	
+mobile/assets/fonts/Nunito-OFL.txt	4385	
+mobile/assets/fonts/Nunito-Regular.ttf	132328	
+mobile/assets/fonts/Nunito-SemiBold.ttf	132300	
+mobile/assets/fonts/Nunito-SemiBoldItalic.ttf	135192	
+mobile/assets/food/2-milk.webp	6544	
+mobile/assets/food/agave-nectar.webp	10582	
+mobile/assets/food/aioli.webp	3238	
+mobile/assets/food/alaska-pollock-fish.webp	8044	
+mobile/assets/food/almond-butter.webp	13426	
+mobile/assets/food/almond-flour.webp	21726	
+mobile/assets/food/almond-milk.webp	5364	
+mobile/assets/food/almonds.webp	19954	
+mobile/assets/food/american-cheese.webp	5570	
+mobile/assets/food/american-type-grape.webp	17516	
+mobile/assets/food/anchovies-white.webp	17846	
+mobile/assets/food/apple-cider-vinegar.webp	5046	
+mobile/assets/food/apple-juice.webp	7126	
+mobile/assets/food/apple.webp	14652	
+mobile/assets/food/apricot.webp	6792	
+mobile/assets/food/arborio-rice.webp	11990	
+mobile/assets/food/artichoke.webp	8898	
+mobile/assets/food/arugula.webp	8602	
+mobile/assets/food/asparagus.webp	4206	
+mobile/assets/food/avocado-oil.webp	9372	
+mobile/assets/food/avocado.webp	23478	
+mobile/assets/food/baby-corn.webp	8214	
+mobile/assets/food/baby-spinach.webp	11106	
+mobile/assets/food/bacon.webp	15234	
+mobile/assets/food/bagel.webp	16758	
+mobile/assets/food/baguette.webp	12142	
+mobile/assets/food/baking-powder.webp	5002	
+mobile/assets/food/balsamic-glaze.webp	4820	
+mobile/assets/food/balsamic-vinegar.webp	6184	
+mobile/assets/food/banana.webp	5718	
+mobile/assets/food/barbecue-sauce.webp	5884	
+mobile/assets/food/bartlett-pear.webp	8396	
+mobile/assets/food/basil.webp	9790	
+mobile/assets/food/bass.webp	9714	
+mobile/assets/food/bay-leaf.webp	14390	
+mobile/assets/food/bean-sprouts.webp	17822	
+mobile/assets/food/beef-broth-bouillon-canned-soup.webp	9046	
+mobile/assets/food/beef-cheeks.webp	26442	
+mobile/assets/food/beef-liver.webp	20416	
+mobile/assets/food/beef-steak.webp	21276	
+mobile/assets/food/beef-strips.webp	13594	
+mobile/assets/food/beef-tenderloin.webp	24402	
+mobile/assets/food/beef.webp	26132	
+mobile/assets/food/beer.webp	7236	
+mobile/assets/food/beet.webp	9768	
+mobile/assets/food/belgian-endive.webp	6486	
+mobile/assets/food/black-beans.webp	17942	
+mobile/assets/food/black-pepper.webp	15496	
+mobile/assets/food/black-tea.webp	5930	
+mobile/assets/food/blackberry.webp	8058	
+mobile/assets/food/blood-pudding.webp	28330	
+mobile/assets/food/blue-cheese.webp	20742	
+mobile/assets/food/blueberry.webp	19354	
+mobile/assets/food/bok-choy.webp	10530	
+mobile/assets/food/brandy.webp	16014	
+mobile/assets/food/bread.webp	16326	
+mobile/assets/food/breadcrumbs.webp	16820	
+mobile/assets/food/breadsticks.webp	14422	
+mobile/assets/food/breakfast-radish.webp	11814	
+mobile/assets/food/brie.webp	6236	
+mobile/assets/food/brioche.webp	12212	
+mobile/assets/food/broccoli.webp	11036	
+mobile/assets/food/brown-lentils.webp	17692	
+mobile/assets/food/brown-long-grain-rice.webp	21072	
+mobile/assets/food/brown-sugar.webp	16644	
+mobile/assets/food/brussels-sprout.webp	9044	
+mobile/assets/food/buckwheat.webp	17824	
+mobile/assets/food/bulb-fennel.webp	11482	
+mobile/assets/food/bulgur.webp	22110	
+mobile/assets/food/burrata.webp	4326	
+mobile/assets/food/butter-bean.webp	14038	
+mobile/assets/food/butter.webp	4798	
+mobile/assets/food/butternut-winter-squash.webp	4458	
+mobile/assets/food/cabbage.webp	14070	
+mobile/assets/food/caesar-dressing.webp	5718	
+mobile/assets/food/calamari.webp	7430	
+mobile/assets/food/camembert.webp	10260	
+mobile/assets/food/canned-black-beans.webp	15232	
+mobile/assets/food/canned-chickpeas.webp	12390	
+mobile/assets/food/canned-coconut-milk.webp	7348	
+mobile/assets/food/canned-corn.webp	12416	
+mobile/assets/food/canned-kidney-beans.webp	18498	
+mobile/assets/food/canned-lentils.webp	19454	
+mobile/assets/food/canned-tomatoes.webp	11060	
+mobile/assets/food/canned-tuna-water.webp	9876	
+mobile/assets/food/canned-white-beans.webp	11096	
+mobile/assets/food/cannellini-bean.webp	15168	
+mobile/assets/food/cantaloupe-melon.webp	27686	
+mobile/assets/food/capers.webp	12980	
+mobile/assets/food/carrot.webp	9000	
+mobile/assets/food/cashew.webp	13728	
+mobile/assets/food/cauliflower.webp	12524	
+mobile/assets/food/cayenne-pepper.webp	14404	
+mobile/assets/food/celery.webp	7400	
+mobile/assets/food/chamomile-tea.webp	5650	
+mobile/assets/food/cheddar-cheese.webp	18800	
+mobile/assets/food/cheese-sauce.webp	4102	
+mobile/assets/food/cherimoya.webp	7156	
+mobile/assets/food/cherry-tomato.webp	7736	
+mobile/assets/food/chestnut.webp	13500	
+mobile/assets/food/chia-seed.webp	23976	
+mobile/assets/food/chicken-breast.webp	6282	
+mobile/assets/food/chicken-broth-cube-dry-soup.webp	11684	
+mobile/assets/food/chicken-broth.webp	9488	
+mobile/assets/food/chicken-drumstick.webp	7674	
+mobile/assets/food/chicken-liver.webp	13964	
+mobile/assets/food/chicken-sausage.webp	7840	
+mobile/assets/food/chicken-tenders.webp	6946	
+mobile/assets/food/chicken-thighs.webp	13232	
+mobile/assets/food/chicken-wing.webp	13310	
+mobile/assets/food/chickpea-flour.webp	11538	
+mobile/assets/food/chickpeas.webp	16790	
+mobile/assets/food/chili-powder.webp	14168	
+mobile/assets/food/chimichurri.webp	23390	
+mobile/assets/food/chive.webp	9868	
+mobile/assets/food/chocolate-hazelnut-spread.webp	17644	
+mobile/assets/food/chorizo.webp	22322	
+mobile/assets/food/ciabatta.webp	15074	
+mobile/assets/food/cilantro.webp	15112	
+mobile/assets/food/cinnamon-stick.webp	14216	
+mobile/assets/food/cinnamon.webp	16168	
+mobile/assets/food/clam.webp	12410	
+mobile/assets/food/clementine.webp	7660	
+mobile/assets/food/cockles.webp	11778	
+mobile/assets/food/cocoa-powder.webp	12526	
+mobile/assets/food/coconut-milk-beverage.webp	4970	
+mobile/assets/food/coconut-oil.webp	8278	
+mobile/assets/food/coconut.webp	15496	
+mobile/assets/food/cod.webp	9280	
+mobile/assets/food/cold-brew-coffee.webp	6446	
+mobile/assets/food/commercial-hummus.webp	12008	
+mobile/assets/food/condensed-milk.webp	6616	
+mobile/assets/food/corn-dry-gluten-free-pasta.webp	21674	
+mobile/assets/food/corn.webp	6130	
+mobile/assets/food/cornichons.webp	14518	
+mobile/assets/food/cornstarch.webp	11084	
+mobile/assets/food/cottage-cheese.webp	7032	
+mobile/assets/food/crab.webp	18482	
+mobile/assets/food/cream-cheese.webp	7302	
+mobile/assets/food/cream-topping-pressurized-whipped-cream.webp	7382	
+mobile/assets/food/crepes.webp	12134	
+mobile/assets/food/croissant.webp	13670	
+mobile/assets/food/crushed-tomatoes.webp	14742	
+mobile/assets/food/cucumber.webp	3772	
+mobile/assets/food/cumin.webp	13070	
+mobile/assets/food/curry-powder.webp	11376	
+mobile/assets/food/cuttlefish-mixed-specy-mollusk.webp	11880	
+mobile/assets/food/dark-chocolate.webp	13790	
+mobile/assets/food/desiccated-coconut.webp	10572	
+mobile/assets/food/dijon-mustard.webp	4976	
+mobile/assets/food/dill.webp	20754	
+mobile/assets/food/dinner-roll.webp	9450	
+mobile/assets/food/donut-peach.webp	9048	
+mobile/assets/food/dorade.webp	11530	
+mobile/assets/food/dover-sole.webp	9444	
+mobile/assets/food/dragon-fruit.webp	15854	
+mobile/assets/food/dried-apricots.webp	11866	
+mobile/assets/food/dried-cranberries.webp	16142	
+mobile/assets/food/dried-dates.webp	15408	
+mobile/assets/food/dried-figs.webp	14340	
+mobile/assets/food/dried-mango.webp	11872	
+mobile/assets/food/dried-parsley.webp	15876	
+mobile/assets/food/dry-couscous.webp	26332	
+mobile/assets/food/dry-japanese-soba-noodle.webp	15988	
+mobile/assets/food/dry-whole-wheat-pasta.webp	15558	
+mobile/assets/food/duck-breast.webp	12372	
+mobile/assets/food/duck.webp	16018	
+mobile/assets/food/dulce-de-leche.webp	18704	
+mobile/assets/food/edam-cheese.webp	11186	
+mobile/assets/food/edamame.webp	9962	
+mobile/assets/food/egg-noodle.webp	22828	
+mobile/assets/food/egg-white.webp	6228	
+mobile/assets/food/egg-yolk.webp	6076	
+mobile/assets/food/egg.webp	9586	
+mobile/assets/food/eggplant.webp	5520	
+mobile/assets/food/elbow-macaroni.webp	9928	
+mobile/assets/food/erythritol.webp	7910	
+mobile/assets/food/escarole.webp	22120	
+mobile/assets/food/espresso.webp	7236	
+mobile/assets/food/european-turbot-fish.webp	10174	
+mobile/assets/food/falafel.webp	18486	
+mobile/assets/food/farfalle.webp	10414	
+mobile/assets/food/fava-in-pod-bean.webp	5200	
+mobile/assets/food/feta.webp	11010	
+mobile/assets/food/fig.webp	10492	
+mobile/assets/food/fish-broth.webp	5332	
+mobile/assets/food/fish-sticks.webp	10242	
+mobile/assets/food/flaxseed.webp	25172	
+mobile/assets/food/florida-pink-red-grapefruit.webp	19028	
+mobile/assets/food/flour.webp	12334	
+mobile/assets/food/focaccia.webp	16884	
+mobile/assets/food/fresh-egg-pasta.webp	20456	
+mobile/assets/food/fresh-mint.webp	19218	
+mobile/assets/food/fresh-porcini.webp	13838	
+mobile/assets/food/frozen-blueberries.webp	15828	
+mobile/assets/food/frozen-broccoli.webp	19350	
+mobile/assets/food/frozen-corn.webp	19782	
+mobile/assets/food/frozen-fish-fillets.webp	6896	
+mobile/assets/food/frozen-fries.webp	9068	
+mobile/assets/food/frozen-green-beans.webp	3362	
+mobile/assets/food/frozen-mango-chunks.webp	12988	
+mobile/assets/food/frozen-mixed-berries.webp	21368	
+mobile/assets/food/frozen-mixed-unprepared-vegetable.webp	13386	
+mobile/assets/food/frozen-peas.webp	15020	
+mobile/assets/food/frozen-salmon-patties.webp	12360	
+mobile/assets/food/frozen-shrimp.webp	11522	
+mobile/assets/food/frozen-spinach.webp	19692	
+mobile/assets/food/frozen-strawberries.webp	15544	
+mobile/assets/food/frozen-yogurt.webp	6290	
+mobile/assets/food/fusilli.webp	14944	
+mobile/assets/food/garlic-powder.webp	11332	
+mobile/assets/food/garlic.webp	6372	
+mobile/assets/food/ghee.webp	12338	
+mobile/assets/food/gin.webp	11146	
+mobile/assets/food/ginger-root.webp	12868	
+mobile/assets/food/gnocchi.webp	17282	
+mobile/assets/food/goat-cheese.webp	9370	
+mobile/assets/food/gochujang.webp	17738	
+mobile/assets/food/gold-kiwi.webp	10592	
+mobile/assets/food/gorgonzola.webp	18100	
+mobile/assets/food/gouda-cheese.webp	11230	
+mobile/assets/food/granny-smith-apple.webp	6856	
+mobile/assets/food/granola.webp	27132	
+mobile/assets/food/grated-parmesan-cheese.webp	14190	
+mobile/assets/food/greek-yogurt.webp	10160	
+mobile/assets/food/green-bean.webp	2278	
+mobile/assets/food/green-bell-pepper.webp	6740	
+mobile/assets/food/green-kiwifruit.webp	11794	
+mobile/assets/food/green-onion.webp	4608	
+mobile/assets/food/green-plantain.webp	4718	
+mobile/assets/food/green-tea.webp	6120	
+mobile/assets/food/ground-beef.webp	24614	
+mobile/assets/food/ground-chicken.webp	22234	
+mobile/assets/food/ground-ginger.webp	12344	
+mobile/assets/food/ground-meat.webp	22216	
+mobile/assets/food/ground-nutmeg.webp	18164	
+mobile/assets/food/ground-pork.webp	19442	
+mobile/assets/food/ground-turkey.webp	22468	
+mobile/assets/food/grouper-mixed-specy-fish.webp	13302	
+mobile/assets/food/gruyere-cheese.webp	16432	
+mobile/assets/food/guacamole.webp	12426	
+mobile/assets/food/guava.webp	10026	
+mobile/assets/food/halibut.webp	8974	
+mobile/assets/food/halloumi.webp	7106	
+mobile/assets/food/hamburger-bun.webp	9116	
+mobile/assets/food/hazelnut.webp	17732	
+mobile/assets/food/hearts-palm.webp	2240	
+mobile/assets/food/heavy-cream.webp	5144	
+mobile/assets/food/herbs-de-provence.webp	13676	
+mobile/assets/food/hoisin-sauce.webp	5250	
+mobile/assets/food/honey-mustard-sauce.webp	7272	
+mobile/assets/food/honey.webp	8916	
+mobile/assets/food/honeydew-melon.webp	4518	
+mobile/assets/food/hot-dog-bun.webp	9956	
+mobile/assets/food/hot-dog.webp	5536	
+mobile/assets/food/hot-paprika.webp	12030	
+mobile/assets/food/hot-sauce.webp	5780	
+mobile/assets/food/iceberg-lettuce.webp	13888	
+mobile/assets/food/instant-espresso-powder.webp	15234	
+mobile/assets/food/italian-seasoning.webp	12474	
+mobile/assets/food/jalapeno.webp	5290	
+mobile/assets/food/jam.webp	17704	
+mobile/assets/food/jamon-iberico.webp	23796	
+mobile/assets/food/japanese-persimmon.webp	9084	
+mobile/assets/food/jelly.webp	12264	
+mobile/assets/food/kalamata-olives.webp	14770	
+mobile/assets/food/kale.webp	9020	
+mobile/assets/food/kefir.webp	4436	
+mobile/assets/food/ketchup.webp	5598	
+mobile/assets/food/kidney-bean.webp	14204	
+mobile/assets/food/kimchi.webp	13974	
+mobile/assets/food/kombucha.webp	6448	
+mobile/assets/food/lamb-chops.webp	19458	
+mobile/assets/food/lamb-leg.webp	17030	
+mobile/assets/food/lamb-shoulder.webp	16290	
+mobile/assets/food/lamb.webp	22284	
+mobile/assets/food/langoustine.webp	15988	
+mobile/assets/food/leek.webp	4080	
+mobile/assets/food/lemon-juice.webp	8122	
+mobile/assets/food/lemon.webp	8402	
+mobile/assets/food/lentils.webp	19162	
+mobile/assets/food/lettuce.webp	16406	
+mobile/assets/food/lime.webp	12328	
+mobile/assets/food/linguine.webp	20998	
+mobile/assets/food/lobster.webp	10762	
+mobile/assets/food/lonza.webp	13160	
+mobile/assets/food/loquat.webp	4676	
+mobile/assets/food/lupini-bean.webp	12468	
+mobile/assets/food/lychee.webp	15094	
+mobile/assets/food/macadamia-nut.webp	8586	
+mobile/assets/food/mache.webp	12388	
+mobile/assets/food/mackerel.webp	12350	
+mobile/assets/food/manchego.webp	19610	
+mobile/assets/food/mango.webp	6514	
+mobile/assets/food/maple-syrup.webp	10152	
+mobile/assets/food/marinara-sauce.webp	14126	
+mobile/assets/food/marinated-artichokes.webp	18300	
+mobile/assets/food/masa-harina.webp	15362	
+mobile/assets/food/mascarpone.webp	7302	
+mobile/assets/food/matcha.webp	9294	
+mobile/assets/food/mature-seed-pinto-bean.webp	21484	
+mobile/assets/food/mayonnaise.webp	4824	
+mobile/assets/food/mct-oil.webp	6870	
+mobile/assets/food/melon.webp	14146	
+mobile/assets/food/milk-chocolate.webp	9438	
+mobile/assets/food/milk-snack-cakes.webp	9722	
+mobile/assets/food/miso-paste.webp	20288	
+mobile/assets/food/mixed-nuts.webp	14674	
+mobile/assets/food/mixed-specy-whiting-fish.webp	7882	
+mobile/assets/food/monkfish-fish.webp	14260	
+mobile/assets/food/mortadella.webp	18692	
+mobile/assets/food/mozzarella-cheese.webp	7322	
+mobile/assets/food/muesli.webp	28078	
+mobile/assets/food/muffin.webp	17004	
+mobile/assets/food/multigrain-bread.webp	17940	
+mobile/assets/food/mussel.webp	12612	
+mobile/assets/food/mustard.webp	15210	
+mobile/assets/food/naan.webp	14906	
+mobile/assets/food/napa-cabbage.webp	10326	
+mobile/assets/food/nectarine.webp	14418	
+mobile/assets/food/nori.webp	20470	
+mobile/assets/food/nutritional-yeast.webp	14390	
+mobile/assets/food/oat-bran.webp	15992	
+mobile/assets/food/oat-flour.webp	19422	
+mobile/assets/food/oat-milk.webp	7498	
+mobile/assets/food/oats.webp	28146	
+mobile/assets/food/octopus.webp	12896	
+mobile/assets/food/okra.webp	9358	
+mobile/assets/food/olive-oil.webp	9214	
+mobile/assets/food/onion-powder.webp	12014	
+mobile/assets/food/onion.webp	7142	
+mobile/assets/food/orange-juice.webp	6722	
+mobile/assets/food/orange-marmalade.webp	15946	
+mobile/assets/food/orange.webp	9328	
+mobile/assets/food/oregano.webp	13062	
+mobile/assets/food/oxtail.webp	22500	
+mobile/assets/food/oyster-mushroom.webp	9894	
+mobile/assets/food/oyster-sauce.webp	4646	
+mobile/assets/food/oyster.webp	16848	
+mobile/assets/food/padron-pepper.webp	8192	
+mobile/assets/food/pain-au-chocolat.webp	15054	
+mobile/assets/food/panettone.webp	18352	
+mobile/assets/food/papaya.webp	6826	
+mobile/assets/food/parboiled-rice.webp	15842	
+mobile/assets/food/parmesan-cheese.webp	15512	
+mobile/assets/food/parsley.webp	15690	
+mobile/assets/food/parsnip.webp	4866	
+mobile/assets/food/pasta.webp	14496	
+mobile/assets/food/pate.webp	35626	
+mobile/assets/food/pea.webp	6370	
+mobile/assets/food/peach-preserves.webp	12828	
+mobile/assets/food/peanut-butter.webp	12968	
+mobile/assets/food/peanuts.webp	17324	
+mobile/assets/food/pecan.webp	22216	
+mobile/assets/food/pecorino-romano.webp	17848	
+mobile/assets/food/penne.webp	20826	
+mobile/assets/food/peppermint-tea.webp	7248	
+mobile/assets/food/pesto-refrigerated-sauce.webp	16700	
+mobile/assets/food/picanha.webp	15372	
+mobile/assets/food/pickled-jalapenos.webp	10028	
+mobile/assets/food/pine-nuts-mediterranean.webp	11700	
+mobile/assets/food/pineapple-juice.webp	5994	
+mobile/assets/food/pineapple.webp	11582	
+mobile/assets/food/pink-himalayan-salt.webp	11120	
+mobile/assets/food/pistachio.webp	19932	
+mobile/assets/food/pita-bread.webp	16696	
+mobile/assets/food/pizza-dough.webp	5020	
+mobile/assets/food/plain-skim-milk-yogurt.webp	4428	
+mobile/assets/food/plain-yogurt.webp	4962	
+mobile/assets/food/plum.webp	5462	
+mobile/assets/food/poblano-pepper.webp	9886	
+mobile/assets/food/polenta.webp	25736	
+mobile/assets/food/pomegranate.webp	10818	
+mobile/assets/food/pork-belly.webp	12974	
+mobile/assets/food/pork-cheek.webp	21736	
+mobile/assets/food/pork-chops.webp	17768	
+mobile/assets/food/pork-loin.webp	11688	
+mobile/assets/food/pork-ribs.webp	14666	
+mobile/assets/food/pork-sausage.webp	7680	
+mobile/assets/food/pork-shoulder.webp	18772	
+mobile/assets/food/pork-tenderloin.webp	10050	
+mobile/assets/food/portabella-mushroom.webp	15566	
+mobile/assets/food/potato.webp	10708	
+mobile/assets/food/powdered-sugar.webp	9132	
+mobile/assets/food/preserved-anchovies.webp	26024	
+mobile/assets/food/provolone-cheese.webp	13002	
+mobile/assets/food/prunes.webp	17128	
+mobile/assets/food/puff-pastry.webp	4672	
+mobile/assets/food/puffed-rice.webp	22738	
+mobile/assets/food/pumpkin-seeds.webp	16484	
+mobile/assets/food/pumpkin.webp	9306	
+mobile/assets/food/purple-passion-fruit.webp	14136	
+mobile/assets/food/quail-whole-egg.webp	19810	
+mobile/assets/food/quark.webp	7764	
+mobile/assets/food/queso-fresco-cheese.webp	8898	
+mobile/assets/food/quince.webp	7142	
+mobile/assets/food/quinoa.webp	29892	
+mobile/assets/food/rabbit.webp	10356	
+mobile/assets/food/raisins.webp	16932	
+mobile/assets/food/ramen-noodles.webp	25608	
+mobile/assets/food/ranch-dressing.webp	5030	
+mobile/assets/food/raspberry.webp	14432	
+mobile/assets/food/razor-clams.webp	12038	
+mobile/assets/food/red-bell-pepper.webp	8854	
+mobile/assets/food/red-cabbage.webp	15070	
+mobile/assets/food/red-deliciou-apple.webp	8736	
+mobile/assets/food/red-hot-chili-pepper.webp	4778	
+mobile/assets/food/red-mullet.webp	11266	
+mobile/assets/food/red-onion.webp	6746	
+mobile/assets/food/red-pepper-flakes.webp	15628	
+mobile/assets/food/red-wine-vinegar.webp	7340	
+mobile/assets/food/red-wine.webp	5710	
+mobile/assets/food/ribeye-steak.webp	26334	
+mobile/assets/food/rice-cakes.webp	11180	
+mobile/assets/food/rice-paper.webp	12162	
+mobile/assets/food/rice-vinegar.webp	4366	
+mobile/assets/food/rice.webp	15090	
+mobile/assets/food/ricotta.webp	8874	
+mobile/assets/food/rigatoni.webp	12934	
+mobile/assets/food/roasted-almonds.webp	20286	
+mobile/assets/food/roasted-chestnuts.webp	15494	
+mobile/assets/food/roasted-pistachios.webp	24136	
+mobile/assets/food/roasted-red-peppers.webp	18788	
+mobile/assets/food/rolled-oats.webp	20564	
+mobile/assets/food/romaine-lettuce.webp	13094	
+mobile/assets/food/romesco-sauce.webp	13692	
+mobile/assets/food/rose-wine.webp	6322	
+mobile/assets/food/rosemary.webp	20666	
+mobile/assets/food/rotisserie-chicken.webp	11728	
+mobile/assets/food/rum.webp	10352	
+mobile/assets/food/rye-bread.webp	17604	
+mobile/assets/food/saffron.webp	13468	
+mobile/assets/food/salami.webp	28158	
+mobile/assets/food/salmon.webp	15700	
+mobile/assets/food/salsa.webp	12422	
+mobile/assets/food/salt-cod.webp	13070	
+mobile/assets/food/salt.webp	9610	
+mobile/assets/food/sandwich-meat.webp	6896	
+mobile/assets/food/sardines-in-oil.webp	15254	
+mobile/assets/food/sauerkraut.webp	11948	
+mobile/assets/food/scallop.webp	6582	
+mobile/assets/food/semolina-flour.webp	17960	
+mobile/assets/food/serrano-ham.webp	20828	
+mobile/assets/food/sesame-oil.webp	8670	
+mobile/assets/food/sesame-seed.webp	21308	
+mobile/assets/food/shallot.webp	10372	
+mobile/assets/food/sherry-vinegar.webp	4662	
+mobile/assets/food/shiitake-mushroom.webp	14168	
+mobile/assets/food/shrimp.webp	13896	
+mobile/assets/food/silken-tofu.webp	3744	
+mobile/assets/food/skim-milk.webp	3918	
+mobile/assets/food/skipjack-tuna-fish.webp	12066	
+mobile/assets/food/skyr.webp	5000	
+mobile/assets/food/sliced-almonds.webp	14796	
+mobile/assets/food/smoked-salmon.webp	15290	
+mobile/assets/food/sobrasada.webp	9358	
+mobile/assets/food/sofrito.webp	18902	
+mobile/assets/food/sour-cream.webp	5006	
+mobile/assets/food/sourdough-bread.webp	17862	
+mobile/assets/food/soy-milk.webp	4440	
+mobile/assets/food/soy-sauce.webp	6102	
+mobile/assets/food/spaghetti.webp	15772	
+mobile/assets/food/sparkling-water.webp	9164	
+mobile/assets/food/spelt.webp	28962	
+mobile/assets/food/spinach.webp	16288	
+mobile/assets/food/spring-mix.webp	15158	
+mobile/assets/food/spring-onion.webp	7280	
+mobile/assets/food/sriracha.webp	4988	
+mobile/assets/food/stevia.webp	8706	
+mobile/assets/food/strawberry-preserves.webp	19244	
+mobile/assets/food/strawberry.webp	19464	
+mobile/assets/food/sugar.webp	10318	
+mobile/assets/food/sunflower-oil.webp	6746	
+mobile/assets/food/sunflower-seeds.webp	17740	
+mobile/assets/food/surimi-fish.webp	7686	
+mobile/assets/food/sushi-rice.webp	17524	
+mobile/assets/food/sweet-cherry.webp	5488	
+mobile/assets/food/sweet-chili-sauce.webp	5630	
+mobile/assets/food/sweet-paprika.webp	12084	
+mobile/assets/food/sweet-popcorn.webp	17516	
+mobile/assets/food/sweet-potato.webp	8316	
+mobile/assets/food/sweet-sour-sauce.webp	6530	
+mobile/assets/food/swiss-chard.webp	16888	
+mobile/assets/food/swiss-cheese.webp	7594	
+mobile/assets/food/swordfish.webp	12236	
+mobile/assets/food/taco-shells.webp	11296	
+mobile/assets/food/tagliatelle.webp	17284	
+mobile/assets/food/tahini.webp	4256	
+mobile/assets/food/tangerine.webp	11570	
+mobile/assets/food/tartar-sauce.webp	7736	
+mobile/assets/food/tempeh.webp	16708	
+mobile/assets/food/teriyaki-sauce.webp	4952	
+mobile/assets/food/thin-sliced-cheese.webp	5560	
+mobile/assets/food/thousand-island-dressing.webp	6262	
+mobile/assets/food/thyme.webp	22522	
+mobile/assets/food/tiger-nuts.webp	22148	
+mobile/assets/food/tilapia.webp	10232	
+mobile/assets/food/toast.webp	14320	
+mobile/assets/food/toasted-whole-wheat-bread.webp	22080	
+mobile/assets/food/tofu.webp	5302	
+mobile/assets/food/tomato-juice.webp	7152	
+mobile/assets/food/tomato-paste.webp	16336	
+mobile/assets/food/tomato-sauce.webp	12404	
+mobile/assets/food/tomato.webp	9670	
+mobile/assets/food/tonic-water.webp	8296	
+mobile/assets/food/tortilla-chips.webp	21732	
+mobile/assets/food/tortilla.webp	10590	
+mobile/assets/food/trail-mix.webp	15280	
+mobile/assets/food/trout.webp	12378	
+mobile/assets/food/tuna-in-oil.webp	13118	
+mobile/assets/food/tuna.webp	12858	
+mobile/assets/food/turkey-breast.webp	14014	
+mobile/assets/food/turmeric.webp	10204	
+mobile/assets/food/turnip.webp	10362	
+mobile/assets/food/tvp.webp	19066	
+mobile/assets/food/tzatziki.webp	7512	
+mobile/assets/food/udon-noodles.webp	11964	
+mobile/assets/food/vanilla-extract.webp	6820	
+mobile/assets/food/vanilla-ice-cream.webp	10104	
+mobile/assets/food/veal-scallopini.webp	12818	
+mobile/assets/food/vegetable-broth.webp	5792	
+mobile/assets/food/vegetable-oil.webp	9196	
+mobile/assets/food/vermicelli-noodles.webp	19100	
+mobile/assets/food/vermouth.webp	9900	
+mobile/assets/food/vinaigrette.webp	8338	
+mobile/assets/food/vital-wheat-gluten.webp	14262	
+mobile/assets/food/vodka.webp	10366	
+mobile/assets/food/waffles.webp	13356	
+mobile/assets/food/wakame-seaweed.webp	18060	
+mobile/assets/food/walnuts.webp	19032	
+mobile/assets/food/wasabi-paste.webp	10428	
+mobile/assets/food/water-crackers.webp	10836	
+mobile/assets/food/water.webp	5726	
+mobile/assets/food/watercress.webp	15388	
+mobile/assets/food/watermelon.webp	18818	
+mobile/assets/food/whipping-cream.webp	6762	
+mobile/assets/food/whiskey.webp	13720	
+mobile/assets/food/white-asparagus.webp	6102	
+mobile/assets/food/white-beans.webp	17880	
+mobile/assets/food/white-bread.webp	10958	
+mobile/assets/food/white-chocolate.webp	13922	
+mobile/assets/food/white-mushroom.webp	4470	
+mobile/assets/food/white-peach.webp	7574	
+mobile/assets/food/white-pepper.webp	12356	
+mobile/assets/food/white-wine-vinegar.webp	5156	
+mobile/assets/food/white-wine.webp	5654	
+mobile/assets/food/whole-chicken.webp	11250	
+mobile/assets/food/whole-cloves.webp	13052	
+mobile/assets/food/whole-grain-mustard.webp	15452	
+mobile/assets/food/whole-grain-wheat-flour.webp	18090	
+mobile/assets/food/whole-milk.webp	4682	
+mobile/assets/food/whole-wheat-bread.webp	13588	
+mobile/assets/food/worcestershire-sauce.webp	5960	
+mobile/assets/food/yeast.webp	12794	
+mobile/assets/food/yellow-bell-pepper.webp	6654	
+mobile/assets/food/yellow-lentils.webp	22904	
+mobile/assets/food/yellow-peach.webp	9204	
+mobile/assets/food/yellow-plantain.webp	5312	
+mobile/assets/food/yogurt.webp	5394	
+mobile/assets/food/yuca.webp	19884	
+mobile/assets/food/zucchini.webp	6138	
+mobile/assets/icon/ic_1024.png	560200	
+mobile/assets/icon/ic_fg_1024.png	88462	
+mobile/assets/icon/variants/default.webp	6060	
+mobile/assets/icon/variants/glass.webp	7482	
+mobile/assets/icon/variants/graphite.webp	5716	
+mobile/assets/icon/variants/light.webp	6442	
+mobile/assets/icon/variants/marble.webp	7548	
+mobile/assets/icon/variants/material.webp	6530	
+mobile/assets/icon/variants/medal.webp	7028	
+mobile/assets/icon/variants/night.webp	6132	
+mobile/assets/icon/variants/sage.webp	5622	
+mobile/assets/icon/variants/sand.webp	6058	
+mobile/assets/icon/variants/stopwatch.webp	8036	
+mobile/assets/img/app_icon.png	560200	
+mobile/assets/img/banner_default.jpg	129055	
+mobile/assets/img/eatinformed_logo.png	81871	
+mobile/assets/img/peek-can.webp	37604	
+mobile/assets/img/peek-choco.webp	19012	
+mobile/assets/img/peek-pan.webp	18898	
+mobile/assets/img/peek-protein.webp	42038	
+mobile/assets/img/peek-shake.webp	12422	
+mobile/assets/img/peek-water.webp	9824	
+mobile/assets/img/peek-yogurt.webp	23768	
+mobile/assets/img/profile_default.jpg	43601	
+mobile/assets/img/runner.png	392701	
+mobile/assets/img/shake-texture.webp	49432	
+mobile/assets/img/supp-bar.webp	51326	
+mobile/assets/img/support-cat.png	552707	
+mobile/assets/img/vessel-shake-mask.webp	3776	
+mobile/assets/img/vessel-shake.webp	33140	
+mobile/assets/img/vessel-water-mask.webp	2002	
+mobile/assets/img/vessel-water.webp	23966	
+mobile/assets/shaders/edge_fade.frag	593	
+mobile/assets/shaders/medal.frag	7811	
+mobile/compose.yaml	850	33
+mobile/docs/badges/get-it-on-fdroid.png	14272	
+mobile/docs/badges/get-it-on-github.png	15613	
+mobile/docs/badges/get-it-on-izzyondroid.png	20993	
+mobile/docs/badges/get-it-on-obtainium.png	23773	
+mobile/docs/badges/get-it-on-openapk.png	13910	
+mobile/docs/crypto/bitcoin.svg	913	
+mobile/docs/crypto/ethereum.svg	233	
+mobile/docs/crypto/monero.svg	419	
+mobile/docs/crypto/solana.svg	1236	
+mobile/docs/readme/README.es.md	12360	243
+mobile/docs/readme/README.it.md	12392	248
+mobile/docs/readme/README.zh.md	12131	234
+mobile/docs/screenshots/01-home.png	233698	
+mobile/docs/screenshots/02-progress.png	152934	
+mobile/docs/screenshots/03-train.png	163759	
+mobile/docs/screenshots/04-session.png	181816	
+mobile/docs/screenshots/05-history.png	155824	
+mobile/docs/screenshots/06-library.png	257000	
+mobile/docs/screenshots/07-routines.png	121900	
+mobile/docs/screenshots/08-settings.png	100693	
+mobile/docs/screenshots/09-notes.png	134209	
+mobile/docs/screenshots/10-places.png	198264	
+mobile/docs/screenshots/11-body.png	253731	
+mobile/docs/screenshots/12-profile.png	502937	
+mobile/docs/screenshots/13-nutrition.png	328539	
+mobile/docs/screenshots/14-nutrition-day.png	590423	
+mobile/docs/screenshots/banner-en.png	249795	
+mobile/docs/screenshots/banner-es.png	256344	
+mobile/docs/screenshots/icon.png	95466	
+mobile/docs/screenshots/mock/01-home.png	234750	
+mobile/docs/screenshots/mock/02-progress.png	214025	
+mobile/docs/screenshots/mock/03-train.png	206198	
+mobile/docs/screenshots/mock/04-session.png	233133	
+mobile/docs/screenshots/mock/05-history.png	210962	
+mobile/docs/screenshots/mock/06-library.png	240905	
+mobile/docs/screenshots/mock/07-routines.png	195872	
+mobile/docs/screenshots/mock/08-settings.png	172823	
+mobile/docs/screenshots/mock/09-notes.png	206845	
+mobile/docs/screenshots/mock/10-places.png	237336	
+mobile/docs/screenshots/mock/11-body.png	272119	
+mobile/docs/screenshots/mock/12-profile.png	283475	
+mobile/docs/screenshots/store/en/01-hero.jpg	62161	
+mobile/docs/screenshots/store/en/02-train.jpg	82959	
+mobile/docs/screenshots/store/en/03-rest.jpg	79431	
+mobile/docs/screenshots/store/en/04-progress.jpg	77496	
+mobile/docs/screenshots/store/en/05-library.jpg	80835	
+mobile/docs/screenshots/store/en/06-privacy.jpg	77221	
+mobile/docs/screenshots/store/en/10-nutrition.jpg	90081	
+mobile/docs/screenshots/store/es/01-hero.jpg	68375	
+mobile/docs/screenshots/store/es/02-train.jpg	83078	
+mobile/docs/screenshots/store/es/03-rest.jpg	83261	
+mobile/docs/screenshots/store/es/04-progress.jpg	77273	
+mobile/docs/screenshots/store/es/05-library.jpg	82279	
+mobile/docs/screenshots/store/es/06-privacy.jpg	79294	
+mobile/docs/screenshots/store/es/10-nutrition.jpg	92554	
+mobile/fastlane/metadata/android/en-US/changelogs/101.txt	359	
+mobile/fastlane/metadata/android/en-US/changelogs/102.txt	359	
+mobile/fastlane/metadata/android/en-US/changelogs/103.txt	359	
+mobile/fastlane/metadata/android/en-US/changelogs/11.txt	477	
+mobile/fastlane/metadata/android/en-US/changelogs/111.txt	419	
+mobile/fastlane/metadata/android/en-US/changelogs/112.txt	419	
+mobile/fastlane/metadata/android/en-US/changelogs/113.txt	419	
+mobile/fastlane/metadata/android/en-US/changelogs/12.txt	477	
+mobile/fastlane/metadata/android/en-US/changelogs/121.txt	358	
+mobile/fastlane/metadata/android/en-US/changelogs/122.txt	358	
+mobile/fastlane/metadata/android/en-US/changelogs/123.txt	358	
+mobile/fastlane/metadata/android/en-US/changelogs/13.txt	477	
+mobile/fastlane/metadata/android/en-US/changelogs/131.txt	341	
+mobile/fastlane/metadata/android/en-US/changelogs/132.txt	341	
+mobile/fastlane/metadata/android/en-US/changelogs/133.txt	341	
+mobile/fastlane/metadata/android/en-US/changelogs/141.txt	377	
+mobile/fastlane/metadata/android/en-US/changelogs/142.txt	377	
+mobile/fastlane/metadata/android/en-US/changelogs/143.txt	377	
+mobile/fastlane/metadata/android/en-US/changelogs/21.txt	1075	
+mobile/fastlane/metadata/android/en-US/changelogs/22.txt	1075	
+mobile/fastlane/metadata/android/en-US/changelogs/23.txt	1075	
+mobile/fastlane/metadata/android/en-US/changelogs/31.txt	2160	
+mobile/fastlane/metadata/android/en-US/changelogs/32.txt	2160	
+mobile/fastlane/metadata/android/en-US/changelogs/33.txt	2160	
+mobile/fastlane/metadata/android/en-US/changelogs/41.txt	298	
+mobile/fastlane/metadata/android/en-US/changelogs/42.txt	298	
+mobile/fastlane/metadata/android/en-US/changelogs/43.txt	298	
+mobile/fastlane/metadata/android/en-US/changelogs/51.txt	459	
+mobile/fastlane/metadata/android/en-US/changelogs/52.txt	459	
+mobile/fastlane/metadata/android/en-US/changelogs/53.txt	459	
+mobile/fastlane/metadata/android/en-US/changelogs/61.txt	460	
+mobile/fastlane/metadata/android/en-US/changelogs/62.txt	460	
+mobile/fastlane/metadata/android/en-US/changelogs/63.txt	460	
+mobile/fastlane/metadata/android/en-US/changelogs/71.txt	429	
+mobile/fastlane/metadata/android/en-US/changelogs/72.txt	429	
+mobile/fastlane/metadata/android/en-US/changelogs/73.txt	429	
+mobile/fastlane/metadata/android/en-US/changelogs/81.txt	427	
+mobile/fastlane/metadata/android/en-US/changelogs/82.txt	427	
+mobile/fastlane/metadata/android/en-US/changelogs/83.txt	427	
+mobile/fastlane/metadata/android/en-US/changelogs/91.txt	395	
+mobile/fastlane/metadata/android/en-US/changelogs/92.txt	395	
+mobile/fastlane/metadata/android/en-US/changelogs/93.txt	395	
+mobile/fastlane/metadata/android/en-US/full_description.txt	3184	
+mobile/fastlane/metadata/android/en-US/images/featureGraphic.png	249795	
+mobile/fastlane/metadata/android/en-US/images/icon.png	95466	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png	1065441	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png	1229382	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png	1202642	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png	1106536	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png	1301855	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png	1195475	
+mobile/fastlane/metadata/android/en-US/images/phoneScreenshots/7.png	1341848	
+mobile/fastlane/metadata/android/en-US/short_description.txt	78	
+mobile/fastlane/metadata/android/en-US/title.txt	7	
+mobile/fastlane/metadata/android/es-ES/changelogs/101.txt	395	
+mobile/fastlane/metadata/android/es-ES/changelogs/102.txt	395	
+mobile/fastlane/metadata/android/es-ES/changelogs/103.txt	395	
+mobile/fastlane/metadata/android/es-ES/changelogs/11.txt	524	
+mobile/fastlane/metadata/android/es-ES/changelogs/111.txt	449	
+mobile/fastlane/metadata/android/es-ES/changelogs/112.txt	449	
+mobile/fastlane/metadata/android/es-ES/changelogs/113.txt	449	
+mobile/fastlane/metadata/android/es-ES/changelogs/12.txt	524	
+mobile/fastlane/metadata/android/es-ES/changelogs/121.txt	394	
+mobile/fastlane/metadata/android/es-ES/changelogs/122.txt	394	
+mobile/fastlane/metadata/android/es-ES/changelogs/123.txt	394	
+mobile/fastlane/metadata/android/es-ES/changelogs/13.txt	524	
+mobile/fastlane/metadata/android/es-ES/changelogs/131.txt	362	
+mobile/fastlane/metadata/android/es-ES/changelogs/132.txt	362	
+mobile/fastlane/metadata/android/es-ES/changelogs/133.txt	362	
+mobile/fastlane/metadata/android/es-ES/changelogs/141.txt	407	
+mobile/fastlane/metadata/android/es-ES/changelogs/142.txt	407	
+mobile/fastlane/metadata/android/es-ES/changelogs/143.txt	407	
+mobile/fastlane/metadata/android/es-ES/changelogs/21.txt	1138	
+mobile/fastlane/metadata/android/es-ES/changelogs/22.txt	1138	
+mobile/fastlane/metadata/android/es-ES/changelogs/23.txt	1138	
+mobile/fastlane/metadata/android/es-ES/changelogs/31.txt	2216	
+mobile/fastlane/metadata/android/es-ES/changelogs/32.txt	2216	
+mobile/fastlane/metadata/android/es-ES/changelogs/33.txt	2216	
+mobile/fastlane/metadata/android/es-ES/changelogs/41.txt	329	
+mobile/fastlane/metadata/android/es-ES/changelogs/42.txt	329	
+mobile/fastlane/metadata/android/es-ES/changelogs/43.txt	329	
+mobile/fastlane/metadata/android/es-ES/changelogs/51.txt	502	
+mobile/fastlane/metadata/android/es-ES/changelogs/52.txt	502	
+mobile/fastlane/metadata/android/es-ES/changelogs/53.txt	502	
+mobile/fastlane/metadata/android/es-ES/changelogs/61.txt	460	
+mobile/fastlane/metadata/android/es-ES/changelogs/62.txt	460	
+mobile/fastlane/metadata/android/es-ES/changelogs/63.txt	460	
+mobile/fastlane/metadata/android/es-ES/changelogs/71.txt	457	
+mobile/fastlane/metadata/android/es-ES/changelogs/72.txt	457	
+mobile/fastlane/metadata/android/es-ES/changelogs/73.txt	457	
+mobile/fastlane/metadata/android/es-ES/changelogs/81.txt	461	
+mobile/fastlane/metadata/android/es-ES/changelogs/82.txt	461	
+mobile/fastlane/metadata/android/es-ES/changelogs/83.txt	461	
+mobile/fastlane/metadata/android/es-ES/changelogs/91.txt	411	
+mobile/fastlane/metadata/android/es-ES/changelogs/92.txt	411	
+mobile/fastlane/metadata/android/es-ES/changelogs/93.txt	411	
+mobile/fastlane/metadata/android/es-ES/full_description.txt	3467	
+mobile/fastlane/metadata/android/es-ES/images/featureGraphic.png	256344	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/1.png	1087248	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/2.png	1238124	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/3.png	1215674	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/4.png	1110055	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/5.png	1309089	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/6.png	1203549	
+mobile/fastlane/metadata/android/es-ES/images/phoneScreenshots/7.png	1359685	
+mobile/fastlane/metadata/android/es-ES/short_description.txt	79	
+mobile/fastlane/metadata/android/es-ES/title.txt	7	
+mobile/l10n.yaml	172	6
+mobile/lib/app/app_shell.dart	40861	1209
+mobile/lib/app/desktop.dart	7313	228
+mobile/lib/app/eatinformed_app.dart	3845	138
+mobile/lib/catalog/awards.dart	2515	53
+mobile/lib/catalog/body_art.dart	777	21
+mobile/lib/catalog/body_svg.dart	116015	181
+mobile/lib/catalog/body_svg_female.dart	160451	190
+mobile/lib/catalog/exercise_aliases.dart	16851	198
+mobile/lib/catalog/exercise_catalog.dart	30255	761
+mobile/lib/catalog/medal_look.dart	2721	56
+mobile/lib/catalog/merged_exercises.dart	4210	171
+mobile/lib/catalog/opengym_ids.dart	8118	374
+mobile/lib/catalog/program_templates.dart	1281	44
+mobile/lib/l10n/app_ar.arb	141398	
+mobile/lib/l10n/app_bn.arb	190016	
+mobile/lib/l10n/app_de.arb	118247	
+mobile/lib/l10n/app_en.arb	129949	
+mobile/lib/l10n/app_es.arb	116902	
+mobile/lib/l10n/app_fa.arb	143353	
+mobile/lib/l10n/app_fr.arb	120690	
+mobile/lib/l10n/app_hi.arb	190600	
+mobile/lib/l10n/app_id.arb	111965	
+mobile/lib/l10n/app_it.arb	114767	
+mobile/lib/l10n/app_ja.arb	126234	
+mobile/lib/l10n/app_ko.arb	116839	
+mobile/lib/l10n/app_localizations.dart	385041	14124
+mobile/lib/l10n/app_localizations_ar.dart	212795	8092
+mobile/lib/l10n/app_localizations_bn.dart	260578	7992
+mobile/lib/l10n/app_localizations_de.dart	189172	8047
+mobile/lib/l10n/app_localizations_en.dart	178119	7974
+mobile/lib/l10n/app_localizations_es.dart	184398	8018
+mobile/lib/l10n/app_localizations_fa.dart	213293	7898
+mobile/lib/l10n/app_localizations_fr.dart	191701	8050
+mobile/lib/l10n/app_localizations_hi.dart	260983	7965
+mobile/lib/l10n/app_localizations_id.dart	181423	7846
+mobile/lib/l10n/app_localizations_it.dart	185704	8022
+mobile/lib/l10n/app_localizations_ja.dart	195084	7735
+mobile/lib/l10n/app_localizations_ko.dart	185764	7747
+mobile/lib/l10n/app_localizations_nl.dart	185365	8028
+mobile/lib/l10n/app_localizations_pl.dart	188294	8196
+mobile/lib/l10n/app_localizations_pt.dart	185965	8035
+mobile/lib/l10n/app_localizations_ru.dart	237325	8304
+mobile/lib/l10n/app_localizations_tr.dart	185367	7997
+mobile/lib/l10n/app_localizations_uk.dart	232048	8192
+mobile/lib/l10n/app_localizations_ur.dart	217032	7925
+mobile/lib/l10n/app_localizations_vi.dart	198948	7854
+mobile/lib/l10n/app_localizations_zh.dart	347977	15323
+mobile/lib/l10n/app_nl.arb	114525	
+mobile/lib/l10n/app_pl.arb	116279	
+mobile/lib/l10n/app_pt.arb	114842	
+mobile/lib/l10n/app_ru.arb	165006	
+mobile/lib/l10n/app_tr.arb	114707	
+mobile/lib/l10n/app_uk.arb	160380	
+mobile/lib/l10n/app_ur.arb	146891	
+mobile/lib/l10n/app_vi.arb	129428	
+mobile/lib/l10n/app_zh.arb	106586	
+mobile/lib/l10n/app_zh_Hant.arb	105685	
+mobile/lib/l10n/catalog_es.dart	200352	3681
+mobile/lib/l10n/catalog_it.dart	163786	2975
+mobile/lib/l10n/catalog_pt.dart	223998	3681
+mobile/lib/l10n/catalog_zh.dart	159784	3092
+mobile/lib/l10n/l10n.dart	10471	327
+mobile/lib/main.dart	2035	53
+mobile/lib/models/circuit.dart	1749	62
+mobile/lib/models/exercise.dart	5984	219
+mobile/lib/models/food_contracts.dart	19814	593
+mobile/lib/models/gym_pass.dart	1553	53
+mobile/lib/models/live_session.dart	5074	159
+mobile/lib/models/measure.dart	1208	46
+mobile/lib/models/note.dart	3655	128
+mobile/lib/models/nutrition.dart	23847	828
+mobile/lib/models/place.dart	1581	53
+mobile/lib/models/profile.dart	1931	65
+mobile/lib/models/progress_shot.dart	1718	63
+mobile/lib/models/progression.dart	1825	71
+mobile/lib/models/workout.dart	13098	394
+mobile/lib/screens/about_screen.dart	9865	281
+mobile/lib/screens/additives_screen.dart	4758	112
+mobile/lib/screens/ai_plan_screen.dart	9863	269
+mobile/lib/screens/awards_screen.dart	8905	237
+mobile/lib/screens/circuit_screen.dart	36903	1044
+mobile/lib/screens/compare_screen.dart	6158	181
+mobile/lib/screens/exercise_detail_screen.dart	66094	1790
+mobile/lib/screens/exercises_screen.dart	64038	1479
+mobile/lib/screens/food_result_screen.dart	23896	566
+mobile/lib/screens/gym_pass_screen.dart	28744	769
+mobile/lib/screens/history_screen.dart	15555	364
+mobile/lib/screens/home_screen.dart	11186	334
+mobile/lib/screens/ladder_sheet.dart	9999	270
+mobile/lib/screens/measures_screen.dart	22467	610
+mobile/lib/screens/moments_screen.dart	13652	402
+mobile/lib/screens/note_edit_screen.dart	16474	465
+mobile/lib/screens/notes_screen.dart	14183	389
+mobile/lib/screens/nutrition/ai.dart	34122	919
+mobile/lib/screens/nutrition/cards.dart	75406	2001
+mobile/lib/screens/nutrition/fasting.dart	11863	311
+mobile/lib/screens/nutrition/food.dart	93727	2556
+mobile/lib/screens/nutrition/meals.dart	49580	1356
+mobile/lib/screens/nutrition/plans.dart	31827	821
+mobile/lib/screens/nutrition/prep.dart	16525	446
+mobile/lib/screens/nutrition/settings.dart	17956	370
+mobile/lib/screens/nutrition_screen.dart	22628	659
+mobile/lib/screens/onboarding_screen.dart	37828	1088
+mobile/lib/screens/places_screen.dart	20601	530
+mobile/lib/screens/plan_import_sheet.dart	12766	328
+mobile/lib/screens/profile_screen.dart	36327	1094
+mobile/lib/screens/progress_screen.dart	125281	3277
+mobile/lib/screens/recap_screen.dart	78803	2140
+mobile/lib/screens/routine_edit_screen.dart	58321	1531
+mobile/lib/screens/routines_screen.dart	53476	1399
+mobile/lib/screens/scan_history_screen.dart	16084	393
+mobile/lib/screens/scanner_sheet.dart	26689	719
+mobile/lib/screens/session_photos.dart	4773	138
+mobile/lib/screens/session_screen.dart	133015	3450
+mobile/lib/screens/settings_screen.dart	109040	2991
+mobile/lib/screens/share_sheet.dart	5417	153
+mobile/lib/screens/start_sheet.dart	7091	188
+mobile/lib/screens/sticker_screen.dart	27236	728
+mobile/lib/screens/strava_sheet.dart	8190	227
+mobile/lib/screens/timeline_screen.dart	25447	723
+mobile/lib/screens/tool_detail_screen.dart	31619	606
+mobile/lib/screens/tools_screen.dart	6529	176
+mobile/lib/screens/train_screen.dart	16839	456
+mobile/lib/services/alarm_store.dart	2083	80
+mobile/lib/services/app_icon.dart	1590	60
+mobile/lib/services/auto_backup.dart	7588	253
+mobile/lib/services/backup_zip.dart	14854	420
+mobile/lib/services/beeper.dart	8456	262
+mobile/lib/services/device_kind.dart	1219	48
+mobile/lib/services/exercise_match.dart	9119	241
+mobile/lib/services/file_share.dart	1297	39
+mobile/lib/services/fit_export.dart	5038	196
+mobile/lib/services/fitnotes_backup.dart	3309	103
+mobile/lib/services/food_account_media.dart	2317	69
+mobile/lib/services/food_auth_service.dart	21484	532
+mobile/lib/services/food_backup.dart	1622	38
+mobile/lib/services/food_library.dart	6799	213
+mobile/lib/services/food_scan_service.dart	14655	346
+mobile/lib/services/gallery.dart	328	12
+mobile/lib/services/graphics_mode.dart	837	33
+mobile/lib/services/headphones.dart	464	19
+mobile/lib/services/health_metrics.dart	5032	178
+mobile/lib/services/health_steps.dart	2698	89
+mobile/lib/services/home_widget_bridge.dart	8569	246
+mobile/lib/services/host.dart	217	9
+mobile/lib/services/incoming_share.dart	628	23
+mobile/lib/services/live_workout.dart	6662	206
+mobile/lib/services/local_store.dart	3754	127
+mobile/lib/services/meal_ai.dart	41465	1210
+mobile/lib/services/media_store.dart	3495	123
+mobile/lib/services/merged_ids.dart	834	28
+mobile/lib/services/native_google_auth.dart	3431	104
+mobile/lib/services/nfc_tags.dart	1826	68
+mobile/lib/services/notif_sound.dart	2942	93
+mobile/lib/services/nutrition_widgets.dart	9834	300
+mobile/lib/services/pass_scan.dart	2359	64
+mobile/lib/services/plan_pdf.dart	28277	714
+mobile/lib/services/plan_share.dart	17685	502
+mobile/lib/services/progress_reminder.dart	5434	156
+mobile/lib/services/report_pdf.dart	9050	211
+mobile/lib/services/rest_alarm.dart	10246	340
+mobile/lib/services/screen_awake.dart	1005	41
+mobile/lib/services/server/server_link.dart	4860	167
+mobile/lib/services/server/transport.dart	302	13
+mobile/lib/services/server/transport_stub.dart	427	16
+mobile/lib/services/server/transport_web.dart	1937	65
+mobile/lib/services/sqlite_reader.dart	7846	267
+mobile/lib/services/sticker_cutout.dart	17383	580
+mobile/lib/services/supplement_reminder.dart	6075	185
+mobile/lib/services/train_reminder.dart	4237	120
+mobile/lib/services/voice_coach.dart	1451	48
+mobile/lib/services/workout_import.dart	29267	863
+mobile/lib/state/awards_state.dart	4053	149
+mobile/lib/state/circuit_state.dart	2408	78
+mobile/lib/state/fit_core.dart	11478	406
+mobile/lib/state/fit_state.dart	56929	1507
+mobile/lib/state/gym_pass_state.dart	2285	77
+mobile/lib/state/health_state.dart	11620	336
+mobile/lib/state/library_state.dart	15191	501
+mobile/lib/state/measures_state.dart	6374	201
+mobile/lib/state/moments_state.dart	2342	86
+mobile/lib/state/notes_state.dart	8313	288
+mobile/lib/state/nutrition_state.dart	64915	2000
+mobile/lib/state/places_state.dart	6474	225
+mobile/lib/state/report_state.dart	9891	299
+mobile/lib/state/routines_state.dart	28809	955
+mobile/lib/state/settings_state.dart	21213	841
+mobile/lib/state/stats_state.dart	63764	1859
+mobile/lib/state/steps_state.dart	3062	109
+mobile/lib/state/timeline_state.dart	6071	236
+mobile/lib/state/tools_state.dart	13318	400
+mobile/lib/state/workout_state.dart	76812	2364
+mobile/lib/theme/app_colors.dart	6605	228
+mobile/lib/theme/app_theme.dart	3452	105
+mobile/lib/wear/wear_app.dart	995	34
+mobile/lib/wear/wear_shell.dart	44277	1352
+mobile/lib/wear/wear_surfaces.dart	901	33
+mobile/lib/widgets/additive_detail_sheet.dart	2257	64
+mobile/lib/widgets/allergy_editor.dart	8246	256
+mobile/lib/widgets/app_background.dart	3087	101
+mobile/lib/widgets/app_icon_sheet.dart	8806	277
+mobile/lib/widgets/auto_backup_sheet.dart	5004	131
+mobile/lib/widgets/award_celebration.dart	14101	413
+mobile/lib/widgets/body_map.dart	11738	381
+mobile/lib/widgets/body_rulers.dart	1636	54
+mobile/lib/widgets/celebration.dart	4694	163
+mobile/lib/widgets/charts.dart	23802	719
+mobile/lib/widgets/check_in.dart	3866	119
+mobile/lib/widgets/cutout_editor.dart	13158	439
+mobile/lib/widgets/day_off_sheet.dart	1967	62
+mobile/lib/widgets/dialogs.dart	8845	245
+mobile/lib/widgets/entrance.dart	7377	248
+mobile/lib/widgets/exercise_art.dart	8476	279
+mobile/lib/widgets/exercise_history_sheet.dart	13319	320
+mobile/lib/widgets/exercise_media.dart	5583	216
+mobile/lib/widgets/exercise_preview.dart	14326	378
+mobile/lib/widgets/file_thumb.dart	1501	46
+mobile/lib/widgets/food_medal_shelf.dart	6213	169
+mobile/lib/widgets/glass.dart	11847	404
+mobile/lib/widgets/gym_pass_card.dart	10749	287
+mobile/lib/widgets/health_cards.dart	35207	847
+mobile/lib/widgets/home_cards_panel.dart	15284	400
+mobile/lib/widgets/home_folder.dart	13792	423
+mobile/lib/widgets/home_widget_views.dart	26149	792
+mobile/lib/widgets/import_card.dart	4723	146
+mobile/lib/widgets/liquid_notch.dart	20263	599
+mobile/lib/widgets/local_image.dart	492	11
+mobile/lib/widgets/medal.dart	10978	389
+mobile/lib/widgets/medal_shelf.dart	5538	175
+mobile/lib/widgets/muscle_radar.dart	10100	292
+mobile/lib/widgets/name_ticker.dart	3621	140
+mobile/lib/widgets/nfc_sheet.dart	36521	1063
+mobile/lib/widgets/note_folder.dart	16301	445
+mobile/lib/widgets/note_kit.dart	41896	1225
+mobile/lib/widgets/nutrition_art.dart	38385	1214
+mobile/lib/widgets/photo_crop.dart	10726	315
+mobile/lib/widgets/photo_source_sheet.dart	1635	48
+mobile/lib/widgets/profile_avatar.dart	1398	48
+mobile/lib/widgets/progression_sheet.dart	7350	173
+mobile/lib/widgets/race_sheet.dart	7489	198
+mobile/lib/widgets/report_sheet.dart	9982	264
+mobile/lib/widgets/rolling_text.dart	5428	179
+mobile/lib/widgets/routine_folder.dart	8688	229
+mobile/lib/widgets/ruler_picker.dart	12736	375
+mobile/lib/widgets/scroll_away.dart	2982	98
+mobile/lib/widgets/server_card.dart	8649	229
+mobile/lib/widgets/set_kind.dart	5391	160
+mobile/lib/widgets/settings_showcase.dart	45432	1167
+mobile/lib/widgets/share_cards.dart	9628	271
+mobile/lib/widgets/sheet_page.dart	10853	287
+mobile/lib/widgets/shimmer.dart	1324	48
+mobile/lib/widgets/speed_panel.dart	8699	241
+mobile/lib/widgets/start_countdown.dart	4731	145
+mobile/lib/widgets/steps_card.dart	7627	216
+mobile/lib/widgets/stopwatch_card.dart	2571	91
+mobile/lib/widgets/svg_icon.dart	4607	98
+mobile/lib/widgets/timer_panel.dart	6872	203
+mobile/lib/widgets/tool_art.dart	22445	490
+mobile/lib/widgets/ui_kit.dart	34404	1164
+mobile/lib/widgets/voice_sheet.dart	4178	125
+mobile/lib/widgets/weight_stack_sheet.dart	7425	190
+mobile/lib/widgets/widget_showcase.dart	8321	252
+mobile/lib/widgets/workout_notes.dart	16516	451
+mobile/packages/sync/lib/sync.dart	4959	161
+mobile/packages/sync/pubspec.lock	11416	
+mobile/packages/sync/pubspec.yaml	167	10
+mobile/packages/sync/test/merge_test.dart	2567	82
+mobile/pubspec.lock	34749	
+mobile/pubspec.yaml	2160	95
+mobile/selfhost/install.ps1	15313	352
+mobile/selfhost/install.sh	24905	727
+mobile/server/analysis_options.yaml	40	1
+mobile/server/bin/server.dart	3144	84
+mobile/server/lib/gymmane_server.dart	144	5
+mobile/server/lib/src/config.dart	1249	42
+mobile/server/lib/src/media_store.dart	1689	62
+mobile/server/lib/src/phone_sync.dart	9429	287
+mobile/server/lib/src/server.dart	10546	292
+mobile/server/lib/src/state_store.dart	2972	98
+mobile/server/pubspec.lock	12231	
+mobile/server/pubspec.yaml	262	16
+mobile/server/test/server_test.dart	7773	188
+mobile/test/activity_map_test.dart	5722	161
+mobile/test/activity_set_summary_test.dart	1941	61
+mobile/test/additives_screen_test.dart	1074	27
+mobile/test/alarm_sound_test.dart	3739	104
+mobile/test/archive_routines_test.dart	1666	46
+mobile/test/backup_complete_test.dart	14250	372
+mobile/test/backup_roundtrip_test.dart	7816	199
+mobile/test/backup_zip_test.dart	8881	229
+mobile/test/batch_portions_test.dart	845	29
+mobile/test/body_hit_test.dart	891	30
+mobile/test/calculators_test.dart	6752	229
+mobile/test/catalog_test.dart	4566	119
+mobile/test/checkin_test.dart	753	27
+mobile/test/circuit_test.dart	3297	93
+mobile/test/continue_session_test.dart	4790	131
+mobile/test/custom_exercise_extras_test.dart	4809	124
+mobile/test/custom_exercises_test.dart	7527	185
+mobile/test/delete_entries_test.dart	4371	136
+mobile/test/exercise_alias_test.dart	4974	113
+mobile/test/exercise_kind_test.dart	2408	58
+mobile/test/exercise_library_test.dart	14117	384
+mobile/test/exercise_notes_test.dart	7087	206
+mobile/test/export_test.dart	3700	95
+mobile/test/fit_export_test.dart	1087	27
+mobile/test/fitnotes_backup_test.dart	3496	96
+mobile/test/food_account_isolation_test.dart	5334	114
+mobile/test/food_backup_test.dart	1365	31
+mobile/test/food_full_journey_test.dart	6820	172
+mobile/test/food_localization_test.dart	1466	35
+mobile/test/food_navigation_test.dart	9952	256
+mobile/test/food_onboarding_test.dart	8832	223
+mobile/test/food_result_evidence_test.dart	990	30
+mobile/test/food_scan_service_test.dart	6167	166
+mobile/test/food_test_fixtures.dart	1787	65
+mobile/test/gamification_test.dart	3432	107
+mobile/test/gestures_test.dart	3182	87
+mobile/test/gym_pass_test.dart	5716	140
+mobile/test/health_steps_test.dart	919	28
+mobile/test/health_test.dart	8492	212
+mobile/test/history_test.dart	16433	431
+mobile/test/home_test.dart	16292	454
+mobile/test/home_widgets_test.dart	2283	59
+mobile/test/i18n_test.dart	13078	339
+mobile/test/import_real_files_test.dart	5210	141
+mobile/test/import_test.dart	15880	381
+mobile/test/legacy_session_startup_test.dart	947	23
+mobile/test/level_up_test.dart	7484	229
+mobile/test/liftosaur_import_test.dart	1823	32
+mobile/test/liquid_notch_readability_test.dart	1315	36
+mobile/test/live_session_test.dart	3809	128
+mobile/test/live_update_test.dart	752	29
+mobile/test/logged_edit_test.dart	4268	133
+mobile/test/lyfta_import_test.dart	3474	80
+mobile/test/meal_ai_test.dart	22659	502
+mobile/test/measures_test.dart	4820	137
+mobile/test/merged_ids_test.dart	1459	43
+mobile/test/moments_test.dart	1331	39
+mobile/test/muscle_map_test.dart	2830	70
+mobile/test/muscles_test.dart	9101	233
+mobile/test/native_google_auth_test.dart	14072	341
+mobile/test/note_calendar_test.dart	4161	126
+mobile/test/nutrition_beta_keys.txt	4740	
+mobile/test/nutrition_log_test.dart	8519	211
+mobile/test/nutrition_test.dart	46995	1103
+mobile/test/onboarding_test.dart	1420	39
+mobile/test/pending_translation_keys.txt	311	
+mobile/test/persistence_test.dart	8056	239
+mobile/test/places_test.dart	7571	213
+mobile/test/plan_import_export_test.dart	12419	302
+mobile/test/plan_share_test.dart	6930	157
+mobile/test/profile_photo_test.dart	2831	101
+mobile/test/profile_test.dart	6769	170
+mobile/test/progress_order_test.dart	3450	95
+mobile/test/progression_test.dart	21242	583
+mobile/test/readiness_test.dart	2182	68
+mobile/test/recommended_routine_test.dart	4945	105
+mobile/test/records_test.dart	14304	372
+mobile/test/report_csv_test.dart	9304	242
+mobile/test/report_test.dart	2764	73
+mobile/test/reps_only_test.dart	3353	101
+mobile/test/rest_alarm_test.dart	4357	120
+mobile/test/rest_timer_test.dart	7891	246
+mobile/test/rotation_test.dart	13075	412
+mobile/test/route_stack_test.dart	3778	130
+mobile/test/routine_groups_test.dart	3478	99
+mobile/test/routine_note_widget_test.dart	3670	94
+mobile/test/routine_rest_test.dart	2096	63
+mobile/test/routine_session_edit_test.dart	10079	307
+mobile/test/routines_test.dart	15047	413
+mobile/test/rpe_test.dart	4158	112
+mobile/test/rtl_numbers_test.dart	1729	42
+mobile/test/russian_l10n_test.dart	2977	53
+mobile/test/save_guard_test.dart	756	21
+mobile/test/scanner_honesty_test.dart	2514	63
+mobile/test/scanner_lifecycle_test.dart	4836	133
+mobile/test/scroll_keep_test.dart	1669	46
+mobile/test/session_lock_test.dart	2385	84
+mobile/test/session_test.dart	8640	265
+mobile/test/set_kinds_test.dart	8011	243
+mobile/test/settings_test.dart	5589	171
+mobile/test/shell_repaint_test.dart	3031	86
+mobile/test/shell_transition_test.dart	4300	120
+mobile/test/smoke_test.dart	2623	88
+mobile/test/stats_realdata_test.dart	6263	171
+mobile/test/stats_totals_test.dart	8449	236
+mobile/test/strength_calculators_test.dart	3554	116
+mobile/test/supersets_test.dart	5763	184
+mobile/test/swap_exercise_test.dart	5047	128
+mobile/test/theme_test.dart	2391	61
+mobile/test/timed_and_cardio_test.dart	18022	506
+mobile/test/timeline_body_test.dart	3897	113
+mobile/test/timeline_test.dart	5355	148
+mobile/test/train_picks_test.dart	1420	40
+mobile/test/units_test.dart	4721	139
+mobile/test/vietnamese_l10n_test.dart	946	31
+mobile/test/wear_test.dart	7026	216
+mobile/test/weekly_plan_test.dart	14018	404
+mobile/test/weights_test.dart	8040	259
+mobile/test/workout_flow_test.dart	2314	85
+mobile/test/workout_session_test.dart	17254	489
+mobile/web/favicon.png	4035	
+mobile/web/icons/Icon-192.png	15883	
+mobile/web/icons/Icon-512.png	47257	
+mobile/web/icons/Icon-maskable-192.png	10700	
+mobile/web/icons/Icon-maskable-512.png	33190	
+mobile/web/icons/apple-touch-icon.png	14493	
+mobile/web/index.html	3982	86
+mobile/web/manifest.json	732	18
+next.config.mjs	594	25
+package-lock.json	681095	18890
+package.json	2389	71
+playwright.config.ts	397	2
+postcss.config.mjs	135	8
+public/favicon.ico	6938	
+public/favicon.png	5539	
+src/ai/flows/product-analysis-types.ts	3012	58
+src/ai/flows/product-analysis.ts	3918	27
+src/ai/nim.ts	3988	49
+src/app/api/auth/[...action]/route.ts	13351	180
+src/app/api/history/route.ts	2809	46
+src/app/api/profile/route.ts	2462	40
+src/app/api/scan/route.ts	908	19
+src/app/check/page.tsx	365	12
+src/app/docs/page.tsx	4463	110
+src/app/favicon.ico	6938	
+src/app/feedback/page.tsx	150	5
+src/app/globals.css	3885	127
+src/app/how-it-works/page.tsx	4191	99
+src/app/layout.tsx	3612	92
+src/app/login/page.tsx	2295	57
+src/app/mobile-auth/page.tsx	5134	112
+src/app/page.tsx	12958	260
+src/app/pricing/page.tsx	9369	271
+src/app/privacy/page.tsx	119	5
+src/app/product/page.tsx	9385	185
+src/app/robots.ts	256	12
+src/app/selfhost/page.tsx	109	5
+src/app/signup/page.tsx	2310	57
+src/app/sitemap.ts	1008	23
+src/app/suggest/page.tsx	149	5
+src/app/support/page.tsx	8208	176
+src/app/terms/page.tsx	4231	69
+src/components/features/AuthForm.tsx	11934	283
+src/components/features/ImageUploadForm.tsx	39254	911
+src/components/features/NutritionChart.tsx	1512	16
+src/components/features/ResultsDisplay.tsx	26887	549
+src/components/icons/NutriScanLogo.tsx	961	30
+src/components/layout/Navbar.tsx	10012	255
+src/components/ui/accordion.tsx	1991	58
+src/components/ui/alert-dialog.tsx	4434	141
+src/components/ui/alert.tsx	1584	59
+src/components/ui/avatar.tsx	1419	50
+src/components/ui/badge.tsx	1128	36
+src/components/ui/button.tsx	1901	56
+src/components/ui/card.tsx	2015	83
+src/components/ui/chart.tsx	10511	365
+src/components/ui/checkbox.tsx	1070	30
+src/components/ui/dialog.tsx	3848	122
+src/components/ui/dropdown-menu.tsx	7433	200
+src/components/ui/form.tsx	4120	178
+src/components/ui/input.tsx	791	22
+src/components/ui/label.tsx	724	26
+src/components/ui/menubar.tsx	8505	256
+src/components/ui/popover.tsx	1244	31
+src/components/ui/progress.tsx	791	28
+src/components/ui/radio-group.tsx	1481	44
+src/components/ui/scroll-area.tsx	1656	48
+src/components/ui/select.tsx	5629	160
+src/components/ui/separator.tsx	770	31
+src/components/ui/sheet.tsx	4281	140
+src/components/ui/sidebar.tsx	23381	763
+src/components/ui/skeleton.tsx	261	15
+src/components/ui/slider.tsx	1091	28
+src/components/ui/switch.tsx	1153	29
+src/components/ui/table.tsx	2765	117
+src/components/ui/tabs.tsx	1897	55
+src/components/ui/textarea.tsx	709	21
+src/components/ui/toast.tsx	4859	129
+src/components/ui/toaster.tsx	786	35
+src/components/ui/tooltip.tsx	1159	30
+src/context/AuthContext.tsx	2213	66
+src/context/ThemeContext.tsx	1669	64
+src/hooks/use-mobile.tsx	565	19
+src/hooks/use-toast.ts	3943	194
+src/lib/allergens.ts	1390	23
+src/lib/api-error.ts	135	3
+src/lib/constants.ts	440	10
+src/lib/firebase-admin.ts	1787	24
+src/lib/firebase-credentials.ts	762	12
+src/lib/firebase.ts	964	21
+src/lib/google-auth-challenges.ts	1948	50
+src/lib/google-auth.ts	3390	89
+src/lib/google-profile.ts	1462	32
+src/lib/image-validation.ts	1916	20
+src/lib/quota.ts	4950	80
+src/lib/request.ts	2426	50
+src/lib/sample-products.ts	15624	396
+src/lib/scan-service.ts	4685	67
+src/lib/utils.ts	166	6
+src/types/index.ts	572	28
+src/utils/authActions.ts	207	4
+tailwind.config.ts	3457	116
+test-ai.ts	901	15
+tests/browser/layout.spec.ts	700	15
+tests/e2e-verification.ts	202	3
+tests/firebase.integration.ts	18070	258
+tests/google-auth.test.ts	4130	103
+tests/helpers/inspect-quota.ts	497	13
+tests/quota-and-security.test.ts	5522	71
+tsconfig.json	823	43

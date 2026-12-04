@@ -1,0 +1,40 @@
+df49d15 Remove unsupported NVIDIA request option after production probe
+aca95d2 Wait for persisted welcome award in onboarding journey test
+f62b0f1 Improve food scan request reliability and repair mobile layout details
+f33b6fd ci: publish one short-lived universal Android APK
+0280a4c fix: avoid unsupported allergy clearance claim in scan results
+3cfab5d docs: record CI Kotlin blocker and guest reset verification
+c27789a fix(l10n): remove inherited brand from backup prompts
+7b910e4 fix(mobile): clear guest data before sign-out and show real home scans
+8e786f8 fix(android): handle nullable shortcut intent in release build
+ed609d7 docs: record verified release follow-up and open gates
+cc447ac chore(android): remove inherited share targets and rename quick scan
+57eb5d5 fix(mobile): restore camera after retake and keep shutter camera only
+241fb7f fix(web): sign in existing Google members from guest flow
+5ce3c9f fix: align food app auth, scanner, settings and legacy shell
+b8cfd87 fix: sign existing Google members in after guest link conflicts
+0333320 fix: validate provider session responses and trace auth failure stages
+30b4761 fix: restore device settings before applying account profile
+c8a3e5f test: run quota persistence probe through TypeScript file loader
+915cbcc fix: unblock CI Android build and emulator test
+54bd2d8 fix: address EatInformed release audit findings
+5ed4447 fix: connect food scans and account state safely
+841fe75 docs: add mobile app directory to project structure
+2833449 chore: remove references to deprecated master branch
+1cddf72 feat: promote verified EatInformed Flutter app to mobile/ and clean legacy apps
+e093c1c fix(onboarding): invoke page navigation synchronously on guest continuation
+2be527c fix(onboarding): restore Sign In & Sync title to match test expectations
+7ee4b52 fix(audit): resolve web/backend audit findings, fix Flutter analyzer error, and route fallbacks
+1f30ef5 fix(audit): resolve P0-P2 audit findings for auth, permissions, scanner, settings and history
+ae65e88 fix(scanner): allow shutter button to analyze sample preview when camera is uninitialized
+744a270 fix(ui): eliminate yellow underline on result text and fix profile name and avatar sync
+b071a43 test(onboarding): add flutter services import and fix name step assertion
+06c0e66 fix(auth): fix native google authentication and persistent release signing
+174b145 feat(auth): add backend Google ID token verification and CI google-services injection
+4090d11 chore(firebase): configure Google Services plugin and gitignore google-services.json
+b39717a feat(auth): implement Android CredentialManager bridge and NativeGoogleAuth provider
+17420a4 fix(ui): close Phase A audit gaps with NOVA badge, interactive additives, issue report, and reactive projection
+690a659 feat(ui): implement Phase A complete food journey and presentation contracts
+3c0794d chore(assets): replace branding icons, alternate launcher variants, and food graphics
+e490687 fix(settings): prune ghost heatmap controls from general settings
+e35b84a fix(profile): replace workout recap triggers with profile sheet
