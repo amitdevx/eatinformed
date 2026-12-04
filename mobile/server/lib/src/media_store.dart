@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 class MediaFiles {
@@ -7,8 +8,10 @@ class MediaFiles {
   final String dir;
 
   static final _safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$');
+  static final _random = Random.secure();
 
-  static bool validName(String name) => _safe.hasMatch(name) && !name.contains('..');
+  static bool validName(String name) =>
+      _safe.hasMatch(name) && !name.contains('..');
 
   Future<void> open() => Directory(dir).create(recursive: true);
 
@@ -23,10 +26,15 @@ class MediaFiles {
   Future<bool> write(String name, List<int> bytes) async {
     final f = _file(name);
     if (f == null) return false;
-    final tmp = File('${f.path}.part');
-    await tmp.writeAsBytes(bytes, flush: true);
-    await tmp.rename(f.path);
-    return true;
+    final tmp = File('${f.path}.${pid}.${_random.nextInt(1 << 32)}.part');
+    try {
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename(f.path);
+      return true;
+    } catch (_) {
+      if (await tmp.exists()) await tmp.delete();
+      rethrow;
+    }
   }
 
   Future<bool> delete(String name) async {
@@ -42,7 +50,9 @@ class MediaFiles {
   }
 
   static String typeOf(String name) {
-    final ext = name.contains('.') ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : '';
+    final ext = name.contains('.')
+        ? name.substring(name.lastIndexOf('.') + 1).toLowerCase()
+        : '';
     return switch (ext) {
       'jpg' || 'jpeg' => 'image/jpeg',
       'png' => 'image/png',

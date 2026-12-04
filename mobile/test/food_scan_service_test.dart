@@ -114,6 +114,26 @@ void main() {
     expect(page.nextCursor, 'c' * 64);
   });
 
+  test('missing allergen evidence remains unassessed', () {
+    final result = FoodScanResult.fromJson({
+      'scanId': 'd' * 64,
+      'productName': 'Label',
+      'scannedAt': DateTime.utc(2026).toIso8601String(),
+    });
+
+    expect(result.allergenEvidenceStatus, 'not_assessed');
+  });
+
+  test('scan decoder rejects a missing server identifier instead of inventing one', () {
+    expect(
+      () => FoodScanResult.fromJson({
+        'productName': 'Unidentified label',
+        'scannedAt': DateTime.utc(2026).toIso8601String(),
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('uses the same submission key and renders only server evidence', () async {
     final seenKeys = <String>[];
     FoodScanService.instance.testHandler = (image, key) async {
@@ -150,14 +170,56 @@ void main() {
     expect(first.nutrition['Energy · per serving'], '150 kcal');
   });
 
+  test('accepts valid image bytes when a gallery filename has no extension', () async {
+    final extensionless = File('${directory.path}/gallery-image');
+    await extensionless.writeAsBytes(img.encodeJpg(img.Image(width: 8, height: 8)));
+    FoodScanService.instance.testHandler = (_, _) async => {
+      'status': 'success',
+      'scanId': 'c' * 64,
+      'productName': 'Oats',
+      'ingredients': ['Rolled oats'],
+      'warnings': <String>[],
+      'allergenEvidence': {'status': 'not_assessed'},
+    };
+
+    final result = await FoodScanService.instance.scanImage(extensionless);
+
+    expect(result.scanId, 'c' * 64);
+  });
+
   test('rejects unsuccessful or incomplete analysis without a saved result', () async {
-    FoodScanService.instance.testHandler = (_, __) async => {
+    FoodScanService.instance.testHandler = (_, _) async => {
       'status': 'error',
+      'code': 'internal_error',
+      'operationState': 'complete',
+      'error': 'This attempt failed and was finalized.',
+    };
+    await expectLater(
+      FoodScanService.instance.scanImage(photo),
+      throwsA(isA<FoodScanFailure>().having((failure) => failure.terminal, 'terminal', isTrue)),
+    );
+
+    FoodScanService.instance.testHandler = (_, _) async => {
+      'status': 'error',
+      'code': 'label_unreadable',
       'error': 'The label was unreadable.',
     };
-    await expectLater(FoodScanService.instance.scanImage(photo), throwsException);
+    await expectLater(
+      FoodScanService.instance.scanImage(photo),
+      throwsA(isA<FoodScanFailure>().having((failure) => failure.terminal, 'terminal', isTrue)),
+    );
 
-    FoodScanService.instance.testHandler = (_, __) async => {
+    FoodScanService.instance.testHandler = (_, _) async => {
+      'status': 'error',
+      'code': 'scan_in_progress',
+      'error': 'This scan is still processing.',
+    };
+    await expectLater(
+      FoodScanService.instance.scanImage(photo),
+      throwsA(isA<FoodScanFailure>().having((failure) => failure.terminal, 'terminal', isFalse)),
+    );
+
+    FoodScanService.instance.testHandler = (_, _) async => {
       'status': 'success',
       'productName': 'Missing server ID',
     };

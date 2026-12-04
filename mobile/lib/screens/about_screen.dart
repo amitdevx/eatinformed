@@ -9,7 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/ui_kit.dart';
 
-const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.0+14');
+const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.1+144');
 const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
 const _kAuthor = 'EatInformed Team';
 const _kAuthorUrl = 'https://eatinformed.amitdevx.tech';
@@ -77,6 +77,12 @@ class AboutScreen extends StatelessWidget {
       style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.6),
     ),
     const SizedBox(height: 20),
+    Text(
+      'Based on GymMane by InlitX',
+      textAlign: TextAlign.center,
+      style: AppTheme.f(11, weight: FontWeight.w500, color: gc.textTertiary),
+    ),
+    const SizedBox(height: 16),
     _credits(gc),
   ];
 

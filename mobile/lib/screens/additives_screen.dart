@@ -34,77 +34,89 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
         title: t.foodAdditives,
         eyebrow: 'EATINFORMED',
         onBack: fit.goHome,
-        children: [
-          Text(
-            'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
-            style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Text(
+              'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
+              style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+            ),
           ),
-          const SizedBox(height: 18),
-          TextField(
-            onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-            decoration: const InputDecoration(labelText: 'Search additives', prefixIcon: Icon(Icons.search)),
+          const SliverToBoxAdapter(child: SizedBox(height: 18)),
+          SliverToBoxAdapter(
+            child: TextField(
+              onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+              decoration: const InputDecoration(
+                labelText: 'Search additives',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
           ),
-          const SizedBox(height: 18),
+          const SliverToBoxAdapter(child: SizedBox(height: 18)),
           FutureBuilder<List<Map<String, dynamic>>>(
             future: _items,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return TextButton(
-                  onPressed: () => setState(() => _items = _load()),
-                  child: const Text('Could not load the reference. Retry'),
+                return SliverToBoxAdapter(
+                  child: TextButton(
+                    onPressed: () => setState(() => _items = _load()),
+                    child: const Text('Could not load the reference. Retry'),
+                  ),
                 );
               }
-              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              if (!snapshot.hasData)
+                return const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()));
               final compactQuery = _query.replaceAll(RegExp(r'[^a-z0-9]'), '');
               final items = snapshot.data!.where((item) {
                 final haystack = '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase();
                 final compactHaystack = haystack.replaceAll(RegExp(r'[^a-z0-9]'), '');
-                return haystack.contains(_query) || compactHaystack.contains(compactQuery);
+                return haystack.contains(_query) ||
+                    (compactQuery.isNotEmpty && compactHaystack.contains(compactQuery));
               }).toList();
-              if (items.isEmpty) return const Text('No matching additives.');
-              return Column(
-                children: [
-                  for (final item in items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: gc.bgRaised,
+              if (items.isEmpty) return const SliverToBoxAdapter(child: Text('No matching additives.'));
+              return SliverList.builder(
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: gc.bgRaised,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => showAdditiveDetail(
-                            context,
-                            name: item['name'] as String,
-                            code: item['code'] as String?,
-                            category: item['category'] as String?,
-                          ),
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['name'] as String,
-                                  style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  [item['code'], item['category']].whereType<String>().join(' · '),
-                                  style: AppTheme.f(13, color: gc.textSecondary),
-                                ),
-                              ],
-                            ),
+                        onTap: () => showAdditiveDetail(
+                          context,
+                          name: item['name'] as String,
+                          code: item['code'] as String?,
+                          category: item['category'] as String?,
+                        ),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item['name'] as String,
+                                style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                [item['code'], item['category']].whereType<String>().join(' · '),
+                                style: AppTheme.f(13, color: gc.textSecondary),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                ],
+                  );
+                },
               );
             },
           ),
-          const SizedBox(height: 100),
+          const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
       ),
     );

@@ -21,7 +21,7 @@
 
 **EatInformed** empowers consumers to make healthier food choices by leveraging state-of-the-art vision and clinical reasoning AI to decode complex food packaging. Simply upload an image of a food product label, and receive a comprehensive health report including nutritional data, ingredient purpose, allergen alerts, and international NOVA processing classification—powered by NVIDIA NIM (`nvidia/nemotron-nano-12b-v2-vl` & `qwen/qwen3.5-122b-a10b`).
 
-Available as a Next.js web application and a Flutter mobile app with native Android and iOS support.
+Available as a Next.js web application and a Flutter Android app. An iOS application target is not included in this repository.
 
 ---
 
@@ -561,7 +561,14 @@ Contributions make the open-source community thrive! Any contributions you make 
 
 ##  License
 
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
+This project contains components with different licenses:
+
+- **Next.js/TypeScript/Web Application code** (`src/`, `public/`, `*.config.*`, `package.json`): **MIT License** - see [LICENSE.txt](LICENSE.txt) for details.
+- **Flutter Mobile Application** (`mobile/lib/`, `mobile/pubspec.yaml`, `mobile/android/`): **GPL-3.0-only** with additional terms - see [mobile/LICENSE](mobile/LICENSE) and [mobile/ADDITIONAL_TERMS.md](mobile/ADDITIONAL_TERMS.md) for details.
+- **Legacy Self-Host Server** (`mobile/server/`, `mobile/compose.yaml`): inherited GPL-3.0-only code; see [mobile/LICENSE](mobile/LICENSE) for the supplied license text.
+- **NVIDIA NIM Models**: Proprietary NVIDIA models accessed via API - see [NVIDIA NIM Terms](https://build.nvidia.com/) for usage terms.
+
+`LICENSE.txt` covers the web application code (MIT). The mobile application and legacy server include inherited GPL-3.0-only code; see `mobile/LICENSE` and `mobile/ADDITIONAL_TERMS.md` for the supplied terms. Confirm the licensing scope before redistributing combined binaries.
 
 ---
 

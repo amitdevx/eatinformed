@@ -25,6 +25,10 @@ Future<void> main() async {
     ),
   );
 
+  runApp(EatInformedApp(initialize: _initializeAppState));
+}
+
+Future<void> _initializeAppState() async {
   await initializeDateFormatting();
   await Store.instance.init();
   await FoodRepository.instance.load();
@@ -36,10 +40,16 @@ Future<void> main() async {
     await FoodRepository.instance.setAccount(restoredAcc);
   }
   await MediaStore.init();
-  GraphicsMode.load();
+  await GraphicsMode.load();
   AppIcon.load();
   fit.loadFromStore(restoreFitnessSession: false);
-  if (fit.onboarded) await FoodRepository.instance.markWelcome();
+  // Welcome milestone is account-scoped; only reconcile for eligible accounts.
+  // Do not block startup on achievement persistence (EI-003).
+  if (fit.onboarded && FoodRepository.instance.account.state != AccountState.signedOut) {
+    FoodRepository.instance.markWelcome().catchError((e) {
+      debugPrint('Welcome milestone persistence failed: $e');
+    });
+  }
   // Profile setters persist the full settings state, so restore settings first.
   if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
     fit.updateProfile(name: restoredAcc.name);
@@ -49,5 +59,4 @@ Future<void> main() async {
     FoodRepository.instance.account.uid,
     adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
   );
-  runApp(const EatInformedApp());
 }

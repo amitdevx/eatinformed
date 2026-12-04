@@ -4,12 +4,42 @@ import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:typed_data';
+import 'dart:io';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory mediaDirectory;
+  setUp(() async {
+    mediaDirectory = await Directory.systemTemp.createTemp('eatinformed-media-test-');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (call) async => mediaDirectory.path);
+  });
+  tearDown(() async {
+    await mediaDirectory.delete(recursive: true);
+  });
+
+  test('signed-out navigation cannot silently create a guest session or award Welcome', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(FoodAccount.signedOut);
+    var guestRequests = 0;
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async {
+      guestRequests++;
+      throw StateError('Unexpected auth request');
+    };
+    addTearDown(() => FoodAuthService.instance.testHandler = null);
+
+    await expectLater(FoodAuthService.instance.ensureGuestSession(), throwsException);
+    expect(guestRequests, 0);
+    await repo.markWelcome();
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'welcome').isEarned, isFalse);
+  });
 
   test('Welcome and First Scan awards stay account scoped and ignore duplicates', () async {
     SharedPreferences.setMockInitialValues({});
@@ -68,12 +98,17 @@ void main() {
     fit.setProfilePhoto(Uint8List.fromList([1, 2, 3]));
     fit.setProfileBanner(Uint8List.fromList([4, 5, 6]));
     await FoodAccountMedia.switchTo('media-alice');
+    expect(fit.profilePhoto, [1, 2, 3]);
+    expect(fit.profileBanner, [4, 5, 6]);
+    await Future.wait([
+      FoodAccountMedia.switchTo('media-bob'),
+      FoodAccountMedia.switchTo('media-alice'),
+    ]);
+    expect(fit.profilePhoto, [1, 2, 3]);
+    expect(fit.profileBanner, [4, 5, 6]);
     await FoodAccountMedia.switchTo('media-bob');
     expect(fit.profilePhoto, isNull);
     expect(fit.profileBanner, isNull);
-    await FoodAccountMedia.switchTo('media-alice');
-    expect(fit.profilePhoto, [1, 2, 3]);
-    expect(fit.profileBanner, [4, 5, 6]);
   });
 
   test('guest reset completes only after account-scoped food data is removed', () async {

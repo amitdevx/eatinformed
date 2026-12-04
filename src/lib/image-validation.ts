@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-export async function validateImagePayload(dataUri: string) {
+export async function validateImagePayload(dataUri: string, cheap = false) {
   const fail = (httpStatus: number, code: string, error: string) => ({ valid: false as const, httpStatus, code, error, normalized: undefined as string | undefined });
   if (typeof dataUri !== 'string') return fail(400, 'invalid_image', 'An image is required.');
   if (dataUri.length > 4 * 1024 * 1024 - 1024) return fail(413, 'payload_too_large', 'Choose an image smaller than 3 MB.');
@@ -8,6 +8,15 @@ export async function validateImagePayload(dataUri: string) {
   const buffer = Buffer.from(match[2], 'base64');
   if (!buffer.length || buffer.toString('base64') !== match[2]) return fail(400, 'corrupted_image', 'Image encoding is invalid.');
   if (buffer.length > 3 * 1024 * 1024) return fail(413, 'payload_too_large', 'Choose an image smaller than 3 MB.');
+  if (cheap) {
+    // EI-114: Cheap validation - only header checks, no full decode.
+    try {
+      const meta = await sharp(buffer).metadata();
+      if (meta.format !== match[1] || (meta.pages || 1) !== 1) return fail(415, 'unsupported_format', 'Use a single image with the correct media type.');
+      if (!meta.width || !meta.height || meta.width > 6000 || meta.height > 6000) return fail(400, 'dimensions_exceeded', 'Image dimensions exceed the 6000 pixel limit.');
+      return { valid: true as const, normalized: undefined, httpStatus: 200, code: '', error: '' };
+    } catch { return fail(400, 'corrupted_image', 'The image header is invalid.'); }
+  }
   try {
     const decoder = sharp(buffer, { limitInputPixels: 25_000_000, failOn: 'warning' }).timeout({ seconds: 5 });
     const meta = await decoder.metadata();

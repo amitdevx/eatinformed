@@ -17,19 +17,30 @@ test('rolling quota expires each event independently at 7200 seconds', () => {
   assert.equal(quotaStatus(events, true, now + 1000).remaining, 2);
   assert.equal(quotaStatus(events, false, now).limit, 50);
 });
+test('quota reset time uses the earliest active event even when stored events are out of order', () => {
+  const now = 10_000_000;
+  const events = [4000, 1000, 3000, 2000].map((delta, i) => ({ id: String(i), at: now - delta }));
+  assert.equal(quotaStatus(events, true, now).nextAvailableAt, now - 4000 + 7_200_000);
+});
 test('malformed and truncated JSON is never repaired into success', () => {
   for (const raw of ['', '{"ingredients":["milk"', '{"rating":2,}', '<think>{"status":"success"}', 'prefix {"status":"success"}', '[]']) assert.throws(() => parseNIMResponse(raw));
   assert.deepEqual(parseNIMResponse('```json\n{"status":"no_data"}\n```'), { status: 'no_data' });
 });
 test('unknown remains null; strings and invalid assessment ranges fail', () => {
   const result = ProductAnalysisOutputSchema.parse({ status: 'success', ingredients: ['oats'] });
-  assert.deepEqual(result.allergenEvidence, { containsStatements: [], mayContainStatements: [], status: 'not_seen' });
+  assert.deepEqual(result.allergenEvidence, { containsStatements: [], mayContainStatements: [], status: 'not_assessed' });
   assert.deepEqual(ProductAnalysisOutputSchema.parse({ status: 'success', allergenEvidence: {
     containsStatements: ['Contains milk.'], mayContainStatements: ['May contain soy.'], status: 'partial',
   }}).allergenEvidence, { containsStatements: ['Contains milk.'], mayContainStatements: ['May contain soy.'], status: 'partial' });
   assert.equal(result.rating, null); assert.equal(result.novaGroup, null); assert.equal(result.dietaryInfo.isVegan, null);
   for (const data of [{ rating: '' }, { rating: 6 }, { novaGroup: 1.5 }, { dietaryInfo: { isVegan: 'false' } }, { ingredientAnalysis: [{ ingredient: 'oats', isAllergen: 'false' }] }]) assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', ...data }).success, false);
   assert.equal(ProductAnalysisOutputSchema.safeParse({ ingredients: ['oats'] }).success, false);
+});
+test('provider arrays and text fields have bounded sizes', () => {
+  assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', ingredients: ['x'.repeat(301)] }).success, false);
+  assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', ingredients: Array(201).fill('ingredient') }).success, false);
+  assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', warnings: ['x'.repeat(501)] }).success, false);
+  assert.equal(ProductAnalysisOutputSchema.safeParse({ status: 'success', nutrition: { nutrients: Array(101).fill({ nutrient: 'Energy' }) } }).success, false);
 });
 test('decoder accepts real pixels, rejects MIME mismatch, damaged data and oversized dimensions', async () => {
   const jpeg = await sharp({ create: { width: 64, height: 64, channels: 3, background: 'white' } }).jpeg().toBuffer();
@@ -43,6 +54,11 @@ test('decoder accepts real pixels, rejects MIME mismatch, damaged data and overs
 test('body limits work without Content-Length', async () => {
   const req = new NextRequest('http://localhost/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image: 'x'.repeat(100) }) });
   await assert.rejects(readJson(req, 20), { status: 413 });
+});
+test('request body reader times out when the client stops sending data', async () => {
+  const body = new ReadableStream<Uint8Array>({ pull: () => new Promise<void>(() => {}) });
+  const req = new NextRequest('http://localhost/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  await assert.rejects(readJson(req, 100, 10), { status: 408 });
 });
 test('missing auth and public test headers never grant access', async () => {
   await assert.rejects(authenticate(new NextRequest('http://localhost/api/scan')), { status: 401 });
@@ -58,6 +74,12 @@ import { preferenceWarnings } from '../src/lib/allergens';
 test('allergen aliases use whole words and never promise safety', () => {
   assert.equal(preferenceWarnings(['nutmeg', 'coconut', 'eggplant'], ['egg', 'tree nut']).length, 0);
   assert.equal(preferenceWarnings(['whey powder', 'groundnuts'], ['milk', 'peanut']).length, 2);
+  assert.equal(preferenceWarnings(['coconut oil'], ['coconut oil']).length, 1);
+  assert.equal(preferenceWarnings(['coco oil'], ['coconut oil']).length, 0);
+  assert.equal(preferenceWarnings([], ['peanut'], ['May contain peanuts.']).length, 1);
+  const crossContact = preferenceWarnings([], ['peanut'], [], ['May contain peanuts.']);
+  assert.equal(crossContact.length, 1);
+  assert.match(crossContact[0], /cross-contact/i);
 });
 
 import { parseServiceAccount } from '../src/lib/firebase-credentials';

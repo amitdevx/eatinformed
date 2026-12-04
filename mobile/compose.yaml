@@ -1,14 +1,14 @@
 services:
-  gymmane:
-    image: ghcr.io/inlitx/gymmane:latest
+  eatinformed:
+    image: ghcr.io/amitdevx/eatinformed:latest
     build: .
-    container_name: gymmane
+    container_name: eatinformed
     user: "${PUID:-1000}:${PGID:-1000}"
     restart: unless-stopped
     ports:
       - "${GYMMANE_PORT:-8080}:8080"
     volumes:
-      - ./gymmane-data:/data
+      - ./eatinformed-data:/data
     environment:
       GYMMANE_PASSWORD: ${GYMMANE_PASSWORD:-}
       GYMMANE_SYNC: ${GYMMANE_SYNC:-}
@@ -16,10 +16,10 @@ services:
 
   syncthing:
     image: syncthing/syncthing:latest
-    container_name: gymmane-syncthing
+    container_name: eatinformed-syncthing
     restart: unless-stopped
     profiles: ["sync"]
-    hostname: gymmane
+    hostname: eatinformed
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
@@ -30,4 +30,4 @@ services:
       - "21027:21027/udp"
     volumes:
       - ./syncthing:/var/syncthing
-      - ./gymmane-data/sync:/var/syncthing/GymMane
+      - ./eatinformed-data/sync:/var/syncthing/EatInformed

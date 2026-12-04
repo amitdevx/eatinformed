@@ -1,23 +1,88 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 
 import '../models/food_contracts.dart';
 import 'food_auth_service.dart';
+import 'food_library.dart';
 
 typedef ScanRequestHandler = Future<Map<String, dynamic>> Function(String imageBase64, String idempotencyKey);
 typedef HistoryRequestHandler =
     Future<Map<String, dynamic>> Function(String method, {String? cursor, String? id});
 typedef QuotaRequestHandler = Future<Map<String, dynamic>> Function();
 
+class FoodScanFailure implements Exception {
+  const FoodScanFailure(this.message, {required this.terminal});
+
+  final String message;
+  final bool terminal;
+
+  @override
+  String toString() => message;
+}
+
+/// Additive catalog entry for client-side additive detection (EI-021).
+class _AdditiveEntry {
+  const _AdditiveEntry({required this.name, required this.code, required this.folded});
+  final String name;
+  final String code;
+  final String folded;
+}
+
+class _AdditiveCatalog {
+  _AdditiveCatalog._();
+  static List<_AdditiveEntry>? _entries;
+  static Future<void>? _loading;
+
+  static Future<void> load() async {
+    if (_entries != null || _loading != null) return;
+    _loading = _loadInternal();
+    await _loading;
+  }
+
+  static Future<void> _loadInternal() async {
+    try {
+      final text = await rootBundle.loadString('assets/data/additives.json');
+      final raw = jsonDecode(text) as List<dynamic>;
+      _entries = raw.map((e) {
+        final map = e as Map<String, dynamic>;
+        final name = map['name'] as String;
+        final code = map['code'] as String? ?? '';
+        return _AdditiveEntry(name: name, code: code, folded: foldText(name));
+      }).toList();
+    } catch (_) {
+      _entries = [];
+    }
+  }
+
+  /// Matches ingredients against known additives. Returns matched additive names.
+  static List<String> matchAdditives(List<String> ingredients) {
+    if (_entries == null) return [];
+    final matched = <String>{};
+    for (final ingredient in ingredients) {
+      final foldedIngredient = foldText(ingredient);
+      for (final entry in _entries!) {
+        if (foldedIngredient.contains(entry.folded) ||
+            (entry.code.isNotEmpty && foldedIngredient.contains(entry.code.toLowerCase()))) {
+          matched.add(entry.name);
+        }
+      }
+    }
+    return matched.toList();
+  }
+}
+
 class FoodHistoryPage {
-  const FoodHistoryPage({required this.scans, this.nextCursor});
+  const FoodHistoryPage({required this.scans, this.nextCursor, this.totalScans});
   final List<FoodScanResult> scans;
   final String? nextCursor;
+  final int? totalScans;
 }
 
 class FoodScanService {
@@ -27,6 +92,10 @@ class FoodScanService {
   ScanRequestHandler? testHandler;
   HistoryRequestHandler? testHistoryHandler;
   QuotaRequestHandler? testQuotaHandler;
+  String? _cachedImagePath;
+  int? _cachedImageLength;
+  DateTime? _cachedImageModified;
+  Uint8List? _cachedNormalizedImage;
 
   static String _generateKey() {
     final rand = Random.secure();
@@ -90,6 +159,7 @@ class FoodScanService {
     return FoodHistoryPage(
       scans: scans,
       nextCursor: response['nextCursor'] is String ? response['nextCursor'] as String : null,
+      totalScans: response['totalScans'] is int ? response['totalScans'] as int : null,
     );
   }
 
@@ -187,20 +257,29 @@ class FoodScanService {
 
   /// Sends captured image to POST /api/scan with Idempotency-Key and session credentials.
   Future<FoodScanResult> scanImage(File imageFile, {String? idempotencyKey}) async {
-    final source = await imageFile.readAsBytes();
-    if (source.isEmpty) {
-      throw Exception('Selected image file is empty');
-    }
-    if (source.length > 20 * 1024 * 1024) {
+    final stat = await imageFile.stat();
+    final fileLength = stat.size;
+    if (fileLength > 20 * 1024 * 1024) {
       throw Exception('Choose a smaller label photo.');
     }
-    switch (imageFile.path.toLowerCase().split('.').last) {
-      case 'jpg' || 'jpeg' || 'png' || 'webp':
-        break;
-      default:
-        throw Exception('Use a JPEG, PNG or WebP image.');
+    final cached =
+        _cachedImagePath == imageFile.path &&
+            _cachedImageLength == fileLength &&
+            _cachedImageModified == stat.modified
+        ? _cachedNormalizedImage
+        : null;
+    final Uint8List bytes;
+    if (cached != null) {
+      bytes = cached;
+    } else {
+      final source = await imageFile.readAsBytes();
+      if (source.isEmpty) throw Exception('Selected image file is empty');
+      bytes = await compute(_normalizeLabelPhoto, source);
+      _cachedImagePath = imageFile.path;
+      _cachedImageLength = fileLength;
+      _cachedImageModified = stat.modified;
+      _cachedNormalizedImage = bytes;
     }
-    final bytes = await compute(_normalizeLabelPhoto, source);
     final base64Data = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     final key = idempotencyKey ?? _generateKey();
 
@@ -213,7 +292,12 @@ class FoodScanService {
 
     if (data['status'] != 'success') {
       final msg = data['error'] as String? ?? data['message'] as String? ?? 'Analysis failed';
-      throw Exception(msg);
+      final code = data['code'];
+      throw FoodScanFailure(msg, terminal: data['operationState'] == 'complete' ||
+          !_isRetryableWithoutNewAttempt(code is String ? code : null));
+    }
+    if (data['totalScans'] is int) {
+      FoodRepository.instance.updateServerTotalScans(data['totalScans'] as int);
     }
 
     final rawWarnings = (data['warnings'] as List?)?.map((e) => e.toString()).toList() ?? [];
@@ -251,6 +335,9 @@ class FoodScanService {
     }
 
     final evidence = data['allergenEvidence'] is Map ? data['allergenEvidence'] as Map : const {};
+    // Client-side additive detection from ingredients (EI-021).
+    await _AdditiveCatalog.load();
+    final matchedAdditives = _AdditiveCatalog.matchAdditives(ingredientsList);
     return FoodScanResult(
       scanId: scanId,
       productName: (data['productName'] as String?)?.trim().isNotEmpty == true
@@ -258,18 +345,18 @@ class FoodScanService {
           : 'Food label',
       brand: data['brand'] as String?,
       ingredients: ingredientsList,
-      additives: (data['additives'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      additives: matchedAdditives,
       warnings: rawWarnings,
       containsStatements:
           (evidence['containsStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       mayContainStatements:
           (evidence['mayContainStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_seen',
+      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_assessed',
       nutrition: nutritionMap,
       novaGroup: (data['novaGroup'] as num?)?.toInt(),
       healthRating: data['rating'] is num ? '${data['rating']}/5' : null,
       isFixture: false,
-      scannedAt: DateTime.now(),
+      scannedAt: DateTime.tryParse(data['scannedAt'] as String? ?? '')?.toLocal() ?? DateTime.now(),
       imagePath: imageFile.path,
     );
   }
@@ -312,7 +399,12 @@ class FoodScanService {
             decoded['error'] as String? ??
             decoded['message'] as String? ??
             'Server returned ${response.statusCode}';
-        throw Exception(err);
+        final code = decoded['code'];
+        throw FoodScanFailure(
+          err,
+          terminal: decoded['operationState'] == 'complete' ||
+              (response.statusCode < 500 && !_isRetryableWithoutNewAttempt(code is String ? code : null)),
+        );
       }
       return decoded;
     } finally {
@@ -320,6 +412,13 @@ class FoodScanService {
     }
   }
 }
+
+bool _isRetryableWithoutNewAttempt(String? code) =>
+    code == 'scan_in_progress' ||
+    code == 'quota_limit_reached' ||
+    code == 'internal_error' ||
+    code == 'store_unavailable' ||
+    code == 'profile_unavailable';
 
 Uint8List _normalizeLabelPhoto(Uint8List source) {
   final decoded = img.decodeImage(source);

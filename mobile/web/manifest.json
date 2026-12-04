@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#0A0A0A",
   "theme_color": "#0A0A0A",
-  "description": "The 5-second grocery decision. Instant barcode and ingredient scanning.",
+  "description": "The 5-second grocery decision. Analyze food labels and review ingredients, nutrition, and allergen evidence.",
   "orientation": "any",
   "prefer_related_applications": false,
   "icons": [

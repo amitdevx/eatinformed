@@ -1,6 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -45,6 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _graphicsCompat = false;
   bool _isSigningIn = false;
   bool _wide = false;
+  Uint8List? _draftPhoto;
 
   @override
   void initState() {
@@ -54,6 +55,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _fine = fit.fineOn;
     _highRefresh = fit.highRefresh;
     _graphicsCompat = GraphicsMode.compat;
+    // Hydrate account-scoped allergy draft on both guest and member paths (EI-005).
+    _allergies = FoodRepository.instance.allergies;
   }
 
   @override
@@ -76,9 +79,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       final current = FoodRepository.instance.account;
       if (!current.isGuest) await FoodAuthService.instance.signOut();
-      await FoodAuthService.instance.ensureGuestSession();
-      final guest = await FoodAuthService.instance.getRestoredAccount();
-      if (guest != null && guest.isGuest) await FoodRepository.instance.setAccount(guest);
+      // Create local guest account without network (EI-009).
+      // Network session will be created lazily when Scan/History is opened.
+      if (!current.isGuest) {
+        await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+      }
+      _allergies = FoodRepository.instance.allergies;
       if (mounted) {
         setState(() => _isSigningIn = false);
         _go(2);
@@ -123,6 +129,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       fit.setFine(_fine);
       fit.setHighRefresh(_highRefresh);
       fit.markLowEndAsked();
+      if (_draftPhoto != null) fit.setProfilePhoto(_draftPhoto!);
       await FoodRepository.instance.markWelcome();
       fit.completeOnboarding();
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
@@ -161,7 +168,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final bytes = await shot.readAsBytes();
       if (!mounted) return;
       HapticFeedback.lightImpact();
-      setState(() => fit.setProfilePhoto(bytes));
+      setState(() => _draftPhoto = bytes);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load photo: $e')));
@@ -170,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _photo(AppColors gc, {double size = 104}) {
-    final bytes = fit.profile.photo.isEmpty ? null : fit.profilePhoto;
+    final bytes = _draftPhoto ?? (fit.profile.photo.isEmpty ? null : fit.profilePhoto);
     final photoUrl = FoodRepository.instance.account.photoUrl;
     final badge = size * 0.3;
     return Center(
@@ -769,7 +776,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _isSigningIn = true);
 
     try {
-      if (defaultTargetPlatform != TargetPlatform.android) {
+      if (!NativeGoogleAuth.instance.isSupported) {
         throw UnsupportedError('Google Sign-In is only available on Android.');
       }
 
@@ -797,8 +804,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (serverAcc.handle.isNotEmpty) {
         fit.setProfileHandle(serverAcc.handle);
       }
+      if (!mounted) return;
       _name.text = serverAcc.name;
-      if (mounted) setState(() => _isSigningIn = false);
+      setState(() => _isSigningIn = false);
       _go(2);
     } on NativeGoogleAuthException catch (e) {
       if (mounted) {

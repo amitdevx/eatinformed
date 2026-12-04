@@ -15,7 +15,9 @@ class GraphicsMode {
   static Future<void> load() async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
-      final state = await _channel.invokeMapMethod<String, Object?>('state');
+      final state = await _channel
+          .invokeMapMethod<String, Object?>('state')
+          .timeout(const Duration(seconds: 2));
       if (state == null) return;
       compat = state['compat'] == true;
       detected = state['detected'] == true;

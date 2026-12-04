@@ -5,6 +5,7 @@ import { HelpCircle, Github, FileCode, ChevronDown, ShieldCheck } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 const faqs = [
   {
@@ -163,10 +164,10 @@ export default function SupportPage() {
           </div>
           <div className="text-xs text-muted-foreground space-y-3 leading-relaxed">
             <p>
-              Completed scan results are stored under the account or guest session used for analysis. The Android app also caches saved results on this device by account. Label photos are sent to the analysis service; review the full privacy notice for handling and retention details.
+              Completed scan results are stored under the account or guest session used for analysis. The Android app also caches saved results on this device by account. Label photos are sent to the analysis service; review the <Link href="/privacy" className="text-primary underline">privacy notice</Link> for handling and retention details.
             </p>
             <p>
-              The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. See the full privacy notice for how submitted data is handled.
+              The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. Use account controls in the Android app, or <a href="mailto:support@eatinformed.com" className="text-primary underline">contact support</a> for help with access or deletion. See the <Link href="/privacy" className="text-primary underline">privacy notice</Link> for data handling details.
             </p>
           </div>
         </div>
