@@ -288,12 +288,18 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
 
   void setProfilePhoto(Uint8List bytes) {
     profile.photo = base64Encode(bytes);
+    if (FoodAccountMedia.filesActive) {
+      FoodAccountMedia.persistCurrent().catchError((Object _) {});
+    }
     _persist();
     notifyListeners();
   }
 
   void clearProfilePhoto() {
     profile.photo = '';
+    if (FoodAccountMedia.filesActive) {
+      FoodAccountMedia.persistCurrent().catchError((Object _) {});
+    }
     _persist();
     notifyListeners();
   }
@@ -317,12 +323,18 @@ mixin SettingsState on FitCore, ToolsState, LibraryState {
 
   void setProfileBanner(Uint8List bytes) {
     profile.banner = base64Encode(bytes);
+    if (FoodAccountMedia.filesActive) {
+      FoodAccountMedia.persistCurrent().catchError((Object _) {});
+    }
     _persist();
     notifyListeners();
   }
 
   void clearProfileBanner() {
     profile.banner = '';
+    if (FoodAccountMedia.filesActive) {
+      FoodAccountMedia.persistCurrent().catchError((Object _) {});
+    }
     _persist();
     notifyListeners();
   }

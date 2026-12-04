@@ -38,6 +38,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   Future<void> _loadHistory({required bool replace}) async {
     if (_loadingMore || (!replace && _nextCursor == null)) return;
     final generation = ++_historyGeneration;
+    final ownerUid = FoodRepository.instance.account.uid;
     final cursor = replace ? null : _nextCursor;
     setState(() {
       _loadingHistory = replace;
@@ -46,11 +47,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     });
     try {
       final page = await FoodScanService.instance.loadHistory(cursor: cursor);
-      if (!mounted || generation != _historyGeneration) return;
+      if (!mounted || generation != _historyGeneration || FoodRepository.instance.account.uid != ownerUid) return;
       FoodRepository.instance.applyServerHistoryPage(
         page.scans,
         replace: replace,
+        hasMore: page.nextCursor != null,
         totalScans: page.totalScans,
+        lifetimeScans: page.lifetimeScans,
       );
       setState(() => _nextCursor = page.nextCursor);
     } catch (error) {
@@ -58,11 +61,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
       }
     } finally {
-      if (mounted && generation == _historyGeneration)
+      if (mounted && generation == _historyGeneration) {
         setState(() {
           _loadingHistory = false;
           _loadingMore = false;
         });
+      }
     }
   }
 
@@ -120,7 +124,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         ],
       ),
     ).then((confirmed) {
-      if (confirmed == true && mounted) _deleteScan(context, scanId, name);
+      if (confirmed == true && context.mounted) _deleteScan(context, scanId, name);
     });
   }
 
@@ -184,6 +188,17 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             eyebrow: 'EATINFORMED',
             onBack: fit.goHome,
             children: [
+              if (FoodRepository.instance.storagePersistenceError != null)
+                SoftCard(
+                  radius: 16,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      FoodRepository.instance.storagePersistenceError!,
+                      style: AppTheme.f(12.5, color: gc.warn),
+                    ),
+                  ),
+                ),
               if (_historyError != null)
                 SoftCard(
                   radius: 16,
@@ -217,19 +232,19 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                         Icon(PhosphorIconsRegular.clockCounterClockwise, size: 36, color: gc.textSecondary),
                         const SizedBox(height: 18),
                         Text(
-                          'No analyzed products yet',
+                          t.foodNoAnalyzedProducts,
                           textAlign: TextAlign.center,
                           style: AppTheme.f(20, weight: FontWeight.w700, color: gc.text),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.',
+                          t.foodHistoryEmptyBody,
                           textAlign: TextAlign.center,
                           style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
                         ),
                         const SizedBox(height: 24),
                         PrimaryButton(
-                          label: 'Scan a food label',
+                          label: t.foodScanLabel,
                           iconData: PhosphorIconsRegular.scan,
                           onTap: () => showScannerSheet(context),
                         ),
@@ -260,7 +275,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 decoration: InputDecoration(
                                   isDense: true,
                                   border: InputBorder.none,
-                                  hintText: 'Search saved scans...',
+                                  hintText: t.foodSearchSavedScans,
                                   hintStyle: AppTheme.f(14, color: gc.textTertiary),
                                 ),
                               ),
@@ -285,7 +300,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                         child: Tooltip(
                           message: 'Clear local cache only',
                           child: Text(
-                            'Clear cache',
+                            t.foodClearCache,
                             style: AppTheme.f(13, weight: FontWeight.w600, color: gc.danger),
                           ),
                         ),
@@ -293,12 +308,20 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                if (_searchQuery.isNotEmpty && _nextCursor != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Searching ${allScans.length} loaded scans. Load more below to include older history.',
+                      style: AppTheme.f(11.5, color: gc.textTertiary),
+                    ),
+                  ),
                 if (filtered.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Center(
-                      child: Text('No matching scans found.', style: AppTheme.f(14, color: gc.textSecondary)),
+                      child: Text(t.foodNoMatchingScans, style: AppTheme.f(14, color: gc.textSecondary)),
                     ),
                   )
                 else
@@ -400,7 +423,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.expand_more),
-                      label: Text(_loadingMore ? 'Loading…' : 'Load more scans'),
+                      label: Text(_loadingMore ? t.foodLoadingMore : t.foodLoadMoreScans),
                     ),
                   ),
                 ),

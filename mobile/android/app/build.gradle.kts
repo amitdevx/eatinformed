@@ -81,12 +81,12 @@ android.applicationVariants.configureEach {
     variant.outputs.forEach { output ->
         val abiVersionCode = abiCodes[output.filters.find { it.filterType == "ABI" }?.identifier]
         if (abiVersionCode != null) {
-            // Split APKs: versionCode * 10 + abiCode (e.g., 144 * 10 + 2 = 1442)
+            // Monotonic track scheme: split APKs use versionCode * 10 + {1,2,3}.
             (output as ApkVariantOutputImpl).versionCodeOverride = variant.versionCode * 10 + abiVersionCode
         } else {
-            // Universal APK: use versionCode * 1000 to ensure it's always higher than any split APK
-            // Split max: 144 * 10 + 3 = 1443, Universal: 144 * 1000 = 144000 (EI-093)
-            (output as ApkVariantOutputImpl).versionCodeOverride = variant.versionCode * 1000
+            // Monotonic track scheme: universal APK uses versionCode * 10 + 4 so it exceeds
+            // same-release split APKs (1444 > 1443) while next release splits upgrade cleanly (1451 > 1444) (EI-093).
+            (output as ApkVariantOutputImpl).versionCodeOverride = variant.versionCode * 10 + 4
         }
     }
 }

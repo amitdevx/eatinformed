@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from "react";
-import { HelpCircle, Github, FileCode, ChevronDown, ShieldCheck } from "lucide-react";
+import { HelpCircle, Github, FileCode, ChevronDown, ShieldCheck, Download, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useAuth } from "@/context/AuthContext";
 
 const faqs = [
   {
@@ -31,7 +34,69 @@ const faqs = [
 ];
 
 export default function SupportPage() {
+  const { user } = useAuth();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [accountActionBusy, setAccountActionBusy] = useState<'export' | 'delete' | null>(null);
+  const [accountMessage, setAccountMessage] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleExportAccountData = async () => {
+    if (!user || accountActionBusy) return;
+    setAccountActionBusy('export');
+    setAccountMessage(null);
+    try {
+      const token = await user.getIdToken();
+      const resp = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error || 'Could not export your server data.');
+      }
+      const data = await resp.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `eatinformed-account-export-${Date.now()}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setAccountMessage(
+        data.truncated
+          ? 'Exported the first batch of account records (see nextHistoryCursor for older scans).'
+          : 'Account data export downloaded.',
+      );
+    } catch (err) {
+      setAccountMessage(err instanceof Error ? err.message : 'Could not export your server data.');
+    } finally {
+      setAccountActionBusy(null);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!user || accountActionBusy) return;
+    setAccountActionBusy('delete');
+    setAccountMessage(null);
+    try {
+      const token = await user.getIdToken();
+      const resp = await fetch('/api/profile', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.error || 'Could not delete account.');
+      }
+      if (auth) await signOut(auth).catch(() => {});
+      setConfirmDelete(false);
+      setAccountMessage('Your server account and scan history have been deleted.');
+    } catch (err) {
+      setAccountMessage(err instanceof Error ? err.message : 'Could not delete account.');
+    } finally {
+      setAccountActionBusy(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background pt-16 md:pt-24 pb-20">
@@ -167,9 +232,76 @@ export default function SupportPage() {
               Completed scan results are stored under the account or guest session used for analysis. The Android app also caches saved results on this device by account. Label photos are sent to the analysis service; review the <Link href="/privacy" className="text-primary underline">privacy notice</Link> for handling and retention details.
             </p>
             <p>
-              The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. Use account controls in the Android app, or <a href="mailto:support@eatinformed.com" className="text-primary underline">contact support</a> for help with access or deletion. See the <Link href="/privacy" className="text-primary underline">privacy notice</Link> for data handling details.
+              The scan service processes images to extract available label information and estimate food properties. Check the original package for allergens and cross-contact. Use the web controls below or Android Settings → Account to export or delete your server data, or <a href="mailto:support@eatinformed.com" className="text-primary underline">contact support</a>. See the <Link href="/privacy" className="text-primary underline">privacy notice</Link> for data handling details.
             </p>
           </div>
+        </div>
+
+        {/* Account Data Controls (EI-156) */}
+        <div id="data-controls" className="text-left mt-6 bg-card border border-border rounded-2xl p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <ShieldCheck className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-foreground tracking-tight">Account Data Controls</h2>
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed mb-4">
+            {user
+              ? `Signed in${user.email ? ` as ${user.email}` : ' as guest'}. Export your server profile and scan records, or permanently delete your server account and scan history.`
+              : 'Sign in on the web app to export or permanently delete your server profile and scan history from this page.'}
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!user || accountActionBusy !== null}
+              onClick={handleExportAccountData}
+              className="rounded-full text-xs"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              {accountActionBusy === 'export' ? 'Exporting…' : 'Export Server Data'}
+            </Button>
+            {!confirmDelete ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!user || accountActionBusy !== null}
+                onClick={() => setConfirmDelete(true)}
+                className="rounded-full text-xs text-destructive hover:text-destructive"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                Delete Account
+              </Button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={!user || accountActionBusy !== null}
+                  onClick={handleDeleteAccount}
+                  className="rounded-full text-xs"
+                >
+                  {accountActionBusy === 'delete' ? 'Deleting…' : 'Confirm Permanent Deletion'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={accountActionBusy !== null}
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-full text-xs"
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
+          </div>
+          {accountMessage && (
+            <p className="text-xs text-muted-foreground mt-3" role="status">
+              {accountMessage}
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ class Store {
   static const _key = 'eatinformed_v1';
   static const _legacyKey = 'gymmane_v1';
   SharedPreferences? _prefs;
+  final ValueNotifier<Object?> lastSaveError = ValueNotifier<Object?>(null);
 
   Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
@@ -23,7 +24,16 @@ class Store {
     final link = ServerLink.instance;
     var raw = link.available ? link.remoteText : null;
     if (raw == null) {
-      raw = _prefs?.getString(_key) ?? _prefs?.getString(_legacyKey);
+      raw = _prefs?.getString(_key);
+      if (raw == null) {
+        final legacyRaw = _prefs?.getString(_legacyKey);
+        if (legacyRaw != null && legacyRaw.isNotEmpty) {
+          raw = legacyRaw;
+          // Migrate legacy namespace cleanly once loaded (EI-083).
+          _prefs?.setString(_key, legacyRaw);
+          _prefs?.remove(_legacyKey);
+        }
+      }
       if (link.available && raw != null && raw.isNotEmpty) link.push(raw);
     }
     return decodeState(raw);
@@ -43,7 +53,7 @@ class Store {
 
   void setNote(String key, String value) => _prefs?.setString('gm_$key', value);
 
-  Future<void> save(Map<String, dynamic> data, {Map<String, String> raw = const {}}) async {
+  Future<bool> save(Map<String, dynamic> data, {Map<String, String> raw = const {}}) async {
     try {
       var text = encode(data);
       for (final e in raw.entries) {
@@ -52,11 +62,17 @@ class Store {
       final link = ServerLink.instance;
       if (link.available) {
         link.push(text);
-        return;
+        lastSaveError.value = null;
+        return true;
       }
-      await _prefs?.setString(_key, text);
+      final ok = await _prefs?.setString(_key, text) ?? false;
+      if (!ok && _prefs != null) throw StateError('SharedPreferences.setString returned false');
+      lastSaveError.value = null;
+      return true;
     } catch (e) {
+      lastSaveError.value = e;
       debugPrint('Store.save failed: $e');
+      return false;
     }
   }
 

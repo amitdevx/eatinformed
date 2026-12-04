@@ -48,7 +48,8 @@ export function createScanHandler(analyze = analyzeProduct) {
         // are attacker controlled CPU work. Invalid images consume one attempt.
         const image = await validateImagePayload(parsed.data.image, false);
         if (!image.valid) throw new ApiError(image.httpStatus || 400, image.code || 'invalid_image', image.error || 'Invalid image.');
-        const validated = ProductAnalysisOutputSchema.safeParse(await analyze(image.normalized!, { requestId, deadline: started + 54_000 }));
+        // Reserve ~8s of the 60s route budget for pre-work and final Firestore persistence (EI-124).
+        const validated = ProductAnalysisOutputSchema.safeParse(await analyze(image.normalized!, { requestId, deadline: started + 52_000 }));
         if (!validated.success) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was invalid.');
         const analysis = validated.data;
         if (analysis.status !== 'success') throw new ApiError(422, analysis.status === 'unreadable' ? 'label_unreadable' : 'no_food_data', 'No readable ingredients or nutrition panel were found. Try a clearer label photo.');

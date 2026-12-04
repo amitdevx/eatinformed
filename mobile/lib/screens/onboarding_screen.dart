@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -46,6 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _isSigningIn = false;
   bool _wide = false;
   Uint8List? _draftPhoto;
+  int _authOpId = 0;
 
   @override
   void initState() {
@@ -61,6 +61,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _authOpId++;
     _page.dispose();
     _at.dispose();
     _name.dispose();
@@ -122,7 +123,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (saved.name.isNotEmpty) fit.updateProfile(name: saved.name);
         fit.setProfileHandle(saved.handle);
       } else if (typed.isNotEmpty) {
-        fit.updateProfile(name: typed);
+        final saved = await FoodAuthService.instance.saveProfile(
+          name: typed,
+          handle: account.handle,
+        );
+        fit.updateProfile(name: saved.name);
       }
       fit.setBlur(_blur);
       fit.setCalmMotion(!_motion);
@@ -130,6 +135,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       fit.setHighRefresh(_highRefresh);
       fit.markLowEndAsked();
       if (_draftPhoto != null) fit.setProfilePhoto(_draftPhoto!);
+      await FoodRepository.instance.markAccountOnboarded();
       await FoodRepository.instance.markWelcome();
       fit.completeOnboarding();
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
@@ -773,6 +779,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _handleGoogleSignIn(AppColors gc) async {
     if (_isSigningIn) return;
+    final opId = ++_authOpId;
     setState(() => _isSigningIn = true);
 
     try {
@@ -780,9 +787,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         throw UnsupportedError('Google Sign-In is only available on Android.');
       }
 
-      final guestToken = await FoodAuthService.instance.ensureGuestSession();
+      final guestToken = FoodRepository.instance.account.isGuest
+          ? await FoodAuthService.instance.createGuestSession()
+          : null;
+      if (!mounted || opId != _authOpId) return;
       final nonce = await FoodAuthService.instance.createGoogleChallenge(guestToken: guestToken);
+      if (!mounted || opId != _authOpId) return;
       final res = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
+      if (!mounted || opId != _authOpId) return;
       if (res == null) {
         // User dismissed/canceled the account chooser. Stay on screen.
         return;
@@ -794,17 +806,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         currentGuestToken: guestToken,
         nonce: nonce,
       );
+      if (!mounted || opId != _authOpId) return;
 
       await FoodRepository.instance.setAccount(serverAcc);
-      _allergies = FoodRepository.instance.allergies;
+      if (!mounted || opId != _authOpId) return;
       await FoodAccountMedia.switchTo(serverAcc.uid);
+      if (!mounted || opId != _authOpId) return;
+      final conflict = FoodAuthService.instance.pendingAllergyConflict;
+      if (conflict != null) {
+        final importGuest = await _promptAllergyConflict(gc, conflict);
+        if (importGuest != null) {
+          await FoodAuthService.instance.resolveAllergyConflict(importGuest: importGuest);
+        }
+        if (!mounted || opId != _authOpId) return;
+      }
+      _allergies = FoodRepository.instance.allergies;
       if (serverAcc.name.isNotEmpty) {
         fit.updateProfile(name: serverAcc.name);
       }
       if (serverAcc.handle.isNotEmpty) {
         fit.setProfileHandle(serverAcc.handle);
       }
-      if (!mounted) return;
       _name.text = serverAcc.name;
       setState(() => _isSigningIn = false);
       _go(2);
@@ -824,11 +846,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final detail = e.toString().replaceAll('Exception: ', '').trim();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: gc.bgRaised,
             content: Text(
-              'Sign-in failed: ${e.toString().replaceAll("Exception: ", "")}',
+              detail.isEmpty ? t.foodGoogleSignInFailed : '${t.foodGoogleSignInFailed} ($detail)',
               style: AppTheme.f(13, color: gc.text),
             ),
           ),
@@ -837,6 +860,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
+  }
+
+  Future<bool?> _promptAllergyConflict(AppColors gc, PendingAllergyConflict conflict) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gc.bgRaised,
+        title: Text(
+          'Existing Account Allergies',
+          style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
+        ),
+        content: Text(
+          'Your guest session has unsynced allergies (${conflict.guestAllergies.items.join(', ')}). '
+          'Keep your Google account allergies or merge the guest selections into this account?',
+          style: AppTheme.f(14, color: gc.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Keep Account', style: AppTheme.f(14, color: gc.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Import Guest', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _accountStep(AppColors gc) {

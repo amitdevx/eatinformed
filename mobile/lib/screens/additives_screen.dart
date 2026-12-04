@@ -37,7 +37,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
         slivers: [
           SliverToBoxAdapter(
             child: Text(
-              'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.',
+              t.foodAdditivesIntro,
               style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
             ),
           ),
@@ -45,9 +45,9 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
           SliverToBoxAdapter(
             child: TextField(
               onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-              decoration: const InputDecoration(
-                labelText: 'Search additives',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                labelText: t.foodSearchAdditives,
+                prefixIcon: const Icon(Icons.search),
               ),
             ),
           ),
@@ -59,20 +59,23 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                 return SliverToBoxAdapter(
                   child: TextButton(
                     onPressed: () => setState(() => _items = _load()),
-                    child: const Text('Could not load the reference. Retry'),
+                    child: Text(t.foodAdditivesLoadError),
                   ),
                 );
               }
-              if (!snapshot.hasData)
+              if (!snapshot.hasData) {
                 return const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()));
-              final compactQuery = _query.replaceAll(RegExp(r'[^a-z0-9]'), '');
+              }
+              final wordAndDigitFilter = RegExp(r'[^\p{L}\p{N}]', unicode: true);
+              final compactQuery = _query.replaceAll(wordAndDigitFilter, '');
               final items = snapshot.data!.where((item) {
+                if (_query.isEmpty) return true;
                 final haystack = '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase();
-                final compactHaystack = haystack.replaceAll(RegExp(r'[^a-z0-9]'), '');
+                final compactHaystack = haystack.replaceAll(wordAndDigitFilter, '');
                 return haystack.contains(_query) ||
                     (compactQuery.isNotEmpty && compactHaystack.contains(compactQuery));
               }).toList();
-              if (items.isEmpty) return const SliverToBoxAdapter(child: Text('No matching additives.'));
+              if (items.isEmpty) return SliverToBoxAdapter(child: Text(t.foodNoMatchingAdditives));
               return SliverList.builder(
                 itemCount: items.length,
                 itemBuilder: (context, index) {

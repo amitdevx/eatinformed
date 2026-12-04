@@ -50,26 +50,62 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   String? _capturedPath;
   String? _submissionKey;
   Map<String, dynamic>? _quota;
+  bool _quotaLoading = false;
   bool _quotaUnavailable = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_recoverLostImage());
     _initCamera();
     _loadQuota();
   }
 
+  Future<void> _recoverLostImage() async {
+    try {
+      final response = await ImagePicker().retrieveLostData();
+      if (!mounted || response.isEmpty || _capturedPath != null) return;
+      final file = response.file;
+      if (file != null) {
+        setState(() {
+          _capturedPath = file.path;
+          _submissionKey = null;
+        });
+        await _disposeCamera();
+        if (mounted) _notifyPhotoReady();
+      }
+    } catch (_) {
+      // Platforms or test fakes without lost-data support safely skip recovery.
+    }
+  }
+
+  bool get _quotaExhausted =>
+      _quota?['remaining'] is num && (_quota!['remaining'] as num) <= 0;
+
   Future<void> _loadQuota() async {
+    if (mounted) {
+      setState(() {
+        _quotaLoading = true;
+        _quotaUnavailable = false;
+      });
+    }
     try {
       final quota = await FoodScanService.instance.loadQuota();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _quota = quota;
+          _quotaLoading = false;
           _quotaUnavailable = false;
         });
+      }
     } catch (_) {
-      if (mounted) setState(() => _quotaUnavailable = true);
+      if (mounted) {
+        setState(() {
+          _quotaLoading = false;
+          _quotaUnavailable = true;
+        });
+      }
     }
   }
 
@@ -186,14 +222,17 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   Future<void> _toggleTorch() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized || _torchBusy) return;
+    final generation = _cameraGeneration;
     _torchBusy = true;
     HapticFeedback.selectionClick();
     try {
       final next = !_torchOn;
       await c.setFlashMode(next ? FlashMode.torch : FlashMode.off);
-      if (mounted) setState(() => _torchOn = next);
+      if (mounted && generation == _cameraGeneration && identical(_controller, c)) {
+        setState(() => _torchOn = next);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && generation == _cameraGeneration && identical(_controller, c)) {
         showNotchToast(
           context,
           'Torch not supported on this device',
@@ -303,6 +342,15 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       );
       return;
     }
+    if (_quotaExhausted) {
+      showNotchToast(
+        context,
+        'Scan allowance reached. Wait until the reset time shown above.',
+        icon: PhosphorIconsRegular.clock,
+        accent: context.gc.warn,
+      );
+      return;
+    }
     setState(() => _analyzing = true);
     late final String ownerUid;
 
@@ -311,8 +359,11 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
     late final FoodScanResult result;
     try {
+      if (FoodRepository.instance.account.state == AccountState.signedOut) {
+        throw Exception(t.foodSignInRequiredScan);
+      }
       if (FoodRepository.instance.account.isGuest) {
-        await FoodAuthService.instance.ensureGuestSession();
+        await FoodAuthService.instance.createGuestSession();
       }
       if (!mounted) return;
       ownerUid = FoodRepository.instance.account.uid;
@@ -320,11 +371,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       // needs a fresh key while this selected photo remains the same.
       _submissionKey ??= FoodScanService.instance.newSubmissionKey();
       result = await FoodScanService.instance.scanImage(File(path), idempotencyKey: _submissionKey);
-      if (!mounted || FoodRepository.instance.account.uid != ownerUid) return;
+      if (FoodRepository.instance.account.uid != ownerUid) return;
       FoodRepository.instance.addScan(result);
     } catch (err) {
       if (err is FoodScanFailure && err.terminal) _submissionKey = null;
       if (mounted) {
+        unawaited(_loadQuota());
         showNotchToast(
           context,
           err.toString().replaceFirst('Exception: ', ''),
@@ -338,6 +390,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     }
 
     if (!mounted) return;
+    unawaited(_loadQuota());
     Navigator.of(context).pop();
 
     rootNav.push(
@@ -375,8 +428,16 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         previewOrientation == DeviceOrientation.landscapeLeft ||
         previewOrientation == DeviceOrientation.landscapeRight;
 
+    final intlLocale = Localizations.localeOf(context).toLanguageTag();
+    final previewMaxHeight = (h * 0.90 - 220).clamp(130.0, 420.0);
+    final previewAspect = h < 600
+        ? 1.5
+        : h < 760
+        ? 1.15
+        : 0.9;
+
     // Prevent dismissal while analyzing (EI-033): if user dismisses sheet during
-    // analysis, the mounted check would discard a completed server result.
+    // analysis, avoid cutting short active inspection.
     return PopScope(
       canPop: !_analyzing,
       onPopInvokedWithResult: (didPop, _) {
@@ -413,7 +474,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Aim at ingredients or nutrition facts',
+                          t.foodScanSubtitle,
                           style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
                         ),
                         if (_quota?['remaining'] is num && _quota?['limit'] is num) ...[
@@ -422,11 +483,22 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                             '${_quota!['remaining']} scans remaining of ${_quota!['limit']}',
                             style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
                           ),
-                          if ((_quota!['remaining'] as num) <= 0 && _quota!['nextAvailableAt'] is num)
+                          if (_quotaExhausted && _quota?['nextAvailableAt'] is num)
                             Text(
                               'Next scan available at ${DateFormat.jm(intlLocale).format(DateTime.fromMillisecondsSinceEpoch((_quota!['nextAvailableAt'] as num).toInt()).toLocal())}',
-                              style: AppTheme.f(11.5, color: gc.textTertiary),
+                              style: AppTheme.f(11.5, color: gc.warn),
+                            )
+                          else if (_quotaExhausted && _quota?['retryAfterSeconds'] is num)
+                            Text(
+                              'Next scan available in ${((_quota!['retryAfterSeconds'] as num) / 60).ceil()} min',
+                              style: AppTheme.f(11.5, color: gc.warn),
                             ),
+                        ] else if (_quotaLoading) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            t.foodCheckingAllowance,
+                            style: AppTheme.f(11.5, color: gc.textTertiary),
+                          ),
                         ],
                         if (_quotaUnavailable)
                           TextButton(
@@ -436,7 +508,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                               minimumSize: const Size(0, 28),
                             ),
                             child: Text(
-                              'Allowance unavailable · Retry',
+                              t.foodAllowanceUnavailableRetry,
                               style: AppTheme.f(11.5, color: gc.warn),
                             ),
                           ),
@@ -458,22 +530,24 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
               ),
               const SizedBox(height: 16),
               // Viewfinder Camera Preview
-              AspectRatio(
-                aspectRatio: h < 600
-                    ? 1.35
-                    : h < 760
-                    ? 1.1
-                    : 0.9,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Container(
-                    color: Colors.black,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_capturedPath != null)
-                          Image.file(File(_capturedPath!), fit: BoxFit.contain)
-                        else if (hasCamera && previewSize != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: previewMaxHeight),
+                child: AspectRatio(
+                  aspectRatio: previewAspect,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Container(
+                      color: Colors.black,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (_capturedPath != null)
+                            InteractiveViewer(
+                              minScale: 1.0,
+                              maxScale: 4.0,
+                              child: Image.file(File(_capturedPath!), fit: BoxFit.contain),
+                            )
+                          else if (hasCamera && previewSize != null)
                           ClipRect(
                             child: FittedBox(
                               fit: BoxFit.cover,
@@ -491,25 +565,25 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                               children: [
                                 CircularProgressIndicator(strokeWidth: 2.5, color: gc.accent),
                                 const SizedBox(height: 12),
-                                Text('Starting camera...', style: AppTheme.f(12.5, color: Colors.white70)),
+                                Text(t.foodStartingCamera, style: AppTheme.f(12.5, color: Colors.white70)),
                               ],
                             ),
                           )
                         else
                           Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(PhosphorIconsRegular.cameraSlash, size: 42, color: Colors.white38),
-                                  const SizedBox(height: 12),
+                                  Icon(PhosphorIconsRegular.cameraSlash, size: 36, color: Colors.white38),
+                                  const SizedBox(height: 10),
                                   Text(
-                                    _cameraError ?? 'Camera unavailable on this device.',
+                                    _cameraError ?? t.foodCameraUnavailable,
                                     textAlign: TextAlign.center,
                                     style: AppTheme.f(13, color: Colors.white70, height: 1.4),
                                   ),
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: 12),
                                   Wrap(
                                     alignment: WrapAlignment.center,
                                     spacing: 8,
@@ -533,12 +607,16 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                                 color: Colors.black,
                                               ),
                                               const SizedBox(width: 6),
-                                              Text(
-                                                'Pick from gallery',
-                                                style: AppTheme.f(
-                                                  12,
-                                                  weight: FontWeight.w700,
-                                                  color: Colors.black,
+                                              Flexible(
+                                                child: Text(
+                                                  t.foodPickFromGallery,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: AppTheme.f(
+                                                    12,
+                                                    weight: FontWeight.w700,
+                                                    color: Colors.black,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -556,7 +634,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                             border: Border.all(color: Colors.white24),
                                           ),
                                           child: Text(
-                                            'Retry camera',
+                                            t.foodRetryCamera,
                                             style: AppTheme.f(
                                               12,
                                               weight: FontWeight.w700,
@@ -584,12 +662,17 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                         if (_capturedPath == null)
                           IgnorePointer(
                             child: Center(
-                              child: Container(
-                                width: 240,
-                                height: 160,
-                                decoration: BoxDecoration(
-                                  border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
-                                  borderRadius: BorderRadius.circular(16),
+                              child: FractionallySizedBox(
+                                widthFactor: 0.72,
+                                heightFactor: 0.62,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 240, maxHeight: 160),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -618,7 +701,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      'Retake',
+                                      t.foodRetake,
                                       style: AppTheme.f(11.5, weight: FontWeight.w700, color: Colors.white),
                                     ),
                                   ],
@@ -631,7 +714,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              ),
+              const SizedBox(height: 16),
               // Bottom Shutter & Gallery Controls
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -658,36 +742,53 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                     ),
 
                     // Analyze Action Button
-                    Semantics(
-                      button: true,
-                      label: 'Analyze selected photo',
-                      child: Pressable(
-                        onTap: _analyzing ? null : _analyzePhoto,
-                        scale: 0.93,
-                        child: Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          decoration: BoxDecoration(
-                            color: gc.accent,
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_analyzing)
-                                const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                                )
-                              else
-                                const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
-                              const SizedBox(width: 8),
-                              Text(
-                                _analyzing ? 'Analyzing label...' : 'Analyze label',
-                                style: AppTheme.f(13.5, weight: FontWeight.w800, color: Colors.black),
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Semantics(
+                          button: true,
+                          enabled: !_analyzing && !_quotaExhausted,
+                          label: 'Analyze selected photo',
+                          child: Pressable(
+                            onTap: _analyzing || _quotaExhausted ? null : _analyzePhoto,
+                            scale: 0.93,
+                            child: Opacity(
+                              opacity: _quotaExhausted && !_analyzing ? 0.45 : 1.0,
+                              child: Container(
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(horizontal: 18),
+                                decoration: BoxDecoration(
+                                  color: gc.accent,
+                                  borderRadius: BorderRadius.circular(100),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_analyzing)
+                                      const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                      )
+                                    else
+                                      const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        _analyzing
+                                            ? t.foodAnalyzingLabel
+                                            : _quotaExhausted
+                                            ? t.foodAllowanceReached
+                                            : t.foodAnalyzeLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.f(13.5, weight: FontWeight.w800, color: Colors.black),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),

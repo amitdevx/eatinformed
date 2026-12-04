@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,12 +7,49 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_contracts.dart';
 import 'native_google_auth.dart';
 import 'food_account_media.dart';
+import 'food_http_client.dart';
 
 typedef MobileAuthHandler =
     Future<Map<String, dynamic>> Function(Map<String, dynamic> body, {String? guestToken});
 typedef ProfileHandler =
     Future<Map<String, dynamic>> Function(String method, String token, Map<String, dynamic>? body);
 typedef GoogleChallengeHandler = Future<String> Function(String? guestToken);
+
+class PendingAllergyConflict {
+  const PendingAllergyConflict({
+    required this.guestUid,
+    required this.memberUid,
+    required this.guestAllergies,
+    required this.memberAllergies,
+  });
+
+  final String guestUid;
+  final String memberUid;
+  final FoodAllergies guestAllergies;
+  final FoodAllergies memberAllergies;
+}
+
+class _SessionSnapshot {
+  const _SessionSnapshot({
+    required this.present,
+    required this.valid,
+    required this.fromEnvelope,
+    this.uid,
+    this.isGuest,
+    this.token,
+    this.expiresAt,
+    this.refreshToken,
+  });
+
+  final bool present;
+  final bool valid;
+  final bool fromEnvelope;
+  final String? uid;
+  final bool? isGuest;
+  final String? token;
+  final int? expiresAt;
+  final String? refreshToken;
+}
 
 class FoodAuthService {
   FoodAuthService._();
@@ -29,10 +65,21 @@ class FoodAuthService {
   ProfileHandler? testProfileHandler;
   GoogleChallengeHandler? testChallengeHandler;
   static const _secure = FlutterSecureStorage();
+  static const _legacySecureKeys = [
+    'auth_token',
+    'auth_refresh_token',
+    'auth_expires_at',
+    'auth_uid',
+    'auth_is_guest',
+  ];
   Future<String?>? _refreshInFlight;
   Future<String>? _guestInFlight;
   Future<void>? _sessionWrite;
   int _authGeneration = 0;
+  String? _allergiesSyncedUid;
+  PendingAllergyConflict? _pendingAllergyConflict;
+
+  PendingAllergyConflict? get pendingAllergyConflict => _pendingAllergyConflict;
 
   void _checkGeneration(int generation) {
     if (generation != _authGeneration) throw Exception('Account changed. Please retry.');
@@ -48,49 +95,94 @@ class FoodAuthService {
     return operation;
   }
 
-  Future<String?> getSessionToken() async {
-    // Try new session envelope first (EI-008).
+  Future<_SessionSnapshot> _readSessionSnapshot() async {
     final sessionRaw = await _secure.read(key: 'auth_session');
     if (sessionRaw != null && sessionRaw.isNotEmpty) {
       try {
-        final session = jsonDecode(sessionRaw) as Map<String, dynamic>;
-        if (session['v'] != 1 ||
-            session['uid'] is! String ||
-            (session['uid'] as String).isEmpty ||
-            session['isGuest'] is! bool) return null;
-        final token = session['token'] as String?;
-        final expires = session['expiresAt'] as int?;
-        if (token != null &&
-            token.isNotEmpty &&
-            expires != null &&
-            expires > DateTime.now().millisecondsSinceEpoch + 60000) {
-          return token;
+        final decoded = jsonDecode(sessionRaw);
+        if (decoded is! Map<String, dynamic>) {
+          return const _SessionSnapshot(present: true, valid: false, fromEnvelope: true);
         }
-        final refresh = session['refreshToken'] as String?;
-        if (refresh != null && refresh.isNotEmpty) {
-          _refreshInFlight ??= _refreshSession(refresh);
-          try {
-            return await _refreshInFlight;
-          } finally {
-            _refreshInFlight = null;
-          }
+        final v = decoded['v'];
+        final uid = decoded['uid'];
+        final isGuest = decoded['isGuest'];
+        final token = decoded['token'];
+        final expiresAt = decoded['expiresAt'];
+        final refreshToken = decoded['refreshToken'];
+        final hasAccess = token is String && token.isNotEmpty && expiresAt is int;
+        final hasRefresh = refreshToken is String && refreshToken.isNotEmpty;
+        if (v != 1 || uid is! String || uid.isEmpty || isGuest is! bool || (!hasAccess && !hasRefresh)) {
+          return const _SessionSnapshot(present: true, valid: false, fromEnvelope: true);
         }
-      } on FormatException {
-        // An envelope supersedes legacy credentials, even when damaged.
-        return null;
-      } on TypeError {
-        return null;
+        return _SessionSnapshot(
+          present: true,
+          valid: true,
+          fromEnvelope: true,
+          uid: uid,
+          isGuest: isGuest,
+          token: token is String && token.isNotEmpty ? token : null,
+          expiresAt: expiresAt is int ? expiresAt : null,
+          refreshToken: refreshToken is String && refreshToken.isNotEmpty ? refreshToken : null,
+        );
+      } catch (_) {
+        // Damaged envelope supersedes legacy keys and fails closed (EI-008).
+        return const _SessionSnapshot(present: true, valid: false, fromEnvelope: true);
       }
-      return null;
     }
-    // Legacy fallback.
+
     final token = await _secure.read(key: 'auth_token');
-    if (token == null || token.isEmpty) return null;
-    final expires = int.tryParse(await _secure.read(key: 'auth_expires_at') ?? '') ?? 0;
-    if (expires > DateTime.now().millisecondsSinceEpoch + 60000) return token;
+    final uid = await _secure.read(key: 'auth_uid');
+    final isGuestRaw = await _secure.read(key: 'auth_is_guest');
+    final expiresRaw = await _secure.read(key: 'auth_expires_at');
     final refresh = await _secure.read(key: 'auth_refresh_token');
+    final hasAny =
+        (token != null && token.isNotEmpty) ||
+        (uid != null && uid.isNotEmpty) ||
+        (isGuestRaw != null && isGuestRaw.isNotEmpty) ||
+        (expiresRaw != null && expiresRaw.isNotEmpty) ||
+        (refresh != null && refresh.isNotEmpty);
+    if (!hasAny) {
+      return const _SessionSnapshot(present: false, valid: false, fromEnvelope: false);
+    }
+    if (isGuestRaw != null && isGuestRaw != 'true' && isGuestRaw != 'false') {
+      return const _SessionSnapshot(present: true, valid: false, fromEnvelope: false);
+    }
+    final expiresAt = expiresRaw == null ? null : int.tryParse(expiresRaw);
+    final hasAccess = token != null && token.isNotEmpty && expiresAt != null;
+    final hasRefresh = refresh != null && refresh.isNotEmpty;
+    if (!hasAccess && !hasRefresh) {
+      return const _SessionSnapshot(present: true, valid: false, fromEnvelope: false);
+    }
+    return _SessionSnapshot(
+      present: true,
+      valid: true,
+      fromEnvelope: false,
+      uid: (uid != null && uid.isNotEmpty) ? uid : null,
+      isGuest: isGuestRaw == null ? null : isGuestRaw == 'true',
+      token: token != null && token.isNotEmpty ? token : null,
+      expiresAt: expiresAt,
+      refreshToken: refresh != null && refresh.isNotEmpty ? refresh : null,
+    );
+  }
+
+  Future<void> _deleteAllSecureSessionKeys() async {
+    await _secure.delete(key: 'auth_session');
+    for (final key in _legacySecureKeys) {
+      await _secure.delete(key: key);
+    }
+  }
+
+  Future<String?> getSessionToken() async {
+    final snap = await _readSessionSnapshot();
+    if (!snap.valid) return null;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (snap.token != null && snap.expiresAt != null && snap.expiresAt! > now + 60000) {
+      if (!snap.fromEnvelope && snap.uid == null) return null;
+      return snap.token;
+    }
+    final refresh = snap.refreshToken;
     if (refresh == null || refresh.isEmpty) return null;
-    _refreshInFlight ??= _refreshSession(refresh);
+    _refreshInFlight ??= _refreshSession(refresh, expectedUid: snap.uid);
     try {
       return await _refreshInFlight;
     } finally {
@@ -98,7 +190,7 @@ class FoodAuthService {
     }
   }
 
-  Future<String?> _refreshSession(String refresh) async {
+  Future<String?> _refreshSession(String refresh, {String? expectedUid}) async {
     final generation = _authGeneration;
     final data = testHandler != null
         ? await testHandler!({'type': 'refresh', 'refreshToken': refresh})
@@ -109,22 +201,38 @@ class FoodAuthService {
     _checkGeneration(generation);
     if (data['status'] != 'success') return null;
     final user = data['user'];
-    final currentUid = await _secure.read(key: 'auth_uid');
+    final currentSnap = await _readSessionSnapshot();
+    final currentUid = expectedUid ?? currentSnap.uid;
     if (user is! Map || user['uid'] is! String || (currentUid != null && user['uid'] != currentUid)) {
       return null;
     }
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString('auth_user');
-    if (cached != null && user['uid'] != (jsonDecode(cached) as Map<String, dynamic>)['uid']) {
-      return null;
+    if (cached != null) {
+      try {
+        if (user['uid'] != (jsonDecode(cached) as Map<String, dynamic>)['uid']) return null;
+      } catch (_) {
+        return null;
+      }
     }
+    if (currentUid == null && cached == null) return null;
     final next = data['token'];
     if (next is! String || next.isEmpty) return null;
     await _storeSession(data, generation);
     return next;
   }
 
-  Future<String> ensureGuestSession() async {
+  /// Ensures an active authenticated session token. Only creates an anonymous
+  /// guest session when [allowGuestCreation] is true and the user is not signed out.
+  Future<String> ensureAuthenticatedSession({bool allowGuestCreation = false}) async {
+    if (!allowGuestCreation) {
+      if (FoodRepository.instance.account.state == AccountState.signedOut) {
+        throw Exception('Sign in or choose Continue as guest to continue.');
+      }
+      final existing = await getSessionToken();
+      if (existing != null) return existing;
+      throw Exception('Your account session expired. Sign in again to continue.');
+    }
     final pending = _guestInFlight;
     if (pending != null) return pending;
     final operation = _ensureGuestSession(_authGeneration);
@@ -136,6 +244,24 @@ class FoodAuthService {
     }
   }
 
+  /// Explicitly creates or reuses a guest session when the user is in guest mode.
+  Future<String> createGuestSession() => ensureAuthenticatedSession(allowGuestCreation: true);
+
+  /// Requires an active non-guest member session token.
+  Future<String> requireMemberSession() async {
+    final acc = FoodRepository.instance.account;
+    if (acc.isGuest || acc.state == AccountState.signedOut) {
+      throw Exception('Sign in with Google to perform this action.');
+    }
+    final token = await getSessionToken();
+    if (token == null) {
+      throw Exception('Your account session expired. Sign in again to continue.');
+    }
+    return token;
+  }
+
+  Future<String> ensureGuestSession() => ensureAuthenticatedSession(allowGuestCreation: true);
+
   Future<String> _ensureGuestSession(int generation) async {
     if (FoodRepository.instance.account.state == AccountState.signedOut) {
       throw Exception('Choose Continue as guest before starting a guest session.');
@@ -143,16 +269,16 @@ class FoodAuthService {
     final existing = await getSessionToken();
     _checkGeneration(generation);
     if (existing != null) {
-      final uid = await _secure.read(key: 'auth_uid');
-      final isGuest = await _secure.read(key: 'auth_is_guest');
+      final snap = await _readSessionSnapshot();
       _checkGeneration(generation);
-      if (uid != null && isGuest == 'true') await _adoptGuestIdentity(uid, generation);
+      if (snap.valid && snap.uid != null && snap.isGuest == true) {
+        await _adoptGuestIdentity(snap.uid!, generation);
+      }
       return existing;
     }
-    final storedUid = await _secure.read(key: 'auth_uid');
-    final storedGuest = await _secure.read(key: 'auth_is_guest');
+    final snap = await _readSessionSnapshot();
     final currentAcc = FoodRepository.instance.account;
-    if (!currentAcc.isGuest || (storedUid != null && storedGuest != 'true')) {
+    if (!currentAcc.isGuest || (snap.uid != null && snap.isGuest != true)) {
       throw Exception('Your account session expired. Sign in again before scanning.');
     }
     final data = testHandler != null
@@ -177,41 +303,34 @@ class FoodAuthService {
 
   Future<String> createGoogleChallenge({String? guestToken}) async {
     if (testChallengeHandler != null) return testChallengeHandler!(guestToken);
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final request = await client
-          .postUrl(Uri.parse('$defaultApiOrigin/api/auth/challenge'))
-          .timeout(const Duration(seconds: 15));
-      request.headers.set('Content-Type', 'application/json');
-      request.headers.set('Accept', 'application/json');
-      if (guestToken != null && guestToken.isNotEmpty) {
-        request.headers.set('Authorization', 'Bearer $guestToken');
-      }
-      request.add(utf8.encode('{}'));
-      final response = await request.close().timeout(const Duration(seconds: 15));
-      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
-      final decoded = jsonDecode(body);
-      if (response.statusCode != 200 || decoded is! Map<String, dynamic>) {
-        throw Exception(
-          decoded is Map && decoded['error'] is String
-              ? decoded['error'] as String
-              : 'Could not start Google sign-in. Please retry.',
-        );
-      }
-      final nonce = decoded['nonce'];
-      if (nonce is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(nonce)) {
-        throw Exception('The server returned an invalid Google sign-in challenge.');
-      }
-      return nonce;
-    } finally {
-      client.close(force: true);
+    final result = await FoodHttpClient.requestJson(
+      'POST',
+      Uri.parse('$defaultApiOrigin/api/auth/challenge'),
+      headers: {
+        if (guestToken != null && guestToken.isNotEmpty) 'Authorization': 'Bearer $guestToken',
+      },
+      jsonBody: const <String, dynamic>{},
+    );
+    final decoded = result.body;
+    if (result.statusCode != 200) {
+      throw Exception(
+        decoded['error'] is String
+            ? decoded['error'] as String
+            : 'Could not start Google sign-in. Please retry.',
+      );
     }
+    final nonce = decoded['nonce'];
+    if (nonce is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(nonce)) {
+      throw Exception('The server returned an invalid Google sign-in challenge.');
+    }
+    return nonce;
   }
 
-  Future<void> syncAllergiesBeforeScan(String token) async {
+  Future<void> syncAllergiesBeforeScan(String token, {bool forceRefresh = true}) async {
     final repo = FoodRepository.instance;
     final uid = repo.account.uid;
-    if (await _secure.read(key: 'auth_uid') != uid) {
+    final snap = await _readSessionSnapshot();
+    if (!snap.valid || snap.uid != uid) {
       throw Exception('Account changed. Please retry the scan.');
     }
     if (repo.allergiesEdited) {
@@ -225,21 +344,54 @@ class FoodAuthService {
       if (repo.account.uid != uid) throw Exception('Account changed. Please retry the scan.');
       if (listEquals(items, repo.allergies.items)) {
         repo.setAllergies(repo.allergies, edited: false);
+        _allergiesSyncedUid = uid;
       }
-    } else {
+    } else if (forceRefresh || _allergiesSyncedUid != uid) {
       final response = testProfileHandler != null
           ? await testProfileHandler!('GET', token, null)
           : await _profileRequest('GET', token, null);
       if (repo.account.uid != uid) throw Exception('Account changed. Please retry the scan.');
       final profile = response['profile'];
-      final raw = profile is Map ? profile['allergens'] : null;
-      if (raw is List && !repo.allergiesEdited) {
-        repo.setAllergies(
-          FoodAllergies(items: FoodAllergies.normalize(raw.map((e) => e.toString()))),
-          edited: false,
-        );
+      if (profile is Map) {
+        _applyServerMilestones(profile['milestones']);
+        final raw = profile['allergens'];
+        if (raw is List && !repo.allergiesEdited) {
+          repo.setAllergies(
+            FoodAllergies(items: FoodAllergies.normalize(raw.map((e) => e.toString()))),
+            edited: false,
+          );
+        }
       }
+      _allergiesSyncedUid = uid;
     }
+  }
+
+  void _applyServerMilestones(dynamic raw) {
+    if (raw is! Map) return;
+    final parsed = <String, DateTime>{};
+    raw.forEach((key, value) {
+      if (key is String && value is String) {
+        final date = DateTime.tryParse(value);
+        if (date != null) parsed[key] = date;
+      }
+    });
+    if (parsed.isNotEmpty) FoodRepository.instance.applyServerMilestones(parsed);
+  }
+
+  /// Syncs locally earned milestone timestamps to the authenticated cloud profile (EI-022).
+  Future<void> syncMilestones(String token) async {
+    final repo = FoodRepository.instance;
+    if (repo.account.state == AccountState.signedOut) return;
+    final earned = {
+      for (final m in repo.getMilestones())
+        if (m.isEarned && m.earnedAt != null) m.id: m.earnedAt!.toUtc().toIso8601String(),
+    };
+    if (earned.isEmpty) return;
+    final response = testProfileHandler != null
+        ? await testProfileHandler!('PATCH', token, {'milestones': earned})
+        : await _profileRequest('PATCH', token, {'milestones': earned});
+    final profile = response['profile'];
+    if (profile is Map) _applyServerMilestones(profile['milestones']);
   }
 
   Future<Map<String, dynamic>> _profileRequest(
@@ -247,29 +399,19 @@ class FoodAuthService {
     String token,
     Map<String, dynamic>? payload,
   ) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final uri = Uri.parse('$defaultApiOrigin/api/profile');
-      final request = await client.openUrl(method, uri).timeout(const Duration(seconds: 15));
-      request.headers.set('Authorization', 'Bearer $token');
-      request.headers.set('Accept', 'application/json');
-      if (method == 'PATCH') {
-        request.headers.set('Content-Type', 'application/json');
-        request.add(utf8.encode(jsonEncode(payload ?? const {})));
-      }
-      final response = await request.close().timeout(const Duration(seconds: 15));
-      final responseBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
-      final decoded = jsonDecode(responseBody);
-      if (decoded is! Map<String, dynamic>) throw Exception('Invalid preference response.');
-      if (response.statusCode != 200) {
-        throw Exception(
-          decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.',
-        );
-      }
-      return decoded;
-    } finally {
-      client.close(force: true);
+    final result = await FoodHttpClient.requestJson(
+      method,
+      Uri.parse('$defaultApiOrigin/api/profile'),
+      headers: {'Authorization': 'Bearer $token'},
+      jsonBody: method == 'PATCH' ? (payload ?? const <String, dynamic>{}) : null,
+    );
+    final decoded = result.body;
+    if (result.statusCode != 200) {
+      throw Exception(
+        decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.',
+      );
     }
+    return decoded;
   }
 
   Future<FoodAccount> saveProfile({required String name, required String handle}) async {
@@ -354,30 +496,32 @@ class FoodAuthService {
       'handle': repo.account.handle,
       'photoUrl': repo.account.photoUrl,
     };
-    final localDraft = repo.account.uid == 'guest-local' ? repo.allergies : const FoodAllergies();
+    final localDraft = previousUid == 'guest-local' ? repo.allergies : const FoodAllergies();
+    final localAllergiesEdited = previousUid == 'guest-local' && repo.allergiesEdited;
+    final localOnboarded = previousUid == 'guest-local' && repo.isCurrentAccountOnboarded;
     final localScans = previousUid == 'guest-local'
         ? List<FoodScanResult>.of(repo.scans)
         : const <FoodScanResult>[];
     if (previousUid == 'guest-local') await FoodAccountMedia.reassignGuest(previousUid, uid);
     _checkGeneration(generation);
-    await repo.setAccount(
-      FoodAccount(
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('food_guest_profile_$uid', jsonEncode(guestProfile));
+    _checkGeneration(generation);
+    await repo.adoptLocalGuest(
+      account: FoodAccount(
         uid: uid,
         isGuest: true,
         name: guestProfile['name']!,
         handle: guestProfile['handle']!,
         photoUrl: guestProfile['photoUrl']!,
       ),
+      scans: localScans,
+      milestones: localMilestones,
+      allergies: localDraft,
+      allergiesEdited: localAllergiesEdited,
+      onboarded: localOnboarded,
     );
-    // A verified same-device local guest may retain local records during its
-    // first backend adoption; never copy data from another Firebase UID.
-    repo.addScans(localScans);
-    if (localMilestones.isNotEmpty) repo.restoreMilestonesFromBackup(localMilestones);
-    // Store durable guest profile (EI-010).
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('food_guest_profile_$uid', jsonEncode(guestProfile));
     _checkGeneration(generation);
-    if (repo.allergies.items.isEmpty && localDraft.items.isNotEmpty) repo.setAllergies(localDraft);
   }
 
   Future<void> _storeSession(
@@ -419,16 +563,9 @@ class FoodAuthService {
       sessionEnvelope['refreshToken'] = refresh;
     }
     await _secure.write(key: 'auth_session', value: jsonEncode(sessionEnvelope));
-    // Also write legacy keys for backward compatibility (tests and existing users).
-    if (refresh is String && refresh.isNotEmpty) {
-      await _secure.write(key: 'auth_refresh_token', value: refresh);
-    } else {
-      await _secure.delete(key: 'auth_refresh_token');
+    for (final key in _legacySecureKeys) {
+      await _secure.delete(key: key);
     }
-    await _secure.write(key: 'auth_expires_at', value: expires.toInt().toString());
-    await _secure.write(key: 'auth_uid', value: user['uid'] as String);
-    await _secure.write(key: 'auth_is_guest', value: (user['isAnonymous'] == true).toString());
-    await _secure.write(key: 'auth_token', value: token);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
@@ -439,6 +576,12 @@ class FoodAuthService {
   Future<FoodAccount?> getRestoredAccount() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final snap = await _readSessionSnapshot();
+      if (snap.present && !snap.valid) {
+        await _deleteAllSecureSessionKeys();
+        await prefs.remove('auth_user');
+        return null;
+      }
       final userRaw = prefs.getString('auth_user');
       if (userRaw != null && userRaw.isNotEmpty) {
         final decoded = jsonDecode(userRaw) as Map<String, dynamic>;
@@ -451,74 +594,29 @@ class FoodAuthService {
             return acc.copyWith(state: AccountState.offline, isVerified: false);
           }
           if (token == null || token.isEmpty) {
-            await _secure.delete(key: 'auth_token');
-            await _secure.delete(key: 'auth_refresh_token');
-            await _secure.delete(key: 'auth_expires_at');
-            await _secure.delete(key: 'auth_uid');
-            await _secure.delete(key: 'auth_is_guest');
-            await _secure.delete(key: 'auth_session');
+            await _deleteAllSecureSessionKeys();
             await prefs.remove('auth_user');
             return null;
           }
           // Never pair one user's cached profile with another user's token.
-          final sessionRaw = await _secure.read(key: 'auth_session');
-          final sessionUid = sessionRaw == null
-              ? await _secure.read(key: 'auth_uid')
-              : (jsonDecode(sessionRaw) as Map<String, dynamic>)['uid'];
-          if (sessionUid != acc.uid) {
-            for (final key in ['auth_session', 'auth_token', 'auth_refresh_token',
-              'auth_expires_at', 'auth_uid', 'auth_is_guest']) {
-              await _secure.delete(key: key);
-            }
+          final currentSnap = await _readSessionSnapshot();
+          if (!currentSnap.valid || currentSnap.uid != acc.uid || currentSnap.isGuest == true) {
+            await _deleteAllSecureSessionKeys();
             await prefs.remove('auth_user');
             return null;
           }
         }
         return acc;
       }
-      // Check new session envelope for guest sessions (EI-008).
-      final sessionRaw = await _secure.read(key: 'auth_session');
-      if (sessionRaw != null && sessionRaw.isNotEmpty) {
-        try {
-          final session = jsonDecode(sessionRaw) as Map<String, dynamic>;
-          final uid = session['uid'] as String?;
-          final isGuest = session['isGuest'] as bool? ?? false;
-          if (uid != null && isGuest) {
-            if (await getSessionToken() != null) {
-              // Restore durable guest profile (EI-010).
-              final prefs = await SharedPreferences.getInstance();
-              final guestProfileRaw = prefs.getString('food_guest_profile_$uid');
-              if (guestProfileRaw != null) {
-                try {
-                  final guestProfile = jsonDecode(guestProfileRaw) as Map<String, dynamic>;
-                  return FoodAccount(
-                    uid: uid,
-                    isGuest: true,
-                    name: guestProfile['name'] as String? ?? 'Shopper',
-                    handle: guestProfile['handle'] as String? ?? 'shopper',
-                    photoUrl: guestProfile['photoUrl'] as String? ?? '',
-                    state: AccountState.guest,
-                  );
-                } catch (_) {}
-              }
-              return FoodAccount(uid: uid, isGuest: true);
-            }
-          }
-        } catch (_) {}
-      }
-      // Legacy fallback.
-      final uid = await _secure.read(key: 'auth_uid');
-      if (uid != null && await _secure.read(key: 'auth_is_guest') == 'true') {
+      if (snap.present && snap.valid && snap.isGuest == true && snap.uid != null) {
         try {
           if (await getSessionToken() != null) {
-            // Restore durable guest profile (EI-010).
-            final prefs = await SharedPreferences.getInstance();
-            final guestProfileRaw = prefs.getString('food_guest_profile_$uid');
+            final guestProfileRaw = prefs.getString('food_guest_profile_${snap.uid}');
             if (guestProfileRaw != null) {
               try {
                 final guestProfile = jsonDecode(guestProfileRaw) as Map<String, dynamic>;
                 return FoodAccount(
-                  uid: uid,
+                  uid: snap.uid!,
                   isGuest: true,
                   name: guestProfile['name'] as String? ?? 'Shopper',
                   handle: guestProfile['handle'] as String? ?? 'shopper',
@@ -527,18 +625,15 @@ class FoodAuthService {
                 );
               } catch (_) {}
             }
-            return FoodAccount(uid: uid, isGuest: true);
+            return FoodAccount(uid: snap.uid!, isGuest: true);
           }
         } catch (_) {
-          return FoodAccount(uid: uid, isGuest: true, state: AccountState.offline);
+          return FoodAccount(uid: snap.uid!, isGuest: true, state: AccountState.offline);
         }
       }
-      if (uid != null) {
-        await _secure.delete(key: 'auth_token');
-        await _secure.delete(key: 'auth_refresh_token');
-        await _secure.delete(key: 'auth_expires_at');
-        await _secure.delete(key: 'auth_uid');
-        await _secure.delete(key: 'auth_is_guest');
+      if (snap.present) {
+        // Incomplete or member-without-metadata session cannot be restored safely.
+        await _deleteAllSecureSessionKeys();
       }
       if (prefs.getBool('explicit_signed_out') == true) return FoodAccount.signedOut;
     } catch (e) {
@@ -602,12 +697,15 @@ class FoodAuthService {
       state: AccountState.signedIn,
     );
     final repository = FoodRepository.instance;
+    final previousAccount = repository.account;
+    final previousAllergies = repository.allergies;
+    final previousEdited = repository.allergiesEdited;
     final pendingGuestAllergies =
         currentGuestToken != null &&
-            repository.account.isGuest &&
-            repository.account.uid == uid &&
-            repository.allergiesEdited
-        ? repository.allergies
+            previousAccount.isGuest &&
+            previousAccount.uid == uid &&
+            previousEdited
+        ? previousAllergies
         : null;
 
     await _storeSession(
@@ -619,20 +717,55 @@ class FoodAuthService {
         final repo = FoodRepository.instance;
         await repo.setAccount(account);
         final serverAllergies = user['allergens'];
+        final normalizedRemote = serverAllergies is List
+            ? FoodAllergies.normalize(serverAllergies.map((item) => item.toString()))
+            : const <String>[];
         if (serverAllergies is List) {
-          final remote = serverAllergies.map((item) => item.toString());
           final merged = pendingGuestAllergies == null
-              ? FoodAllergies.normalize(remote)
-              : FoodAllergies.normalize([...remote, ...pendingGuestAllergies.items]);
+              ? normalizedRemote
+              : FoodAllergies.normalize([...normalizedRemote, ...pendingGuestAllergies.items]);
           repo.setAllergies(FoodAllergies(items: merged), edited: pendingGuestAllergies != null);
         } else if (pendingGuestAllergies != null) {
           repo.setAllergies(pendingGuestAllergies, edited: true);
         }
+        _applyServerMilestones(user['milestones']);
+        if (previousAccount.isGuest &&
+            previousAccount.uid != uid &&
+            previousEdited &&
+            previousAllergies.items.isNotEmpty &&
+            !listEquals(previousAllergies.items, normalizedRemote)) {
+          _pendingAllergyConflict = PendingAllergyConflict(
+            guestUid: previousAccount.uid,
+            memberUid: uid,
+            guestAllergies: previousAllergies,
+            memberAllergies: FoodAllergies(items: normalizedRemote),
+          );
+        } else {
+          _pendingAllergyConflict = null;
+        }
+        _allergiesSyncedUid = pendingGuestAllergies == null ? uid : null;
       },
     );
     _checkGeneration(generation);
 
     return account;
+  }
+
+  /// Resolves an unsynced guest allergy conflict after switching to an existing member (EI-006).
+  Future<void> resolveAllergyConflict({required bool importGuest}) async {
+    final conflict = _pendingAllergyConflict;
+    if (conflict == null) return;
+    _pendingAllergyConflict = null;
+    if (!importGuest) return;
+    final repo = FoodRepository.instance;
+    if (repo.account.uid != conflict.memberUid) return;
+    final merged = FoodAllergies.normalize([
+      ...conflict.memberAllergies.items,
+      ...conflict.guestAllergies.items,
+    ]);
+    repo.setAllergies(FoodAllergies(items: merged), edited: true);
+    final token = await getSessionToken();
+    if (token != null) await syncAllergiesBeforeScan(token);
   }
 
   /// Removes the current device guest profile and its local food data.
@@ -655,18 +788,15 @@ class FoodAuthService {
     ++_authGeneration;
     _guestInFlight = null;
     _refreshInFlight = null;
+    _allergiesSyncedUid = null;
+    _pendingAllergyConflict = null;
     await _enqueueSessionWrite(_clearSession);
     await NativeGoogleAuth.instance.signOut();
   }
 
   Future<void> _clearSession() async {
     final prefs = await SharedPreferences.getInstance();
-    await _secure.delete(key: 'auth_token');
-    await _secure.delete(key: 'auth_refresh_token');
-    await _secure.delete(key: 'auth_expires_at');
-    await _secure.delete(key: 'auth_uid');
-    await _secure.delete(key: 'auth_is_guest');
-    await _secure.delete(key: 'auth_session');
+    await _deleteAllSecureSessionKeys();
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('auth_user');
@@ -675,32 +805,22 @@ class FoodAuthService {
   }
 
   Future<Map<String, dynamic>> _postMobileAuth(Map<String, dynamic> body, {String? guestToken}) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final uri = Uri.parse('$defaultApiOrigin/api/auth/mobile');
-      final request = await client.postUrl(uri).timeout(const Duration(seconds: 15));
-      request.headers.set('Content-Type', 'application/json');
-      request.headers.set('Accept', 'application/json');
-      if (guestToken != null && guestToken.isNotEmpty) {
-        request.headers.set('Authorization', 'Bearer $guestToken');
-      }
-      request.add(utf8.encode(jsonEncode(body)));
-      final response = await request.close().timeout(const Duration(seconds: 15));
-      final resBody = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
-      final dynamic decoded = jsonDecode(resBody);
-      if (decoded is! Map<String, dynamic>) {
-        throw Exception('Invalid server response format');
-      }
-      if (response.statusCode != 200) {
-        final err =
-            decoded['error'] as String? ??
-            decoded['message'] as String? ??
-            'Server returned ${response.statusCode}';
-        throw Exception(err);
-      }
-      return decoded;
-    } finally {
-      client.close();
+    final result = await FoodHttpClient.requestJson(
+      'POST',
+      Uri.parse('$defaultApiOrigin/api/auth/mobile'),
+      headers: {
+        if (guestToken != null && guestToken.isNotEmpty) 'Authorization': 'Bearer $guestToken',
+      },
+      jsonBody: body,
+    );
+    final decoded = result.body;
+    if (result.statusCode != 200) {
+      final err =
+          decoded['error'] as String? ??
+          decoded['message'] as String? ??
+          'Server returned ${result.statusCode}';
+      throw Exception(err);
     }
+    return decoded;
   }
 }

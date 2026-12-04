@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
+import 'package:eatinformed/services/food_auth_service.dart';
+import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:eatinformed/theme/app_theme.dart';
 
 class PermissionCamera extends CameraPlatform {
@@ -58,7 +65,28 @@ class PickerProbe extends ImagePickerPlatform {
   }
 }
 
+class LostDataPicker extends ImagePickerPlatform {
+  LostDataPicker(this.lostPath);
+  final String lostPath;
+
+  @override
+  Future<LostDataResponse> getLostData() async => LostDataResponse(file: XFile(lostPath));
+}
+
+class _UnavailableCamera extends CameraPlatform {
+  @override
+  Future<List<CameraDescription>> availableCameras() async => const [];
+}
+
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({
+      'auth_session':
+          '{"v":1,"token":"tok","expiresAt":${DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch},"uid":"scanner-quota","isGuest":true}',
+    });
+  });
+
   testWidgets('unavailable shutter does not launch the gallery picker', (tester) async {
     final previousCamera = CameraPlatform.instance;
     final previousPicker = ImagePickerPlatform.instance;
@@ -129,5 +157,47 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(camera.disposed, 1);
+  });
+
+  testWidgets('scanner fits 320x568 and landscape without overflow, recovers lost data, and blocks exhausted quota', (tester) async {
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'scanner-quota', isGuest: true));
+    FoodScanService.instance.testQuotaHandler = () async => {
+      'status': 'success',
+      'quota': {'remaining': 0, 'limit': 4, 'retryAfterSeconds': 180},
+    };
+
+    final tempDir = Directory.systemTemp.createTempSync('eatinformed-scanner-test-');
+    final lostFile = File('${tempDir.path}/lost.jpg')
+      ..writeAsBytesSync(img.encodeJpg(img.Image(width: 12, height: 12)));
+
+    final previousCamera = CameraPlatform.instance;
+    final previousPicker = ImagePickerPlatform.instance;
+    CameraPlatform.instance = _UnavailableCamera();
+    ImagePickerPlatform.instance = LostDataPicker(lostFile.path);
+    addTearDown(() async {
+      FoodScanService.instance.testQuotaHandler = null;
+      FoodAuthService.instance.testHandler = null;
+      CameraPlatform.instance = previousCamera;
+      ImagePickerPlatform.instance = previousPicker;
+      await FoodRepository.instance.reset();
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    for (final size in [const Size(320, 568), const Size(800, 360)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Scaffold(body: ScannerSheet())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.takeException(), isNull);
+      expect(find.text('0 scans remaining of 4'), findsOneWidget);
+      expect(find.text('Next scan available in 3 min'), findsOneWidget);
+      expect(find.text('Allowance reached'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }

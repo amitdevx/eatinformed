@@ -11,7 +11,15 @@ export async function ensureGoogleProfile(
   return db.runTransaction(async tx => {
     const old = await tx.get(profileRef);
     const oldData = old.data() || {};
-    if (typeof oldData.handle === 'string' && oldData.handle.length > 0) return oldData;
+    if (oldData.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+    if (typeof oldData.handle === 'string' && oldData.handle.length > 0) {
+      const currentClaim = await tx.get(db.collection('handles').doc(oldData.handle));
+      if (!currentClaim.exists) {
+        tx.set(currentClaim.ref, { uid });
+        return oldData;
+      }
+      if (currentClaim.data()?.uid === uid) return oldData;
+    }
 
     const localPart = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 12);
     const base = localPart.length >= 3 ? localPart : 'shopper';

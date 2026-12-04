@@ -16,10 +16,15 @@ Optional interpretation keys: novaGroup (integer 1-4 or null), rating (number 0-
 NOVA and rating are uncertain estimates, never medical advice. Return null unless sufficient readable evidence supports an estimate. Rating is a heuristic from 0 (least favorable) to 5 (most favorable) considering processing, nutrient balance, sugar and sodium; it is not clinically validated. Unknown suitability is null, not false. Never declare allergy safety. For allergenEvidence, copy only visible label statements verbatim: put explicit 'Contains' statements in containsStatements and 'May contain' or shared-equipment statements in mayContainStatements. Set status unreadable when that label area cannot be read, partial when only some of it is readable, readable when it is legible, and not_seen only when no such statement is visible. Never infer an absent statement from an incomplete or cropped image. Do not use dietaryInfo.allergens as evidence of a declared statement. Keep the response concise enough to finish within 3800 tokens.`;
   const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: prompt }, { type: 'image_url' as const, image_url: { url: image } }] }];
   let result: ProductAnalysisOutput | undefined;
-  for (const [attempt, selectedModel] of [model, fallbackModel].entries()) {
+  const candidateModels = fallbackModel !== model ? [model, fallbackModel] : [model, model];
+  for (let attempt = 0; attempt < candidateModels.length; attempt++) {
+    const selectedModel = candidateModels[attempt];
     try {
-      const models = attempt === 0 ? [model, fallbackModel] : [fallbackModel];
-      const raw = await callNimWithFallback(models, messages, { deadline, requestId: context.requestId });
+      const raw = await callNimWithFallback([selectedModel], messages, {
+        deadline,
+        requestId: context.requestId,
+        maxAttempts: 1,
+      });
       const parsed = ProductAnalysisOutputSchema.safeParse(parseNIMResponse(raw));
       if (parsed.success) {
         result = parsed.data;
@@ -27,10 +32,14 @@ NOVA and rating are uncertain estimates, never medical advice. Return null unles
       }
       console.warn(JSON.stringify({ event: 'analysis_validation_failed', requestId: context.requestId, attempt: attempt + 1,
         issues: parsed.error.issues.map(issue => ({ code: issue.code, path: issue.path })) }));
-      if (attempt === 1) throw new ApiError(502, 'invalid_ai_output', 'The food analysis did not match the expected format.');
+      if (attempt === candidateModels.length - 1) {
+        throw new ApiError(502, 'invalid_ai_output', 'The food analysis did not match the expected format.');
+      }
     } catch (error) {
-      const retryableOutputError = error instanceof ApiError && ['invalid_ai_output', 'ai_output_truncated'].includes(error.code);
-      if (attempt === 0 && retryableOutputError) continue;
+      const retryableError =
+        error instanceof ApiError &&
+        ['invalid_ai_output', 'ai_output_truncated', 'provider_rate_limited', 'provider_unavailable'].includes(error.code);
+      if (attempt === 0 && retryableError && deadline - Date.now() >= 1500) continue;
       throw error;
     }
   }

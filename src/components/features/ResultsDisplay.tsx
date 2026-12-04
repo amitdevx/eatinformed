@@ -223,7 +223,32 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
       ? `${analysisData.rating.toFixed(1)} / 5.0`
       : 'Rating unavailable';
     const novaDisplay = analysisData.novaGroup !== null ? `NOVA ${analysisData.novaGroup}` : 'Unknown';
-    const md = `# EatInformed Food Analysis Report: ${analysisData.productName || 'Product'}\n\n**Brand:** ${analysisData.brand || 'N/A'}\n**Rating:** ${ratingDisplay}\n**NOVA Group:** ${novaDisplay}\n\n## Ingredients\n${analysisData.ingredients.map((ing) => `- ${ing}`).join('\n')}\n`;
+    const contains = analysisData.allergenEvidence?.containsStatements || [];
+    const mayContain = analysisData.allergenEvidence?.mayContainStatements || [];
+    const evidenceStatus = analysisData.allergenEvidence?.status || 'not_assessed';
+    const warnings = analysisData.warnings || [];
+    const pros = analysisData.pros || [];
+    const cons = analysisData.cons || [];
+    const md = [
+      `# EatInformed Food Analysis Report: ${analysisData.productName || 'Product'}`,
+      '',
+      `**Brand:** ${analysisData.brand || 'N/A'}`,
+      `**Rating:** ${ratingDisplay}`,
+      `**NOVA Group:** ${novaDisplay}`,
+      '',
+      '## Allergen Evidence',
+      `- Statement assessment: ${evidenceStatus}`,
+      ...(contains.length ? [`- Contains: ${contains.join('; ')}`] : []),
+      ...(mayContain.length ? [`- May contain / shared equipment: ${mayContain.join('; ')}`] : []),
+      ...(warnings.length ? ['', '## Warnings', ...warnings.map(w => `- ${w}`)] : []),
+      ...(pros.length ? ['', '## Highlights', ...pros.map(p => `- ${p}`)] : []),
+      ...(cons.length ? ['', '## Concerns', ...cons.map(c => `- ${c}`)] : []),
+      '',
+      '## Ingredients',
+      ...(analysisData.ingredients.length ? analysisData.ingredients.map(ing => `- ${ing}`) : ['- None extracted']),
+      '',
+      '_Caution: Automated label analysis is informational only and not medical advice. Always read the physical package before consuming._',
+    ].join('\n');
     navigator.clipboard.writeText(md).then(() => {
       toast({ title: 'Copied', description: 'Markdown report copied.' });
     });

@@ -14017,6 +14017,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Know your food'**
   String get foodKnowYourFood;
+
+  /// No description provided for @foodScanSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim at ingredients or nutrition facts'**
+  String get foodScanSubtitle;
+
+  /// No description provided for @foodCheckingAllowance.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking scan allowance...'**
+  String get foodCheckingAllowance;
+
+  /// No description provided for @foodAllowanceUnavailableRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowance unavailable · Retry'**
+  String get foodAllowanceUnavailableRetry;
+
+  /// No description provided for @foodAllowanceReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowance reached'**
+  String get foodAllowanceReached;
+
+  /// No description provided for @foodAnalyzeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze label'**
+  String get foodAnalyzeLabel;
+
+  /// No description provided for @foodAnalyzingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing label...'**
+  String get foodAnalyzingLabel;
+
+  /// No description provided for @foodStartingCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting camera...'**
+  String get foodStartingCamera;
+
+  /// No description provided for @foodCameraUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera unavailable on this device.'**
+  String get foodCameraUnavailable;
+
+  /// No description provided for @foodPickFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from gallery'**
+  String get foodPickFromGallery;
+
+  /// No description provided for @foodRetryCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry camera'**
+  String get foodRetryCamera;
+
+  /// No description provided for @foodRetake.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get foodRetake;
+
+  /// No description provided for @foodNoAnalyzedProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'No analyzed products yet'**
+  String get foodNoAnalyzedProducts;
+
+  /// No description provided for @foodHistoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.'**
+  String get foodHistoryEmptyBody;
+
+  /// No description provided for @foodSearchSavedScans.
+  ///
+  /// In en, this message translates to:
+  /// **'Search saved scans...'**
+  String get foodSearchSavedScans;
+
+  /// No description provided for @foodClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get foodClearCache;
+
+  /// No description provided for @foodNoMatchingScans.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching scans found.'**
+  String get foodNoMatchingScans;
+
+  /// No description provided for @foodLoadMoreScans.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more scans'**
+  String get foodLoadMoreScans;
+
+  /// No description provided for @foodLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get foodLoadingMore;
+
+  /// No description provided for @foodAdditivesIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.'**
+  String get foodAdditivesIntro;
+
+  /// No description provided for @foodSearchAdditives.
+  ///
+  /// In en, this message translates to:
+  /// **'Search additives'**
+  String get foodSearchAdditives;
+
+  /// No description provided for @foodAdditivesLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the reference. Retry'**
+  String get foodAdditivesLoadError;
+
+  /// No description provided for @foodNoMatchingAdditives.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching additives.'**
+  String get foodNoMatchingAdditives;
+
+  /// No description provided for @foodMilestoneWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get foodMilestoneWelcomeTitle;
+
+  /// No description provided for @foodMilestoneWelcomeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Started your EatInformed Food Passport.'**
+  String get foodMilestoneWelcomeDesc;
+
+  /// No description provided for @foodMilestoneFirstScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'First Scan'**
+  String get foodMilestoneFirstScanTitle;
+
+  /// No description provided for @foodMilestoneFirstScanDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned your first food label.'**
+  String get foodMilestoneFirstScanDesc;
+
+  /// No description provided for @foodMilestoneAdditiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Additive Detective'**
+  String get foodMilestoneAdditiveTitle;
+
+  /// No description provided for @foodMilestoneAdditiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Identify an additive in a completed label analysis.'**
+  String get foodMilestoneAdditiveDesc;
+
+  /// No description provided for @foodMilestoneLabelMasterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Label Master'**
+  String get foodMilestoneLabelMasterTitle;
+
+  /// No description provided for @foodMilestoneLabelMasterDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged 5 verified food label analyses.'**
+  String get foodMilestoneLabelMasterDesc;
+
+  /// No description provided for @foodAccountSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get foodAccountSignedOut;
+
+  /// No description provided for @foodAccountGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest session'**
+  String get foodAccountGuest;
+
+  /// No description provided for @foodAccountMemberOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Member (Offline / Unverified)'**
+  String get foodAccountMemberOffline;
+
+  /// No description provided for @foodAccountMemberVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Member (Verified)'**
+  String get foodAccountMemberVerified;
+
+  /// No description provided for @foodSignInRequiredScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Continue as guest or sign in before scanning.'**
+  String get foodSignInRequiredScan;
+
+  /// No description provided for @foodGoogleSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in could not be completed. You can retry or continue as guest.'**
+  String get foodGoogleSignInFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

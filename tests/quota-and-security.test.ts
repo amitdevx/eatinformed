@@ -91,3 +91,19 @@ test('service-account serialization supports escaped PEM, camel case and double-
   assert.throws(() => parseServiceAccount('{}'));
   assert.throws(() => parseServiceAccount('not json'));
 });
+
+test('image payload exact boundary rejects oversized base64 URI and binary buffer', async () => {
+  const overUri = `data:image/jpeg;base64,${'A'.repeat(4 * 1024 * 1024)}`;
+  assert.equal((await validateImagePayload(overUri)).valid, false);
+  const justOver3MbBinary = Buffer.alloc(3 * 1024 * 1024 + 1, 0xff);
+  const b64 = `data:image/jpeg;base64,${justOver3MbBinary.toString('base64')}`;
+  const res = await validateImagePayload(b64);
+  assert.equal(res.valid, false);
+  assert.equal(res.httpStatus, 413);
+});
+
+test('allergen matching normalizes Unicode NFKC phrases', () => {
+  assert.equal(preferenceWarnings(['Ｃｏｃｏｎｕｔ　ｏｉｌ'], ['coconut oil']).length, 1);
+  assert.equal(preferenceWarnings(['Contains: tree nuts'], ['almond']).length, 0);
+  assert.equal(preferenceWarnings([], ['tree nut'], ['Contains almonds']).length, 1);
+});

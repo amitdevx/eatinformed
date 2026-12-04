@@ -21,8 +21,8 @@ class GymManeServer {
   PhoneSync? sync;
   HttpServer? _http;
 
-  static const _maxState = 64 * 1024 * 1024;
-  static const _maxMedia = 80 * 1024 * 1024;
+  static const _maxState = 16 * 1024 * 1024;
+  static const _maxMedia = 20 * 1024 * 1024;
 
   int get port => _http?.port ?? config.port;
 

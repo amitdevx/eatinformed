@@ -164,6 +164,7 @@ export function CheckPageClient() {
     return () => clearInterval(interval);
   }, [isLoading]);
 
+  const isMountedRef = useRef(true);
   // Function to stop the camera stream and release resources
   const stopCameraStream = useCallback(() => {
     cameraRequestGeneration.current++;
@@ -174,12 +175,16 @@ export function CheckPageClient() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setHasCameraPermission(null);
+    if (isMountedRef.current) {
+      setHasCameraPermission(null);
+    }
   }, []);
 
   // Cleanup camera on component unmount
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCameraStream();
     };
   }, [stopCameraStream]);
@@ -203,8 +208,8 @@ export function CheckPageClient() {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia(videoConstraints);
-      // ponytail: prevent camera hardware leak if user switched tabs while permission dialog was open
-      if (requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
+      // ponytail: prevent camera hardware leak if user switched tabs or unmounted while permission dialog was open
+      if (!isMountedRef.current || requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -218,7 +223,7 @@ export function CheckPageClient() {
       if (requestGeneration !== cameraRequestGeneration.current) return;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
+        if (!isMountedRef.current || requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
@@ -256,7 +261,7 @@ export function CheckPageClient() {
     const img = new window.Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const MAX_DIM = 1024;
+      const MAX_DIM = 1600;
       let width = img.width;
       let height = img.height;
 
@@ -277,7 +282,7 @@ export function CheckPageClient() {
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.drawImage(img, 0, 0, width, height);
-        callback(canvas.toDataURL('image/jpeg', 0.95));
+        callback(canvas.toDataURL('image/jpeg', 0.9));
       } else {
         callback(dataUri);
       }
@@ -364,7 +369,7 @@ export function CheckPageClient() {
         return;
       }
       
-      const MAX_DIM = 1024;
+      const MAX_DIM = 1600;
       let width = video.videoWidth;
       let height = video.videoHeight;
       
@@ -385,7 +390,7 @@ export function CheckPageClient() {
       const context = canvas.getContext('2d');
       if (context) {
         context.drawImage(video, 0, 0, width, height);
-        const dataUri = canvas.toDataURL('image/jpeg', 0.95);
+        const dataUri = canvas.toDataURL('image/jpeg', 0.9);
         setImagePreviewUrl(dataUri);
         stopCameraStream();
       }
@@ -419,24 +424,45 @@ export function CheckPageClient() {
     let lastResult: any = null;
     let lastError: any = null;
 
-    let token = '';
-    try {
-      token = await user.getIdToken();
-      if (!stillOwner()) return;
-    } catch (tokenErr) {
-      if (!stillOwner()) return;
-      console.warn('Failed to retrieve user auth token:', tokenErr);
-      setError('Could not verify your session. Check your connection and retry.');
-      setIsLoading(false);
-      return;
-    }
-
     let timedOut = false;
     const requestDeadline = setTimeout(() => {
       timedOut = true;
       controller.abort();
     }, 90_000);
     const clearDeadline = () => clearTimeout(requestDeadline);
+
+    let token = '';
+    try {
+      token = await Promise.race([
+        user.getIdToken(),
+        new Promise<never>((_, reject) => {
+          if (controller.signal.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          controller.signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
+        }),
+      ]);
+      if (!stillOwner()) { clearDeadline(); return; }
+    } catch (tokenErr) {
+      clearDeadline();
+      if (!stillOwner()) return;
+      if (controller.signal.aborted) {
+        if (timedOut) {
+          setError('The scan took too long. Your saved request can be retried safely.');
+          setIsLoading(false);
+        }
+        return;
+      }
+      console.warn('Failed to retrieve user auth token:', tokenErr);
+      setError('Could not verify your session. Check your connection and retry.');
+      setIsLoading(false);
+      return;
+    }
     if (!scanKey.current || scanKey.current.uid !== ownerUid || scanKey.current.image !== photoDataUri) {
       scanKey.current = { uid: ownerUid, image: photoDataUri, key: crypto.randomUUID() };
     }
@@ -584,6 +610,7 @@ export function CheckPageClient() {
       });
       if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
       if (activeHistoryUid.current === ownerUid) {
+        scanKey.current = null;
         setRecentScans([]);
         setHistoryCursor(null);
         setHistoryError(null);

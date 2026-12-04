@@ -5,9 +5,10 @@ import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { authenticate, checkOrigin, readJson } from '@/lib/request';
 import { ApiError } from '@/lib/api-error';
 import { apiFailure } from '@/lib/scan-service';
-import { validateGoogleIdToken } from '@/lib/google-auth';
+import { validateGoogleIdToken, DEFAULT_GOOGLE_WEB_CLIENT_ID } from '@/lib/google-auth';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '@/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '@/lib/google-profile';
+import { isNimConfigured } from '@/ai/nim';
 import { Timestamp } from 'firebase-admin/firestore';
 
 type Context = { params: Promise<{ action?: string[] }> };
@@ -54,7 +55,22 @@ export async function POST(request: NextRequest, context: Context) {
       return NextResponse.json({ status: 'success', nonce }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (action[0] === 'logout') {
-      const response = NextResponse.json({ status: 'success' });
+      let revokedTokens = false;
+      if (adminAuth && (request.headers.has('authorization') || request.cookies.get('session')?.value)) {
+        try {
+          const identity = await authenticate(request);
+          const payload = request.headers.get('content-type')?.includes('application/json')
+            ? await readJson(request, 512).catch(() => null)
+            : null;
+          if (payload && typeof payload === 'object' && 'revokeAll' in payload && payload.revokeAll === true) {
+            await adminAuth.revokeRefreshTokens(identity.uid);
+            revokedTokens = true;
+          }
+        } catch {
+          // Local cookie clearing must still succeed even if the caller's session already expired.
+        }
+      }
+      const response = NextResponse.json({ status: 'success', revokedTokens, scope: revokedTokens ? 'all_sessions' : 'local_cookie' });
       response.cookies.set('session', '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
       return response;
     }
@@ -189,6 +205,11 @@ export async function POST(request: NextRequest, context: Context) {
       console.warn(JSON.stringify({ event: 'auth_provider_failure', requestId, status: upstream.status, code: providerCode }));
       if (['OPERATION_NOT_ALLOWED', 'ADMIN_ONLY_OPERATION', 'CONFIGURATION_NOT_FOUND', 'API_KEY_INVALID', 'INVALID_API_KEY', 'PROJECT_NOT_FOUND'].includes(providerCode)) throw new ApiError(503, 'auth_provider_configuration', 'This sign-in method is unavailable. Please contact support.');
       const conflict = result.error?.message === 'EMAIL_EXISTS';
+      if (isGoogle && upstream.status >= 500) {
+        // One-time challenge nonces remain intentionally consumed before upstream exchange (EI-102);
+        // callers must fetch a fresh challenge on retry.
+        throw new ApiError(503, 'auth_provider_unavailable', 'Google sign-in is temporarily unavailable. Start a fresh sign-in attempt.');
+      }
       throw new ApiError(conflict ? 409 : upstream.status === 429 ? 429 : 401, conflict ? 'account_exists' : 'authentication_failed', conflict ? 'This account already exists. Sign in to it; guest records will remain separate.' : 'Authentication failed. Check your details or try again later.');
     }
     if (bridgeExpectedUid && (result.localId || result.user_id) !== bridgeExpectedUid) {
@@ -223,7 +244,7 @@ export async function POST(request: NextRequest, context: Context) {
       : adminDb ? (await adminDb.collection('profiles').doc(claims.uid).get()).data() : undefined;
     return NextResponse.json({ status: 'success', token, refreshToken: result.refreshToken || result.refresh_token,
       expiresAt: Date.now() + Number(result.expiresIn || result.expires_in || 3600) * 1000,
-      user: { uid: claims.uid, email: user.email || '', name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Guest Explorer', isAnonymous: claims.firebase?.sign_in_provider === 'anonymous', photoUrl: user.photoURL || null, handle: profile?.handle, allergens: profile?.allergens || [] } }, { headers: { 'Cache-Control': 'no-store' } });
+      user: { uid: claims.uid, email: user.email || '', name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Guest Explorer', isAnonymous: claims.firebase?.sign_in_provider === 'anonymous', photoUrl: user.photoURL || null, handle: profile?.handle, allergens: profile?.allergens || [], milestones: profile?.milestones || {} } }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     const rawCode = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
     const diagnosticCode = /^[a-zA-Z0-9/_-]{1,80}$/.test(rawCode) ? rawCode : undefined;
@@ -232,10 +253,23 @@ export async function POST(request: NextRequest, context: Context) {
   }
 }
 
-// Public capability check; does not disclose project identifiers or credentials.
+// Public capability check; does not disclose project identifiers or credentials (EI-104).
 export async function GET(_request: NextRequest, context: Context) {
   const { action } = await context.params;
   if (action?.length !== 1 || action[0] !== 'status') return NextResponse.json({ code: 'not_found' }, { status: 404 });
-  const configured = Boolean(adminAuth && adminDb && (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY));
-  return NextResponse.json({ status: configured ? 'configured' : 'unavailable' }, { status: configured ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
+  const authConfigured = Boolean(adminAuth && adminDb && (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY));
+  const googleAudience = process.env.GOOGLE_WEB_CLIENT_ID || DEFAULT_GOOGLE_WEB_CLIENT_ID;
+  const bridgeConfigured = Boolean(process.env.BRIDGE_ENCRYPTION_KEY && Buffer.byteLength(process.env.BRIDGE_ENCRYPTION_KEY, 'utf8') >= 32);
+  return NextResponse.json(
+    {
+      status: authConfigured ? 'configured' : 'unavailable',
+      capabilities: {
+        auth: authConfigured,
+        googleAuth: authConfigured && Boolean(googleAudience),
+        aiAnalysis: isNimConfigured(),
+        legacyBridge: bridgeConfigured,
+      },
+    },
+    { status: authConfigured ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
+  );
 }
