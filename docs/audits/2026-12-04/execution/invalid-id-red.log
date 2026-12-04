@@ -1,0 +1,22 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_scan_service_test.dart
+00:00 +0: reads server quota values without hardcoding guest limits
+00:00 +1: late quota response is rejected after switching accounts
+00:00 +2: parses account history records and preserves label nutrition basis
+00:00 +3: missing allergen evidence remains unassessed
+00:00 +4: scan decoder rejects a missing server identifier instead of inventing one
+00:00 +4 -1: scan decoder rejects a missing server identifier instead of inventing one [E]
+  Expected: throws <Instance of 'FormatException'>
+    Actual: <Closure: () => FoodScanResult>
+     Which: returned <Instance of 'FoodScanResult'>
+  
+  package:matcher                                     expect
+  package:flutter_test/src/widget_tester.dart 473:18  expect
+  test/food_scan_service_test.dart 128:5              main.<fn>
+  
+00:00 +4 -1: uses the same submission key and renders only server evidence
+00:00 +5 -1: accepts valid image bytes when a gallery filename has no extension
+00:00 +6 -1: rejects unsuccessful or incomplete analysis without a saved result
+00:01 +7 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/food_scan_service_test.dart: scan decoder rejects a missing server identifier instead of inventing one

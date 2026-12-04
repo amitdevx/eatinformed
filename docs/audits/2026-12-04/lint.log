@@ -1,0 +1,4 @@
+
+> eatinformed@0.1.0 lint
+> eslint src tests test-ai.ts --ext .ts,.tsx
+

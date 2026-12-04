@@ -1,0 +1,52 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/startup_resilience_test.dart
+00:00 +0: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: signed-out navigation cannot silently create a guest session or award Welcome
+00:00 +1: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: Welcome and First Scan awards stay account scoped and ignore duplicates
+00:00 +2: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: local scans and allergies stay with their account UID
+00:00 +3: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: Passport avatar and cover do not follow an account switch
+00:00 +3 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: Passport avatar and cover do not follow an account switch [E]
+  Expected: [1, 2, 3]
+    Actual: <null>
+     Which: is not Iterable
+  
+  package:matcher                                     expect
+  package:flutter_test/src/widget_tester.dart 473:18  expect
+  test/food_account_isolation_test.dart 98:5          main.<fn>
+  
+00:00 +3 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: guest reset completes only after account-scoped food data is removed
+00:00 +4 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: guest profile reset clears the original guest UID before signing out
+00:03 +5 -1: /home/amitdevx/Code/eatinformed/mobile/test/startup_resilience_test.dart: startup failure is visible and retry enters the app
+00:12 +6 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:13 +7 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:13 +8 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:14 +9 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:14 +10 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:14 +11 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:14 +12 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:14 +13 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding has no fitness setup or place creation
+00:16 +14 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: authentication failure never automatically creates a guest account or advances
+00:17 +15 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +16 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +17 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +18 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +19 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +20 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +21 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +22 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +23 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +24 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +25 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +26 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +27 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +28 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +29 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: backend failure after native Google auth succeeds stays on sign-in step with error
+00:17 +30 -1: /home/amitdevx/Code/eatinformed/mobile/test/native_google_auth_test.dart: FoodAuthService & Session Persistence refresh cannot replace the cached account with a different UID
+00:17 +31 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding navigation is locked while Google authentication is pending
+00:17 +32 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding navigation is locked while Google authentication is pending
+00:17 +33 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding navigation is locked while Google authentication is pending
+00:17 +34 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: onboarding navigation is locked while Google authentication is pending
+00:18 +35 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: completing onboarding marks onboarded without gym data creation
+00:18 +36 -1: /home/amitdevx/Code/eatinformed/mobile/test/food_onboarding_test.dart: allergy editor deduplicates, trims and bounds items to 20
+00:18 +37 -1: Some tests failed.
+
+Failing tests:
+  /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart: Passport avatar and cover do not follow an account switch

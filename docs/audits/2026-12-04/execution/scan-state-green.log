@@ -1,0 +1,9 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_scan_service_test.dart
+00:00 +0: reads server quota values without hardcoding guest limits
+00:00 +1: late quota response is rejected after switching accounts
+00:00 +2: parses account history records and preserves label nutrition basis
+00:00 +3: missing allergen evidence remains unassessed
+00:00 +4: uses the same submission key and renders only server evidence
+00:00 +5: accepts valid image bytes when a gallery filename has no extension
+00:00 +6: rejects unsuccessful or incomplete analysis without a saved result
+00:00 +7: All tests passed!

@@ -1,0 +1,8 @@
+00:00 +0: loading /home/amitdevx/Code/eatinformed/mobile/test/food_account_isolation_test.dart
+00:00 +0: signed-out navigation cannot silently create a guest session or award Welcome
+00:00 +1: Welcome and First Scan awards stay account scoped and ignore duplicates
+00:00 +2: local scans and allergies stay with their account UID
+00:00 +3: Passport avatar and cover do not follow an account switch
+00:00 +4: guest reset completes only after account-scoped food data is removed
+00:00 +5: guest profile reset clears the original guest UID before signing out
+00:00 +6: All tests passed!
