@@ -26,6 +26,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   String? _historyError;
   bool _loadingHistory = true;
   bool _loadingMore = false;
+  int _historyGeneration = 0;
+  final Set<String> _deletingScanIds = {};
 
   @override
   void initState() {
@@ -35,6 +37,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
 
   Future<void> _loadHistory({required bool replace}) async {
     if (_loadingMore || (!replace && _nextCursor == null)) return;
+    final generation = ++_historyGeneration;
     final cursor = replace ? null : _nextCursor;
     setState(() {
       _loadingHistory = replace;
@@ -43,13 +46,19 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     });
     try {
       final page = await FoodScanService.instance.loadHistory(cursor: cursor);
-      if (!mounted) return;
-      FoodRepository.instance.applyServerHistoryPage(page.scans, replace: replace);
+      if (!mounted || generation != _historyGeneration) return;
+      FoodRepository.instance.applyServerHistoryPage(
+        page.scans,
+        replace: replace,
+        totalScans: page.totalScans,
+      );
       setState(() => _nextCursor = page.nextCursor);
     } catch (error) {
-      if (mounted) setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted && generation == _historyGeneration) {
+        setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
-      if (mounted)
+      if (mounted && generation == _historyGeneration)
         setState(() {
           _loadingHistory = false;
           _loadingMore = false;
@@ -58,6 +67,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   }
 
   Future<void> _deleteScan(BuildContext context, String scanId, String name) async {
+    if (!_deletingScanIds.add(scanId)) return;
+    if (mounted) setState(() {});
     try {
       await FoodScanService.instance.deleteHistoryScan(scanId);
       FoodRepository.instance.deleteScan(scanId);
@@ -73,6 +84,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         ),
       );
+    } finally {
+      _deletingScanIds.remove(scanId);
+      if (mounted) setState(() {});
     }
   }
 
@@ -356,9 +370,16 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 ),
                               ),
                               IconButton(
-                                icon: Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
+                                icon: _deletingScanIds.contains(scan.scanId)
+                                    ? const SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
                                 tooltip: 'Delete scan from history',
-                                onPressed: () => _confirmDelete(context, scan.scanId, scan.productName),
+                                onPressed: _deletingScanIds.contains(scan.scanId)
+                                    ? null
+                                    : () => _confirmDelete(context, scan.scanId, scan.productName),
                               ),
                             ],
                           ),

@@ -11,11 +11,21 @@ import '../widgets/sheet_page.dart';
 import '../widgets/additive_detail_sheet.dart';
 import '../widgets/ui_kit.dart';
 
-class FoodResultScreen extends StatelessWidget {
+class FoodResultScreen extends StatefulWidget {
   const FoodResultScreen({super.key, required this.result, this.onRetake});
 
   final FoodScanResult result;
   final VoidCallback? onRetake;
+
+  @override
+  State<FoodResultScreen> createState() => _FoodResultScreenState();
+}
+
+class _FoodResultScreenState extends State<FoodResultScreen> {
+  late final String _ownerUid = FoodRepository.instance.account.uid;
+
+  FoodScanResult get result => widget.result;
+  VoidCallback? get onRetake => widget.onRetake;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +152,9 @@ class FoodResultScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (result.containsStatements.isEmpty && result.mayContainStatements.isEmpty)
                     Text(
-                      'No readable contains or may-contain statement was extracted. This does not mean the label has none.',
+                      result.allergenEvidenceStatus == 'not_seen'
+                          ? 'No contains or may-contain statement was visible in the label area assessed. Check the full package.'
+                          : 'The allergen-statement area was not assessed or could not be read. This does not mean the label has none.',
                       style: AppTheme.f(13, color: gc.textSecondary, height: 1.45),
                     )
                   else ...[
@@ -422,17 +434,18 @@ class FoodResultScreen extends StatelessWidget {
             // CTAs
             Builder(
               builder: (context) {
-                final isAlreadySaved = FoodRepository.instance.scans.any(
-                  (s) => s.scanId == result.scanId,
-                );
+                final sameAccount = FoodRepository.instance.account.uid == _ownerUid;
+                final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
                 return PrimaryButton(
                   label: result.isFixture
                       ? 'Demo result · cannot save'
-                      : (isAlreadySaved ? 'Saved in History' : 'Save Scan to History'),
+                      : (!sameAccount
+                            ? 'Account changed · cannot save'
+                            : (isAlreadySaved ? 'Saved to this device' : 'Save offline copy')),
                   iconData: isAlreadySaved
                       ? PhosphorIconsFill.bookmarkSimple
                       : PhosphorIconsRegular.bookmarkSimple,
-                  onTap: isAlreadySaved || result.isFixture
+                  onTap: !sameAccount || isAlreadySaved || result.isFixture
                       ? null
                       : () {
                           final saved = FoodRepository.instance.addScan(result);
@@ -441,7 +454,7 @@ class FoodResultScreen extends StatelessWidget {
                               SnackBar(
                                 backgroundColor: gc.bgRaised,
                                 content: Text(
-                                  'Scan saved to your Food Passport history.',
+                                  'Saved a local copy on this device. Server history remains separate.',
                                   style: AppTheme.f(13, color: gc.text),
                                 ),
                               ),

@@ -219,7 +219,9 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
 
   const handleCopyMarkdown = useCallback(() => {
     if (!analysisData) return;
-    const ratingDisplay = analysisData.rating !== null ? `${analysisData.rating}/5.0` : 'Unrated';
+    const ratingDisplay = typeof analysisData.rating === 'number' && Number.isFinite(analysisData.rating)
+      ? `${analysisData.rating.toFixed(1)} / 5.0`
+      : 'Rating unavailable';
     const novaDisplay = analysisData.novaGroup !== null ? `NOVA ${analysisData.novaGroup}` : 'Unknown';
     const md = `# EatInformed Food Analysis Report: ${analysisData.productName || 'Product'}\n\n**Brand:** ${analysisData.brand || 'N/A'}\n**Rating:** ${ratingDisplay}\n**NOVA Group:** ${novaDisplay}\n\n## Ingredients\n${analysisData.ingredients.map((ing) => `- ${ing}`).join('\n')}\n`;
     navigator.clipboard.writeText(md).then(() => {
@@ -260,7 +262,7 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
   const isZeroRatingScenario = analysisData.rating == null;
   const dietInfo = analysisData.dietaryInfo;
   const allergenEvidence = analysisData.allergenEvidence ?? {
-    containsStatements: [], mayContainStatements: [], status: 'not_seen' as const,
+    containsStatements: [], mayContainStatements: [], status: 'not_assessed' as const,
   };
   const nutrition = analysisData.nutrition;
   const hasStructuredNutrition = nutrition?.nutrients && nutrition.nutrients.length > 0;
@@ -283,7 +285,7 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
           );
         })}
         <span className="ml-2 text-2xl font-bold text-foreground">
-          {validRating > 0 ? `${validRating.toFixed(1)} / 5.0` : 'N/A'}
+          {validRating.toFixed(1)} / 5.0
         </span>
       </div>
     );
@@ -399,7 +401,9 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
           <ResultSection title="Label allergen statements" icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}>
             {allergenEvidence.containsStatements.length === 0 && allergenEvidence.mayContainStatements.length === 0 ? (
               <p className="text-xs sm:text-sm text-muted-foreground">
-                No readable contains or may-contain statement was extracted. This does not mean the label has none.
+                {allergenEvidence.status === 'not_seen'
+                  ? 'No contains or may-contain statement was visible in the label area assessed. Check the full package.'
+                  : 'The allergen-statement area was not assessed or could not be read. This does not mean the label has none.'}
               </p>
             ) : (
               <div className="space-y-2">

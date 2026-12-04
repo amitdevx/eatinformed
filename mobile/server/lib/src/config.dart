@@ -29,9 +29,10 @@ class Config {
     final here = File(Platform.resolvedExecutable).parent.path;
     final data = read('GYMMANE_DATA') ?? '$here${Platform.pathSeparator}data';
     final sync = read('GYMMANE_SYNC');
+    // Default to localhost for security (EI-157). Use GYMMANE_HOST=0.0.0.0 explicitly if needed.
     return Config(
       port: int.tryParse(read('GYMMANE_PORT') ?? read('PORT') ?? '') ?? 8080,
-      host: read('GYMMANE_HOST') ?? '0.0.0.0',
+      host: read('GYMMANE_HOST') ?? '127.0.0.1',
       dataDir: data,
       webDir: read('GYMMANE_WEB') ?? '$here${Platform.pathSeparator}web',
       syncDir: sync == 'off' ? null : sync ?? '$data${Platform.pathSeparator}sync',

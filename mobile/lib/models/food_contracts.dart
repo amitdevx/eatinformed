@@ -49,6 +49,9 @@ class FoodAccount {
     );
   }
 
+  /// Returns true if the account is a guest or signed-out (not eligible for achievements).
+  bool get isGuestOrSignedOut => isGuest || state == AccountState.signedOut;
+
   Map<String, dynamic> toJson() => {
     'uid': uid,
     'isGuest': isGuest,
@@ -81,7 +84,7 @@ class FoodAccount {
 
   static const FoodAccount signedOut = FoodAccount(
     uid: 'signed-out',
-    isGuest: true,
+    isGuest: false,
     name: 'Shopper',
     state: AccountState.signedOut,
   );
@@ -156,7 +159,7 @@ class FoodScanResult {
     this.warnings = const [],
     this.containsStatements = const [],
     this.mayContainStatements = const [],
-    this.allergenEvidenceStatus = 'not_seen',
+    this.allergenEvidenceStatus = 'not_assessed',
     this.nutrition = const {},
     this.novaGroup,
     this.healthRating,
@@ -236,9 +239,13 @@ class FoodScanResult {
   };
 
   factory FoodScanResult.fromJson(Map<String, dynamic> j) {
+    final scanId = j['scanId'];
+    if (scanId is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) {
+      throw const FormatException('Invalid scan identifier.');
+    }
     final evidence = j['allergenEvidence'] is Map ? j['allergenEvidence'] as Map : const {};
     return FoodScanResult(
-      scanId: j['scanId'] as String? ?? 'scan-${DateTime.now().millisecondsSinceEpoch}',
+      scanId: scanId,
       productName: j['productName'] as String? ?? 'Unknown Product',
       brand: j['brand'] as String?,
       ingredients: (j['ingredients'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
@@ -248,7 +255,7 @@ class FoodScanResult {
           (evidence['containsStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       mayContainStatements:
           (evidence['mayContainStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_seen',
+      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_assessed',
       nutrition:
           (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
       novaGroup: (j['novaGroup'] as num?)?.toInt(),
@@ -309,7 +316,7 @@ class FoodMilestone {
       icon: PhosphorIconsRegular.magnifyingGlass,
     ),
     FoodMilestone(
-      id: 'grocery_pro',
+      id: 'label_master',
       title: 'Label Master',
       description: 'Logged 5 verified food label analyses.',
       icon: PhosphorIconsRegular.medal,
@@ -328,8 +335,10 @@ class FoodRepository extends ChangeNotifier {
   bool _allergiesEdited = false;
   FoodAccount _account = FoodAccount.defaultGuest;
   int _accountGeneration = 0;
+  int? _serverTotalScans;
   Future<void> _storageWrites = Future<void>.value();
   String _key(String name, String uid) => '${name}_$uid';
+  String _canonicalMilestoneId(String id) => id == 'grocery_pro' ? 'label_master' : id;
 
   Future<void> _queueStorage(Future<void> Function() write) {
     final next = _storageWrites.then((_) => write());
@@ -341,6 +350,16 @@ class FoodRepository extends ChangeNotifier {
   FoodAllergies get allergies => _allergies;
   bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
+  int? get serverTotalScans => _serverTotalScans;
+
+  void updateServerTotalScans(int total) {
+    if (total < 0) return;
+    final milestoneCount = _earnedMilestones.length;
+    _serverTotalScans = total;
+    _evaluateMilestones();
+    if (_earnedMilestones.length != milestoneCount) _persistScans();
+    notifyListeners();
+  }
 
   Future<void> persistLocalSnapshot() {
     final uid = _account.uid;
@@ -383,8 +402,12 @@ class FoodRepository extends ChangeNotifier {
         _scans.clear();
         for (final item in list) {
           if (item is Map<String, dynamic>) {
-            final scan = FoodScanResult.fromJson(item);
-            if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
+            try {
+              final scan = FoodScanResult.fromJson(item);
+              if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
+            } catch (error) {
+              debugPrint('Skipping corrupt saved scan: $error');
+            }
           }
         }
       }
@@ -394,7 +417,7 @@ class FoodRepository extends ChangeNotifier {
         _earnedMilestones.clear();
         map.forEach((k, v) {
           final dt = DateTime.tryParse(v.toString());
-          if (dt != null) _earnedMilestones[k] = dt;
+          if (dt != null) _earnedMilestones[_canonicalMilestoneId(k)] = dt;
         });
       }
       _evaluateMilestones();
@@ -421,6 +444,7 @@ class FoodRepository extends ChangeNotifier {
     final generation = ++_accountGeneration;
     if (changed) {
       _scans.clear();
+      _serverTotalScans = null;
       _earnedMilestones.clear();
       _allergies = const FoodAllergies();
       _allergiesEdited = false;
@@ -428,7 +452,11 @@ class FoodRepository extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     if (generation != _accountGeneration) return;
-    if (acc.isGuest) {
+    // Use distinct persistence schema for each account state (EI-017).
+    if (acc.state == AccountState.signedOut) {
+      await prefs.remove('auth_user');
+      await prefs.remove('food_guest_profile_${acc.uid}');
+    } else if (acc.isGuest) {
       await prefs.remove('auth_user');
     }
     if (!changed) return;
@@ -441,8 +469,12 @@ class FoodRepository extends ChangeNotifier {
       if (scansRaw != null) {
         for (final item in jsonDecode(scansRaw) as List<dynamic>) {
           if (item is Map<String, dynamic>) {
-            final scan = FoodScanResult.fromJson(item);
-            if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
+            try {
+              final scan = FoodScanResult.fromJson(item);
+              if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) _scans.add(scan);
+            } catch (error) {
+              debugPrint('Skipping corrupt account scan: $error');
+            }
           }
         }
       }
@@ -453,7 +485,7 @@ class FoodRepository extends ChangeNotifier {
       if (milestonesRaw != null) {
         (jsonDecode(milestonesRaw) as Map<String, dynamic>).forEach((k, v) {
           final date = DateTime.tryParse(v.toString());
-          if (date != null) _earnedMilestones[k] = date;
+          if (date != null) _earnedMilestones[_canonicalMilestoneId(k)] = date;
         });
       }
       _evaluateMilestones();
@@ -480,21 +512,30 @@ class FoodRepository extends ChangeNotifier {
   }
 
   bool addScan(FoodScanResult result) {
-    if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId)) return false;
-    if (_scans.any((s) => s.scanId == result.scanId)) {
-      return false;
+    return addScans([result]) > 0;
+  }
+
+  int addScans(Iterable<FoodScanResult> results) {
+    final known = _scans.map((scan) => scan.scanId).toSet();
+    var added = 0;
+    for (final result in results) {
+      if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId) || !known.add(result.scanId))
+        continue;
+      _scans.insert(0, result);
+      added++;
     }
-    _scans.insert(0, result);
+    if (added == 0) return 0;
     _evaluateMilestones();
     _persistScans();
     notifyListeners();
-    return true;
+    return added;
   }
 
-  void applyServerHistoryPage(List<FoodScanResult> page, {required bool replace}) {
+  void applyServerHistoryPage(List<FoodScanResult> page, {required bool replace, int? totalScans}) {
+    if (totalScans != null && totalScans >= 0) _serverTotalScans = totalScans;
     final byId = <String, FoodScanResult>{
-      if (!replace)
-        for (final scan in _scans) scan.scanId: scan,
+      // Always preserve existing local scans; merge server page by ID (EI-046).
+      for (final scan in _scans) scan.scanId: scan,
     };
     for (final scan in page) {
       if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) {
@@ -512,6 +553,7 @@ class FoodRepository extends ChangeNotifier {
 
   void deleteScan(String scanId) {
     _scans.removeWhere((s) => s.scanId == scanId);
+    if (_serverTotalScans != null && _serverTotalScans! > 0) _serverTotalScans = _serverTotalScans! - 1;
     _persistScans();
     notifyListeners();
   }
@@ -556,6 +598,7 @@ class FoodRepository extends ChangeNotifier {
   }
 
   Future<void> markWelcome() async {
+    if (_account.state == AccountState.signedOut) return;
     if (_earnedMilestones.containsKey('welcome')) return;
     final earnedAt = DateTime.now();
     _earnedMilestones['welcome'] = earnedAt;
@@ -580,14 +623,23 @@ class FoodRepository extends ChangeNotifier {
 
   void _evaluateMilestones() {
     final now = DateTime.now();
-    if (_scans.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
-      _earnedMilestones['first_scan'] = now;
+    final chronological = List<FoodScanResult>.of(_scans)..sort((a, b) => a.scannedAt.compareTo(b.scannedAt));
+    if (chronological.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
+      _earnedMilestones['first_scan'] = chronological.first.scannedAt;
     }
-    if (_scans.any((s) => s.additives.isNotEmpty) && !_earnedMilestones.containsKey('additive_detective')) {
-      _earnedMilestones['additive_detective'] = now;
+    final additiveScans = chronological.where((s) => s.additives.isNotEmpty);
+    if (additiveScans.isNotEmpty && !_earnedMilestones.containsKey('additive_detective')) {
+      _earnedMilestones['additive_detective'] = additiveScans.first.scannedAt;
     }
-    if (_scans.length >= 5 && !_earnedMilestones.containsKey('grocery_pro')) {
-      _earnedMilestones['grocery_pro'] = now;
+    if ((_serverTotalScans ?? _scans.length) >= 5 && !_earnedMilestones.containsKey('label_master')) {
+      _earnedMilestones['label_master'] = chronological.length >= 5 ? chronological[4].scannedAt : now;
     }
+  }
+
+  /// Restores milestones from backup without triggering evaluation (EI-023).
+  void restoreMilestonesFromBackup(Map<String, DateTime> milestones) {
+    milestones.forEach((id, date) => _earnedMilestones[_canonicalMilestoneId(id)] = date);
+    _persistScans();
+    notifyListeners();
   }
 }

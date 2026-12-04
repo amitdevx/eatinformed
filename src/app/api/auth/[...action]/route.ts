@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from 'crypto';
+import { randomUUID, createHash, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
@@ -8,6 +8,7 @@ import { apiFailure } from '@/lib/scan-service';
 import { validateGoogleIdToken } from '@/lib/google-auth';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '@/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '@/lib/google-profile';
+import { Timestamp } from 'firebase-admin/firestore';
 
 type Context = { params: Promise<{ action?: string[] }> };
 const mobileSchema = z.discriminatedUnion('type', [
@@ -17,19 +18,39 @@ const mobileSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('refresh'), refreshToken: z.string().min(1).max(8192) }).strict(),
   z.object({ type: z.literal('link'), email: z.string().email().max(254), password: z.string().min(6).max(256), idToken: z.string().min(1).max(8192) }).strict(),
 ]);
+async function limitGuestCreation(request: NextRequest) {
+  if (!adminDb) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',').map(value => value.trim()).filter(Boolean);
+    const address = request.headers.get('x-real-ip')?.trim() || forwarded?.at(-1) || 'unknown';
+  const ref = adminDb.collection('guestRateLimits').doc(createHash('sha256').update(address).digest('hex'));
+  const now = Date.now(), windowMs = 15 * 60 * 1000, maxGuests = 5;
+  await adminDb.runTransaction(async tx => {
+    const snapshot = await tx.get(ref);
+    const recent = ((snapshot.data()?.timestamps || []) as number[]).filter(time => Number.isFinite(time) && now - time < windowMs);
+    if (recent.length >= maxGuests) {
+      throw new ApiError(429, 'too_many_requests', 'Too many guest accounts created. Please wait before trying again.');
+    }
+    tx.set(ref, {
+      timestamps: [...recent, now],
+      expiresAt: Timestamp.fromMillis(now + windowMs * 2),
+    });
+  });
+}
 export async function POST(request: NextRequest, context: Context) {
   const requestId = randomUUID();
   let stage = 'request';
   try {
-    checkOrigin(request);
     const { action } = await context.params;
     if (action?.length !== 1) throw new ApiError(404, 'not_found', 'Not found.');
+    checkOrigin(request);
     if (action[0] === 'challenge') {
       if (!adminAuth || !adminDb) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
       const input = z.object({}).strict().safeParse(await readJson(request, 1024));
       if (!input.success) throw new ApiError(400, 'invalid_input', 'Invalid Google sign-in challenge request.');
       const identity = request.headers.has('authorization') ? await authenticate(request) : null;
-      const nonce = await issueGoogleAuthChallenge(adminDb, identity);
+      const forwarded = request.headers.get('x-forwarded-for')?.split(',').map(value => value.trim()).filter(Boolean);
+      const clientAddress = request.headers.get('x-real-ip')?.trim() || forwarded?.at(-1) || null;
+      const nonce = await issueGoogleAuthChallenge(adminDb, identity, clientAddress);
       return NextResponse.json({ status: 'success', nonce }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (action[0] === 'logout') {
@@ -39,25 +60,56 @@ export async function POST(request: NextRequest, context: Context) {
     }
     if (!adminAuth) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
     let body = await readJson(request, 16384);
+    let bridgeExpectedUid: string | null = null;
     if (action[0] === 'bridge') {
       if (!adminDb) throw new ApiError(503, 'store_unavailable', 'Sign-in is temporarily unavailable.');
+      // Never encrypt long-lived credentials with a public or implicit fallback key.
+      const encryptionKey = process.env.BRIDGE_ENCRYPTION_KEY;
+      if (!encryptionKey || Buffer.byteLength(encryptionKey, 'utf8') < 32) {
+        throw new ApiError(503, 'auth_unavailable', 'Legacy sign-in is temporarily unavailable.');
+      }
+      const key = createHash('sha256').update(encryptionKey).digest();
+      const encrypt = (text: string) => {
+        const iv = randomBytes(12);
+        const cipher = createCipheriv('aes-256-gcm', key, iv);
+        const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+        const authTag = cipher.getAuthTag();
+        return iv.toString('base64') + ':' + encrypted.toString('base64') + ':' + authTag.toString('base64');
+      };
+      const decrypt = (payload: string) => {
+        try {
+          const [ivB64, encryptedB64, authTagB64] = payload.split(':');
+          const iv = Buffer.from(ivB64, 'base64');
+          const encrypted = Buffer.from(encryptedB64, 'base64');
+          const authTag = Buffer.from(authTagB64, 'base64');
+          const decipher = createDecipheriv('aes-256-gcm', key, iv);
+          decipher.setAuthTag(authTag);
+          return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+        } catch {
+          throw new Error('Decryption failed');
+        }
+      };
       const create = z.object({ mode: z.literal('create'), idToken: z.string().max(8192), refreshToken: z.string().max(8192), challenge: z.string().regex(/^[a-f0-9]{64}$/) }).strict().safeParse(body);
       if (create.success) {
         const claims = await adminAuth.verifyIdToken(create.data.idToken, true);
         const code = randomUUID();
-        await adminDb.collection('authExchanges').doc(code).create({ uid: claims.uid, refreshToken: create.data.refreshToken, challenge: create.data.challenge, expiresAt: Date.now() + 60000 });
+        const encryptedRefreshToken = encrypt(create.data.refreshToken);
+        await adminDb.collection('authExchanges').doc(code).create({ uid: claims.uid, refreshToken: encryptedRefreshToken, challenge: create.data.challenge, expiresAt: Timestamp.fromMillis(Date.now() + 60000) });
         return NextResponse.json({ code }, { headers: { 'Cache-Control': 'no-store' } });
       }
       const exchange = z.object({ mode: z.literal('exchange'), code: z.string().uuid(), verifier: z.string().min(32).max(128) }).strict().safeParse(body);
       if (!exchange.success) throw new ApiError(400, 'invalid_exchange', 'Invalid sign-in exchange.');
       const ref = adminDb.collection('authExchanges').doc(exchange.data.code);
-      const refreshToken = await adminDb.runTransaction(async tx => {
+      const exchanged = await adminDb.runTransaction(async tx => {
         const record = await tx.get(ref), data = record.data();
-        if (!data || data.expiresAt < Date.now() || data.challenge !== createHash('sha256').update(exchange.data.verifier).digest('hex')) throw new ApiError(401, 'invalid_exchange', 'Sign-in expired. Please try again.');
+        const expiresAt = data?.expiresAt instanceof Timestamp ? data.expiresAt.toMillis() : Number(data?.expiresAt);
+        if (!data || !Number.isFinite(expiresAt) || expiresAt < Date.now() || data.challenge !== createHash('sha256').update(exchange.data.verifier).digest('hex')) throw new ApiError(401, 'invalid_exchange', 'Sign-in expired. Please try again.');
+        if (typeof data.uid !== 'string' || !data.uid) throw new ApiError(401, 'invalid_exchange', 'Sign-in expired. Please try again.');
         tx.delete(ref);
-        return data.refreshToken;
+        return { refreshToken: decrypt(data.refreshToken), uid: data.uid as string };
       });
-      body = { type: 'refresh', refreshToken };
+      bridgeExpectedUid = exchanged.uid;
+      body = { type: 'refresh', refreshToken: exchanged.refreshToken };
     }
     if (action[0] === 'login') {
       const input = z.object({ idToken: z.string().min(1).max(8192) }).strict().safeParse(body);
@@ -76,6 +128,9 @@ export async function POST(request: NextRequest, context: Context) {
     const input = mobileSchema.safeParse(body);
     if (!input.success) throw new ApiError(400, 'invalid_input', 'Check the authentication details and try again.');
     const data = input.data;
+    // Guest creation is a mobile auth request with type=guest, not a separate route.
+    // Rate limit it atomically and store only the address hash.
+    if (action[0] === 'mobile' && data.type === 'guest') await limitGuestCreation(request);
     const key = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY;
     if (!key) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
     if (data.type === 'link') {
@@ -136,6 +191,9 @@ export async function POST(request: NextRequest, context: Context) {
       const conflict = result.error?.message === 'EMAIL_EXISTS';
       throw new ApiError(conflict ? 409 : upstream.status === 429 ? 429 : 401, conflict ? 'account_exists' : 'authentication_failed', conflict ? 'This account already exists. Sign in to it; guest records will remain separate.' : 'Authentication failed. Check your details or try again later.');
     }
+    if (bridgeExpectedUid && (result.localId || result.user_id) !== bridgeExpectedUid) {
+      throw new ApiError(401, 'invalid_exchange', 'Sign-in expired. Please try again.');
+    }
     stage = 'provider_response';
     if (result.needConfirmation || result.errorMessage === 'EMAIL_EXISTS' || result.errorMessage === 'FEDERATED_USER_ID_ALREADY_LINKED') {
       throw new ApiError(409, 'account_exists', 'This Google account already belongs to an account. Your guest data is unchanged. Sign in to the existing account separately.');
@@ -149,6 +207,9 @@ export async function POST(request: NextRequest, context: Context) {
     }
     stage = 'verify_session';
     const claims = await adminAuth.verifyIdToken(token, true);
+    if (bridgeExpectedUid && claims.uid !== bridgeExpectedUid) {
+      throw new ApiError(401, 'invalid_exchange', 'Sign-in expired. Please try again.');
+    }
     stage = 'load_identity';
     const user = await adminAuth.getUser(claims.uid);
 
@@ -159,7 +220,7 @@ export async function POST(request: NextRequest, context: Context) {
     stage = 'profile';
     const profile = isGoogle
       ? await ensureGoogleProfile(adminDb!, claims.uid, user.email || '', user.displayName || user.email?.split('@')[0] || 'Shopper')
-      : adminDb ? await adminDb.collection('profiles').doc(claims.uid).get().then(record => record.data()).catch(() => undefined) : undefined;
+      : adminDb ? (await adminDb.collection('profiles').doc(claims.uid).get()).data() : undefined;
     return NextResponse.json({ status: 'success', token, refreshToken: result.refreshToken || result.refresh_token,
       expiresAt: Date.now() + Number(result.expiresIn || result.expires_in || 3600) * 1000,
       user: { uid: claims.uid, email: user.email || '', name: profile?.name || user.displayName || user.email?.split('@')[0] || 'Guest Explorer', isAnonymous: claims.firebase?.sign_in_provider === 'anonymous', photoUrl: user.photoURL || null, handle: profile?.handle, allergens: profile?.allergens || [] } }, { headers: { 'Cache-Control': 'no-store' } });
@@ -175,6 +236,6 @@ export async function POST(request: NextRequest, context: Context) {
 export async function GET(_request: NextRequest, context: Context) {
   const { action } = await context.params;
   if (action?.length !== 1 || action[0] !== 'status') return NextResponse.json({ code: 'not_found' }, { status: 404 });
-  const configured = Boolean(adminAuth && (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY));
+  const configured = Boolean(adminAuth && adminDb && (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY));
   return NextResponse.json({ status: configured ? 'configured' : 'unavailable' }, { status: configured ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
 }

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,6 +62,15 @@ const _kRepoUrl = 'https://github.com/amitdevx/eatinformed';
 const _kBugUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20bug%20report';
 const _kFeatureUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20feature%20request';
 const _kWebsiteUrl = 'https://eatinformed.amitdevx.tech';
+final _settingsGoogleSignInPending = ValueNotifier<bool>(false);
+
+void _reconcileWelcomeLater() {
+  unawaited(
+    FoodRepository.instance.markWelcome().catchError((Object error) {
+      debugPrint('Welcome reconciliation failed: $error');
+    }),
+  );
+}
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.section});
@@ -146,8 +156,10 @@ class SettingsScreen extends StatelessWidget {
               PhosphorIconsRegular.user,
               'Account Type',
               Text(
-                acc.isGuest
-                    ? (acc.state == AccountState.signedOut ? 'Signed out' : 'Guest session')
+                acc.state == AccountState.signedOut
+                    ? 'Signed out'
+                    : acc.isGuest
+                    ? 'Guest session'
                     : (acc.state == AccountState.offline
                           ? 'Google Member (Offline / Unverified)'
                           : 'Google Member (Verified)'),
@@ -173,12 +185,16 @@ class SettingsScreen extends StatelessWidget {
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
-            if (acc.isGuest)
+            if (acc.isGuest || acc.state == AccountState.signedOut)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () async {
+                  if (_settingsGoogleSignInPending.value) return;
+                  _settingsGoogleSignInPending.value = true;
                   try {
-                    final guestToken = await FoodAuthService.instance.ensureGuestSession();
+                    final guestToken = acc.isGuest
+                        ? await FoodAuthService.instance.ensureGuestSession()
+                        : null;
                     final nonce = await FoodAuthService.instance.createGoogleChallenge(
                       guestToken: guestToken,
                     );
@@ -190,10 +206,10 @@ class SettingsScreen extends StatelessWidget {
                         nonce: nonce,
                       );
                       await FoodRepository.instance.setAccount(serverAcc);
-                      await FoodRepository.instance.markWelcome();
                       await FoodAccountMedia.switchTo(serverAcc.uid);
                       fit.updateProfile(name: serverAcc.name);
                       if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
+                      _reconcileWelcomeLater();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -218,19 +234,46 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       );
                     }
+                  } finally {
+                    _settingsGoogleSignInPending.value = false;
                   }
                 },
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.signIn,
-                  'Sign In with Google',
-                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _settingsGoogleSignInPending,
+                  builder: (context, pending, _) => _prefRow(
+                    gc,
+                    PhosphorIconsRegular.signIn,
+                    pending ? 'Connecting to Google…' : 'Sign In with Google',
+                    pending
+                        ? SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: gc.accent),
+                          )
+                        : Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                  ),
                 ),
               ),
-            if (!acc.isGuest)
+            if (acc.state == AccountState.signedOut)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () async {
+                  await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+                  fit.updateProfile(name: 'Shopper');
+                  fit.setProfileHandle('shopper');
+                },
+                child: _prefRow(
+                  gc,
+                  PhosphorIconsRegular.userCircle,
+                  'Continue as guest',
+                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                ),
+              ),
+            if (!acc.isGuest && acc.state != AccountState.signedOut)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () async {
+                  if (_settingsGoogleSignInPending.value) return;
+                  _settingsGoogleSignInPending.value = true;
                   try {
                     final nonce = await FoodAuthService.instance.createGoogleChallenge();
                     final result = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
@@ -240,10 +283,10 @@ class SettingsScreen extends StatelessWidget {
                       nonce: nonce,
                     );
                     await FoodRepository.instance.setAccount(switched);
-                    await FoodRepository.instance.markWelcome();
                     await FoodAccountMedia.switchTo(switched.uid);
                     fit.updateProfile(name: switched.name);
                     fit.setProfileHandle(switched.handle);
+                    _reconcileWelcomeLater();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -267,13 +310,23 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       );
                     }
+                  } finally {
+                    _settingsGoogleSignInPending.value = false;
                   }
                 },
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.arrowsLeftRight,
-                  'Switch Google Account',
-                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _settingsGoogleSignInPending,
+                  builder: (context, pending, _) => _prefRow(
+                    gc,
+                    PhosphorIconsRegular.arrowsLeftRight,
+                    pending ? 'Connecting to Google…' : 'Switch Google Account',
+                    pending
+                        ? SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: gc.accent),
+                          )
+                        : Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                  ),
                 ),
               ),
           ]),
@@ -708,45 +761,50 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(26)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: (() {
+                final items = <Widget>[];
                 for (final (icon, title, body) in [
                   (PhosphorIconsRegular.leaf, t.nutritionAboutWhatTitle, t.nutritionAboutWhat),
                   (PhosphorIconsRegular.shieldCheck, t.nutritionAboutScanTitle, t.nutritionAboutScan),
                   (PhosphorIconsRegular.deviceMobile, t.nutritionAboutLocalTitle, t.nutritionAboutLocal),
                   (PhosphorIconsRegular.flask, t.nutritionAboutBetaTitle, t.nutritionAboutBeta),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _rowIcon(gc, icon),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 2),
-                              Text(
-                                title,
-                                style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                body,
-                                style: AppTheme.f(
-                                  13,
-                                  weight: FontWeight.w500,
-                                  color: gc.textSecondary,
-                                  height: 1.45,
+                ]) {
+                  items.add(
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _rowIcon(gc, icon),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 2),
+                                Text(
+                                  title,
+                                  style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 3),
+                                Text(
+                                  body,
+                                  style: AppTheme.f(
+                                    13,
+                                    weight: FontWeight.w500,
+                                    color: gc.textSecondary,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                  );
+                }
+                return items;
+              })(),
             ),
           ),
           const SizedBox(height: 12),
@@ -797,6 +855,7 @@ class SettingsScreen extends StatelessWidget {
           const WidgetShowcase(),
         ];
       case 'data':
+        final acc = FoodRepository.instance.account;
         return [
           if (kIsWeb && ServerLink.instance.available) ...[const ServerCard(), const SizedBox(height: 12)],
           _linkGroup(gc, [
@@ -806,6 +865,21 @@ class SettingsScreen extends StatelessWidget {
               (PhosphorIconsRegular.clockCounterClockwise, t.autoBackup, () => showAutoBackupSheet(context)),
             (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context)),
           ], danger: AutoBackup.instance.supported ? 3 : 2),
+          if (!acc.isGuest) ...[
+            const SizedBox(height: 22),
+            _linkGroup(
+              gc,
+              [
+                (PhosphorIconsRegular.fileArrowUp, 'Export Account Data', () => _exportAccount(context)),
+                (PhosphorIconsRegular.trash, 'Delete Account', () => _deleteAccount(context)),
+              ],
+              danger: 2,
+              hints: [
+                'Download profile, scans, allergies, and milestones as JSON',
+                'Permanently delete account and all associated data',
+              ],
+            ),
+          ],
         ];
       default:
         return [
@@ -1339,6 +1413,87 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _exportAccount(BuildContext context) async {
+    final acc = FoodRepository.instance.account;
+    if (acc.isGuest) {
+      _snack(context, 'Account export is only available for signed-in accounts.');
+      return;
+    }
+    final ok = await askConfirm(
+      context,
+      title: 'Export Account Data',
+      body:
+          'This will download a JSON file containing your profile, scan history, allergies, and milestones.',
+      confirmLabel: 'Export',
+    );
+    if (!ok) return;
+    try {
+      final token = await FoodAuthService.instance.getSessionToken();
+      if (token == null) {
+        _snack(context, 'Session expired. Please sign in again.');
+        return;
+      }
+      final response = await http.post(
+        Uri.parse('${FoodAuthService.defaultApiOrigin}/api/profile'),
+        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+        body: jsonEncode({}),
+      );
+      if (response.statusCode != 200) throw Exception('Export failed: ${response.statusCode}');
+      final stamp = DateTime.now().toIso8601String().split('T').first;
+      await shareFile(
+        'eatinformed-account-export-$stamp.json',
+        utf8.encode(response.body),
+        mime: 'application/json',
+        subject: 'EatInformed account export',
+      );
+      if (context.mounted) _snack(context, 'Account data exported');
+    } catch (e) {
+      if (context.mounted) _snack(context, 'Export failed: $e');
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final acc = FoodRepository.instance.account;
+    if (acc.isGuest) {
+      _snack(context, 'Account deletion is only available for signed-in accounts.');
+      return;
+    }
+    final ok = await askConfirm(
+      context,
+      title: 'Delete Account',
+      body:
+          'This permanently deletes your account, profile, scan history, allergies, and all associated data. This action cannot be undone.',
+      confirmLabel: 'Delete Permanently',
+    );
+    if (!ok) return;
+    final confirmOk = await askConfirm(
+      context,
+      title: 'Confirm Deletion',
+      body: 'Are you absolutely sure? All your data will be permanently deleted.',
+      confirmLabel: 'Yes, Delete My Account',
+    );
+    if (!confirmOk) return;
+    try {
+      final token = await FoodAuthService.instance.getSessionToken();
+      if (token == null) {
+        _snack(context, 'Session expired. Please sign in again.');
+        return;
+      }
+      final response = await http.delete(
+        Uri.parse('${FoodAuthService.defaultApiOrigin}/api/profile'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (response.statusCode != 200) throw Exception('Deletion failed: ${response.statusCode}');
+      await FoodAuthService.instance.signOut();
+      await FoodRepository.instance.reset();
+      await FoodAccountMedia.clearCurrent();
+      fit.resetAllData();
+      if (context.mounted) _snack(context, 'Account deleted');
+    } catch (e) {
+      if (context.mounted) _snack(context, 'Deletion failed: $e');
+    }
+  }
+
   Future<void> _importBackup(BuildContext context) async {
     final ok = await askConfirm(
       context,
@@ -1799,6 +1954,11 @@ class SettingsScreen extends StatelessWidget {
                 'Configure Allergens',
                 style: AppTheme.f(20, weight: FontWeight.w800, color: gc.text),
               ),
+              const SizedBox(height: 6),
+              Text(
+                'Changes are saved on this device as you edit. Save changes to sync them with your account now.',
+                style: AppTheme.f(12, color: gc.textSecondary, height: 1.4),
+              ),
               const SizedBox(height: 14),
               AllergyEditor(
                 allergies: FoodRepository.instance.allergies,
@@ -1806,6 +1966,33 @@ class SettingsScreen extends StatelessWidget {
                   FoodRepository.instance.setAllergies(updated);
                   setSheetState(() {});
                 },
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    final buttonContext = ctx;
+                    try {
+                      final token = await FoodAuthService.instance.getSessionToken();
+                      if (token != null) {
+                        await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+                      }
+                      if (buttonContext.mounted) Navigator.of(buttonContext).pop();
+                    } catch (error) {
+                      if (buttonContext.mounted) {
+                        ScaffoldMessenger.of(buttonContext).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Could not sync allergy preferences. They remain saved on this device. $error',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('Save changes'),
+                ),
               ),
             ],
           ),
@@ -2502,7 +2689,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
 }
 
 class _Category {
-  const _Category(this.id, this.icon, this.title, this.rows);
+  _Category(this.id, this.icon, this.title, this.rows);
 
   final String id;
   final IconData icon;

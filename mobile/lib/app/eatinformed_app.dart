@@ -11,22 +11,23 @@ import 'app_shell.dart';
 import 'desktop.dart';
 
 class EatInformedApp extends StatefulWidget {
-  const EatInformedApp({super.key});
+  const EatInformedApp({super.key, this.initialize});
 
-  static const maxTextScale = 1.15;
+  final Future<void> Function()? initialize;
 
   @override
   State<EatInformedApp> createState() => _EatInformedAppState();
 }
 
-
 class _EatInformedAppState extends State<EatInformedApp> {
   var _look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
+  Future<void>? _startup;
 
   @override
   void initState() {
     super.initState();
     fit.addListener(_watch);
+    _startup = widget.initialize?.call();
   }
 
   @override
@@ -40,35 +41,99 @@ class _EatInformedAppState extends State<EatInformedApp> {
     if (look != _look) setState(() => _look = look);
   }
 
+  void _retryStartup() {
+    final next = widget.initialize?.call();
+    setState(() {
+      _startup = next;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        title: 'EatInformed',
-        debugShowCheckedModeBanner: false,
-        scrollBehavior: kIsWeb ? const _WebScroll() : null,
-        theme: AppTheme.light,
-        darkTheme: _look.$3 ? AppTheme.amoled : AppTheme.dark,
-        themeMode: _look.$1,
-        locale: _look.$2,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        builder: (context, child) {
-          final media = MediaQuery.of(context);
-          final system = media.textScaler.clamp(maxScaleFactor: EatInformedApp.maxTextScale).scale(100) / 100;
-          return MediaQuery(
-            data: media.copyWith(
-              textScaler: TextScaler.linear(system * fit.textFactor),
-              disableAnimations: media.disableAnimations || fit.calmMotion,
+      title: 'EatInformed',
+      debugShowCheckedModeBanner: false,
+      scrollBehavior: kIsWeb ? const _WebScroll() : null,
+      theme: AppTheme.light,
+      darkTheme: _look.$3 ? AppTheme.amoled : AppTheme.dark,
+      themeMode: _look.$1,
+      locale: _look.$2,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final system = media.textScaler.scale(100) / 100;
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(system * fit.textFactor),
+            disableAnimations: media.disableAnimations || fit.calmMotion,
+          ),
+          child: kIsWeb ? _WebFrame(child: child!) : _ButtonNavScrim(child: child!),
+        );
+      },
+      home: _startup == null ? const AppShell() : _StartupGate(startup: _startup!, retry: _retryStartup),
+    );
+  }
+}
+
+class _StartupGate extends StatelessWidget {
+  const _StartupGate({required this.startup, required this.retry});
+
+  final Future<void> startup;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final gc = context.gc;
+    return FutureBuilder<void>(
+      future: startup,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            snapshot.hasData == false &&
+            snapshot.hasError == false) {
+          return const AppShell();
+        }
+        return Scaffold(
+          backgroundColor: gc.bg,
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (snapshot.hasError)
+                    Icon(Icons.cloud_off_rounded, size: 38, color: gc.textSecondary)
+                  else
+                    CircularProgressIndicator(color: gc.accent),
+                  const SizedBox(height: 18),
+                  Text(
+                    snapshot.hasError ? 'EatInformed could not finish starting.' : 'Preparing EatInformed…',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    snapshot.hasError
+                        ? 'Check your connection or device storage, then retry.'
+                        : 'Your account and saved preferences are being restored.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.f(13, color: gc.textSecondary),
+                  ),
+                  if (snapshot.hasError) ...[
+                    const SizedBox(height: 18),
+                    TextButton(onPressed: retry, child: const Text('Retry')),
+                  ],
+                ],
+              ),
             ),
-            child: kIsWeb ? _WebFrame(child: child!) : _ButtonNavScrim(child: child!),
-          );
-        },
-        home: const AppShell(),
+          ),
+        );
+      },
     );
   }
 }
@@ -103,11 +168,11 @@ class _WebScroll extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class _WebFrame extends StatelessWidget {

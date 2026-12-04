@@ -17,6 +17,7 @@ import { Loader2, UploadCloud, Camera, RefreshCw, AlertCircle, ScanLine, History
 import ResultsDisplay from '@/components/features/ResultsDisplay';
 import { SAMPLE_PRODUCTS, type SampleProduct } from '@/lib/sample-products';
 import { cn } from '@/lib/utils';
+import { scanRetryPolicy } from '@/lib/scan-retry-policy';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -32,8 +33,6 @@ interface HistoryItem {
   imagePreviewUrl?: string | null;
 }
 
-const LOADING_STEPS = ['Analyzing your label…', 'Waiting for the analysis service…'];
-
 export function CheckPageClient() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -42,9 +41,7 @@ export function CheckPageClient() {
 
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState<string>(LOADING_STEPS[0]);
-  const [progress, setProgress] = useState(0);
-  const [etaSeconds, setEtaSeconds] = useState(16);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [analysisData, setAnalysisData] = useState<ProductAnalysisOutput | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -59,11 +56,10 @@ export function CheckPageClient() {
   const activeHistoryUid = useRef<string | null>(user?.uid ?? null);
   activeHistoryUid.current = user?.uid ?? null;
   const activeScanController = useRef<AbortController | null>(null);
-
-  // Pre-warm /api/scan on mount so serverless runtime & sharp are warm before the user clicks Analyze
-  useEffect(() => {
-    fetch('/api/scan', { method: 'GET' }).catch(() => null);
-  }, []);
+  const scanGeneration = useRef(0);
+  const pendingScanAfterAuth = useRef<string | null>(null);
+  const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
+  const fileReadGeneration = useRef(0);
 
   // Automatically load sample product if requested via query param
   useEffect(() => {
@@ -82,6 +78,7 @@ export function CheckPageClient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequestGeneration = useRef(0);
 
   const activeTabRef = useRef('upload');
 
@@ -115,7 +112,7 @@ export function CheckPageClient() {
       active = false;
       activeScanController.current?.abort();
     };
-  }, [user?.uid, searchParams, historyReloadToken]);
+  }, [user, searchParams, historyReloadToken]);
 
   const handleLoadMoreHistory = async () => {
     if (!user || !historyCursor || historyLoadingMore) return;
@@ -149,42 +146,27 @@ export function CheckPageClient() {
   }, [user?.uid]);
 
   const saveToHistory = useCallback((data: ProductAnalysisOutput & { scanId?: string }, _previewUrl: string | null) => {
-    setRecentScans(prev => [{ id: data.scanId || crypto.randomUUID(), timestamp: Date.now(), productName: data.productName, brand: data.brand, rating: data.rating, novaGroup: data.novaGroup, data }, ...prev].slice(0, 6));
+    setRecentScans(prev => [{ id: data.scanId || crypto.randomUUID(), timestamp: Date.now(), productName: data.productName, brand: data.brand, rating: data.rating, novaGroup: data.novaGroup, data }, ...prev]);
   }, []);
 
-  // Monotonic asymptotic progress ticker during AI analysis (never loops)
+  // Show elapsed time only; request duration varies with image decoding and AI response.
   useEffect(() => {
     if (!isLoading) {
-      setProgress(0);
-      setEtaSeconds(16);
+      setElapsedSeconds(0);
       return;
     }
 
     const startTime = Date.now();
-    const ESTIMATED_MS = 16000;
-    setProgress(5);
-    setLoadingStep(LOADING_STEPS[0]);
-
     const interval = setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      const targetProgress = Math.min(95, Math.floor((1 - Math.exp(-elapsed / (ESTIMATED_MS * 0.45))) * 95));
-      setProgress((prev) => Math.max(prev, targetProgress));
-
-      const stepIdx = Math.min(
-        LOADING_STEPS.length - 1,
-        Math.floor((targetProgress / 95) * LOADING_STEPS.length)
-      );
-      setLoadingStep(LOADING_STEPS[stepIdx]);
-
-      const remaining = Math.max(1, Math.ceil((ESTIMATED_MS - elapsed) / 1000));
-      setEtaSeconds(remaining);
-    }, 150);
+      setElapsedSeconds(Math.floor((Date.now() - startTime) / 1000));
+    }, 1000);
 
     return () => clearInterval(interval);
   }, [isLoading]);
 
   // Function to stop the camera stream and release resources
   const stopCameraStream = useCallback(() => {
+    cameraRequestGeneration.current++;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -203,6 +185,7 @@ export function CheckPageClient() {
   }, [stopCameraStream]);
   
   const getCameraPermission = useCallback(async () => {
+    const requestGeneration = ++cameraRequestGeneration.current;
     if (!navigator.mediaDevices?.getUserMedia) {
         setHasCameraPermission(false);
         toast({
@@ -221,7 +204,7 @@ export function CheckPageClient() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia(videoConstraints);
       // ponytail: prevent camera hardware leak if user switched tabs while permission dialog was open
-      if (activeTabRef.current !== 'camera') {
+      if (requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
@@ -232,9 +215,10 @@ export function CheckPageClient() {
       setHasCameraPermission(true);
     } catch (err) {
       console.warn('Failed to get rear camera, trying default camera:', err);
+      if (requestGeneration !== cameraRequestGeneration.current) return;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (activeTabRef.current !== 'camera') {
+        if (requestGeneration !== cameraRequestGeneration.current || activeTabRef.current !== 'camera') {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
@@ -244,6 +228,7 @@ export function CheckPageClient() {
         }
         setHasCameraPermission(true);
       } catch (fallbackErr) {
+        if (requestGeneration !== cameraRequestGeneration.current) return;
         console.error('Error accessing any camera:', fallbackErr);
         setHasCameraPermission(false);
         toast({
@@ -257,12 +242,15 @@ export function CheckPageClient() {
   
   const handleTabChange = useCallback((value: string) => {
     activeTabRef.current = value;
-    if (value === 'camera' && hasCameraPermission === null) {
-      getCameraPermission();
+    if (value === 'camera') {
+      // If no stream is active, start camera (permission may be true but stream stopped)
+      if (!streamRef.current) {
+        getCameraPermission();
+      }
     } else if (value !== 'camera' && streamRef.current) {
       stopCameraStream();
     }
-  }, [getCameraPermission, hasCameraPermission, stopCameraStream]);
+  }, [getCameraPermission, stopCameraStream]);
 
   const resizeAndCompressImage = (dataUri: string, callback: (resizedUri: string) => void) => {
     const img = new window.Image();
@@ -303,6 +291,11 @@ export function CheckPageClient() {
 
   const processFile = (file: File | null | undefined) => {
     if (file) {
+      const generation = ++fileReadGeneration.current;
+      if (file.size > 10 * 1024 * 1024) {
+        toast({ variant: 'destructive', title: 'Image Too Large', description: 'Choose an image smaller than 10 MB.' });
+        return;
+      }
       const acceptedTypes = ['image/png', 'image/jpeg', 'image/webp'];
       if (!acceptedTypes.includes(file.type)) {
         toast({
@@ -316,8 +309,14 @@ export function CheckPageClient() {
       reader.onloadend = () => {
         const dataUri = reader.result as string;
         resizeAndCompressImage(dataUri, (compressedUri) => {
+          if (generation !== fileReadGeneration.current) return;
           setImagePreviewUrl(compressedUri);
         });
+      };
+      reader.onerror = () => {
+        if (generation === fileReadGeneration.current) {
+          toast({ variant: 'destructive', title: 'Could Not Read Image', description: 'Try selecting the image again.' });
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -396,6 +395,7 @@ export function CheckPageClient() {
   const handleScan = useCallback(async (photoDataUri: string) => {
     // Restrict scanning to authenticated or guest sessions
     if (!user) {
+      pendingScanAfterAuth.current = photoDataUri;
       setOpenAuthModal(true);
       toast({
         title: 'Authentication Required',
@@ -410,7 +410,8 @@ export function CheckPageClient() {
     const controller = new AbortController();
     activeScanController.current?.abort();
     activeScanController.current = controller;
-    const stillOwner = () => activeHistoryUid.current === ownerUid;
+    const myGeneration = ++scanGeneration.current;
+    const stillOwner = () => activeHistoryUid.current === ownerUid && scanGeneration.current === myGeneration;
     setIsLoading(true);
     setError(null);
     setAnalysisData(null);
@@ -425,11 +426,23 @@ export function CheckPageClient() {
     } catch (tokenErr) {
       if (!stillOwner()) return;
       console.warn('Failed to retrieve user auth token:', tokenErr);
+      setError('Could not verify your session. Check your connection and retry.');
+      setIsLoading(false);
+      return;
     }
 
+    let timedOut = false;
+    const requestDeadline = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 90_000);
+    const clearDeadline = () => clearTimeout(requestDeadline);
+    if (!scanKey.current || scanKey.current.uid !== ownerUid || scanKey.current.image !== photoDataUri) {
+      scanKey.current = { uid: ownerUid, image: photoDataUri, key: crypto.randomUUID() };
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'Idempotency-Key': crypto.randomUUID(),
+      'Idempotency-Key': scanKey.current.key,
     };
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
@@ -444,29 +457,32 @@ export function CheckPageClient() {
           body: JSON.stringify({ image: photoDataUri }),
           signal: controller.signal,
         });
-        if (!stillOwner()) return;
+        if (!stillOwner()) { clearDeadline(); return; }
 
         const data = await response.json();
-        if (!stillOwner()) return;
+        if (!stillOwner()) { clearDeadline(); return; }
 
         if (response.ok && data.status === 'success') {
           if (typeof data.scanId !== 'string' || !/^[a-f0-9]{64}$/.test(data.scanId)) {
             throw new Error('The server did not return a valid saved scan record. Please retry.');
           }
-          setProgress(100);
           setAnalysisData(data);
           saveToHistory(data, photoDataUri);
+          scanKey.current = null;
+          clearDeadline();
           setIsLoading(false);
           return;
         }
 
         if (response.status === 429) {
+          clearDeadline();
           setError(data.error || 'Your scan limit has been reached. Please wait or sign in to continue scanning.');
           setIsLoading(false);
           return;
         }
 
         if (response.status === 401) {
+          clearDeadline();
           setOpenAuthModal(true);
           setError('Authentication required. Please sign in to scan food labels.');
           setIsLoading(false);
@@ -474,9 +490,17 @@ export function CheckPageClient() {
         }
 
         if (response.status === 422) {
+          clearDeadline();
+          scanKey.current = null;
           setError(data.error || 'The food label image was unreadable. Please upload a clearer photo.');
           setIsLoading(false);
           return;
+        }
+
+        if (scanRetryPolicy(response.status, data) === 'new-attempt') {
+          scanKey.current = null;
+          lastResult = data;
+          break;
         }
 
         lastResult = data;
@@ -485,13 +509,22 @@ export function CheckPageClient() {
           await new Promise((r) => setTimeout(r, 800));
         }
       } catch (e: any) {
-        if (controller.signal.aborted || !stillOwner()) return;
+        if (!stillOwner()) return;
+        if (controller.signal.aborted) {
+          clearDeadline();
+          if (timedOut) {
+            setError('The scan took too long. Your saved request can be retried safely.');
+            setIsLoading(false);
+          }
+          return;
+        }
         lastError = e;
         if (attempt < 2) {
           await new Promise((r) => setTimeout(r, 800));
         }
       }
     }
+    clearDeadline();
 
     if (lastResult) {
       setError(lastResult.error || 'Analysis could not be completed for this image.');
@@ -510,6 +543,8 @@ export function CheckPageClient() {
   
   const handleReset = () => {
     stopCameraStream();
+    fileReadGeneration.current++;
+    scanKey.current = null;
     setImagePreviewUrl(null);
     setAnalysisData(null);
     setError(null);
@@ -544,31 +579,19 @@ export function CheckPageClient() {
     setClearingHistory(true);
     try {
       const token = await user.getIdToken();
-      let cursor: string | null = null;
-      const ids: string[] = [];
-      do {
-        const url = `/api/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
-        const response: Response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-        if (!response.ok) throw new Error('Could not load complete history.');
-        const page: { items: Array<{ id?: string }>; nextCursor: string | null } = await response.json();
-        for (const item of page.items) {
-          if (!item.id) throw new Error('A scan record is missing its ID.');
-          ids.push(item.id);
-        }
-        cursor = page.nextCursor;
-      } while (cursor);
-      for (const id of ids) {
-        const response = await fetch(`/api/history?id=${encodeURIComponent(id)}`, {
-          method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
-      }
+      const response = await fetch('/api/history?all=true', {
+        method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
       if (activeHistoryUid.current === ownerUid) {
         setRecentScans([]);
+        setHistoryCursor(null);
+        setHistoryError(null);
         toast({ title: 'History Cleared', description: 'Your saved scans have been deleted.' });
       }
     } catch (error) {
       if (activeHistoryUid.current === ownerUid) {
+        setHistoryReloadToken(current => current + 1);
         toast({ title: 'Could not clear history', description: error instanceof Error ? error.message : 'Please retry.' });
       }
     } finally {
@@ -625,20 +648,11 @@ export function CheckPageClient() {
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
                 <div className="text-center space-y-1.5 max-w-sm px-4">
-                  <p className="text-base font-semibold text-foreground transition-all duration-300">{loadingStep}</p>
+                  <p className="text-base font-semibold text-foreground">Analyzing your label…</p>
                   <p className="text-xs text-muted-foreground">Analyzing food label with NVIDIA vision & nutrition reasoning models.</p>
                 </div>
-                <div className="w-full max-w-xs space-y-2 px-2">
-                  <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary transition-all duration-300 ease-out rounded-full"
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between items-center text-xs text-muted-foreground font-medium">
-                    <span>{progress}%</span>
-                    <span>{progress >= 95 ? 'Wrapping up...' : `~${etaSeconds}s remaining`}</span>
-                  </div>
+                <div className="text-xs text-muted-foreground" role="status" aria-live="polite">
+                  {elapsedSeconds === 0 ? 'Starting analysis…' : `Waiting for a response · ${elapsedSeconds}s elapsed`}
                 </div>
               </motion.div>
             ) : imagePreviewUrl ? (
@@ -899,8 +913,10 @@ export function CheckPageClient() {
             initialTab="login"
             onAuthSuccess={() => {
               setOpenAuthModal(false);
-              if (imagePreviewUrl) {
-                handleScan(imagePreviewUrl);
+              const pending = pendingScanAfterAuth.current;
+              pendingScanAfterAuth.current = null;
+              if (pending) {
+                handleScan(pending);
               }
             }}
           />

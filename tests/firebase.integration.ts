@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
+import { DocumentReference } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
 import { adminAuth, adminDb } from '../src/lib/firebase-admin';
 import { authenticate } from '../src/lib/request';
@@ -11,21 +12,65 @@ import { createScanHandler } from '../src/lib/scan-service';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { POST as authPost } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
-import { PATCH as profilePatch } from '../src/app/api/profile/route';
+import { PATCH as profilePatch, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
 import { ApiError } from '../src/lib/api-error';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '../src/lib/google-profile';
 import { DEFAULT_GOOGLE_WEB_CLIENT_ID } from '../src/lib/google-auth';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.GCLOUD_PROJECT?.startsWith('demo-')) throw new Error('Integration tests require isolated demo emulators.');
+process.env.BRIDGE_ENCRYPTION_KEY ??= 'integration-test-bridge-key-with-32-bytes';
 const origin = 'http://localhost';
+test('Firestore deny-all rules reject direct client reads and writes', async () => {
+  const project = process.env.GCLOUD_PROJECT!;
+  const base = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${project}/databases/(default)/documents/profiles/rules-test`;
+  const read = await fetch(base);
+  assert.equal(read.status, 403, await read.text());
+  const write = await fetch(`${base}?updateMask.fieldPaths=name`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { name: { stringValue: 'unauthorized' } } }),
+  });
+  assert.equal(write.status, 403, await write.text());
+});
+test('history cursors survive deletion of the cursor record and stop at the last page', async () => {
+  const guest = await login();
+  const history = adminDb!.collection('scanAccounts').doc(guest.user.uid).collection('history');
+  const batch = adminDb!.batch();
+  for (let i = 0; i < 101; i++) {
+    const id = i.toString().padStart(64, '0');
+    batch.set(history.doc(id), { id, timestamp: 1_800_000_000_000 - i, productName: `Product ${i}` });
+  }
+  await batch.commit();
+  const first = await historyGet(req('/api/history', guest.token, undefined, 'GET'));
+  const page = await first.json();
+  assert.equal(page.items.length, 100);
+  assert.ok(page.nextCursor);
+  await history.doc(page.items[99].id).delete();
+  const second = await historyGet(req(`/api/history?cursor=${encodeURIComponent(page.nextCursor)}`, guest.token, undefined, 'GET'));
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).items.length, 1);
+});
 function req(path: string, token?: string, body?: unknown, method = 'POST', extra: Record<string,string> = {}) {
   return new NextRequest(origin + path, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...extra }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
 async function login(member = false) {
-  const result = await authPost(req('/api/auth/mobile', undefined, member ? { type: 'signUp', email: `${randomUUID()}@example.test`, password: 'test-password-123' } : { type: 'guest' }), { params: Promise.resolve({ action: ['mobile'] }) });
+  const result = await authPost(req('/api/auth/mobile', undefined, member ? { type: 'signUp', email: `${randomUUID()}@example.test`, password: 'test-password-123' } : { type: 'guest' }, 'POST', { 'x-real-ip': `integration-${randomUUID()}` }), { params: Promise.resolve({ action: ['mobile'] }) });
   assert.equal(result.status, 200, JSON.stringify(await result.clone().json()));
   return await result.json();
 }
+test('guest creation requests are atomically rate-limited per client address', async () => {
+  const address = `integration-${randomUUID()}`;
+  const responses = await Promise.all(
+    Array.from({ length: 6 }, () => authPost(
+      req('/api/auth/mobile', undefined, { type: 'guest' }, 'POST', { 'x-real-ip': address }),
+      { params: Promise.resolve({ action: ['mobile'] }) },
+    )),
+  );
+  assert.equal(responses.filter(response => response.status === 200).length, 5);
+  const limited = responses.find(response => response.status === 429);
+  assert.ok(limited);
+  assert.equal((await limited.json()).code, 'too_many_requests');
+});
 function alter(token: string, patch: Record<string, unknown>) {
   const parts = token.split('.');
   parts[1] = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(parts[1], 'base64url').toString()), ...patch })).toString('base64url');
@@ -99,8 +144,25 @@ test('Google nonce challenges are identity-bound, expire, and can only be consum
     { code: 'invalid_nonce' },
   );
 
-  const expired = await issueGoogleAuthChallenge(adminDb!, null, 1000);
+  const expired = await issueGoogleAuthChallenge(adminDb!, null, null, 1000);
   await assert.rejects(consumeGoogleAuthChallenge(adminDb!, expired, null, 301001), { code: 'invalid_nonce' });
+  const unbound = await issueGoogleAuthChallenge(adminDb!, null);
+  await assert.rejects(consumeGoogleAuthChallenge(adminDb!, unbound, { uid: guest.user.uid, isGuest: true }), { code: 'challenge_identity_mismatch' });
+  await consumeGoogleAuthChallenge(adminDb!, unbound, null);
+});
+
+test('Google challenge rate limit is atomic across concurrent requests and client scoped', async () => {
+  const clientKey = `integration-${randomUUID()}`;
+  const attempts = await Promise.allSettled(
+    Array.from({ length: 12 }, () => issueGoogleAuthChallenge(adminDb!, null, clientKey)),
+  );
+  assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 10);
+  assert.equal(
+    attempts.filter(result => result.status === 'rejected' && (result.reason as { code?: string }).code === 'too_many_challenges').length,
+    2,
+  );
+  const otherClientChallenge = await issueGoogleAuthChallenge(adminDb!, null, `${clientKey}-other`);
+  assert.match(otherClientChallenge, /^[a-f0-9]{64}$/);
 });
 test('mobile challenge endpoint returns a no-store nonce bound to the authenticated guest', async () => {
   const guest = await login();
@@ -176,8 +238,8 @@ test('route validation, headers, idempotency, persistence, deletion and account 
   const jpeg = await sharp({create:{width:64,height:64,channels:3,background:'white'}}).jpeg().toBuffer();
   const image = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   const key = randomUUID(), headers = { 'idempotency-key': key, 'x-eatinformed-client': 'test' };
-  const invalid = await handler(req('/api/scan', guest.token, { image: 'invalid' }, 'POST', headers));
-  assert.equal(invalid.status, 415); assert.equal((await new ScanStore(adminDb!).inspect({uid:guest.user.uid,isGuest:true})).remaining,4);
+  const invalid = await handler(req('/api/scan', guest.token, { image: 'invalid' }, 'POST', { 'idempotency-key': randomUUID() }));
+  assert.equal(invalid.status, 415); assert.equal((await new ScanStore(adminDb!).inspect({uid:guest.user.uid,isGuest:true})).remaining,3);
   const first = await handler(req('/api/scan',guest.token,{image},'POST',headers));
   assert.equal(first.status,200); const data=await first.json(); assert.equal(data.rating,null);
   const replay=await handler(req('/api/scan',guest.token,{image},'POST',headers));
@@ -187,7 +249,12 @@ test('route validation, headers, idempotency, persistence, deletion and account 
   const otherHistory=await historyGet(req('/api/history',other.token,undefined,'GET')); assert.equal((await otherHistory.json()).items.length,0);
   assert.equal((await historyDelete(req(`/api/history?id=${data.scanId}`,other.token,undefined,'DELETE'))).status,404);
   assert.equal((await historyDelete(req(`/api/history?id=${data.scanId}`,guest.token,undefined,'DELETE'))).status,200);
+  assert.equal((await historyDelete(req(`/api/history?id=${data.scanId}`,guest.token,undefined,'DELETE'))).status,200);
   assert.equal((await handler(req('/api/scan',guest.token,{image},'POST',headers))).status,410);
+  const another = await handler(req('/api/scan', guest.token, { image }, 'POST', { 'idempotency-key': randomUUID() }));
+  assert.equal(another.status, 200);
+  assert.equal((await historyDelete(req('/api/history?all=true', guest.token, undefined, 'DELETE'))).status, 200);
+  assert.deepEqual((await (await historyGet(req('/api/history', guest.token, undefined, 'GET'))).json()).items, []);
   assert.equal((await handler(req('/api/scan',guest.token,{image},'POST',{...headers,origin:'https://attacker.test'}))).status,403);
 });
 test('payload-bound pending keys, exact failure accounting, rolling time and account upgrade',async()=>{
@@ -195,8 +262,11 @@ test('payload-bound pending keys, exact failure accounting, rolling time and acc
   const key=randomUUID(); await store.reserve(identity,key,'a');
   await assert.rejects(store.reserve(identity,key,'b'),{code:'idempotency_conflict'});
   await assert.rejects(store.reserve(identity,key,'a'),{code:'scan_in_progress'});
-  await store.finish(identity,key,{status:'error',error:'Provider unavailable'},503);
-  assert.equal((await store.reserve(identity,key,'a')).status,503);
+  const failed = await store.finish(identity,key,{status:'error',error:'Provider unavailable'},503);
+  assert.equal(failed.operationState, 'complete');
+  const failedReplay = await store.reserve(identity,key,'a');
+  assert.equal(failedReplay.status,503);
+  assert.equal(failedReplay.replay.operationState, 'complete');
   assert.equal((await store.inspect(identity)).remaining,3);
   assert.equal((await store.inspect({...identity,isGuest:false})).remaining,49);
   now+=7200000; assert.equal((await store.inspect(identity)).remaining,4);
@@ -211,6 +281,88 @@ test('provider error remains 503, never unreadable; profile handles enforce owne
   assert.equal((await profilePatch(req('/api/profile',other.token,{uid:guest.user.uid,name:'intruder'},'PATCH'))).status,400);
 });
 
+test('profile read failure finalizes the reserved attempt without calling AI', async (t) => {
+  const guest = await login();
+  const key = randomUUID();
+  const originalGet = DocumentReference.prototype.get;
+  t.mock.method(DocumentReference.prototype, 'get', function(this: DocumentReference) {
+    if (this.path === `profiles/${guest.user.uid}`) {
+      return Promise.reject(new ApiError(503, 'profile_unavailable', 'Profile unavailable.'));
+    }
+    return originalGet.call(this);
+  });
+  let calls = 0;
+  const handler = createScanHandler(async () => {
+    calls++;
+    return ProductAnalysisOutputSchema.parse({ status: 'success', ingredients: ['Oats'] });
+  });
+  const headers = { 'idempotency-key': key };
+  const first = await handler(req('/api/scan', guest.token, { image: 'unused-before-profile' }, 'POST', headers));
+  assert.equal(first.status, 503);
+  assert.equal((await first.json()).operationState, 'complete');
+  const replay = await handler(req('/api/scan', guest.token, { image: 'unused-before-profile' }, 'POST', headers));
+  assert.equal(replay.status, 503);
+  assert.equal((await replay.json()).idempotentReplay, true);
+  assert.equal(calls, 0);
+});
+
+test('profile update never removes a handle claim owned by another account', async () => {
+  const account = await login();
+  const legacyHandle = `old_${randomUUID().replaceAll('-', '').slice(0, 10)}`;
+  const nextHandle = `new_${randomUUID().replaceAll('-', '').slice(0, 10)}`;
+  await adminDb!.collection('profiles').doc(account.user.uid).set({ handle: legacyHandle });
+  await adminDb!.collection('handles').doc(legacyHandle).set({ uid: 'different-account' });
+
+  const response = await profilePatch(req('/api/profile', account.token, { handle: nextHandle }, 'PATCH'));
+
+  assert.equal(response.status, 200);
+  assert.equal((await adminDb!.collection('handles').doc(legacyHandle).get()).data()?.uid, 'different-account');
+  assert.equal((await adminDb!.collection('handles').doc(nextHandle).get()).data()?.uid, account.user.uid);
+});
+
+test('profile PATCH returns the full canonical profile after a partial update', async () => {
+  const account = await login();
+  const profileRef = adminDb!.collection('profiles').doc(account.user.uid);
+  await profileRef.set({ name: 'Canonical User', handle: `user_${randomUUID().replaceAll('-', '').slice(0, 10)}`, allergens: ['Milk'] });
+  const response = await profilePatch(req('/api/profile', account.token, { allergens: [' Peanuts ', 'peanuts', 'Soy'] }, 'PATCH'));
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(body.profile.name, 'Canonical User');
+  assert.equal(body.profile.handle, (await profileRef.get()).data()?.handle);
+  assert.deepEqual(body.profile.allergens, ['Peanuts', 'Soy']);
+  assert.equal(body.profile.revision, 1);
+});
+
+test('account export and deletion cover the canonical per-account scan collections', async () => {
+  const account = await login(true);
+  const uid = account.user.uid;
+  const id = 'a'.repeat(64);
+  const profile = adminDb!.collection('profiles').doc(uid);
+  const scans = adminDb!.collection('scanAccounts').doc(uid);
+  await profile.set({ name: 'Export User', handle: 'export_user', allergens: ['Milk'] });
+  await adminDb!.collection('handles').doc('export_user').set({ uid });
+  await scans.set({ totalScans: 1, events: [{ id, at: Date.now() }] });
+  await scans.collection('history').doc(id).set({ id, productName: 'Oats', data: { ingredients: ['oats'] } });
+  await scans.collection('operations').doc(id).set({ hash: 'image-hash', state: 'complete', response: { ingredients: ['oats'] } });
+
+  const exported = await profileExport(req('/api/profile', account.token, {}, 'POST'));
+  assert.equal(exported.status, 200);
+  const data = await exported.json();
+  assert.equal(data.profile.name, 'Export User');
+  assert.equal(data.history.length, 1);
+  assert.equal(data.operations.length, 1);
+
+  const deleted = await profileDelete(req('/api/profile', account.token, undefined, 'DELETE'));
+  assert.equal(deleted.status, 200);
+  assert.equal((await profile.get()).exists, false);
+  assert.equal((await scans.get()).exists, false);
+  assert.equal((await scans.collection('history').doc(id).get()).exists, false);
+  assert.equal((await scans.collection('operations').doc(id).get()).exists, false);
+  assert.equal((await adminDb!.collection('handles').doc('export_user').get()).exists, false);
+  await assert.rejects(adminAuth!.getUser(uid));
+});
+
 test('crashed scans settle as interrupted without a second provider execution or quota charge', async () => {
   const identity = { uid: randomUUID(), isGuest: true };
   let now = 10_000_000;
@@ -221,6 +373,7 @@ test('crashed scans settle as interrupted without a second provider execution or
   const replay = await store.reserve(identity, key, 'image');
   assert.equal(replay.status, 504);
   assert.equal(replay.replay.code, 'scan_interrupted');
+  assert.equal(replay.replay.operationState, 'complete');
   assert.equal(replay.quota.remaining, 3);
   assert.equal((await store.reserve(identity, key, 'image')).status, 504);
   await assert.rejects(store.finish(identity, key, { status: 'success' }, 200), { code: 'operation_completed' });
@@ -249,10 +402,23 @@ test('browser-to-app exchange uses the same UID and is verifier-protected and si
   const created = await authPost(req('/api/auth/bridge', undefined, { mode: 'create', idToken: account.token, refreshToken: account.refreshToken, challenge }), context);
   assert.equal(created.status, 200);
   const { code } = await created.json();
+  const stored = await adminDb!.collection('authExchanges').doc(code).get();
+  assert.notEqual(stored.data()?.refreshToken, account.refreshToken);
   const wrong = await authPost(req('/api/auth/bridge', undefined, { mode: 'exchange', code, verifier: 'x'.repeat(64) }), context);
   assert.equal(wrong.status, 401);
   const exchanged = await authPost(req('/api/auth/bridge', undefined, { mode: 'exchange', code, verifier }), context);
   assert.equal(exchanged.status, 200);
   assert.equal((await exchanged.json()).user.uid, account.user.uid);
   assert.equal((await authPost(req('/api/auth/bridge', undefined, { mode: 'exchange', code, verifier }), context)).status, 401);
+
+  const other = await login(true), mismatchVerifier = randomUUID() + randomUUID();
+  const mismatchChallenge = createHash('sha256').update(mismatchVerifier).digest('hex');
+  const mismatchCreated = await authPost(req('/api/auth/bridge', undefined, {
+    mode: 'create', idToken: account.token, refreshToken: other.refreshToken, challenge: mismatchChallenge,
+  }), context);
+  const mismatchCode = (await mismatchCreated.json()).code;
+  const mismatch = await authPost(req('/api/auth/bridge', undefined, {
+    mode: 'exchange', code: mismatchCode, verifier: mismatchVerifier,
+  }), context);
+  assert.equal(mismatch.status, 401);
 });

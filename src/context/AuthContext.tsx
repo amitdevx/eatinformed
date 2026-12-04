@@ -3,11 +3,10 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { doc, getDoc, DocumentData } from "firebase/firestore";
-import { auth, firestore } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
 
 // Define the shape of your user profile data stored in Firestore
-interface UserProfile extends DocumentData {
+interface UserProfile {
   uid: string;
   email: string;
   name: string;
@@ -36,7 +35,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const firebaseAuth = auth;
+    let active = true;
+    let authEvent = 0;
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+      const currentEvent = ++authEvent;
       setLoading(true);
       if (firebaseUser) {
         setUserProfile(null);
@@ -44,16 +47,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         try {
           const response = await fetch('/api/profile', { headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` } });
           const result = await response.json();
-          if (response.ok && auth?.currentUser?.uid === firebaseUser.uid) setUserProfile({ ...result.profile, uid: firebaseUser.uid, email: firebaseUser.email || '', name: result.profile?.name || firebaseUser.displayName || 'Member' });
+          if (active && currentEvent === authEvent && response.ok && firebaseAuth.currentUser?.uid === firebaseUser.uid) {
+            setUserProfile({ ...result.profile, uid: firebaseUser.uid, email: firebaseUser.email || '', name: result.profile?.name || firebaseUser.displayName || 'Member' });
+          }
         } catch { /* Account remains authenticated when profile storage is unavailable. */ }
       } else {
         setUser(null);
         setUserProfile(null);
       }
-      setLoading(false);
+      if (active && currentEvent === authEvent) setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   return (

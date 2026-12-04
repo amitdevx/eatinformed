@@ -89,9 +89,10 @@ class HomeScreen extends StatelessWidget {
               children: [
                 HomeFolder(
                   title: t.foodScanHistory,
-                  detail: FoodRepository.instance.scans.isEmpty
+                  detail:
+                      (FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length) == 0
                       ? 'No analyzed products yet'
-                      : '${FoodRepository.instance.scans.length} ${FoodRepository.instance.scans.length == 1 ? 'saved product' : 'saved products'}',
+                      : '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} ${(FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length) == 1 ? 'saved product' : 'saved products'}',
                   peek: const Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
@@ -107,10 +108,7 @@ class HomeScreen extends StatelessWidget {
                   detail: 'Search ingredient names and label codes',
                   peek: const Align(
                     alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: Icon(PhosphorIconsRegular.leaf),
-                    ),
+                    child: Padding(padding: EdgeInsets.only(top: 10), child: Icon(PhosphorIconsRegular.leaf)),
                   ),
                   onTap: fit.goExercises,
                 ),
@@ -174,7 +172,8 @@ class HomeScreen extends StatelessWidget {
           child: ListenableBuilder(
             listenable: FoodRepository.instance,
             builder: (context, _) => Semantics(
-              label: '${FoodRepository.instance.scans.length} saved food scans on this device',
+              label:
+                  '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} saved food scans',
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                 decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(100)),
@@ -183,7 +182,7 @@ class HomeScreen extends StatelessWidget {
                     Icon(PhosphorIconsRegular.scan, size: 15, color: gc.accent),
                     const SizedBox(width: 6),
                     Text(
-                      '${FoodRepository.instance.scans.length}',
+                      '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length}',
                       style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
                     ),
                   ],

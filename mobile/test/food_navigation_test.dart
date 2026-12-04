@@ -50,7 +50,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == '0 saved food scans on this device',
+        (widget) => widget is Semantics && widget.properties.label == '0 saved food scans',
       ),
       findsOneWidget,
     );
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == '1 saved food scans on this device',
+        (widget) => widget is Semantics && widget.properties.label == '1 saved food scans',
       ),
       findsOneWidget,
     );

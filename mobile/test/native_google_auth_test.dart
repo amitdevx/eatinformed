@@ -18,16 +18,75 @@ void main() {
     log.clear();
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+    NativeGoogleAuth.instance.testHandler = null;
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    NativeGoogleAuth.instance.testHandler = null;
     FoodAuthService.instance.testHandler = null;
     FoodAuthService.instance.testProfileHandler = null;
     FoodRepository.instance.reset();
   });
 
   group('NativeGoogleAuth Platform Channel', () {
+    test('edited guest profile survives session restoration', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'profile-guest', isGuest: true));
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': 'guest-token',
+        'auth_uid': 'profile-guest',
+        'auth_is_guest': 'true',
+        'auth_expires_at': '${DateTime.now().millisecondsSinceEpoch + 3600000}',
+      });
+      await FoodAuthService.instance.saveProfile(name: 'Local Shopper', handle: 'local_shopper');
+      final restored = await FoodAuthService.instance.getRestoredAccount();
+      expect(restored?.uid, 'profile-guest');
+      expect(restored?.name, 'Local Shopper');
+      expect(restored?.handle, 'local_shopper');
+    });
+
+    test('corrupt session envelope never falls back to stale legacy credentials', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_session': '{broken',
+        'auth_token': 'stale-token',
+        'auth_uid': 'stale-user',
+        'auth_expires_at': '${DateTime.now().millisecondsSinceEpoch + 3600000}',
+      });
+      expect(await FoodAuthService.instance.getSessionToken(), isNull);
+    });
+
+    test('complete session envelope wins over stale legacy identity', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_session': jsonEncode({
+          'v': 1,
+          'token': 'new-token',
+          'uid': 'new-guest',
+          'isGuest': true,
+          'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        }),
+        'auth_uid': 'old-member',
+        'auth_is_guest': 'false',
+      });
+      expect(await FoodAuthService.instance.getSessionToken(), 'new-token');
+      expect((await FoodAuthService.instance.getRestoredAccount())?.uid, 'new-guest');
+      expect(await FoodAuthService.instance.ensureGuestSession(), 'new-token');
+    });
+
+    test('legacy credentials cannot restore a different cached member', () async {
+      SharedPreferences.setMockInitialValues({
+        'auth_user': jsonEncode(const FoodAccount(uid: 'alice', isGuest: false).toJson()),
+      });
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': 'bob-token',
+        'auth_uid': 'bob',
+        'auth_is_guest': 'false',
+        'auth_expires_at': '${DateTime.now().millisecondsSinceEpoch + 3600000}',
+      });
+      expect(await FoodAuthService.instance.getRestoredAccount(), isNull);
+      expect(await FoodAuthService.instance.getSessionToken(), isNull);
+    });
+
     test('concurrent guest consumers share one backend session creation', () async {
       var calls = 0;
       final response = Completer<Map<String, dynamic>>();
@@ -85,6 +144,24 @@ void main() {
       expect(result.email, 'auth@example.com');
       expect(log.length, 1);
       expect(log[0].arguments['filterAuthorized'], isTrue);
+    });
+
+    test('ignores overlapping Google sign-in attempts', () async {
+      var calls = 0;
+      final pending = Completer<GoogleAuthResult?>();
+      NativeGoogleAuth.instance.testHandler = ({serverClientId, nonce, forcePicker = false}) {
+        calls++;
+        return pending.future;
+      };
+
+      final first = NativeGoogleAuth.instance.signIn();
+      final second = NativeGoogleAuth.instance.signIn();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      pending.complete(const GoogleAuthResult(idToken: 'token', email: 'user@example.test'));
+
+      expect(await first, isNotNull);
+      expect(await second, isNull);
+      expect(calls, 1);
     });
 
     test('falls back to full picker when authorized-only returns no_credentials', () async {
@@ -156,6 +233,31 @@ void main() {
   });
 
   group('FoodAuthService & Session Persistence', () {
+    test('local guest promotion preserves Welcome without importing another account data', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(FoodAccount.defaultGuest);
+      await repo.markWelcome();
+      final earnedAt = repo.getMilestones().firstWhere((milestone) => milestone.id == 'welcome').earnedAt;
+      repo.setAllergies(const FoodAllergies(items: ['Peanuts']));
+      repo.addScan(
+        FoodScanResult(scanId: 'a' * 64, productName: 'Local guest scan', scannedAt: DateTime(2026, 1, 1)),
+      );
+      FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+        'status': 'success',
+        'token': 'promoted-guest-token',
+        'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        'user': {'uid': 'promoted-guest', 'isAnonymous': true},
+      };
+
+      await FoodAuthService.instance.ensureGuestSession();
+
+      expect(repo.account.uid, 'promoted-guest');
+      expect(repo.getMilestones().firstWhere((milestone) => milestone.id == 'welcome').earnedAt, earnedAt);
+      expect(repo.getMilestones().firstWhere((milestone) => milestone.id == 'first_scan').isEarned, isTrue);
+      expect(repo.allergies.items, ['Peanuts']);
+      expect(repo.scans.map((scan) => scan.productName), ['Local guest scan']);
+    });
+
     test('authenticates with backend, persists session, and sets signed-in account', () async {
       FoodAuthService.instance.testHandler = (body, {guestToken}) async {
         expect(body['type'], 'google');
@@ -193,12 +295,71 @@ void main() {
       // Verify persistent storage
       final prefs = await SharedPreferences.getInstance();
       const secure = FlutterSecureStorage();
-      expect(await secure.read(key: 'auth_token'), 'server-session-jwt-123');
-      expect(await secure.read(key: 'auth_refresh_token'), 'refresh-token-456');
+      final envelope = jsonDecode((await secure.read(key: 'auth_session'))!) as Map<String, dynamic>;
+      expect(envelope['token'], 'server-session-jwt-123');
+      expect(envelope['refreshToken'], 'refresh-token-456');
+      expect(await secure.read(key: 'auth_token'), isNull);
+      expect(await secure.read(key: 'auth_refresh_token'), isNull);
       expect(prefs.getString('auth_token'), isNull);
       final storedUser = jsonDecode(prefs.getString('auth_user')!) as Map<String, dynamic>;
       expect(storedUser['uid'], 'server-uid-789');
       expect(storedUser['state'], 'signedIn');
+    });
+
+    test('existing member sign-in does not import another guest allergies', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'separate-guest', isGuest: true));
+      repo.setAllergies(const FoodAllergies(items: ['Peanuts']));
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'existing-member-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'existing-member', 'isAnonymous': false, 'allergens': ['Milk']},
+      };
+      await FoodAuthService.instance.authenticateWithGoogle(
+        const GoogleAuthResult(idToken: 'google-token', email: 'member@example.test'),
+        currentGuestToken: 'guest-token',
+        nonce: 'n' * 64,
+      );
+      expect(repo.allergies.items, ['Milk']);
+      expect(repo.allergiesEdited, isFalse);
+      await repo.setAccount(const FoodAccount(uid: 'separate-guest', isGuest: true));
+      expect(repo.allergies.items, ['Peanuts']);
+    });
+
+    test('linking a guest account merges pending local allergies with the member profile', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'linked-member', isGuest: true));
+      repo.setAllergies(const FoodAllergies(items: ['Peanuts']));
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'linked-member-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {
+          'uid': 'linked-member',
+          'isAnonymous': false,
+          'allergens': ['Milk'],
+        },
+      };
+
+      await FoodAuthService.instance.authenticateWithGoogle(
+        const GoogleAuthResult(idToken: 'google-link-token', email: 'member@example.test'),
+        currentGuestToken: 'guest-session-token',
+        nonce: 'n' * 64,
+      );
+
+      expect(repo.allergies.items, ['Milk', 'Peanuts']);
+      expect(repo.allergiesEdited, isTrue);
+      final token = await FoodAuthService.instance.getSessionToken();
+      FoodAuthService.instance.testProfileHandler = (method, _, body) async {
+        expect(method, 'PATCH');
+        expect(body, {
+          'allergens': ['Milk', 'Peanuts'],
+        });
+        return {'status': 'success'};
+      };
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token!);
+      expect(repo.allergiesEdited, isFalse);
     });
 
     test('throws exception and does not persist session on server rejection', () async {

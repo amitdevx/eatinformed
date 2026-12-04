@@ -1,7 +1,6 @@
 
 import { initializeApp, getApps, getApp, type FirebaseOptions } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
 
 // Your web app's Firebase configuration, read from environment variables
 const firebaseConfig: FirebaseOptions = {
@@ -16,6 +15,5 @@ const firebaseConfig: FirebaseOptions = {
 const app = firebaseConfig.projectId && !getApps().length ? initializeApp(firebaseConfig) : (getApps().length > 0 ? getApp() : null);
 
 const auth = app ? getAuth(app) : null;
-const firestore = app ? getFirestore(app) : null;
 
-export { app, auth, firestore };
+export { app, auth };

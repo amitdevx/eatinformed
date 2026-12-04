@@ -22,6 +22,12 @@ void main() {
     await tester.enterText(find.byType(TextField), 'no-such-ingredient');
     await tester.pumpAndSettle();
     expect(find.text('No matching additives.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'हिंदी');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching additives.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '!!!');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching additives.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

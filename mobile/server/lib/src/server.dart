@@ -79,7 +79,7 @@ class GymManeServer {
 
   bool _authorized(HttpRequest req) {
     final password = config.password;
-    if (password == null) return true;
+    if (password == null) return false; // Fail closed by default (EI-158).
     final header = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
     if (!header.toLowerCase().startsWith('basic ')) return false;
     try {

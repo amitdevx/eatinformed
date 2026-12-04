@@ -5,8 +5,9 @@ export interface Identity { uid: string; isGuest: boolean }
 
 export function checkOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
-  const expected = process.env.APP_ORIGIN || request.nextUrl.origin;
-  if ((origin && origin !== expected) || request.headers.get('sec-fetch-site') === 'cross-site') {
+  const configuredOrigin = process.env.APP_ORIGIN;
+  const expected = configuredOrigin || (process.env.NODE_ENV === 'production' ? null : request.nextUrl.origin);
+  if ((origin && (!expected || origin !== expected)) || request.headers.get('sec-fetch-site') === 'cross-site') {
     throw new ApiError(403, 'origin_denied', 'This request origin is not permitted.');
   }
 }
@@ -21,11 +22,15 @@ export async function authenticate(request: NextRequest): Promise<Identity> {
       ? await adminAuth.verifyIdToken(/^Bearer ([^\s]+)$/i.exec(authorization)?.[1] || '', true)
       : await adminAuth.verifySessionCookie(cookie!, true);
     return { uid: claims.uid, isGuest: claims.firebase?.sign_in_provider === 'anonymous' };
-  } catch {
-    throw new ApiError(401, 'invalid_credentials', 'Your session is invalid or expired. Please sign in again.');
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    if (['auth/argument-error', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/invalid-id-token', 'auth/session-cookie-expired', 'auth/session-cookie-revoked', 'auth/user-disabled'].includes(code)) {
+      throw new ApiError(401, 'invalid_credentials', 'Your session is invalid or expired. Please sign in again.');
+    }
+    throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable. Please retry.');
   }
 }
-export async function readJson(request: NextRequest, limit = 4 * 1024 * 1024): Promise<unknown> {
+export async function readJson(request: NextRequest, limit = 4 * 1024 * 1024, deadlineMs = 15_000): Promise<unknown> {
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
     throw new ApiError(415, 'unsupported_media', 'Send an application/json request.');
   }
@@ -33,9 +38,19 @@ export async function readJson(request: NextRequest, limit = 4 * 1024 * 1024): P
   if (!reader) throw new ApiError(400, 'invalid_json', 'A JSON body is required.');
   const chunks: Uint8Array[] = [];
   let size = 0;
+  const deadline = Date.now() + deadlineMs;
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new ApiError(408, 'request_timeout', 'The upload took too long. Please retry.');
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const result = await Promise.race([
+        reader.read(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new ApiError(408, 'request_timeout', 'The upload took too long. Please retry.')), remaining);
+        }),
+      ]).finally(() => { if (timer) clearTimeout(timer); });
+      const { done, value } = result;
       if (done) break;
       size += value.byteLength;
       if (size > limit) {
@@ -46,5 +61,8 @@ export async function readJson(request: NextRequest, limit = 4 * 1024 * 1024): P
     }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
     catch { throw new ApiError(400, 'invalid_json', 'The request body is not valid JSON.'); }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
   } finally { reader.releaseLock(); }
 }
