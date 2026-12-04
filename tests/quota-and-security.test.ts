@@ -1,3 +1,4 @@
+import http from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
@@ -5,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { quotaStatus } from '../src/lib/quota';
 import { authenticate, checkOrigin, readJson } from '../src/lib/request';
 import { prevalidateImageUri, validateImagePayload } from '../src/lib/image-validation';
-import { buildVisionRequestBody, getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimHealthForTests } from '../src/ai/nim';
+import { buildVisionRequestBody, callVisionAttempt, getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimClientForTests, resetNimHealthForTests } from '../src/ai/nim';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { analyzeProduct, isRetryableAnalysisError } from '../src/ai/flows/product-analysis';
 import { ApiError } from '../src/lib/api-error';
@@ -274,4 +275,40 @@ test('getNimHealth distinguishes configured vs degraded, prevalidateImageUri ski
   assert.equal(classifyRetryDisposition(409, 'scan_in_progress'), 'same_key');
   assert.equal(classifyRetryDisposition(429, 'quota_limit_reached'), 'wait_quota');
   assert.equal(classifyRetryDisposition(401, 'auth_required'), 'reauth');
+});
+
+test('real AbortSignal.timeout classifies OpenAI SDK abort as 504 upstream_timeout', async () => {
+  const srv = http.createServer((_req, res) => {
+    const t = setTimeout(() => { if (!res.writableEnded) res.end(); }, 10_000);
+    res.on('close', () => clearTimeout(t));
+  });
+  await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()));
+  const port = (srv.address() as { port: number }).port;
+  const mutableEnv = process.env as Record<string, string | undefined>;
+  const origUrl = mutableEnv.NVIDIA_BASE_URL;
+  const origKey = mutableEnv.NVIDIA_API_KEY;
+  try {
+    resetNimClientForTests();
+    resetNimHealthForTests();
+    mutableEnv.NVIDIA_BASE_URL = `http://127.0.0.1:${port}/v1`;
+    mutableEnv.NVIDIA_API_KEY = 'timeout-test-key';
+    await assert.rejects(
+      callVisionAttempt(
+        'nvidia/nemotron-3.5-super-vl-120b-a12b',
+        [{ role: 'user', content: 'test' }],
+        { attemptTimeoutMs: 1500, deadline: Date.now() + 5000, logicalAttempt: 1 },
+      ),
+      (err: unknown) => err instanceof ApiError && err.status === 504 && err.code === 'upstream_timeout',
+    );
+    assert.equal(getNimHealth().operational, 'degraded');
+    assert.equal(getNimHealth().lastFailureCode, 'upstream_timeout');
+  } finally {
+    resetNimClientForTests();
+    resetNimHealthForTests();
+    if (origUrl === undefined) delete mutableEnv.NVIDIA_BASE_URL;
+    else mutableEnv.NVIDIA_BASE_URL = origUrl;
+    if (origKey === undefined) delete mutableEnv.NVIDIA_API_KEY;
+    else mutableEnv.NVIDIA_API_KEY = origKey;
+    srv.close();
+  }
 });

@@ -32,6 +32,10 @@ export function recordNimFailure(code: string, now = Date.now()) {
   lastFailureAt = now;
 }
 
+export function resetNimClientForTests() {
+  instance = null;
+}
+
 export function resetNimHealthForTests() {
   lastSuccessAt = null;
   lastFailureAt = null;
@@ -124,11 +128,12 @@ export async function callVisionAttempt(
     throw new ApiError(504, 'upstream_timeout', 'Food analysis timed out.');
   }
   const timeoutMs = Math.max(1500, Math.min(options.attemptTimeoutMs ?? 26000, remaining));
+  const signal = AbortSignal.timeout(timeoutMs);
   const start = Date.now();
   try {
     const response = await client.chat.completions.create(
       buildVisionRequestBody(model, messages, options) as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
-      { signal: AbortSignal.timeout(timeoutMs) },
+      { signal },
     );
     console.info(
       JSON.stringify({
@@ -161,6 +166,8 @@ export async function callVisionAttempt(
     if (error instanceof ApiError) throw error;
     const status = error instanceof OpenAI.APIError ? error.status : undefined;
     const diag = classifyCause(error);
+    const timedOut = signal.aborted || diag.isTimeout || error instanceof OpenAI.APIUserAbortError;
+    const errorClass = signal.aborted && diag.errorClass === 'Error' ? 'TimeoutError' : diag.errorClass;
     console.warn(
       JSON.stringify({
         event: 'provider_failure',
@@ -168,7 +175,7 @@ export async function callVisionAttempt(
         model,
         logicalAttempt: options.logicalAttempt ?? 1,
         status,
-        errorClass: diag.errorClass,
+        errorClass,
         causeCode: diag.causeCode,
         upstreamRequestId: diag.upstreamRequestId,
         timeoutMs,
@@ -192,9 +199,9 @@ export async function callVisionAttempt(
       recordNimFailure('provider_rate_limited');
       throw new ApiError(503, 'provider_rate_limited', 'Food analysis is temporarily busy. Please try again.');
     }
-    if (diag.isTimeout || !status) {
-      const code = diag.isTimeout ? 'upstream_timeout' : 'provider_unavailable';
-      const http = diag.isTimeout ? 504 : 502;
+    if (timedOut || !status) {
+      const code = timedOut ? 'upstream_timeout' : 'provider_unavailable';
+      const http = timedOut ? 504 : 502;
       recordNimFailure(code);
       throw new ApiError(http, code, 'Food analysis could not complete. Please try again later.');
     }

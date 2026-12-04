@@ -1,5 +1,5 @@
 import type OpenAI from 'openai';
-import { callNimWithFallback, callVisionAttempt, parseNIMResponse, type VisionAttemptOptions } from '@/ai/nim';
+import { callVisionAttempt, parseNIMResponse, type VisionAttemptOptions } from '@/ai/nim';
 import { ApiError } from '@/lib/api-error';
 import { ProductAnalysisOutput, ProductAnalysisOutputSchema } from './product-analysis-types';
 
@@ -62,18 +62,12 @@ NOVA and rating are uncertain estimates, never medical advice. Return null unles
         ? Math.min(24000, remaining - 14000)
         : Math.min(26000, remaining);
     try {
-      const raw = context.deps?.callAttempt || callAttempt !== callVisionAttempt
-        ? await callAttempt(selectedModel, messages, {
-            deadline,
-            attemptTimeoutMs,
-            requestId: context.requestId,
-            logicalAttempt: attempt + 1,
-          })
-        : await callNimWithFallback([selectedModel], messages, {
-            deadline,
-            requestId: context.requestId,
-            maxAttempts: 1,
-          });
+      const raw = await callAttempt(selectedModel, messages, {
+        deadline,
+        attemptTimeoutMs,
+        requestId: context.requestId,
+        logicalAttempt: attempt + 1,
+      });
       const parsed = ProductAnalysisOutputSchema.safeParse(parseResponse(raw));
       if (parsed.success) {
         result = parsed.data;
