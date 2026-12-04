@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { quotaStatus } from '../src/lib/quota';
 import { authenticate, checkOrigin, readJson } from '../src/lib/request';
 import { prevalidateImageUri, validateImagePayload } from '../src/lib/image-validation';
-import { getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimHealthForTests } from '../src/ai/nim';
+import { buildVisionRequestBody, getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimHealthForTests } from '../src/ai/nim';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { analyzeProduct, isRetryableAnalysisError } from '../src/ai/flows/product-analysis';
 import { ApiError } from '../src/lib/api-error';
@@ -28,6 +28,11 @@ test('quota reset time uses the earliest active event even when stored events ar
 test('malformed and truncated JSON is never repaired into success', () => {
   for (const raw of ['', '{"ingredients":["milk"', '{"rating":2,}', '<think>{"status":"success"}', 'prefix {"status":"success"}', '[]']) assert.throws(() => parseNIMResponse(raw));
   assert.deepEqual(parseNIMResponse('```json\n{"status":"no_data"}\n```'), { status: 'no_data' });
+  assert.deepEqual(parseNIMResponse('<think>analysis steps</think>\n{"status":"no_data"}'), { status: 'no_data' });
+  const nemotronBody = buildVisionRequestBody('nvidia/nemotron-3.5-super-vl-120b-a12b', []);
+  assert.deepEqual(nemotronBody.chat_template_kwargs, { enable_thinking: false });
+  const otherBody = buildVisionRequestBody('custom/other-vlm', []);
+  assert.equal('chat_template_kwargs' in otherBody, false);
 });
 test('unknown remains null; strings and invalid assessment ranges fail', () => {
   const result = ProductAnalysisOutputSchema.parse({ status: 'success', ingredients: ['oats'] });
