@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import { NextRequest } from 'next/server';
 import { quotaStatus } from '../src/lib/quota';
-import { authenticate, readJson } from '../src/lib/request';
+import { authenticate, checkOrigin, readJson } from '../src/lib/request';
 import { validateImagePayload } from '../src/lib/image-validation';
 import { parseNIMResponse } from '../src/ai/nim';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
@@ -106,4 +106,41 @@ test('allergen matching normalizes Unicode NFKC phrases', () => {
   assert.equal(preferenceWarnings(['Ｃｏｃｏｎｕｔ　ｏｉｌ'], ['coconut oil']).length, 1);
   assert.equal(preferenceWarnings(['Contains: tree nuts'], ['almond']).length, 0);
   assert.equal(preferenceWarnings([], ['tree nut'], ['Contains almonds']).length, 1);
+});
+
+test('checkOrigin allows configured production site without APP_ORIGIN and rejects forged origins', () => {
+  const mutableEnv = process.env as Record<string, string | undefined>;
+  const origEnv = mutableEnv.NODE_ENV;
+  const origAppOrigin = mutableEnv.APP_ORIGIN;
+  try {
+    mutableEnv.NODE_ENV = 'production';
+    delete mutableEnv.APP_ORIGIN;
+
+    assert.doesNotThrow(() =>
+      checkOrigin(new NextRequest('https://eatinformed.amitdevx.tech/api/auth/login', {
+        method: 'POST',
+        headers: { origin: 'https://eatinformed.amitdevx.tech' },
+      })),
+    );
+
+    assert.throws(
+      () => checkOrigin(new NextRequest('https://evil.example/api/auth/login', {
+        method: 'POST',
+        headers: { host: 'evil.example', origin: 'https://evil.example' },
+      })),
+      { status: 403, code: 'origin_denied' },
+    );
+
+    assert.throws(
+      () => checkOrigin(new NextRequest('https://eatinformed.amitdevx.tech/api/auth/logout', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': 'cross-site' },
+      })),
+      { status: 403, code: 'origin_denied' },
+    );
+  } finally {
+    mutableEnv.NODE_ENV = origEnv;
+    if (origAppOrigin === undefined) delete mutableEnv.APP_ORIGIN;
+    else mutableEnv.APP_ORIGIN = origAppOrigin;
+  }
 });

@@ -158,6 +158,16 @@ jobs:
           APP_VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
           flutter build apk --release --split-per-abi --dart-define=GIT_COMMIT=${GITHUB_SHA:0:7} --dart-define=APP_VERSION=$APP_VERSION
 
+      - name: Add Android build-tools to PATH
+        run: |
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          build_tools=$(find "$sdk_root/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          if [ -z "$build_tools" ] || [ ! -x "$build_tools/aapt" ]; then
+            echo "::error::Could not locate Android build-tools (aapt) under $sdk_root/build-tools"
+            exit 1
+          fi
+          echo "$build_tools" >> "$GITHUB_PATH"
+
       - name: Verify APK version codes
         run: |
           echo "=== APK Version Codes ==="
