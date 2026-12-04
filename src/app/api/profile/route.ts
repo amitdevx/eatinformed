@@ -8,7 +8,7 @@ import { ensureGoogleProfile } from '@/lib/google-profile';
 import { apiFailure } from '@/lib/scan-service';
 import { ApiError } from '@/lib/api-error';
 export const dynamic = 'force-dynamic';
-const milestoneIdSchema = z.enum(['welcome', 'first_scan', 'additive_detective', 'label_master']);
+const clientWritableMilestoneSchema = z.enum(['welcome']);
 const profileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   handle: z.string().regex(/^[a-z0-9_]{3,20}$/).optional(),
@@ -16,7 +16,7 @@ const profileSchema = z.object({
     .transform(items => items?.filter((item, index) =>
       items.findIndex(candidate => candidate.toLowerCase() === item.toLowerCase()) === index,
     )),
-  milestones: z.record(milestoneIdSchema, z.string().datetime()).optional(),
+  milestones: z.record(clientWritableMilestoneSchema, z.string().datetime()).optional(),
 }).strict();
 export async function GET(request: NextRequest) {
   try {
@@ -38,8 +38,10 @@ export async function PUT(request: NextRequest) {
     if (!adminDb) throw new ApiError(503, 'store_unavailable', 'Profile storage is unavailable.');
     const parsed = ensureProfileSchema.safeParse(await readJson(request, 2048));
     if (!parsed.success) throw new ApiError(400, 'invalid_profile', 'Check your name and email values.');
-    const displayName = parsed.data.name || parsed.data.email?.split('@')[0] || 'User';
-    const profile = await ensureGoogleProfile(adminDb, identity.uid, parsed.data.email || '', displayName);
+    const verifiedEmail = identity.email || '';
+    const displayName = parsed.data.name || verifiedEmail.split('@')[0] || 'User';
+    // Never trust client-supplied email for profile identity or handle generation (RE-036).
+    const profile = await ensureGoogleProfile(adminDb, identity.uid, verifiedEmail, displayName);
     return NextResponse.json({ status: 'success', profile });
   } catch (error) { return apiFailure(error, randomUUID()); }
 }
@@ -51,10 +53,11 @@ export async function PATCH(request: NextRequest) {
     const parsed = profileSchema.safeParse(await readJson(request, 4096));
     if (!parsed.success) throw new ApiError(400, 'invalid_profile', 'Check your name, handle and allergen choices.');
     const ref = adminDb.collection('profiles').doc(identity.uid);
+    const deletedRef = adminDb.collection('deletedAccounts').doc(identity.uid);
     const profile = await adminDb.runTransaction(async tx => {
-      const old = await tx.get(ref);
+      const [old, deletedSnap] = await tx.getAll(ref, deletedRef);
       const oldData = old.data() || {};
-      if (oldData.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      if (deletedSnap.exists || oldData.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
       const handle = parsed.data.handle;
       const claim = handle ? adminDb!.collection('handles').doc(handle) : null;
       const oldHandle = old.data()?.handle;
@@ -69,18 +72,21 @@ export async function PATCH(request: NextRequest) {
       }
       const existingMilestones = (oldData.milestones as Record<string, string> | undefined) || {};
       const mergedMilestones: Record<string, string> = { ...existingMilestones };
-      if (parsed.data.milestones) {
+      const { milestones: submittedMilestones, ...mutableFields } = parsed.data;
+      if (submittedMilestones) {
         const now = Date.now();
-        for (const [id, iso] of Object.entries(parsed.data.milestones)) {
+        for (const [id, iso] of Object.entries(submittedMilestones)) {
           const parsedMs = Date.parse(iso);
-          if (!Number.isFinite(parsedMs) || parsedMs < 0 || parsedMs > now + 60_000) continue;
+          if (!Number.isFinite(parsedMs) || parsedMs < 0 || parsedMs > now + 60_000) {
+            throw new ApiError(400, 'invalid_profile', 'Check your milestone timestamp values.');
+          }
           const prevMs = mergedMilestones[id] ? Date.parse(mergedMilestones[id]) : Infinity;
           if (!Number.isFinite(prevMs) || parsedMs < prevMs) mergedMilestones[id] = new Date(parsedMs).toISOString();
         }
       }
       const next = {
         ...oldData,
-        ...parsed.data,
+        ...mutableFields,
         ...(Object.keys(mergedMilestones).length ? { milestones: mergedMilestones } : {}),
         createdAt: oldData.createdAt || Date.now(),
         updatedAt: Date.now(),
@@ -92,36 +98,47 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ status: 'success', profile });
   } catch (error) { return apiFailure(error, randomUUID()); }
 }
-// Bounded paginated account export (EI-112). Avatar/cover media are intentionally device-local (EI-113).
+// Bounded paginated account export across both history and operations (EI-112, RE-034). Avatar/cover media are intentionally device-local (EI-113).
 export async function POST(request: NextRequest) {
   try {
     checkOrigin(request);
     const identity = await authenticate(request);
     if (!adminDb) throw new ApiError(503, 'store_unavailable', 'Profile storage is unavailable.');
+    const deletedSnap = await adminDb.collection('deletedAccounts').doc(identity.uid).get();
+    if (deletedSnap.exists) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
     const cursor = request.nextUrl.searchParams.get('historyCursor');
+    const opsCursor = request.nextUrl.searchParams.get('operationsCursor');
     if (cursor && !/^[a-f0-9]{64}$/.test(cursor)) {
       throw new ApiError(400, 'invalid_cursor', 'Invalid export cursor.');
+    }
+    if (opsCursor && !/^[a-f0-9]{64}$/.test(opsCursor)) {
+      throw new ApiError(400, 'invalid_cursor', 'Invalid operations export cursor.');
     }
     const profile = await adminDb.collection('profiles').doc(identity.uid).get();
     const account = adminDb.collection('scanAccounts').doc(identity.uid);
     let historyQuery = account.collection('history').orderBy(FieldPath.documentId()).limit(501);
     if (cursor) historyQuery = historyQuery.startAfter(cursor);
+    let opsQuery = account.collection('operations').orderBy(FieldPath.documentId()).limit(501);
+    if (opsCursor) opsQuery = opsQuery.startAfter(opsCursor);
     const [history, operations] = await Promise.all([
       historyQuery.get(),
-      account.collection('operations').orderBy(FieldPath.documentId()).limit(501).get(),
+      opsQuery.get(),
     ]);
     const historySlice = history.docs.slice(0, 500);
     const operationsSlice = operations.docs.slice(0, 500);
     const nextHistoryCursor = history.size > 500 ? historySlice[historySlice.length - 1].id : null;
+    const nextOperationsCursor = operations.size > 500 ? operationsSlice[operationsSlice.length - 1].id : null;
     const exportData = {
       profile: profile.data() || {},
       history: historySlice.map(d => ({ id: d.id, ...d.data() })),
       operations: operationsSlice.map(d => ({ id: d.id, ...d.data() })),
       nextHistoryCursor,
-      truncated: Boolean(nextHistoryCursor || operations.size > 500),
+      nextOperationsCursor,
+      truncated: Boolean(nextHistoryCursor || nextOperationsCursor),
       mediaStoragePolicy: 'local_device_only',
+      retentionPolicy: 'Completed scans remain until deleted; operations replay records retain 24h TTL.',
       exportedAt: new Date().toISOString(),
-      version: 1,
+      version: 2,
     };
     return NextResponse.json(exportData, { headers: { 'Content-Disposition': `attachment; filename="eatinformed-export-${Date.now()}.json"` } });
   } catch (error) { return apiFailure(error, randomUUID()); }
@@ -135,8 +152,9 @@ async function deleteQueryInBatches(query: Query) {
     await batch.commit();
   }
 }
-// Account deletion endpoint (EI-112): tombstone first to block concurrent writers,
-// then delete bounded batches so failures remain resumable, and remove Auth last.
+// Account deletion endpoint (EI-112, RE-035): persist an independent durable deletion tombstone,
+// disable/revoke Firebase Auth first to prevent concurrent writes, clean collections in bounded batches,
+// and remove Firebase Auth last while leaving deletedAccounts/{uid} intact.
 export async function DELETE(request: NextRequest) {
   try {
     checkOrigin(request);
@@ -144,13 +162,23 @@ export async function DELETE(request: NextRequest) {
     if (!adminDb || !adminAuth) throw new ApiError(503, 'store_unavailable', 'Account deletion unavailable.');
     const profileRef = adminDb.collection('profiles').doc(identity.uid);
     const accountRef = adminDb.collection('scanAccounts').doc(identity.uid);
+    const deletedRef = adminDb.collection('deletedAccounts').doc(identity.uid);
     const deletingAt = Date.now();
     const handle = await adminDb.runTransaction(async tx => {
-      const [profileSnap] = await tx.getAll(profileRef, accountRef);
+      const [profileSnap] = await tx.getAll(profileRef, accountRef, deletedRef);
+      tx.set(deletedRef, { deletingAt }, { merge: true });
       tx.set(profileRef, { deletingAt }, { merge: true });
       tx.set(accountRef, { deletingAt }, { merge: true });
       const rawHandle = profileSnap.data()?.handle;
       return typeof rawHandle === 'string' ? rawHandle : null;
+    });
+    await adminAuth.updateUser(identity.uid, { disabled: true }).catch(err => {
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+      if (code !== 'auth/user-not-found') throw err;
+    });
+    await adminAuth.revokeRefreshTokens(identity.uid).catch(err => {
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+      if (code !== 'auth/user-not-found') throw err;
     });
     if (handle) {
       await adminDb.runTransaction(async tx => {
@@ -161,6 +189,7 @@ export async function DELETE(request: NextRequest) {
     }
     await deleteQueryInBatches(accountRef.collection('history'));
     await deleteQueryInBatches(accountRef.collection('operations'));
+    await deleteQueryInBatches(accountRef.collection('deletedHistory'));
     await deleteQueryInBatches(adminDb.collection('authExchanges').where('uid', '==', identity.uid));
     await deleteQueryInBatches(adminDb.collection('googleAuthChallenges').where('uid', '==', identity.uid));
     const finalBatch = adminDb.batch();

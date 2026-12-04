@@ -400,6 +400,110 @@ void main() {
     expect(FoodRepository.instance.scans.map((s) => s.scanId), containsAll([keptServer.scanId, page1Bottom.scanId, imported.scanId]));
     expect(FoodRepository.instance.scans.map((s) => s.scanId), isNot(contains(olderPage2.scanId)));
   });
+
+  test('RE-028/RE-029/RE-030: rejects error/empty legacy rows, trims blank brand, preserves full detail on summary refresh', () async {
+    SharedPreferences.setMockInitialValues({});
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'strict-history', isGuest: false));
+    final page = FoodScanService.parseHistoryPage({
+      'items': [
+        {
+          'id': '1' * 64,
+          'timestamp': 1760000001000,
+          'data': {'status': 'error', 'productName': 'Failed scan', 'error': 'upstream_timeout'},
+        },
+        {
+          'id': '2' * 64,
+          'timestamp': 1760000002000,
+          'data': {'status': 'success', 'productName': 'Food label', 'brand': '   '},
+        },
+        {
+          'id': '3' * 64,
+          'timestamp': 1760000003000,
+          'isSummary': true,
+          'status': 'success',
+          'productName': 'Almond Milk',
+          'brand': '   ',
+          'ingredientCount': 3,
+          'warningCount': 1,
+          'allergenEvidenceStatus': 'readable',
+        },
+      ],
+    });
+    expect(page.scans, hasLength(1));
+    expect(page.scans.single.scanId, '3' * 64);
+    expect(page.scans.single.normalizedBrand, isNull);
+    expect(page.scans.single.effectiveIngredientCount, 3);
+    expect(page.scans.single.effectiveWarningCount, 1);
+
+    final full = FoodScanResult(
+      scanId: '3' * 64,
+      productName: 'Almond Milk',
+      ingredients: const ['Water', 'Almonds', 'Sea salt'],
+      scannedAt: DateTime.utc(2025, 10, 1),
+    );
+    FoodRepository.instance.mergeHistoryDetail(full);
+    FoodRepository.instance.applyServerHistoryPage(page.scans, replace: true);
+    expect(FoodRepository.instance.scans.single.isSummary, isFalse);
+    expect(FoodRepository.instance.scans.single.ingredients, ['Water', 'Almonds', 'Sea salt']);
+  });
+
+  test('RE-026/RE-027: late scan does not mutate switched account and 5th scan celebrates once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'user-a', isGuest: false, state: AccountState.signedIn));
+    final expectedUid = repo.account.uid;
+    final expectedGen = repo.accountGeneration;
+
+    final scan1 = Completer<Map<String, dynamic>>();
+    final scanStarted = Completer<void>();
+    FoodScanService.instance.testHandler = (_, _) {
+      scanStarted.complete();
+      return scan1.future;
+    };
+    final pendingSubmission = FoodScanService.instance.submitScan(photo, idempotencyKey: 'switch-race');
+    final expectRejected = expectLater(pendingSubmission, throwsException);
+    await scanStarted.future;
+    await repo.setAccount(const FoodAccount(uid: 'user-b', isGuest: false, state: AccountState.signedIn));
+    scan1.complete({
+      'status': 'success',
+      'scanId': '4' * 64,
+      'productName': 'Granola',
+      'ingredients': ['Oats'],
+      'totalScans': 1,
+      'lifetimeScans': 5,
+    });
+    await expectRejected;
+    expect(repo.serverTotalScans, isNull);
+    expect(repo.getMilestones().where((m) => m.isEarned), isEmpty);
+
+    // Late direct commit with stale owner UID/gen is also ignored.
+    final fifthTime = DateTime.utc(2026, 2, 1);
+    expect(
+      repo.commitCompletedScan(
+        FoodScanResult(scanId: '5' * 64, productName: '5th product', scannedAt: fifthTime),
+        expectedUid: expectedUid,
+        expectedGeneration: expectedGen,
+        totalScans: 5,
+        lifetimeScans: 5,
+      ),
+      isFalse,
+    );
+
+    // Active owner commits 5th scan atomically after prior first_scan -> unlocks label_master once with canonical server date.
+    repo.applyServerMilestones({'first_scan': DateTime.utc(2026, 1, 1)});
+    repo.milestoneUnlockNotifier.value = null;
+    final committed = repo.commitCompletedScan(
+      FoodScanResult(scanId: '5' * 64, productName: '5th product', scannedAt: fifthTime),
+      expectedUid: 'user-b',
+      expectedGeneration: repo.accountGeneration,
+      totalScans: 5,
+      lifetimeScans: 5,
+      serverMilestones: {'label_master': fifthTime},
+    );
+    expect(committed, isTrue);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').earnedAt, fifthTime);
+    expect(repo.milestoneUnlockNotifier.value?.id, 'label_master');
+  });
 }
 
 class _FakeHttpClient implements HttpClient {

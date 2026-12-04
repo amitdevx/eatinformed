@@ -8082,4 +8082,98 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get foodGoogleSignInFailed =>
       'Google sign-in could not be completed. You can retry or continue as guest.';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return '$remaining scans remaining of $limit';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return 'Next scan available at $time';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Next scan available in $minutes min',
+      one: 'Next scan available in 1 min',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'Retake or choose another photo';
+
+  @override
+  String get foodAnalyzeSemantics => 'Analyze selected photo';
+
+  @override
+  String get foodGallerySemantics => 'Choose photo from gallery';
+
+  @override
+  String get foodCaptureSemantics => 'Capture photo';
+
+  @override
+  String get foodCloseScannerSemantics => 'Close scanner';
+
+  @override
+  String get foodAnalysisInProgress => 'Analysis in progress. Please wait.';
+
+  @override
+  String get foodPhotoReadyToast => 'Photo ready · Tap Analyze to inspect food label';
+
+  @override
+  String get foodChooseReadablePhoto => 'Choose a readable food label photo first.';
+
+  @override
+  String get foodQuotaWaitToast => 'Scan allowance reached. Wait until the reset time shown above.';
+
+  @override
+  String get foodCameraDeniedGallery => 'Camera permission denied. Choose a photo from gallery.';
+
+  @override
+  String get foodCameraStartFailed => 'Camera could not be started.';
+
+  @override
+  String get foodTorchUnavailable => 'Torch not supported on this device.';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'Could not capture photo. Try gallery instead.';
+
+  @override
+  String get foodGalleryPickFailed => 'Could not select photo from gallery.';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ingredients',
+      one: '1 ingredient',
+      zero: 'Label summary saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count allergens or warnings',
+      one: '1 allergen or warning',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => 'Delete Scan?';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
+  }
 }

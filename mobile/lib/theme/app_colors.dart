@@ -55,6 +55,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color danger;
 
   // Semantic aliases preserving current palette values (EI-072).
+  bool get _isDarkSurface => pageBg.computeLuminance() < 0.2;
+  Color get primaryAction => _isDarkSurface ? const Color(0xFF22C55E) : const Color(0xFF15803D);
+  Color get primaryActionSoft => primaryAction.withValues(alpha: _isDarkSurface ? 0.16 : 0.12);
+  Color get onPrimaryAction => _isDarkSurface ? const Color(0xFF052E16) : const Color(0xFFFFFFFF);
   Color get primaryBrand => accent;
   Color get brandTint => accentSoft;
   Color get secondaryText => textSecondary;

@@ -239,7 +239,8 @@ test('route validation, headers, idempotency, persistence, deletion and account 
   const image = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   const key = randomUUID(), headers = { 'idempotency-key': key, 'x-eatinformed-client': 'test' };
   const invalid = await handler(req('/api/scan', guest.token, { image: 'invalid' }, 'POST', { 'idempotency-key': randomUUID() }));
-  assert.equal(invalid.status, 415); assert.equal((await new ScanStore(adminDb!).inspect({uid:guest.user.uid,isGuest:true})).remaining,3);
+  // Malformed URI/MIME rejects before debiting customer scan credits (RE-010).
+  assert.equal(invalid.status, 415); assert.equal((await new ScanStore(adminDb!).inspect({uid:guest.user.uid,isGuest:true})).remaining,4);
   const first = await handler(req('/api/scan',guest.token,{image},'POST',headers));
   assert.equal(first.status,200); const data=await first.json(); assert.equal(data.rating,null);
   const replay=await handler(req('/api/scan',guest.token,{image},'POST',headers));
@@ -262,11 +263,19 @@ test('payload-bound pending keys, exact failure accounting, rolling time and acc
   const key=randomUUID(); await store.reserve(identity,key,'a');
   await assert.rejects(store.reserve(identity,key,'b'),{code:'idempotency_conflict'});
   await assert.rejects(store.reserve(identity,key,'a'),{code:'scan_in_progress'});
-  const failed = await store.finish(identity,key,{status:'error',error:'Provider unavailable'},503);
+  const failed = await store.finish(identity,key,{status:'error',code:'provider_unavailable',error:'Provider unavailable'},503);
   assert.equal(failed.operationState, 'complete');
+  assert.equal(failed.retryDisposition, 'new_attempt');
+  assert.equal(failed.quota.remaining, 4);
   const failedReplay = await store.reserve(identity,key,'a');
   assert.equal(failedReplay.status,503);
   assert.equal(failedReplay.replay.operationState, 'complete');
+  // Customer credit refunded on 503 failure, while internal attempt event remains recorded (RE-009).
+  assert.equal((await store.inspect(identity)).remaining,4);
+  assert.equal((await store.inspectAttempts(identity)).remaining,11);
+  const okKey = randomUUID();
+  await store.reserve(identity, okKey, 'img-ok');
+  await store.finish(identity, okKey, { status: 'success', productName: 'Beans', ingredients: ['Beans'] }, 200);
   assert.equal((await store.inspect(identity)).remaining,3);
   assert.equal((await store.inspect({...identity,isGuest:false})).remaining,49);
   now+=7200000; assert.equal((await store.inspect(identity)).remaining,4);
@@ -296,11 +305,13 @@ test('profile read failure finalizes the reserved attempt without calling AI', a
     calls++;
     return ProductAnalysisOutputSchema.parse({ status: 'success', ingredients: ['Oats'] });
   });
+  const jpeg = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validDataUri = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
   const headers = { 'idempotency-key': key };
-  const first = await handler(req('/api/scan', guest.token, { image: 'unused-before-profile' }, 'POST', headers));
+  const first = await handler(req('/api/scan', guest.token, { image: validDataUri }, 'POST', headers));
   assert.equal(first.status, 503);
   assert.equal((await first.json()).operationState, 'complete');
-  const replay = await handler(req('/api/scan', guest.token, { image: 'unused-before-profile' }, 'POST', headers));
+  const replay = await handler(req('/api/scan', guest.token, { image: validDataUri }, 'POST', headers));
   assert.equal(replay.status, 503);
   assert.equal((await replay.json()).idempotentReplay, true);
   assert.equal(calls, 0);
@@ -374,7 +385,8 @@ test('crashed scans settle as interrupted without a second provider execution or
   assert.equal(replay.status, 504);
   assert.equal(replay.replay.code, 'scan_interrupted');
   assert.equal(replay.replay.operationState, 'complete');
-  assert.equal(replay.quota.remaining, 3);
+  assert.equal(replay.quota.remaining, 4);
+  assert.equal((await store.inspectAttempts(identity)).remaining, 11);
   assert.equal((await store.reserve(identity, key, 'image')).status, 504);
   await assert.rejects(store.finish(identity, key, { status: 'success' }, 200), { code: 'operation_completed' });
 });
@@ -514,6 +526,64 @@ test('operations store canonical pointer instead of duplicating 200 payload, and
   assert.equal(settled?.state, 'complete');
   assert.equal(settled?.status, 504);
   assert.equal(settled?.response?.code, 'scan_interrupted');
+  // Settled interrupted pending lease refunds the reserved customer credit (RE-009).
+  assert.equal((await store.inspect({ uid, isGuest: false })).remaining, 49);
+});
+
+test('two 504 failures + one 200 consume 1 customer credit and 3 internal attempts; rejected attempts throttle without charging credits (RE-009, RE-010)', async () => {
+  const member = await login(true);
+  const uid = member.user.uid;
+  const store = new ScanStore(adminDb!);
+  const jpeg = await sharp({ create: { width: 24, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validImage = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  let callIndex = 0;
+  const handler = createScanHandler(async () => {
+    callIndex++;
+    if (callIndex <= 2) throw new ApiError(504, 'upstream_timeout', 'Food analysis timed out.');
+    return ProductAnalysisOutputSchema.parse({
+      status: 'success',
+      productName: 'Almond Breeze',
+      ingredients: ['Almonds', 'Soy lecithin', 'Carrageenan'],
+      allergenEvidence: { containsStatements: ['CONTAINS: ALMONDS AND SOY.'], mayContainStatements: [], status: 'readable' },
+    });
+  });
+
+  const k1 = `timeout-1-${randomUUID()}`;
+  const r1 = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': k1 }));
+  assert.equal(r1.status, 504);
+  assert.equal((await r1.json()).quota.remaining, 50);
+
+  const replay1 = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': k1 }));
+  assert.equal(replay1.status, 504);
+  assert.equal((await store.inspect({ uid, isGuest: false })).remaining, 50);
+
+  const k2 = `timeout-2-${randomUUID()}`;
+  const r2 = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': k2 }));
+  assert.equal(r2.status, 504);
+  assert.equal((await store.inspect({ uid, isGuest: false })).remaining, 50);
+
+  const k3 = `success-3-${randomUUID()}`;
+  const r3 = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': k3 }));
+  assert.equal(r3.status, 200);
+  const body3 = await r3.json();
+  assert.equal(body3.quota.remaining, 49);
+  assert.equal(body3.lifetimeScans, 1);
+  assert.equal((await store.inspectAttempts({ uid, isGuest: false })).remaining, 97);
+
+  // Server derives additive_detective milestone on ingredient/additive match (RE-021).
+  const profileSnap = await adminDb!.collection('profiles').doc(uid).get();
+  assert.ok(typeof profileSnap.data()?.milestones?.first_scan === 'string');
+  assert.ok(typeof profileSnap.data()?.milestones?.additive_detective === 'string');
+
+  // Exhausting guest attempt budget with malformed strings keeps customer credits intact (4/4) and triggers 429 before Sharp.
+  const guest = await login(false);
+  for (let i = 0; i < 12; i++) {
+    const bad = await handler(req('/api/scan', guest.token, { image: 'not-a-uri' }, 'POST', { 'idempotency-key': `bad-${i}-${randomUUID()}` }));
+    assert.equal(bad.status, 415);
+  }
+  const throttled = await handler(req('/api/scan', guest.token, { image: 'not-a-uri' }, 'POST', { 'idempotency-key': `bad-13-${randomUUID()}` }));
+  assert.equal(throttled.status, 429);
+  assert.equal((await store.inspect({ uid: guest.user.uid, isGuest: true })).remaining, 4);
 });
 
 test('deletion tombstone blocks concurrent writers, auth status reports capabilities, and logout can revoke (EI-104, EI-107, EI-112)', async () => {
@@ -568,5 +638,74 @@ test('GET /api/history?view=summary returns lightweight records without nested p
   const json = await resp.json();
   assert.equal(json.items.length, 1);
   assert.equal(json.items[0].productName, 'Oat Milk');
+  assert.equal(json.items[0].ingredientCount, 2);
+  assert.equal(json.items[0].isSummary, true);
   assert.equal(json.items[0].data, undefined);
+
+  // RE-030: Single detail fetch by scan ID returns complete record.
+  const detailResp = await historyGet(req(`/api/history?id=${json.items[0].id}`, account.token, undefined, 'GET'));
+  assert.equal(detailResp.status, 200);
+  assert.deepEqual((await detailResp.json()).item.ingredients, ['Water', 'Oats']);
+
+  // RE-033: History GET stays available if stale reconciliation throws; DELETE stays idempotent after op TTL expires.
+  await historyDelete(req(`/api/history?id=${json.items[0].id}`, account.token, undefined, 'DELETE'));
+  await adminDb!.collection('scanAccounts').doc(account.user.uid).collection('operations').doc(json.items[0].id).delete();
+  const repeatAfterTtl = await historyDelete(req(`/api/history?id=${json.items[0].id}`, account.token, undefined, 'DELETE'));
+  assert.equal(repeatAfterTtl.status, 200);
+});
+
+test('POST /api/profile export accepts both historyCursor and operationsCursor (RE-034)', async () => {
+  const member = await login(true);
+  const res = await profileExport(
+    req('/api/profile', member.token, { historyCursor: null, operationsCursor: null }, 'POST'),
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.version, 2);
+  assert.ok('nextHistoryCursor' in body);
+  assert.ok('nextOperationsCursor' in body);
+});
+
+test('PATCH rejects forged verified milestones, PUT ignores mismatched email, and DELETE durable tombstone blocks resurrection (RE-025, RE-035, RE-036)', async () => {
+  const member = await login(true);
+  const uid = member.user.uid;
+  const authRecord = await adminAuth!.getUser(uid);
+  const realLocalPrefix = (authRecord.email || '').split('@')[0].replace(/[^a-z0-9_]/g, '').slice(0, 12);
+
+  // RE-025: Forged scan/additive milestones or future welcome timestamps are rejected with 400.
+  const forged = await profilePatch(req('/api/profile', member.token, {
+    milestones: { first_scan: new Date().toISOString() },
+  }, 'PATCH'));
+  assert.equal(forged.status, 400);
+  const futureWelcome = await profilePatch(req('/api/profile', member.token, {
+    milestones: { welcome: new Date(Date.now() + 3_600_000).toISOString() },
+  }, 'PATCH'));
+  assert.equal(futureWelcome.status, 400);
+  const okWelcome = await profilePatch(req('/api/profile', member.token, {
+    milestones: { welcome: new Date(Date.now() - 1000).toISOString() },
+  }, 'PATCH'));
+  assert.equal(okWelcome.status, 200);
+
+  // RE-036: PUT ignores client-submitted email and derives handle strictly from verified claim email.
+  const putResp = await profilePut(req('/api/profile', member.token, {
+    name: 'Real User',
+    email: 'spoofed_attacker@evil.test',
+  }, 'PUT'));
+  assert.equal(putResp.status, 200);
+  const putBody = await putResp.json();
+  assert.ok(String(putBody.profile?.handle || '').startsWith(realLocalPrefix.slice(0, 6)));
+  assert.ok(!String(putBody.profile?.handle || '').includes('spoofed'));
+
+  // RE-035: After DELETE /api/profile, durable deletedAccounts/{uid} blocks resurrection even after profile doc is removed.
+  const delResp = await profileDelete(req('/api/profile', member.token, undefined, 'DELETE'));
+  assert.equal(delResp.status, 200);
+  assert.equal((await adminDb!.collection('deletedAccounts').doc(uid).get()).exists, true);
+  await assert.rejects(
+    () => ensureGoogleProfile(adminDb!, uid, authRecord.email || '', 'Zombie'),
+    (err: unknown) => err instanceof ApiError && err.code === 'account_deleting',
+  );
+  await assert.rejects(
+    () => new ScanStore(adminDb!).reserve({ uid, isGuest: false }, `post-del-${randomUUID()}`, 'hash-post-del'),
+    (err: unknown) => err instanceof ApiError && err.code === 'account_deleting',
+  );
 });

@@ -4,9 +4,12 @@ import sharp from 'sharp';
 import { NextRequest } from 'next/server';
 import { quotaStatus } from '../src/lib/quota';
 import { authenticate, checkOrigin, readJson } from '../src/lib/request';
-import { validateImagePayload } from '../src/lib/image-validation';
-import { parseNIMResponse } from '../src/ai/nim';
+import { prevalidateImageUri, validateImagePayload } from '../src/lib/image-validation';
+import { getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimHealthForTests } from '../src/ai/nim';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
+import { analyzeProduct, isRetryableAnalysisError } from '../src/ai/flows/product-analysis';
+import { ApiError } from '../src/lib/api-error';
+import { classifyRetryDisposition } from '../src/lib/scan-service';
 import { POST } from '../src/app/api/scan/route';
 
 test('rolling quota expires each event independently at 7200 seconds', () => {
@@ -143,4 +146,127 @@ test('checkOrigin allows configured production site without APP_ORIGIN and rejec
     if (origAppOrigin === undefined) delete mutableEnv.APP_ORIGIN;
     else mutableEnv.APP_ORIGIN = origAppOrigin;
   }
+});
+
+test('analyzeProduct fails over from timeout or model_unavailable to distinct fallback within budget (RE-002..RE-008)', async () => {
+  const mutableEnv = process.env as Record<string, string | undefined>;
+  const origPrimary = mutableEnv.NVIDIA_VISION_MODEL;
+  const origFallback = mutableEnv.NVIDIA_VISION_FALLBACK_MODEL;
+  try {
+    mutableEnv.NVIDIA_VISION_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+    mutableEnv.NVIDIA_VISION_FALLBACK_MODEL = 'google/gemma-3-12b-it';
+
+    // 1. Primary timeout triggers distinct secondary model and succeeds cleanly
+    const calls1: Array<{ model: string; logicalAttempt?: number; attemptTimeoutMs?: number }> = [];
+    let clock = 100_000;
+    const okJson = JSON.stringify({
+      status: 'success',
+      productName: 'Almond Milk',
+      brand: 'Silk',
+      ingredients: ['Almonds', 'Soy lecithin'],
+      nutrition: { rawText: 'Calories 60', nutrients: [] },
+      allergenEvidence: { containsStatements: ['CONTAINS: ALMONDS AND SOY.'], mayContainStatements: [], status: 'readable' },
+    });
+    const res1 = await analyzeProduct('data:image/jpeg;base64,aGVsbG8=', {
+      requestId: 'req-1',
+      deadline: clock + 52_000,
+      deps: {
+        now: () => clock,
+        callAttempt: async (model, _msgs, opts) => {
+          calls1.push({ model, logicalAttempt: opts?.logicalAttempt, attemptTimeoutMs: opts?.attemptTimeoutMs });
+          if (calls1.length === 1) {
+            clock += 24_000;
+            throw new ApiError(504, 'upstream_timeout', 'Food analysis timed out.');
+          }
+          return okJson;
+        },
+      },
+    });
+    assert.equal(calls1.length, 2);
+    assert.equal(calls1[0].model, 'nvidia/nemotron-3.5-super-vl-120b-a12b');
+    assert.equal(calls1[0].logicalAttempt, 1);
+    assert.ok((calls1[0].attemptTimeoutMs ?? 0) <= 24_000, 'Primary reserves time for fallback');
+    assert.equal(calls1[1].model, 'google/gemma-3-12b-it');
+    assert.equal(calls1[1].logicalAttempt, 2);
+    assert.equal(res1.status, 'success');
+
+    // 2. Model-specific 404 (model_unavailable) fails over cleanly; auth/payload config does not retry
+    const calls2: string[] = [];
+    clock = 200_000;
+    await analyzeProduct('data:image/jpeg;base64,aGVsbG8=', {
+      deadline: clock + 52_000,
+      deps: {
+        now: () => clock,
+        callAttempt: async (model) => {
+          calls2.push(model);
+          if (calls2.length === 1) throw new ApiError(503, 'model_unavailable', 'Model missing');
+          return okJson;
+        },
+      },
+    });
+    assert.deepEqual(calls2, ['nvidia/nemotron-3.5-super-vl-120b-a12b', 'google/gemma-3-12b-it']);
+
+    const callsAuth: string[] = [];
+    await assert.rejects(
+      analyzeProduct('data:image/jpeg;base64,aGVsbG8=', {
+        deps: {
+          callAttempt: async (model) => {
+            callsAuth.push(model);
+            throw new ApiError(503, 'provider_authentication', 'Bad API key');
+          },
+        },
+      }),
+      { code: 'provider_authentication' },
+    );
+    assert.deepEqual(callsAuth, ['nvidia/nemotron-3.5-super-vl-120b-a12b']);
+
+    // 3. Without distinct alternate, upstream_timeout does not waste budget retrying the same model
+    delete mutableEnv.NVIDIA_VISION_FALLBACK_MODEL;
+    const callsNoAlt: string[] = [];
+    await assert.rejects(
+      analyzeProduct('data:image/jpeg;base64,aGVsbG8=', {
+        deps: {
+          callAttempt: async (model) => {
+            callsNoAlt.push(model);
+            throw new ApiError(504, 'upstream_timeout', 'Timed out');
+          },
+        },
+      }),
+      { code: 'upstream_timeout' },
+    );
+    assert.deepEqual(callsNoAlt, ['nvidia/nemotron-3.5-super-vl-120b-a12b']);
+    assert.equal(isRetryableAnalysisError('upstream_timeout', false), false);
+    assert.equal(isRetryableAnalysisError('upstream_timeout', true), true);
+  } finally {
+    if (origPrimary === undefined) delete mutableEnv.NVIDIA_VISION_MODEL;
+    else mutableEnv.NVIDIA_VISION_MODEL = origPrimary;
+    if (origFallback === undefined) delete mutableEnv.NVIDIA_VISION_FALLBACK_MODEL;
+    else mutableEnv.NVIDIA_VISION_FALLBACK_MODEL = origFallback;
+  }
+});
+
+test('getNimHealth distinguishes configured vs degraded, prevalidateImageUri skips Sharp, retryDisposition classifies errors (RE-006, RE-010, RE-011)', () => {
+  const mutableEnv = process.env as Record<string, string | undefined>;
+  const origKey = mutableEnv.NVIDIA_API_KEY;
+  try {
+    mutableEnv.NVIDIA_API_KEY = 'nvapi-test-placeholder-key';
+    resetNimHealthForTests();
+    assert.equal(getNimHealth(1000).operational, 'healthy');
+    recordNimFailure('upstream_timeout', 2000);
+    assert.equal(getNimHealth(3000).operational, 'degraded');
+    assert.equal(getNimHealth(3000).lastFailureCode, 'upstream_timeout');
+    recordNimSuccess(4000);
+    assert.equal(getNimHealth(5000).operational, 'healthy');
+  } finally {
+    resetNimHealthForTests();
+    if (origKey === undefined) delete mutableEnv.NVIDIA_API_KEY;
+    else mutableEnv.NVIDIA_API_KEY = origKey;
+  }
+
+  assert.equal(prevalidateImageUri('not-an-image').httpStatus, 415);
+  assert.equal(prevalidateImageUri('data:image/gif;base64,R0lGODlhAQAB').httpStatus, 415);
+  assert.equal(classifyRetryDisposition(504, 'upstream_timeout'), 'new_attempt');
+  assert.equal(classifyRetryDisposition(409, 'scan_in_progress'), 'same_key');
+  assert.equal(classifyRetryDisposition(429, 'quota_limit_reached'), 'wait_quota');
+  assert.equal(classifyRetryDisposition(401, 'auth_required'), 'reauth');
 });

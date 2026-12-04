@@ -14233,6 +14233,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Google sign-in could not be completed. You can retry or continue as guest.'**
   String get foodGoogleSignInFailed;
+
+  /// No description provided for @foodQuotaRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} scans remaining of {limit}'**
+  String foodQuotaRemaining(int remaining, int limit);
+
+  /// No description provided for @foodQuotaNextAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Next scan available at {time}'**
+  String foodQuotaNextAt(String time);
+
+  /// No description provided for @foodQuotaNextInMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Next scan available in 1 min} other{Next scan available in {minutes} min}}'**
+  String foodQuotaNextInMin(int minutes);
+
+  /// No description provided for @foodRetakeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake or choose another photo'**
+  String get foodRetakeSemantics;
+
+  /// No description provided for @foodAnalyzeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze selected photo'**
+  String get foodAnalyzeSemantics;
+
+  /// No description provided for @foodGallerySemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photo from gallery'**
+  String get foodGallerySemantics;
+
+  /// No description provided for @foodCaptureSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture photo'**
+  String get foodCaptureSemantics;
+
+  /// No description provided for @foodCloseScannerSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Close scanner'**
+  String get foodCloseScannerSemantics;
+
+  /// No description provided for @foodAnalysisInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Analysis in progress. Please wait.'**
+  String get foodAnalysisInProgress;
+
+  /// No description provided for @foodPhotoReadyToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo ready · Tap Analyze to inspect food label'**
+  String get foodPhotoReadyToast;
+
+  /// No description provided for @foodChooseReadablePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a readable food label photo first.'**
+  String get foodChooseReadablePhoto;
+
+  /// No description provided for @foodQuotaWaitToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan allowance reached. Wait until the reset time shown above.'**
+  String get foodQuotaWaitToast;
+
+  /// No description provided for @foodCameraDeniedGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera permission denied. Choose a photo from gallery.'**
+  String get foodCameraDeniedGallery;
+
+  /// No description provided for @foodCameraStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera could not be started.'**
+  String get foodCameraStartFailed;
+
+  /// No description provided for @foodTorchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Torch not supported on this device.'**
+  String get foodTorchUnavailable;
+
+  /// No description provided for @foodCaptureFailedTryGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not capture photo. Try gallery instead.'**
+  String get foodCaptureFailedTryGallery;
+
+  /// No description provided for @foodGalleryPickFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not select photo from gallery.'**
+  String get foodGalleryPickFailed;
+
+  /// No description provided for @foodHistoryIngredientsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Label summary saved} =1{1 ingredient} other{{count} ingredients}}'**
+  String foodHistoryIngredientsCount(int count);
+
+  /// No description provided for @foodHistoryWarningsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 allergen or warning} other{{count} allergens or warnings}}'**
+  String foodHistoryWarningsCount(int count);
+
+  /// No description provided for @foodHistoryDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Scan?'**
+  String get foodHistoryDeleteConfirmTitle;
+
+  /// No description provided for @foodHistoryDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\" from this account’s scan history? This cannot be undone.'**
+  String foodHistoryDeleteConfirmBody(String name);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

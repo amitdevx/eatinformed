@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { getNimHealth } from '@/ai/nim';
 import { authenticate } from '@/lib/request';
 import { getScanStore } from '@/lib/quota';
 import { apiFailure, createScanHandler } from '@/lib/scan-service';
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
       const identity = await authenticate(request);
       return NextResponse.json({ status: 'success', quota: await getScanStore().inspect(identity), requestId }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    return NextResponse.json({ status: 'ok', kind: 'liveness', requestId });
+    const aiHealth = getNimHealth();
+    return NextResponse.json({ status: 'ok', kind: 'liveness', aiHealth, requestId }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return apiFailure(error, requestId); }
 }

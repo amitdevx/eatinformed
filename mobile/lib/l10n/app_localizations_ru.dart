@@ -8315,10 +8315,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get foodAllowanceReached => 'Allowance reached';
 
   @override
-  String get foodAnalyzeLabel => 'Analyze label';
+  String get foodAnalyzeLabel => 'Анализировать';
 
   @override
-  String get foodAnalyzingLabel => 'Analyzing label...';
+  String get foodAnalyzingLabel => 'Анализ этикетки...';
 
   @override
   String get foodStartingCamera => 'Starting camera...';
@@ -8327,13 +8327,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get foodCameraUnavailable => 'Camera unavailable on this device.';
 
   @override
-  String get foodPickFromGallery => 'Pick from gallery';
+  String get foodPickFromGallery => 'Выбрать из галереи';
 
   @override
   String get foodRetryCamera => 'Retry camera';
 
   @override
-  String get foodRetake => 'Retake';
+  String get foodRetake => 'Переснять';
 
   @override
   String get foodNoAnalyzedProducts => 'No analyzed products yet';
@@ -8412,4 +8412,98 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get foodGoogleSignInFailed =>
       'Google sign-in could not be completed. You can retry or continue as guest.';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return 'Осталось $remaining из $limit';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return 'Следующий скан в $time';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Следующий скан через $minutes мин',
+      one: 'Следующий скан через 1 мин',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'Retake or choose another photo';
+
+  @override
+  String get foodAnalyzeSemantics => 'Analyze selected photo';
+
+  @override
+  String get foodGallerySemantics => 'Выбрать из галереи';
+
+  @override
+  String get foodCaptureSemantics => 'Сделать фото';
+
+  @override
+  String get foodCloseScannerSemantics => 'Закрыть сканер';
+
+  @override
+  String get foodAnalysisInProgress => 'Analysis in progress. Please wait.';
+
+  @override
+  String get foodPhotoReadyToast => 'Photo ready · Tap Analyze to inspect food label';
+
+  @override
+  String get foodChooseReadablePhoto => 'Choose a readable food label photo first.';
+
+  @override
+  String get foodQuotaWaitToast => 'Scan allowance reached. Wait until the reset time shown above.';
+
+  @override
+  String get foodCameraDeniedGallery => 'Camera permission denied. Choose a photo from gallery.';
+
+  @override
+  String get foodCameraStartFailed => 'Camera could not be started.';
+
+  @override
+  String get foodTorchUnavailable => 'Torch not supported on this device.';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'Could not capture photo. Try gallery instead.';
+
+  @override
+  String get foodGalleryPickFailed => 'Could not select photo from gallery.';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ingredients',
+      one: '1 ingredient',
+      zero: 'Label summary saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count allergens or warnings',
+      one: '1 allergen or warning',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => 'Удалить скан?';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
+  }
 }

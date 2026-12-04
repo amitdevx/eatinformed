@@ -46,16 +46,40 @@ export default function SupportPage() {
     setAccountMessage(null);
     try {
       const token = await user.getIdToken();
-      const resp = await fetch('/api/profile', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!resp.ok) {
-        const body = await resp.json().catch(() => ({}));
-        throw new Error(body.error || 'Could not export your server data.');
+      let historyCursor: string | null = null;
+      let operationsCursor: string | null = null;
+      let latestMeta: Record<string, unknown> = {};
+      const allHistory: unknown[] = [];
+      const allOperations: unknown[] = [];
+      for (let page = 0; page < 200; page++) {
+        const params = new URLSearchParams();
+        if (historyCursor) params.set('historyCursor', historyCursor);
+        if (operationsCursor) params.set('operationsCursor', operationsCursor);
+        const query = params.toString();
+        const resp = await fetch(`/api/profile${query ? `?${query}` : ''}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!resp.ok) {
+          const body = await resp.json().catch(() => ({}));
+          throw new Error(body.error || 'Could not export your server data.');
+        }
+        const data = await resp.json();
+        latestMeta = {
+          profile: data.profile || {},
+          mediaStoragePolicy: data.mediaStoragePolicy,
+          retentionPolicy: data.retentionPolicy,
+          exportedAt: data.exportedAt,
+          version: data.version,
+        };
+        if (Array.isArray(data.history)) allHistory.push(...data.history);
+        if (Array.isArray(data.operations)) allOperations.push(...data.operations);
+        historyCursor = typeof data.nextHistoryCursor === 'string' ? data.nextHistoryCursor : null;
+        operationsCursor = typeof data.nextOperationsCursor === 'string' ? data.nextOperationsCursor : null;
+        if (!historyCursor && !operationsCursor) break;
       }
-      const data = await resp.json();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const completeExport = { ...latestMeta, history: allHistory, operations: allOperations, truncated: Boolean(historyCursor || operationsCursor) };
+      const blob = new Blob([JSON.stringify(completeExport, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -63,9 +87,9 @@ export default function SupportPage() {
       anchor.click();
       URL.revokeObjectURL(url);
       setAccountMessage(
-        data.truncated
-          ? 'Exported the first batch of account records (see nextHistoryCursor for older scans).'
-          : 'Account data export downloaded.',
+        historyCursor || operationsCursor
+          ? `Exported ${allHistory.length} scans and ${allOperations.length} operations (partial limit reached).`
+          : `Account data export downloaded (${allHistory.length} scans, ${allOperations.length} operations).`,
       );
     } catch (err) {
       setAccountMessage(err instanceof Error ? err.message : 'Could not export your server data.');

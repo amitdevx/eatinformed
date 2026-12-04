@@ -192,4 +192,26 @@ void main() {
     await repo.markWelcome();
     expect(repo.milestoneUnlockNotifier.value?.id, 'welcome');
   });
+
+  test('RE-037/RE-038: atomic food_account_state snapshot and 250-scan memory cap work cleanly', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'atomic-user', isGuest: false, state: AccountState.signedIn));
+    repo.setAllergies(const FoodAllergies(items: ['Peanuts', 'Soy']));
+    await repo.markAccountOnboarded();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('food_account_state_atomic-user'), isNotNull);
+
+    final many = [
+      for (int i = 0; i < 260; i++)
+        FoodScanResult(
+          scanId: i.toRadixString(16).padLeft(64, '0'),
+          productName: 'Item $i',
+          scannedAt: DateTime.utc(2026, 1, 1).add(Duration(minutes: i)),
+        ),
+    ];
+    repo.addScans(many, celebrate: false, evaluateMilestones: false);
+    expect(repo.scans.length, 250);
+  });
 }

@@ -1718,7 +1718,6 @@
   "momentsDays": "Días con foto",
   "awardsPick": "Elegir para tu perfil",
   "awardsPickHint": "Toca las que quieres en tu perfil",
-
   "gymPassPicture": "Guardar una foto del código",
   "gymPassPictureHint": "Para códigos que la app no lee: enseña tu foto con el brillo al máximo",
   "gymPassPictureFormat": "Foto",
@@ -1727,42 +1726,33 @@
   "cropTitle": "Recorta el código",
   "cropHint": "Mueve las esquinas para que solo quede el código",
   "rotatePhoto": "Girar",
-
   "cardioNoSets": "El cardio no suma a tus series por músculo de la semana",
-
   "countsAsWater": "Cuenta como agua",
   "countsAsWaterHint": "Para batidos con agua: al apuntarlo también suma a tu agua",
   "waterPerServing": "Agua por ración",
-
   "estOneRm": "1RM estimado",
-
   "newInWorkout": "Nuevo en este entreno",
   "newInWorkoutHint": "Añádelo a {routine} con las series que acabas de hacer. El resto de la rutina no cambia.",
   "addedToRoutine": "Añadido",
   "addShort": "Añadir",
-
   "allTimeLifted": "LEVANTADO",
   "pctBodyweight": "% de tu peso",
   "ofBodyweight": "de tu peso",
-
   "recoveryStateMid": "Recuperando",
   "recoveryStateReady": "Listo",
   "recoveringIn": "Recuperando en {time}",
   "readyIn": "Listo en {time}",
   "recoveryReadyNow": "Listo para entrenarlo otra vez",
-
   "restAfterThisSet": "Descanso tras esta serie",
   "restUsual": "El de siempre: {time}",
   "restJustToday": "Solo para esta serie, hoy",
   "restUseUsual": "Volver al descanso de siempre",
   "restChange": "Cambiar",
   "noRestTimer": "Sin temporizador",
-
   "sessionMuscles": "Músculos de este entreno",
   "sessionMusclesHint": "Lo tenue está por hacer, lo vivo ya está hecho. Series por músculo; los secundarios cuentan la mitad.",
   "miniBodySetting": "Mapa muscular pequeño en las rutinas",
   "miniBodySettingHint": "Músculos de cada rutina",
-
   "balanceTitle": "Equilibrio de fuerza",
   "balanceWhy": "Cómo funciona",
   "balanceGood": "Tus ejercicios básicos están equilibrados",
@@ -1771,11 +1761,9 @@
   "balanceEven": "En equilibrio",
   "balanceBehindShort": "Atrasado",
   "balanceAheadShort": "Adelantado",
-
   "holdProgress": "Progresión por tiempo",
   "holdProgressHint": "Suma segundos cuando aguantas todas las series",
   "holdProgressOn": "+{s} s cada vez que aguantas todas las series",
-
   "paceTitle": "Ritmo semanal",
   "paceOn": "Vas a buen ritmo",
   "paceTooFast": "Más rápido que el rango que pusiste",
@@ -1795,7 +1783,6 @@
   "paceGainRange": "Entre 0,25 y 0,5 % de tu peso por semana",
   "paceAutoHint": "Según tu objetivo de peso",
   "weekShort": "sem",
-
   "weightStack": "Pila de pesos",
   "weightStackHint": "Los pesos que tiene de verdad esta máquina. Los botones + y −, la progresión y las descargas solo caen en ellos.",
   "weightStackOff": "Apagada: saltos de peso normales",
@@ -1808,7 +1795,6 @@
   "stackEditWeight": "Peso en el pasador",
   "stackClear": "Quitar la pila",
   "stackCount": "{n} pesos",
-
   "healthLinksTitle": "Con tus entrenos",
   "healthLinkHeart": "Pulso de tu reloj",
   "healthLinkHeartHint": "Pulso medio y máximo de cada entreno, sea cual sea el reloj que lo grabó",
@@ -1817,13 +1803,11 @@
   "healthLinkDenied": "Health Connect no dio permiso",
   "healthOpenSettings": "Abrir",
   "hrMaxShort": "máx {bpm}",
-
   "setNote": "Nota de esta serie",
   "setNoteHint": "Agarre, una molestia, algo que te funcionó…",
   "setNoteLast": "La última vez: {note}",
   "lastTimeNotes": "La última vez",
   "setNoteLine": "Serie {n} · {note}",
-
   "newMeasure": "Nueva medida",
   "newMeasureHint": "Lo que quieras seguir: muñeca, pulso en reposo, agua corporal…",
   "measureKindLength": "Longitud",
@@ -1844,11 +1828,9 @@
   "notifMeasureChannelWhy": "Un aviso cuando toca volver a medirte.",
   "notifMeasureTitle": "Toca medirte",
   "notifMeasureBody": "{n} días desde la última vez. Mismo sitio, misma hora del día.",
-
   "healthLinkWrite": "Guardar tus entrenos",
   "healthLinkWriteHint": "Cada entreno que acabes va a Health Connect con su hora y su tipo, para que otras apps también lo cuenten. Manda también los últimos 30 días.",
   "healthWorkoutTitle": "Entreno",
-
   "circuits": "Circuitos por tiempo",
   "circuitsHint": "Trabajo y pausa al reloj, ronda tras ronda",
   "newCircuit": "Nuevo circuito",
@@ -1878,25 +1860,19 @@
   "circuitPickExercise": "Elige un ejercicio",
   "circuitNoSteps": "Añade al menos un ejercicio",
   "circuitPrevious": "Anterior",
-
   "circuitUpNext": "Ahora viene",
-
   "foodGroupNew": "Nueva categoría",
   "foodGroupHint": "Platos preparados, congelados…",
   "foodGroupCount": "{n, plural, =0{Aún sin alimentos} one{1 alimento} other{{n} alimentos}}",
   "foodGroupDeleteTitle": "¿Borrar {name}?",
   "foodGroupDeleteBody": "Tus alimentos se quedan, solo pierden esta categoría.",
-
   "onbHello": "Hola, {name}",
   "onbPlaceHero": "ejercicios que podrás hacer",
-
   "settingsRests": "Descansos",
   "settingsDuring": "Durante el entreno",
   "settingsLook": "Cómo se ve",
-
   "importCardTitle": "Trae aquí tus entrenos",
   "importCardBody": "Desde Hevy, Strong, FitNotes y más",
-
   "checkInTitle": "¿Cómo llegabas?",
   "checkInSleep": "Sueño",
   "checkInEnergy": "Energía",
@@ -1990,12 +1966,9 @@
   "notifFastLiveBody": "Tu ventana de comida se abre a las {time}",
   "notifFastDoneTitle": "Ayuno terminado",
   "notifFastDoneBody": "{n} horas. Ya puedes comer.",
-
   "newExerciseHint": "Solo hace falta el nombre. Lo demás ayuda, pero puedes añadirlo luego.",
-
   "supportThanksTitle": "Gracias por estar aquí 🤍",
   "supportThanksBody": "GymMane es gratis y lo será siempre, sin anuncios ni nada escondido.\n\nSi te ayuda a entrenar, invitarme a un café me alegra el día ☕\nY si no puedes, no pasa nada: una estrella en GitHub también ⭐",
-
   "perfSetting": "Rendimiento",
   "perfSheetHint": "Cuánto exprime GymMane tu móvil. Debajo puedes cambiar cada parte.",
   "perfLite": "Ahorro",
@@ -2004,143 +1977,367 @@
   "perfBalancedHint": "Desenfoque y animaciones sin gastar batería de más.",
   "perfMax": "Máximo",
   "perfMaxHint": "Desenfoque más fino y la pantalla a {hz} Hz. Para móviles potentes.",
-  "@perfMaxHint": {"placeholders": {"hz": {"type": "int"}}},
+  "@perfMaxHint": {
+    "placeholders": {
+      "hz": {
+        "type": "int"
+      }
+    }
+  },
   "perfMaxHintNoHz": "Desenfoque más fino en todo. Para móviles potentes.",
   "perfCustom": "Personalizado",
   "perfTweak": "Ajuste fino",
   "perfFine": "Desenfoque fino",
   "perfFineHint": "Bordes más suaves y un fondo más nítido detrás de las hojas",
   "perfHz": "Pantalla a {hz} Hz",
-  "@perfHz": {"placeholders": {"hz": {"type": "int"}}},
+  "@perfHz": {
+    "placeholders": {
+      "hz": {
+        "type": "int"
+      }
+    }
+  },
   "perfHzHint": "Todo se desliza más suave, a cambio de algo más de batería",
   "lowEndLiteBody": "Con el modo Ahorro (sin desenfoque y con menos animación) irá más fluido. Lo cambias en Ajustes → General → Rendimiento.",
   "lowEndLiteOn": "Activar Ahorro",
-
   "dayOffHint": "Tu racha y el aviso respetan este día",
   "dayOffTrained": "Entrené, pero no lo apunté",
   "dayOffSick": "Enfermedad",
   "dayOffTravel": "Viaje",
   "dayOffInjury": "Lesión",
   "dayOffRest": "Descanso",
-
   "altsTitle": "Reservas",
   "altsHint": "Por si la máquina está ocupada",
   "altsPickHint": "Elige hasta {count}. Si la máquina está ocupada, cambias con un toque.",
-  "@altsPickHint": {"placeholders": {"count": {"type": "int"}}},
-
+  "@altsPickHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "placeDumbbells": "Mancuernas",
   "dumbbellsHint": "El peso de una mancuerna. Aquí la progresión y los botones + y − solo caerán en estos.",
   "dumbbellOther": "Otro peso",
-
   "tuneTitle": "Volumen de hoy",
   "tuneHint": "Dime qué tal cada músculo y ajusto las series para la próxima vez.",
   "tuneLess": "Me faltó",
   "tuneRight": "Justo",
   "tuneMore": "Me pasé",
   "tuneNext": "Próxima vez: {sets} de {name}",
-  "@tuneNext": {"placeholders": {"sets": {"type": "String"}, "name": {"type": "String"}}},
+  "@tuneNext": {
+    "placeholders": {
+      "sets": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "tuneSame": "La próxima vez queda igual",
   "tuneSetting": "Ajustar series por músculo",
   "tuneSettingHint": "Al acabar una rutina, valoras cada músculo y se ajustan las series",
-
   "insightLoad": "{pct} % más series que tu semana normal. Ojo con la recuperación.",
-  "@insightLoad": {"placeholders": {"pct": {"type": "int"}}},
+  "@insightLoad": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "insightMuscle": "{muscle}: {days} días sin tocar.",
-  "@insightMuscle": {"placeholders": {"muscle": {"type": "String"}, "days": {"type": "int"}}},
+  "@insightMuscle": {
+    "placeholders": {
+      "muscle": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "insightPushHeavy": "Empujas más de lo que tiras: {a} series frente a {b} en cuatro semanas.",
-  "@insightPushHeavy": {"placeholders": {"a": {"type": "int"}, "b": {"type": "int"}}},
+  "@insightPushHeavy": {
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
   "insightPullHeavy": "Tiras más de lo que empujas: {a} series frente a {b} en cuatro semanas.",
-  "@insightPullHeavy": {"placeholders": {"a": {"type": "int"}, "b": {"type": "int"}}},
+  "@insightPullHeavy": {
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
+        "type": "int"
+      }
+    }
+  },
   "insightStronger": "{name}: un {pct} % más fuerte que el mes pasado.",
-  "@insightStronger": {"placeholders": {"name": {"type": "String"}, "pct": {"type": "int"}}},
-
+  "@insightStronger": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "recapPull": "Sigue tirando para ver tu {month}",
-  "@recapPull": {"placeholders": {"month": {"type": "String"}}},
+  "@recapPull": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapRelease": "Suelta",
   "recapHi": "Hola, {name}",
-  "@recapHi": {"placeholders": {"name": {"type": "String"}}},
+  "@recapHi": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "recapReady": "¿Vemos lo que hiciste en {month}?",
-  "@recapReady": {"placeholders": {"month": {"type": "String"}}},
+  "@recapReady": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapGo": "Vamos",
   "recapEmpty": "Aún no hay entrenos en {month}. El primero lo abre todo.",
-  "@recapEmpty": {"placeholders": {"month": {"type": "String"}}},
+  "@recapEmpty": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapClose": "Cerrar",
   "recapShare": "Compartir",
   "recapWorkoutsKicker": "Este mes entrenaste",
   "recapWorkouts": "{n, plural, =1{entreno} other{entrenos}}",
-  "@recapWorkouts": {"placeholders": {"n": {"type": "int"}}},
+  "@recapWorkouts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapDays": "{n, plural, =1{En un solo día} other{En {n} días distintos}}",
-  "@recapDays": {"placeholders": {"n": {"type": "int"}}},
+  "@recapDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapTimeKicker": "Tiempo bajo la barra",
   "recapLongest": "Tu sesión más larga: {time}, el {date}",
-  "@recapLongest": {"placeholders": {"time": {"type": "String"}, "date": {"type": "String"}}},
+  "@recapLongest": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "recapVolumeKicker": "Moviste",
   "recapCars": "{n, plural, =1{Como levantar un coche} other{Como levantar {count} coches}}",
-  "@recapCars": {"placeholders": {"n": {"type": "int"}, "count": {"type": "String"}}},
+  "@recapCars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "recapTop": "Lo que más: {name}, {volume}",
-  "@recapTop": {"placeholders": {"name": {"type": "String"}, "volume": {"type": "String"}}},
+  "@recapTop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "volume": {
+        "type": "String"
+      }
+    }
+  },
   "recapMuscleKicker": "Tu músculo del mes",
   "recapRecordsKicker": "Récords nuevos",
   "recapNoRecords": "Esta vez no hubo récords, pero sumaste {n} series.",
-  "@recapNoRecords": {"placeholders": {"n": {"type": "int"}}},
+  "@recapNoRecords": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapHabitKicker": "Tu momento",
   "recapHabitStart": "Sueles empezar a las {time}",
-  "@recapHabitStart": {"placeholders": {"time": {"type": "String"}}},
+  "@recapHabitStart": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "recapShareKicker": "Tu mes, listo para compartir",
   "recapTickWorkouts": "Entrenos",
   "recapTickTime": "Tiempo",
   "recapTickVolume": "Carga",
   "recapTickRecords": "Récords",
-
   "recapAvg": "{n} min de media por entreno",
-  "@recapAvg": {"placeholders": {"n": {"type": "int"}}},
+  "@recapAvg": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapLiftKicker": "Tu ejercicio del mes",
   "recapBest": "Mejor",
   "recapTimes": "Días",
   "recapDaysLabel": "Días",
   "recapAvgLabel": "Media",
   "recapCalendarLine": "{workouts} entrenos en {days} días",
-  "@recapCalendarLine": {"placeholders": {"workouts": {"type": "int"}, "days": {"type": "int"}}},
+  "@recapCalendarLine": {
+    "placeholders": {
+      "workouts": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "recapFavLabel": "Tu día",
   "recapWatermark": "tu diario de gym, gratis",
-
   "recapTickSteps": "Pasos",
   "recapTickFood": "Comida",
   "recapCardioKicker": "Cardio",
   "recapCardioTime": "{minutes} min en {n, plural, =1{un entreno} other{{n} entrenos}}",
-  "@recapCardioTime": {"placeholders": {"minutes": {"type": "int"}, "n": {"type": "int"}}},
+  "@recapCardioTime": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapCardioCount": "{n, plural, =1{Un entreno de cardio} other{{n} entrenos de cardio}}",
-  "@recapCardioCount": {"placeholders": {"n": {"type": "int"}}},
+  "@recapCardioCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapCardioTop": "Tu favorito: {name}",
-  "@recapCardioTop": {"placeholders": {"name": {"type": "String"}}},
+  "@recapCardioTop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "recapStepsKicker": "Caminaste",
   "recapStepsWord": "pasos",
   "recapStepsAvg": "{value} al día de media",
-  "@recapStepsAvg": {"placeholders": {"value": {"type": "String"}}},
+  "@recapStepsAvg": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "recapStepsBest": "Tu mejor día: {value}, el {date}",
-  "@recapStepsBest": {"placeholders": {"value": {"type": "String"}, "date": {"type": "String"}}},
+  "@recapStepsBest": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "recapFoodKicker": "En tu plato",
   "recapLiftRest": "Le siguen",
-
   "recapSameAs": "Igual que en {month}",
-  "@recapSameAs": {"placeholders": {"month": {"type": "String"}}},
+  "@recapSameAs": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapMoreThan": "{value} más que en {month}",
-  "@recapMoreThan": {"placeholders": {"value": {"type": "String"}, "month": {"type": "String"}}},
+  "@recapMoreThan": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapLessThan": "{value} menos que en {month}",
-  "@recapLessThan": {"placeholders": {"value": {"type": "String"}, "month": {"type": "String"}}},
+  "@recapLessThan": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "recapTickMedals": "Medallas",
   "recapTickSleep": "Sueño",
   "recapMedalsKicker": "Medallas que ganaste",
   "recapMedalsMore": "{n, plural, =1{Y una más} other{Y {n} más}}",
-  "@recapMedalsMore": {"placeholders": {"n": {"type": "int"}}},
+  "@recapMedalsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "recapSleepKicker": "Dormiste",
   "recapSleepAvg": "por noche de media",
   "recapSleepBest": "Tu mejor noche: {value}, el {date}",
-  "@recapSleepBest": {"placeholders": {"value": {"type": "String"}, "date": {"type": "String"}}},
+  "@recapSleepBest": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "recapCardSummary": "Resumen",
   "recapCardCalendar": "Calendario",
   "recapCardLift": "Ejercicio",
-
   "recapPeakKicker": "Tu sesión más dura",
   "recapTickPeak": "Sesión",
   "recapFreshKicker": "Lo probaste por primera vez",
@@ -2150,24 +2347,18 @@
   "recapYearAgo": "Hace un año: {n, plural, =1{1 entreno} other{{n} entrenos}}",
   "recapForgot": "Este mes se quedó fuera: {muscle}",
   "recapFoodProtein": "de proteína al día · objetivo {goal} g",
-
   "recapFoodStarDays": "{n, plural, =1{En tu plato 1 día} other{En tu plato {n} días}}",
   "recapFoodProteinLabel": "Proteína · g/día",
   "recapFoodGoalDays": "Objetivo",
   "recapFoodWaterLabel": "Agua/día",
   "recapFoodTimes": "{n, plural, =1{1 día} other{{n} días}}",
-
   "recapFoodStarKicker": "Tu comida del mes",
-
   "onbSpeedTitle": "Que vaya fluido",
   "onbSpeedWhy": "Parece que tu móvil va justo. Si los apagas, todo irá más suave: pruébalos y mira cómo cambia.",
-
   "onbSpeedMotion": "Animaciones",
-
   "onbSpeedBlurHint": "Cristal esmerilado detrás de hojas y barras",
   "onbSpeedMotionHint": "Pantallas y hojas que entran deslizándose",
   "onbSpeedLater": "Lo cambias cuando quieras en Ajustes › General › Rendimiento.",
-
   "notifSoundSetting": "Sonidos de notificación",
   "notifSoundRowHint": "Cómo suena cada tipo de aviso",
   "notifSoundHint": "Elige un sonido para cada tipo de aviso. Del móvil abre los sonidos de tu teléfono, y en la mayoría puedes añadir ahí tu propia canción.",
@@ -2180,9 +2371,7 @@
   "notifSoundPhoneHint": "Toca uno para oírlo. Se guarda al momento.",
   "notifSoundMore": "Otro archivo…",
   "notifSoundChange": "Cambiar",
-
   "workoutNoteAdd": "Nota fija: asiento, agarre, máquina…",
-
   "autoProgressSetting": "Progresión automática",
   "autoProgressRowHint": "Qué te propone para la próxima vez",
   "autoProgressOff": "Apagada",
@@ -2217,7 +2406,6 @@
   "deloadNowHint": "Hoy, la mitad de series y un 10 % menos de peso",
   "deloadIn": "{weeks, plural, =0{Esta semana} =1{La próxima semana} other{Dentro de {weeks} semanas}}",
   "deloadSkip": "Entrenar normal",
-
   "voiceSheetTitle": "Así funciona la voz",
   "voicePointRest": "Al marcar una serie te dice cuánto descansas y qué toca después.",
   "voicePointCount": "Cuenta 3, 2, 1 al final del descanso y te avisa para volver.",
@@ -2226,13 +2414,10 @@
   "voiceNoEngine": "Tu móvil no tiene ningún motor de voz activo.",
   "voiceNoLang": "Falta la voz de tu idioma. Descárgala en los ajustes de voz del móvil.",
   "voiceOpenSettings": "Ajustes de voz",
-
   "voiceMinutes": "{count, plural, =1{1 minuto} other{{count} minutos}}",
   "voiceSeconds": "{count, plural, =1{1 segundo} other{{count} segundos}}",
   "voiceAnd": "y",
-
   "repRecordsTitle": "Mejor peso por reps",
-
   "suppUnitCapsule": "{n, plural, =1{cápsula} other{cápsulas}}",
   "suppUnitPill": "{n, plural, =1{pastilla} other{pastillas}}",
   "suppUnitScoop": "{n, plural, =1{cazo} other{cazos}}",
@@ -2244,25 +2429,29 @@
   "suppLeftFor": "{n, plural, =1{Queda para 1 día} other{Quedan para {n} días}}",
   "suppForDays": "{n, plural, =1{1 día} other{{n} días}}",
   "suppRanOut": "Se ha acabado",
-
   "lightSession": "Sesión ligera",
   "lightSessionHint": "Se guarda en tu historial y estadísticas, pero no cambia tus próximos objetivos.",
   "lightSessionNote": "No cuenta para la progresión",
   "lightSessionOff": "Quitar",
-
   "eachSideRepsHint": "Apunta las reps de la izquierda y la derecha por separado. La progresión sigue al lado más flojo.",
   "repsLeftCol": "REPS I",
   "repsRightCol": "REPS D",
   "repsLeftTitle": "REPS IZQUIERDA",
   "repsRightTitle": "REPS DERECHA",
   "sidesReps": "I{l} D{r}",
-  "@sidesReps": {"placeholders": {"l": {"type": "int"}, "r": {"type": "int"}}},
-
+  "@sidesReps": {
+    "placeholders": {
+      "l": {
+        "type": "int"
+      },
+      "r": {
+        "type": "int"
+      }
+    }
+  },
   "progSchemeTitle": "Progresión de peso",
-
   "groupMoveUp": "Subir el grupo",
   "groupMoveDown": "Bajar el grupo",
-
   "mealAiRow": "Pedir a una IA",
   "mealAiRowHint": "Copia la petición y pega la respuesta",
   "mealAiTitle": "Comidas con IA",
@@ -2311,22 +2500,16 @@
   "mealAiAmount": "Cantidad",
   "mealAiTargetLine": "Objetivo {kcal}",
   "mealAiNothingChosen": "Activa al menos un alimento",
-
   "cholesterolLabel": "Colesterol",
-
   "mealAiFlagMatched": "Igual que un alimento tuyo",
   "mealAiNotSame": "No es el mismo",
-
   "homeOrderRow": "Orden de las secciones",
   "homeOrderHint": "Mantén y arrastra para cambiar el orden de Inicio.",
   "homeOrderFolders": "Accesos",
-
   "equipNew": "Nuevo",
   "equipNewTitle": "Material nuevo",
   "equipNewHint": "p. ej. Cinturón de lastre",
-
   "homeOrderWeekdays": "Checks semanales",
-
   "repsMaxTitle": "Repeticiones hasta",
   "repsRangeHint": "Mantén pulsadas las repeticiones para poner un rango como 8-12.",
   "repsRangeClear": "Quitar rango",
@@ -2336,35 +2519,33 @@
   "noteLinkNameHint": "Nombre",
   "noteLinkUrlHint": "Dirección web",
   "noteLinkInvalid": "Esa dirección no parece válida",
-
   "changeRest": "Descanso entre ejercicios",
   "changeRestHint": "Tras la última serie, antes del siguiente ejercicio",
-
   "notifSuppTake": "Tomado",
-
   "sideRest": "Descanso entre lados",
   "sideRestHint": "Ejercicios por lados: el primer ✓ cierra un lado",
-
   "gfxCompat": "Gráficos compatibles",
   "gfxCompatHint": "Para móviles donde las letras se ven rotas. El desenfoque se queda, algún efecto se simplifica",
   "gfxRestartTitle": "¿Reiniciar GymMane?",
   "gfxRestartBody": "Se cierra y se vuelve a abrir para cambiar cómo dibuja la pantalla. No se pierde nada de lo guardado.",
   "gfxRestart": "Reiniciar",
-
   "webSynced": "Actualizado con cambios de otro dispositivo",
   "webSyncedPhone": "Ya tienes los cambios de tu móvil",
-
   "webWelcomeBlurb": "Todo se queda en tu propio servidor. Sin cuenta, sin nube, sin pagar nada.",
   "webOwnServer": "Tu servidor, tus reglas",
   "webOwnServerWhy": "Sin cuentas ni nubes de terceros. Tus datos viven donde tú lo montas.",
-
   "webServerSaved": "Guardado en tu servidor",
   "webServerOffline": "Sin conexión con tu servidor",
   "webServerLocal": "Guardado en este navegador",
-
   "webServerTitle": "Tu servidor",
   "webPhoneLast": "Última copia del móvil: {date}",
-  "@webPhoneLast": {"placeholders": {"date": {"type": "String"}}},
+  "@webPhoneLast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "webPhoneNone": "Aún no ha llegado ninguna copia del móvil",
   "webPhoneScan": "Traer del móvil",
   "webPhoneExport": "Mandar al móvil",
@@ -2374,9 +2555,7 @@
   "webPhoneHow": "Activa en el móvil la copia automática en una carpeta que sincronices con Syncthing. El servidor y el móvil se traen solos los cambios del otro, y al juntar nunca se borra nada.",
   "webPhoneGuide": "Cómo montarlo",
   "webPhoneOff": "La sincronización con el móvil está apagada en este servidor",
-
   "toolGroupBody": "Cuerpo",
-
   "toolNameProtein": "Proteína",
   "toolTitleProtein": "Proteína diaria",
   "toolDescProtein": "Cuánta proteína al día",
@@ -2389,22 +2568,30 @@
   "toolHintWater": "Litros al día, contando la comida",
   "waterTrainingLabel": "Entreno al día",
   "waterExplain": "Unos 35 ml por kilo de peso, más un extra por cada minuto que entrenas. Bebe más los días de calor.",
-
   "autoBackupSync": "Sincronizar ahora",
   "autoBackupMerged": "Ya tienes los cambios de tus otros dispositivos",
   "autoBackupSyncHint": "Comparte esta carpeta con Syncthing y cada dispositivo trae lo que dejan los otros. Al juntar nunca se borra nada.",
-
   "webPhoneFolder": "Carpeta compartida",
   "webPhoneFolderHow": "Se elige al instalar el servidor. Para cambiarla, pon GYMMANE_SYNC en el archivo .env del servidor y reinícialo.",
   "webPhoneOffHow": "Para encenderla, quita GYMMANE_SYNC=off del archivo .env del servidor y reinícialo.",
   "webPhoneDevices": "{n, plural, =0{Ningún móvil ha sincronizado aún} =1{1 móvil sincronizado} other{{n} móviles sincronizados}}",
-  "@webPhoneDevices": {"placeholders": {"n": {"type": "int"}}},
+  "@webPhoneDevices": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "webPhoneError": "No se pudo leer la carpeta: {error}",
-  "@webPhoneError": {"placeholders": {"error": {"type": "String"}}},
-
+  "@webPhoneError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "duplicateExercise": "Duplicar",
   "exerciseCopyName": "{name} (copia)",
-
   "foodAiRow": "Rellenar con una IA",
   "foodAiRowHint": "Desde una etiqueta, una captura o un enlace",
   "foodAiTitle": "Alimento con IA",
@@ -2413,7 +2600,6 @@
   "foodAiFill": "Rellenar el alimento",
   "foodAiFilled": "Alimento rellenado",
   "foodAiFilledHint": "Revisa los valores antes de guardar",
-
   "routineExerciseNote": "Nota de la rutina",
   "importRoutineNotes": "Añadir las notas de rutina que falten",
   "routineNotesAdded": "Notas de rutina añadidas",
@@ -2424,5 +2610,62 @@
   "foodLabelAnalysis": "Análisis de etiqueta",
   "foodAllergies": "Alergias alimentarias y alertas",
   "foodSignInSync": "Iniciar sesión y sincronizar",
-  "foodKnowYourFood": "Conoce tus alimentos"
+  "foodKnowYourFood": "Conoce tus alimentos",
+  "foodScanSubtitle": "Apunta a los ingredientes o la tabla nutricional",
+  "foodCheckingAllowance": "Comprobando cuota de escaneo...",
+  "foodAllowanceUnavailableRetry": "Cuota no disponible · Reintentar",
+  "foodAllowanceReached": "Límite alcanzado",
+  "foodAnalyzeLabel": "Analizar etiqueta",
+  "foodAnalyzingLabel": "Analizando etiqueta...",
+  "foodStartingCamera": "Iniciando cámara...",
+  "foodCameraUnavailable": "Cámara no disponible en este dispositivo.",
+  "foodPickFromGallery": "Elegir de la galería",
+  "foodRetryCamera": "Reintentar cámara",
+  "foodRetake": "Repetir",
+  "foodNoAnalyzedProducts": "Aún no hay productos analizados",
+  "foodHistoryEmptyBody": "Tus escaneos guardados y análisis de alérgenos aparecerán aquí.",
+  "foodSearchSavedScans": "Buscar escaneos guardados...",
+  "foodClearCache": "Limpiar caché",
+  "foodNoMatchingScans": "No se encontraron escaneos.",
+  "foodLoadMoreScans": "Cargar más escaneos",
+  "foodLoadingMore": "Cargando…",
+  "foodAdditivesIntro": "Busca ingredientes y códigos. Esta referencia no evalúa seguridad frente a alérgenos.",
+  "foodSearchAdditives": "Buscar aditivos",
+  "foodAdditivesLoadError": "No se pudo cargar la referencia. Reintentar",
+  "foodNoMatchingAdditives": "No hay aditivos coincidentes.",
+  "foodMilestoneWelcomeTitle": "Bienvenido",
+  "foodMilestoneWelcomeDesc": "Iniciaste tu Pasaporte Alimentario.",
+  "foodMilestoneFirstScanTitle": "Primer escaneo",
+  "foodMilestoneFirstScanDesc": "Escaneaste tu primera etiqueta.",
+  "foodMilestoneAdditiveTitle": "Detective de aditivos",
+  "foodMilestoneAdditiveDesc": "Identificaste un aditivo en un análisis completado.",
+  "foodMilestoneLabelMasterTitle": "Experto en etiquetas",
+  "foodMilestoneLabelMasterDesc": "Registraste 5 análisis verificados.",
+  "foodAccountSignedOut": "Sesión cerrada",
+  "foodAccountGuest": "Sesión de invitado",
+  "foodAccountMemberOffline": "Miembro de Google (Sin conexión)",
+  "foodAccountMemberVerified": "Miembro de Google (Verificado)",
+  "foodSignInRequiredScan": "Elige Continuar como invitado o inicia sesión antes de escanear.",
+  "foodGoogleSignInFailed": "No se pudo completar el acceso con Google. Reintenta o continúa como invitado.",
+  "foodQuotaRemaining": "Quedan {remaining} de {limit} escaneos",
+  "foodQuotaNextAt": "Próximo escaneo disponible a las {time}",
+  "foodQuotaNextInMin": "{minutes, plural, =1{Próximo escaneo en 1 min} other{Próximo escaneo en {minutes} min}}",
+  "foodRetakeSemantics": "Repetir o elegir otra foto",
+  "foodAnalyzeSemantics": "Analizar foto seleccionada",
+  "foodGallerySemantics": "Elegir foto de la galería",
+  "foodCaptureSemantics": "Tomar foto",
+  "foodCloseScannerSemantics": "Cerrar escáner",
+  "foodAnalysisInProgress": "Análisis en curso. Por favor espera.",
+  "foodPhotoReadyToast": "Foto lista · Toca Analizar para inspeccionar",
+  "foodChooseReadablePhoto": "Elige primero una foto legible de la etiqueta.",
+  "foodQuotaWaitToast": "Límite de escaneo alcanzado. Espera al reinicio.",
+  "foodCameraDeniedGallery": "Permiso de cámara denegado. Elige una foto de la galería.",
+  "foodCameraStartFailed": "No se pudo iniciar la cámara.",
+  "foodTorchUnavailable": "Linterna no compatible en este dispositivo.",
+  "foodCaptureFailedTryGallery": "No se pudo tomar la foto. Usa la galería.",
+  "foodGalleryPickFailed": "No se pudo seleccionar la foto de la galería.",
+  "foodHistoryIngredientsCount": "{count, plural, =0{Resumen guardado} =1{1 ingrediente} other{{count} ingredientes}}",
+  "foodHistoryWarningsCount": "{count, plural, =1{1 alérgeno o aviso} other{{count} alérgenos o avisos}}",
+  "foodHistoryDeleteConfirmTitle": "¿Eliminar escaneo?",
+  "foodHistoryDeleteConfirmBody": "¿Eliminar \"{name}\" del historial de esta cuenta? No se puede deshacer."
 }
