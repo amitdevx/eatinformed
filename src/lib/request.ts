@@ -1,13 +1,38 @@
 import { NextRequest } from 'next/server';
 import { ApiError } from './api-error';
+import { SITE_URL } from './constants';
 import { adminAuth } from './firebase-admin';
 export interface Identity { uid: string; isGuest: boolean }
 
+function trustedProductionOrigins(): Set<string> {
+  const origins = new Set<string>();
+  const add = (value?: string | null) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return;
+    try { origins.add(new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`).origin); } catch { /* ignore malformed env host */ }
+  };
+  for (const item of (process.env.APP_ORIGIN || '').split(',')) add(item);
+  add(SITE_URL);
+  add(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  add(process.env.VERCEL_URL);
+  add(process.env.VERCEL_BRANCH_URL);
+  return origins;
+}
+
 export function checkOrigin(request: NextRequest) {
   const origin = request.headers.get('origin');
-  const configuredOrigin = process.env.APP_ORIGIN;
-  const expected = configuredOrigin || (process.env.NODE_ENV === 'production' ? null : request.nextUrl.origin);
-  if ((origin && (!expected || origin !== expected)) || request.headers.get('sec-fetch-site') === 'cross-site') {
+  if (request.headers.get('sec-fetch-site') === 'cross-site') {
+    throw new ApiError(403, 'origin_denied', 'This request origin is not permitted.');
+  }
+  if (!origin) return;
+  if (process.env.NODE_ENV === 'production') {
+    if (!trustedProductionOrigins().has(origin)) {
+      throw new ApiError(403, 'origin_denied', 'This request origin is not permitted.');
+    }
+    return;
+  }
+  const expected = process.env.APP_ORIGIN?.trim() || request.nextUrl.origin;
+  if (origin !== expected) {
     throw new ApiError(403, 'origin_denied', 'This request origin is not permitted.');
   }
 }
