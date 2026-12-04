@@ -92,6 +92,21 @@ export interface VisionAttemptOptions {
   logicalAttempt?: number;
 }
 
+export function buildVisionRequestBody(
+  model: string,
+  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+  options: VisionAttemptOptions = {},
+): Record<string, unknown> {
+  return {
+    model,
+    messages,
+    max_tokens: options.max_tokens || 3800,
+    temperature: options.temperature ?? 0.05,
+    top_p: options.top_p ?? 0.9,
+    ...(/^nvidia\/nemotron-3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+  };
+}
+
 export async function callVisionAttempt(
   model: string,
   messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[],
@@ -112,13 +127,7 @@ export async function callVisionAttempt(
   const start = Date.now();
   try {
     const response = await client.chat.completions.create(
-      {
-        model,
-        messages,
-        max_tokens: options.max_tokens || 3800,
-        temperature: options.temperature ?? 0.05,
-        top_p: options.top_p ?? 0.9,
-      },
+      buildVisionRequestBody(model, messages, options) as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
       { signal: AbortSignal.timeout(timeoutMs) },
     );
     console.info(
@@ -224,8 +233,9 @@ export async function callNimWithFallback(
 export function parseNIMResponse(content: string | null): unknown {
   if (content && content.length > 100000) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was too large.');
   if (!content) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was empty.');
-  // Accept only complete JSON, optionally wrapped in a single Markdown fence.
-  const trimmed = content.trim();
+  // Accept only complete JSON, optionally preceded by a closed <think>...</think> block or wrapped in one Markdown fence.
+  const withoutThink = content.trim().replace(/^<think>[\s\S]*?<\/think>\s*/i, '');
+  const trimmed = withoutThink.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed);
   try {
     const value = JSON.parse(fenced ? fenced[1] : trimmed);
