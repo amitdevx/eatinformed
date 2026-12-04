@@ -48,8 +48,11 @@ export async function issueGoogleAuthChallenge(
   now = Date.now(),
 ) {
   if (identity) {
-    const profileSnap = await db.collection('profiles').doc(identity.uid).get();
-    if (profileSnap.data()?.deletingAt) {
+    const [profileSnap, deletedSnap] = await Promise.all([
+      db.collection('profiles').doc(identity.uid).get(),
+      db.collection('deletedAccounts').doc(identity.uid).get(),
+    ]);
+    if (deletedSnap.exists || profileSnap.data()?.deletingAt) {
       throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
     }
   }

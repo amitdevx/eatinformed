@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { ApiError } from './api-error';
 import { SITE_URL } from './constants';
 import { adminAuth } from './firebase-admin';
-export interface Identity { uid: string; isGuest: boolean }
+export interface Identity { uid: string; isGuest: boolean; email?: string }
 
 function trustedProductionOrigins(): Set<string> {
   const origins = new Set<string>();
@@ -46,7 +46,13 @@ export async function authenticate(request: NextRequest): Promise<Identity> {
     const claims = authorization
       ? await adminAuth.verifyIdToken(/^Bearer ([^\s]+)$/i.exec(authorization)?.[1] || '', true)
       : await adminAuth.verifySessionCookie(cookie!, true);
-    return { uid: claims.uid, isGuest: claims.firebase?.sign_in_provider === 'anonymous' };
+    const email =
+      typeof claims.email === 'string' && claims.email.trim() ? claims.email.trim() : undefined;
+    return {
+      uid: claims.uid,
+      isGuest: claims.firebase?.sign_in_provider === 'anonymous',
+      ...(email ? { email } : {}),
+    };
   } catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
     if (['auth/argument-error', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/invalid-id-token', 'auth/session-cookie-expired', 'auth/session-cookie-revoked', 'auth/user-disabled'].includes(code)) {

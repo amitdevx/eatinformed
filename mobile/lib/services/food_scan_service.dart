@@ -18,13 +18,44 @@ typedef HistoryRequestHandler =
 typedef QuotaRequestHandler = Future<Map<String, dynamic>> Function();
 
 class FoodScanFailure implements Exception {
-  const FoodScanFailure(this.message, {required this.terminal});
+  const FoodScanFailure(
+    this.message, {
+    required this.terminal,
+    this.code,
+    this.requestId,
+    this.retryDisposition,
+  });
 
   final String message;
   final bool terminal;
+  final String? code;
+  final String? requestId;
+  final String? retryDisposition;
+
+  String get displayMessage => requestId == null || requestId!.isEmpty ? message : '$message (Ref: $requestId)';
 
   @override
   String toString() => message;
+}
+
+class FoodScanSubmission {
+  const FoodScanSubmission({
+    required this.result,
+    required this.ownerUid,
+    required this.accountGeneration,
+    this.totalScans,
+    this.lifetimeScans,
+    this.quota,
+    this.serverMilestones = const {},
+  });
+
+  final FoodScanResult result;
+  final String ownerUid;
+  final int accountGeneration;
+  final int? totalScans;
+  final int? lifetimeScans;
+  final Map<String, dynamic>? quota;
+  final Map<String, DateTime> serverMilestones;
 }
 
 /// Additive catalog entry for client-side additive detection (EI-021).
@@ -187,12 +218,14 @@ class FoodScanService {
         }
       }
     }
+    final rawBrand = data['brand']?.toString().trim();
+    final isSummary = data['isSummary'] == true;
     return FoodScanResult(
       scanId: scanId,
       productName: (data['productName'] as String?)?.trim().isNotEmpty == true
           ? (data['productName'] as String).trim()
           : 'Food label',
-      brand: data['brand'] as String?,
+      brand: (rawBrand == null || rawBrand.isEmpty) ? null : rawBrand,
       ingredients: ingredientsList,
       additives: derivedAdditives,
       warnings: rawWarnings,
@@ -200,7 +233,10 @@ class FoodScanService {
           (evidence['containsStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       mayContainStatements:
           (evidence['mayContainStatements'] as List?)?.map((e) => e.toString()).toList() ?? const [],
-      allergenEvidenceStatus: evidence['status'] as String? ?? 'not_assessed',
+      allergenEvidenceStatus:
+          (isSummary ? data['allergenEvidenceStatus'] as String? : null) ??
+          evidence['status'] as String? ??
+          'not_assessed',
       nutrition: _flattenNutrition(rawNutrition),
       structuredNutrition: structuredRows,
       servingSizeLabel: servingSizeLabel,
@@ -208,12 +244,48 @@ class FoodScanService {
       healthRating: rating is String ? rating : null,
       ratingValue: ratingValue,
       isFixture: false,
+      isSummary: isSummary,
+      summaryIngredientCount: isSummary ? (data['ingredientCount'] as num?)?.toInt() : null,
+      summaryWarningCount: isSummary ? (data['warningCount'] as num?)?.toInt() : null,
+      summaryHasAdditives: isSummary && data['hasAdditives'] == true,
       scannedAt:
           scannedAtOverride ??
           DateTime.tryParse(data['scannedAt'] as String? ?? '')?.toLocal() ??
           DateTime.now(),
       imagePath: imagePath ?? data['imagePath'] as String?,
     );
+  }
+
+  static bool _hasMeaningfulEvidence(Map<String, dynamic> result, {required bool isSummary}) {
+    final status = result['status'];
+    if (status != null && status != 'success') return false;
+    final name = (result['productName'] as String?)?.trim() ?? '';
+    final nonGenericName =
+        name.isNotEmpty && name.toLowerCase() != 'food label' && name.toLowerCase() != 'unknown product';
+    final brand = (result['brand'] as String?)?.trim() ?? '';
+    if (isSummary) {
+      return nonGenericName ||
+          brand.isNotEmpty ||
+          ((result['ingredientCount'] as num?)?.toInt() ?? 0) > 0 ||
+          ((result['warningCount'] as num?)?.toInt() ?? 0) > 0 ||
+          result['rating'] is num;
+    }
+    final ingredients = result['ingredients'];
+    final warnings = result['warnings'];
+    final evidence = result['allergenEvidence'];
+    final nutrition = result['nutrition'];
+    final hasContains = evidence is Map &&
+        ((evidence['containsStatements'] is List && (evidence['containsStatements'] as List).isNotEmpty) ||
+            (evidence['mayContainStatements'] is List && (evidence['mayContainStatements'] as List).isNotEmpty));
+    final hasNutrition = nutrition is Map &&
+        ((nutrition['nutrients'] is List && (nutrition['nutrients'] as List).isNotEmpty) ||
+            (nutrition['rawText'] is String && (nutrition['rawText'] as String).trim().isNotEmpty));
+    return nonGenericName ||
+        brand.isNotEmpty ||
+        (ingredients is List && ingredients.isNotEmpty) ||
+        (warnings is List && warnings.isNotEmpty) ||
+        hasContains ||
+        hasNutrition;
   }
 
   static FoodHistoryPage parseHistoryPage(Map<String, dynamic> response) {
@@ -223,11 +295,18 @@ class FoodScanService {
     for (final raw in rawItems) {
       if (raw is! Map) continue;
       final record = Map<String, dynamic>.from(raw);
-      final data = record['data'];
-      if (data is! Map) continue;
-      final result = Map<String, dynamic>.from(data);
+      final isSummary = record['isSummary'] == true && record['data'] == null;
+      final Map<String, dynamic> result;
+      if (isSummary) {
+        result = record;
+      } else {
+        final data = record['data'];
+        if (data is! Map) continue;
+        result = Map<String, dynamic>.from(data);
+      }
       final id = record['id'] ?? result['scanId'];
       if (id is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) continue;
+      if (!_hasMeaningfulEvidence(result, isSummary: isSummary)) continue;
       final timestamp = record['timestamp'];
       final scannedAt = timestamp is num
           ? DateTime.fromMillisecondsSinceEpoch(timestamp.toInt()).toLocal()
@@ -243,21 +322,52 @@ class FoodScanService {
     );
   }
 
-  Future<FoodHistoryPage> loadHistory({String? cursor}) async {
+  Future<FoodHistoryPage> loadHistory({String? cursor, bool summary = true}) async {
     final token = await FoodAuthService.instance.ensureAuthenticatedSession(
       allowGuestCreation: FoodRepository.instance.account.isGuest,
     );
     final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGeneration = FoodRepository.instance.accountGeneration;
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
     final response = testHistoryHandler != null
         ? await testHistoryHandler!('GET', cursor: cursor)
-        : await _historyRequest('GET', token, cursor: cursor);
-    if (FoodRepository.instance.account.uid != ownerUid) {
+        : await _historyRequest('GET', token, cursor: cursor, summary: summary);
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
       throw Exception('Account changed. Refresh History to load the current account.');
     }
     return parseHistoryPage(response);
+  }
+
+  Future<FoodScanResult> loadHistoryDetail(String scanId) async {
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) {
+      throw const FormatException('Invalid scan record.');
+    }
+    final token = await FoodAuthService.instance.ensureAuthenticatedSession(
+      allowGuestCreation: FoodRepository.instance.account.isGuest,
+    );
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGeneration = FoodRepository.instance.accountGeneration;
+    try {
+      await _AdditiveCatalog.load();
+    } catch (_) {}
+    final response = testHistoryHandler != null
+        ? await testHistoryHandler!('GET', id: scanId)
+        : await _historyRequest('GET', token, id: scanId);
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Refresh History to view this scan.');
+    }
+    final item = response['item'];
+    if (item is! Map) throw const FormatException('Scan detail response is invalid.');
+    final map = Map<String, dynamic>.from(item);
+    final ts = map['timestamp'];
+    final scannedAt = ts is num
+        ? DateTime.fromMillisecondsSinceEpoch(ts.toInt()).toLocal()
+        : DateTime.tryParse(ts?.toString() ?? '')?.toLocal();
+    return decodeScanResult(map, scanIdOverride: scanId, scannedAtOverride: scannedAt);
   }
 
   Future<void> deleteHistoryScan(String scanId) async {
@@ -312,12 +422,20 @@ class FoodScanService {
     String token, {
     String? cursor,
     String? id,
+    bool summary = false,
   }) async {
-    final query = method == 'DELETE'
-        ? '?id=${Uri.encodeQueryComponent(id!)}'
-        : cursor == null
-        ? ''
-        : '?cursor=${Uri.encodeQueryComponent(cursor)}';
+    final String query;
+    if (method == 'DELETE') {
+      query = '?id=${Uri.encodeQueryComponent(id!)}';
+    } else if (id != null) {
+      query = '?id=${Uri.encodeQueryComponent(id)}';
+    } else {
+      final params = <String>[
+        if (summary) 'view=summary&limit=25',
+        if (cursor != null) 'cursor=${Uri.encodeQueryComponent(cursor)}',
+      ];
+      query = params.isEmpty ? '' : '?${params.join('&')}';
+    }
     final result = await FoodHttpClient.requestJson(
       method,
       Uri.parse('${FoodAuthService.defaultApiOrigin}/api/history$query'),
@@ -330,8 +448,10 @@ class FoodScanService {
     return decoded;
   }
 
-  /// Sends captured image to POST /api/scan with Idempotency-Key and session credentials.
-  Future<FoodScanResult> scanImage(File imageFile, {String? idempotencyKey}) async {
+  /// Sends captured image to POST /api/scan and returns an owner-bound submission DTO (RE-026, RE-027).
+  Future<FoodScanSubmission> submitScan(File imageFile, {String? idempotencyKey}) async {
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGeneration = FoodRepository.instance.accountGeneration;
     final stat = await imageFile.stat();
     final fileLength = stat.size;
     if (fileLength > 20 * 1024 * 1024) {
@@ -358,6 +478,10 @@ class FoodScanService {
       _cachedImageChanged = stat.changed;
       _cachedNormalizedImage = bytes;
     }
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Please retry the scan.');
+    }
     final base64Data = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     final key = idempotencyKey ?? _generateKey();
 
@@ -368,23 +492,62 @@ class FoodScanService {
       data = await _postScan(base64Data, key);
     }
 
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Scan was not applied to this account.');
+    }
+
     if (data['status'] != 'success') {
       final msg = data['error'] as String? ?? data['message'] as String? ?? 'Analysis failed';
-      final code = data['code'];
-      throw FoodScanFailure(msg, terminal: data['operationState'] == 'complete' ||
-          !_isRetryableWithoutNewAttempt(code is String ? code : null));
-    }
-    if (data['totalScans'] is int || data['lifetimeScans'] is int) {
-      FoodRepository.instance.updateServerScanCounts(
-        totalScans: data['totalScans'] is int ? data['totalScans'] as int : null,
-        lifetimeScans: data['lifetimeScans'] is int ? data['lifetimeScans'] as int : null,
+      final code = data['code'] as String?;
+      final requestId = data['requestId'] as String?;
+      final retryDisposition = data['retryDisposition'] as String?;
+      throw FoodScanFailure(
+        msg,
+        terminal:
+            retryDisposition == 'new_attempt' ||
+            data['operationState'] == 'complete' ||
+            !_isRetryableWithoutNewAttempt(code),
+        code: code,
+        requestId: requestId,
+        retryDisposition: retryDisposition,
       );
     }
 
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
-    return decodeScanResult(data, imagePath: imageFile.path);
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Scan was not applied to this account.');
+    }
+
+    final result = decodeScanResult(data, imagePath: imageFile.path);
+    final rawMilestones = data['milestones'];
+    final serverMilestones = <String, DateTime>{};
+    if (rawMilestones is Map) {
+      rawMilestones.forEach((k, v) {
+        if (k is String && v is String) {
+          final parsed = DateTime.tryParse(v);
+          if (parsed != null) serverMilestones[k] = parsed;
+        }
+      });
+    }
+    return FoodScanSubmission(
+      result: result,
+      ownerUid: ownerUid,
+      accountGeneration: ownerGeneration,
+      totalScans: data['totalScans'] is int ? data['totalScans'] as int : null,
+      lifetimeScans: data['lifetimeScans'] is int ? data['lifetimeScans'] as int : null,
+      quota: data['quota'] is Map ? Map<String, dynamic>.from(data['quota'] as Map) : null,
+      serverMilestones: serverMilestones,
+    );
+  }
+
+  /// Sends captured image to POST /api/scan with Idempotency-Key and session credentials.
+  Future<FoodScanResult> scanImage(File imageFile, {String? idempotencyKey}) async {
+    final submission = await submitScan(imageFile, idempotencyKey: idempotencyKey);
+    return submission.result;
   }
 
   Future<Map<String, dynamic>> _postScan(String imageBase64, String idempotencyKey) async {
@@ -425,12 +588,18 @@ class FoodScanService {
           decoded['error'] as String? ??
           decoded['message'] as String? ??
           'Server returned ${result.statusCode}';
-      final code = decoded['code'];
+      final code = decoded['code'] as String?;
+      final requestId = decoded['requestId'] as String?;
+      final retryDisposition = decoded['retryDisposition'] as String?;
       throw FoodScanFailure(
         err,
         terminal:
+            retryDisposition == 'new_attempt' ||
             decoded['operationState'] == 'complete' ||
-            (result.statusCode < 500 && !_isRetryableWithoutNewAttempt(code is String ? code : null)),
+            (result.statusCode < 500 && !_isRetryableWithoutNewAttempt(code)),
+        code: code,
+        requestId: requestId,
+        retryDisposition: retryDisposition,
       );
     }
     return decoded;
@@ -445,7 +614,19 @@ bool _isRetryableWithoutNewAttempt(String? code) =>
     code == 'profile_unavailable';
 
 Uint8List _normalizeLabelPhoto(Uint8List source) {
-  final decoded = img.decodeImage(source);
+  final decoder = img.findDecoderForData(source);
+  final info = decoder?.startDecode(source);
+  if (decoder == null || info == null) {
+    throw Exception('The label photo is damaged or unsupported. Choose another.');
+  }
+  if (info.width <= 0 ||
+      info.height <= 0 ||
+      info.width > 6000 ||
+      info.height > 6000 ||
+      info.width * info.height > 24000000) {
+    throw Exception('The label photo is too large (${info.width}×${info.height}). Choose a smaller photo.');
+  }
+  final decoded = decoder.decode(source);
   if (decoded == null || decoded.width > 6000 || decoded.height > 6000) {
     throw Exception('The label photo is damaged or too large. Choose another.');
   }

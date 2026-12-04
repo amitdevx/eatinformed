@@ -30,6 +30,10 @@ void main() {
       final strings = lookupAppLocalizations(localeOf(code));
       expect(strings.foodScanHistory, isNot('Scan History'), reason: code);
       expect(strings.foodSignInSync, isNot('Sign In & Sync'), reason: code);
+      expect(strings.foodCloseScannerSemantics, isNot('Close scanner'), reason: code);
+      expect(strings.foodAnalyzeLabel, isNot('Analyze label'), reason: code);
+      expect(strings.foodQuotaRemaining(2, 4), contains('2'), reason: code);
+      expect(strings.foodQuotaRemaining(2, 4), contains('4'), reason: code);
     }
   });
 }

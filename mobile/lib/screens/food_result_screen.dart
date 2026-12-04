@@ -59,9 +59,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (result.brand != null) ...[
+                            if (result.normalizedBrand != null) ...[
                               Text(
-                                result.brand!.toUpperCase(),
+                                result.normalizedBrand!.toUpperCase(),
                                 style: AppTheme.f(
                                   11,
                                   weight: FontWeight.w700,

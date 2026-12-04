@@ -7942,162 +7942,255 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
-  String get foodAiRow => 'Fill in with an AI';
+  String get foodAiRow => 'AI দিয়ে পূরণ করুন';
 
   @override
-  String get foodAiRowHint => 'From a label, a screenshot or a link';
+  String get foodAiRowHint => 'লেবেল, স্ক্রিনশট বা লিঙ্ক থেকে';
 
   @override
-  String get foodAiTitle => 'Food with AI';
+  String get foodAiTitle => 'AI সহ খাবার';
 
   @override
   String get foodAiHow =>
-      'Copy the request and paste it into any chatbot together with a photo of the nutrition label, a screenshot of the product or a link to it. Then paste its answer here.';
+      'অনুরোধটি কপি করে পুষ্টি লেবেলের ছবি বা লিঙ্ক সহ চ্যাটবটে পেস্ট করুন এবং উত্তর এখানে দিন।';
 
   @override
-  String get foodAiCheck => 'The form fills itself in. Check the values against the label before saving.';
+  String get foodAiCheck => 'ফর্মটি স্বয়ংক্রিয়ভাবে পূরণ হয়। সংরক্ষণের আগে লেবেল যাচাই করুন।';
 
   @override
-  String get foodAiFill => 'Fill in the food';
+  String get foodAiFill => 'খাবার পূরণ করুন';
 
   @override
-  String get foodAiFilled => 'Food filled in';
+  String get foodAiFilled => 'খাবার পূরণ হয়েছে';
 
   @override
-  String get foodAiFilledHint => 'Check the values before saving';
+  String get foodAiFilledHint => 'সংরক্ষণের আগে মান যাচাই করুন';
 
   @override
-  String get foodScanHistory => 'স্ক্যানের ইতিহাস';
+  String get foodScanHistory => 'স্ক্যান ইতিহাস';
 
   @override
-  String get foodAdditives => 'খাদ্য সংযোজক';
+  String get foodAdditives => 'অ্যাডিটিভস';
 
   @override
-  String get foodPassport => 'খাদ্য পাসপোর্ট';
+  String get foodPassport => 'ফুড পাসপোর্ট';
 
   @override
-  String get foodScanLabel => 'খাদ্যের লেবেল স্ক্যান করুন';
+  String get foodScanLabel => 'খাবারের লেবেল স্ক্যান করুন';
 
   @override
   String get foodLabelAnalysis => 'লেবেল বিশ্লেষণ';
 
   @override
-  String get foodAllergies => 'খাদ্য অ্যালার্জি ও সতর্কতা';
+  String get foodAllergies => 'খাবারের অ্যালার্জি ও সতর্কতা';
 
   @override
   String get foodSignInSync => 'সাইন ইন ও সিঙ্ক';
 
   @override
-  String get foodKnowYourFood => 'আপনার খাবারকে জানুন';
+  String get foodKnowYourFood => 'আপনার খাবার জানুন';
 
   @override
-  String get foodScanSubtitle => 'Aim at ingredients or nutrition facts';
+  String get foodScanSubtitle => 'উপাদান বা পুষ্টি তথ্যের দিকে তাক করুন';
 
   @override
-  String get foodCheckingAllowance => 'Checking scan allowance...';
+  String get foodCheckingAllowance => 'স্ক্যান সীমা যাচাই করা হচ্ছে...';
 
   @override
-  String get foodAllowanceUnavailableRetry => 'Allowance unavailable · Retry';
+  String get foodAllowanceUnavailableRetry => 'সীমা উপলব্ধ নয় · আবার চেষ্টা করুন';
 
   @override
-  String get foodAllowanceReached => 'Allowance reached';
+  String get foodAllowanceReached => 'সীমা পূর্ণ হয়েছে';
 
   @override
-  String get foodAnalyzeLabel => 'Analyze label';
+  String get foodAnalyzeLabel => 'লেবেল বিশ্লেষণ করুন';
 
   @override
-  String get foodAnalyzingLabel => 'Analyzing label...';
+  String get foodAnalyzingLabel => 'লেবেল বিশ্লেষণ হচ্ছে...';
 
   @override
-  String get foodStartingCamera => 'Starting camera...';
+  String get foodStartingCamera => 'ক্যামেরা চালু হচ্ছে...';
 
   @override
-  String get foodCameraUnavailable => 'Camera unavailable on this device.';
+  String get foodCameraUnavailable => 'এই ডিভাইসে ক্যামেরা উপলব্ধ নয়।';
 
   @override
-  String get foodPickFromGallery => 'Pick from gallery';
+  String get foodPickFromGallery => 'গ্যালারি থেকে বাছুন';
 
   @override
-  String get foodRetryCamera => 'Retry camera';
+  String get foodRetryCamera => 'আবার ক্যামেরা চালু করুন';
 
   @override
-  String get foodRetake => 'Retake';
+  String get foodRetake => 'আবার তুলুন';
 
   @override
-  String get foodNoAnalyzedProducts => 'No analyzed products yet';
+  String get foodNoAnalyzedProducts => 'এখনও কোনো বিশ্লেষিত পণ্য নেই';
 
   @override
-  String get foodHistoryEmptyBody =>
-      'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.';
+  String get foodHistoryEmptyBody => 'আপনার সংরক্ষিত লেবেল স্ক্যান এবং অ্যালার্জি বিশ্লেষণ এখানে দেখা যাবে।';
 
   @override
-  String get foodSearchSavedScans => 'Search saved scans...';
+  String get foodSearchSavedScans => 'সংরক্ষিত স্ক্যান খুঁজুন...';
 
   @override
-  String get foodClearCache => 'Clear cache';
+  String get foodClearCache => 'ক্যাশে মুছুন';
 
   @override
-  String get foodNoMatchingScans => 'No matching scans found.';
+  String get foodNoMatchingScans => 'মিলে যাওয়া কোনো স্ক্যান পাওয়া যায়নি।';
 
   @override
-  String get foodLoadMoreScans => 'Load more scans';
+  String get foodLoadMoreScans => 'আরও লোড করুন';
 
   @override
-  String get foodLoadingMore => 'Loading…';
+  String get foodLoadingMore => 'লোড হচ্ছে…';
 
   @override
   String get foodAdditivesIntro =>
-      'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.';
+      'উপাদানের নাম ও কোড খুঁজুন। এটি পণ্য বা অ্যালার্জির নিরাপত্তা নির্ধারণ করে না।';
 
   @override
-  String get foodSearchAdditives => 'Search additives';
+  String get foodSearchAdditives => 'অ্যাডিটিভ খুঁজুন';
 
   @override
-  String get foodAdditivesLoadError => 'Could not load the reference. Retry';
+  String get foodAdditivesLoadError => 'রেফারেন্স লোড হয়নি। আবার চেষ্টা করুন';
 
   @override
-  String get foodNoMatchingAdditives => 'No matching additives.';
+  String get foodNoMatchingAdditives => 'মিলে যাওয়া কোনো অ্যাডিটিভ নেই।';
 
   @override
-  String get foodMilestoneWelcomeTitle => 'Welcome';
+  String get foodMilestoneWelcomeTitle => 'স্বাগতম';
 
   @override
-  String get foodMilestoneWelcomeDesc => 'Started your EatInformed Food Passport.';
+  String get foodMilestoneWelcomeDesc => 'আপনার EatInformed ফুড পাসপোর্ট শুরু হয়েছে।';
 
   @override
-  String get foodMilestoneFirstScanTitle => 'First Scan';
+  String get foodMilestoneFirstScanTitle => 'প্রথম স্ক্যান';
 
   @override
-  String get foodMilestoneFirstScanDesc => 'Scanned your first food label.';
+  String get foodMilestoneFirstScanDesc => 'প্রথম খাবারের লেবেল স্ক্যান করেছেন।';
 
   @override
-  String get foodMilestoneAdditiveTitle => 'Additive Detective';
+  String get foodMilestoneAdditiveTitle => 'অ্যাডিটিভ গোয়েন্দা';
 
   @override
-  String get foodMilestoneAdditiveDesc => 'Identify an additive in a completed label analysis.';
+  String get foodMilestoneAdditiveDesc => 'সম্পূর্ণ বিশ্লেষণে একটি অ্যাডিটিভ শনাক্ত করেছেন।';
 
   @override
-  String get foodMilestoneLabelMasterTitle => 'Label Master';
+  String get foodMilestoneLabelMasterTitle => 'লেবেল মাস্টার';
 
   @override
-  String get foodMilestoneLabelMasterDesc => 'Logged 5 verified food label analyses.';
+  String get foodMilestoneLabelMasterDesc => '৫টি যাচাইকৃত লেবেল বিশ্লেষণ সম্পন্ন করেছেন।';
 
   @override
-  String get foodAccountSignedOut => 'Signed out';
+  String get foodAccountSignedOut => 'সাইন আউট করা হয়েছে';
 
   @override
-  String get foodAccountGuest => 'Guest session';
+  String get foodAccountGuest => 'গেস্ট সেশন';
 
   @override
-  String get foodAccountMemberOffline => 'Google Member (Offline / Unverified)';
+  String get foodAccountMemberOffline => 'Google সদস্য (অফলাইন)';
 
   @override
-  String get foodAccountMemberVerified => 'Google Member (Verified)';
+  String get foodAccountMemberVerified => 'Google সদস্য (যাচাইকৃত)';
 
   @override
-  String get foodSignInRequiredScan => 'Choose Continue as guest or sign in before scanning.';
+  String get foodSignInRequiredScan => 'স্ক্যান করার আগে গেস্ট হিসেবে চালান বা সাইন ইন করুন।';
 
   @override
   String get foodGoogleSignInFailed =>
-      'Google sign-in could not be completed. You can retry or continue as guest.';
+      'Google সাইন-ইন সম্পন্ন হয়নি। আবার চেষ্টা করুন বা গেস্ট হিসেবে চালান।';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return '$limitটির মধ্যে $remainingটি স্ক্যান বাকি';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return 'পরবর্তী স্ক্যান পাওয়া যাবে $time-এ';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes মিনিটে পরবর্তী স্ক্যান',
+      one: '১ মিনিটে পরবর্তী স্ক্যান',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'আবার তুলুন বা অন্য ছবি বাছুন';
+
+  @override
+  String get foodAnalyzeSemantics => 'নির্বাচিত ছবি বিশ্লেষণ করুন';
+
+  @override
+  String get foodGallerySemantics => 'গ্যালারি থেকে ছবি বাছুন';
+
+  @override
+  String get foodCaptureSemantics => 'ছবি তুলুন';
+
+  @override
+  String get foodCloseScannerSemantics => 'স্ক্যানার বন্ধ করুন';
+
+  @override
+  String get foodAnalysisInProgress => 'বিশ্লেষণ চলছে। অনুগ্রহ করে অপেক্ষা করুন।';
+
+  @override
+  String get foodPhotoReadyToast => 'ছবি প্রস্তুত · লেবেল দেখতে বিশ্লেষণ চাপুন';
+
+  @override
+  String get foodChooseReadablePhoto => 'প্রথমে একটি স্পষ্ট খাবারের লেবেলের ছবি বাছুন।';
+
+  @override
+  String get foodQuotaWaitToast => 'স্ক্যান সীমা পূর্ণ হয়েছে। রিসেট সময় পর্যন্ত অপেক্ষা করুন।';
+
+  @override
+  String get foodCameraDeniedGallery => 'ক্যামেরার অনুমতি নেই। গ্যালারি থেকে বাছুন।';
+
+  @override
+  String get foodCameraStartFailed => 'ক্যামেরা চালু করা যায়নি।';
+
+  @override
+  String get foodTorchUnavailable => 'এই ডিভাইসে টর্চ সমর্থিত নয়।';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'ছবি তোলা যায়নি। গ্যালারি ব্যবহার করুন।';
+
+  @override
+  String get foodGalleryPickFailed => 'গ্যালারি থেকে ছবি বাছা যায়নি।';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countটি উপাদান',
+      one: '১টি উপাদান',
+      zero: 'লেবেল সারসংক্ষেপ সংরক্ষিত',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countটি অ্যালার্জি বা সতর্কতা',
+      one: '১টি অ্যালার্জি বা সতর্কতা',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => 'স্ক্যান মুছবেন?';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'এই অ্যাকাউন্টের ইতিহাস থেকে \"$name\" মুছবেন? এটি ফেরানো যাবে না।';
+  }
 }

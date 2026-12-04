@@ -56,6 +56,8 @@ export function CheckPageClient() {
   const activeHistoryUid = useRef<string | null>(user?.uid ?? null);
   activeHistoryUid.current = user?.uid ?? null;
   const activeScanController = useRef<AbortController | null>(null);
+  const historyGeneration = useRef(0);
+  const historyController = useRef<AbortController | null>(null);
   const scanGeneration = useRef(0);
   const pendingScanAfterAuth = useRef<string | null>(null);
   const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
@@ -83,7 +85,10 @@ export function CheckPageClient() {
   const activeTabRef = useRef('upload');
 
   useEffect(() => {
-    activeScanController.current?.abort();
+    const generation = ++historyGeneration.current;
+    historyController.current?.abort();
+    const controller = new AbortController();
+    historyController.current = controller;
     let active = true;
     setRecentScans([]);
     setHistoryCursor(null);
@@ -92,40 +97,49 @@ export function CheckPageClient() {
     if (!searchParams.get('sample')) {
       setAnalysisData(null);
     }
-    if (user) user.getIdToken().then(token => fetch('/api/history', { headers: { Authorization: `Bearer ${token}` } }))
+    if (user) user.getIdToken().then(token => fetch('/api/history?view=summary&limit=25', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    }))
       .then(async response => {
         if (!response.ok) throw new Error('Could not load scan history. Retry when connected.');
         return response.json();
       })
       .then(data => {
-        if (active && activeHistoryUid.current === user.uid) {
+        if (active && generation === historyGeneration.current && activeHistoryUid.current === user.uid) {
           setRecentScans(data.items);
           setHistoryCursor(data.nextCursor);
         }
       })
       .catch((error: unknown) => {
-        if (active && activeHistoryUid.current === user.uid) setHistoryError(error instanceof Error ? error.message : 'Could not load scan history.');
+        if (controller.signal.aborted) return;
+        if (active && generation === historyGeneration.current && activeHistoryUid.current === user.uid) {
+          setHistoryError(error instanceof Error ? error.message : 'Could not load scan history.');
+        }
       })
-      .finally(() => { if (active) setHistoryLoading(false); });
+      .finally(() => {
+        if (active && generation === historyGeneration.current) setHistoryLoading(false);
+      });
     else setHistoryLoading(false);
     return () => {
       active = false;
-      activeScanController.current?.abort();
+      controller.abort();
     };
   }, [user, searchParams, historyReloadToken]);
 
   const handleLoadMoreHistory = async () => {
     if (!user || !historyCursor || historyLoadingMore) return;
     const ownerUid = user.uid;
+    const generation = historyGeneration.current;
     setHistoryLoadingMore(true);
     try {
       const token = await user.getIdToken();
-      const response = await fetch(`/api/history?cursor=${encodeURIComponent(historyCursor)}`, {
+      const response = await fetch(`/api/history?view=summary&limit=25&cursor=${encodeURIComponent(historyCursor)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Could not load older scan history. Retry.');
       const page: { items: HistoryItem[]; nextCursor: string | null } = await response.json();
-      if (activeHistoryUid.current !== ownerUid) return;
+      if (activeHistoryUid.current !== ownerUid || generation !== historyGeneration.current) return;
       setRecentScans(current => {
         const known = new Set(current.map(item => item.id));
         return [...current, ...page.items.filter(item => !known.has(item.id))];
@@ -133,9 +147,11 @@ export function CheckPageClient() {
       setHistoryCursor(page.nextCursor);
       setHistoryError(null);
     } catch (error) {
-      if (activeHistoryUid.current === ownerUid) setHistoryError(error instanceof Error ? error.message : 'Could not load older scan history.');
+      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
+        setHistoryError(error instanceof Error ? error.message : 'Could not load older scan history.');
+      }
     } finally {
-      setHistoryLoadingMore(false);
+      if (generation === historyGeneration.current) setHistoryLoadingMore(false);
     }
   };
 
@@ -143,6 +159,9 @@ export function CheckPageClient() {
     activeScanController.current?.abort();
     setIsLoading(false);
     setError(null);
+    return () => {
+      activeScanController.current?.abort();
+    };
   }, [user?.uid]);
 
   const saveToHistory = useCallback((data: ProductAnalysisOutput & { scanId?: string }, _previewUrl: string | null) => {
@@ -553,7 +572,8 @@ export function CheckPageClient() {
     clearDeadline();
 
     if (lastResult) {
-      setError(lastResult.error || 'Analysis could not be completed for this image.');
+      const refSuffix = typeof lastResult.requestId === 'string' && lastResult.requestId ? ` (Ref: ${lastResult.requestId.slice(0, 8)})` : '';
+      setError(`${lastResult.error || 'Analysis could not be completed for this image.'}${refSuffix}`);
     } else {
       console.error('Scan failed:', lastError);
       setError('An unexpected error occurred during analysis. The AI service may be temporarily unavailable. Please try again.');
@@ -589,19 +609,47 @@ export function CheckPageClient() {
     });
   };
 
-  const handleSelectHistoryItem = (item: HistoryItem) => {
+  const handleSelectHistoryItem = async (item: HistoryItem) => {
     setError(null);
     setImagePreviewUrl(item.imagePreviewUrl || null);
-    setAnalysisData(item.data);
-    toast({
-      title: `Restored ${item.productName}`,
-      description: 'Loaded from your recent scan history.',
-    });
+    if (item.data) {
+      setAnalysisData(item.data);
+      toast({
+        title: `Restored ${item.productName || 'Scan'}`,
+        description: 'Loaded from your recent scan history.',
+      });
+      return;
+    }
+    if (!user) return;
+    const ownerUid = user.uid;
+    setIsLoading(true);
+    try {
+      const token = await user.getIdToken();
+      const resp = await fetch(`/api/history?id=${encodeURIComponent(item.id)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) throw new Error('Could not load full scan report.');
+      const body = await resp.json();
+      if (activeHistoryUid.current !== ownerUid) return;
+      setAnalysisData(body.item);
+      toast({
+        title: `Restored ${item.productName || 'Scan'}`,
+        description: 'Loaded from your recent scan history.',
+      });
+    } catch (err) {
+      if (activeHistoryUid.current === ownerUid) {
+        setError(err instanceof Error ? err.message : 'Could not load full scan report.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleClearHistory = async () => {
     if (!user || clearingHistory) return;
     const ownerUid = user.uid;
+    const generation = ++historyGeneration.current;
+    historyController.current?.abort();
     setClearingHistory(true);
     try {
       const token = await user.getIdToken();
@@ -609,7 +657,7 @@ export function CheckPageClient() {
         method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
-      if (activeHistoryUid.current === ownerUid) {
+      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
         scanKey.current = null;
         setRecentScans([]);
         setHistoryCursor(null);
@@ -617,7 +665,7 @@ export function CheckPageClient() {
         toast({ title: 'History Cleared', description: 'Your saved scans have been deleted.' });
       }
     } catch (error) {
-      if (activeHistoryUid.current === ownerUid) {
+      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
         setHistoryReloadToken(current => current + 1);
         toast({ title: 'Could not clear history', description: error instanceof Error ? error.message : 'Please retry.' });
       }

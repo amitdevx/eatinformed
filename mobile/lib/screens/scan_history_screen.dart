@@ -28,6 +28,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   bool _loadingMore = false;
   int _historyGeneration = 0;
   final Set<String> _deletingScanIds = {};
+  String? _openingScanId;
 
   @override
   void initState() {
@@ -35,10 +36,46 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     _loadHistory(replace: true);
   }
 
+  Future<void> _openScanDetail(BuildContext context, FoodScanResult scan) async {
+    if (_openingScanId != null) return;
+    if (!scan.isSummary) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: scan)));
+      return;
+    }
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
+    setState(() => _openingScanId = scan.scanId);
+    try {
+      final detail = await FoodScanService.instance.loadHistoryDetail(scan.scanId);
+      if (!context.mounted ||
+          FoodRepository.instance.account.uid != ownerUid ||
+          FoodRepository.instance.accountGeneration != ownerGen) {
+        return;
+      }
+      FoodRepository.instance.mergeHistoryDetail(detail);
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: detail)));
+    } catch (error) {
+      if (!context.mounted) return;
+      final gc = context.gc;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: gc.bgRaised,
+          content: Text(
+            error.toString().replaceFirst('Exception: ', ''),
+            style: AppTheme.f(13, color: gc.text),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingScanId = null);
+    }
+  }
+
   Future<void> _loadHistory({required bool replace}) async {
     if (_loadingMore || (!replace && _nextCursor == null)) return;
     final generation = ++_historyGeneration;
     final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
     final cursor = replace ? null : _nextCursor;
     setState(() {
       _loadingHistory = replace;
@@ -46,8 +83,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       _historyError = null;
     });
     try {
-      final page = await FoodScanService.instance.loadHistory(cursor: cursor);
-      if (!mounted || generation != _historyGeneration || FoodRepository.instance.account.uid != ownerUid) return;
+      final page = await FoodScanService.instance.loadHistory(cursor: cursor, summary: true);
+      if (!mounted ||
+          generation != _historyGeneration ||
+          FoodRepository.instance.account.uid != ownerUid ||
+          FoodRepository.instance.accountGeneration != ownerGen) {
+        return;
+      }
       FoodRepository.instance.applyServerHistoryPage(
         page.scans,
         replace: replace,
@@ -102,11 +144,11 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          'Delete Scan?',
+          t.foodHistoryDeleteConfirmTitle,
           style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
         ),
         content: Text(
-          'Delete "$name" from this account’s scan history? This cannot be undone.',
+          t.foodHistoryDeleteConfirmBody(name),
           style: AppTheme.f(14, color: gc.textSecondary),
         ),
         actions: [
@@ -329,11 +371,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Pressable(
-                        onTap: () {
-                          Navigator.of(
-                            context,
-                          ).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: scan)));
-                        },
+                        onTap: () => _openScanDetail(context, scan),
                         scale: 0.98,
                         child: Container(
                           width: double.infinity,
@@ -349,25 +387,32 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  color: gc.accent.withValues(alpha: 0.12),
+                                  color: scan.effectiveWarningCount > 0
+                                      ? gc.warn.withValues(alpha: 0.14)
+                                      : gc.primaryActionSoft,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Icon(
-                                  scan.warnings.isEmpty
-                                      ? PhosphorIconsRegular.info
-                                      : PhosphorIconsRegular.warningOctagon,
-                                  color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember,
-                                  size: 22,
-                                ),
+                                child: _openingScanId == scan.scanId
+                                    ? Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: gc.primaryAction),
+                                      )
+                                    : Icon(
+                                        scan.effectiveWarningCount > 0
+                                            ? PhosphorIconsRegular.warningOctagon
+                                            : PhosphorIconsRegular.checkCircle,
+                                        color: scan.effectiveWarningCount > 0 ? gc.warn : gc.primaryAction,
+                                        size: 22,
+                                      ),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (scan.brand != null)
+                                    if (scan.normalizedBrand != null)
                                       Text(
-                                        scan.brand!.toUpperCase(),
+                                        scan.normalizedBrand!.toUpperCase(),
                                         style: AppTheme.f(
                                           10,
                                           weight: FontWeight.w700,
@@ -381,12 +426,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
-                                      scan.warnings.isEmpty
-                                          ? 'No analysis note returned'
-                                          : 'Analysis notes available',
+                                      scan.effectiveWarningCount > 0
+                                          ? '${t.foodHistoryWarningsCount(scan.effectiveWarningCount)} · ${t.foodHistoryIngredientsCount(scan.effectiveIngredientCount)}'
+                                          : t.foodHistoryIngredientsCount(scan.effectiveIngredientCount),
                                       style: AppTheme.f(
                                         12.5,
-                                        color: scan.warnings.isEmpty ? gc.textSecondary : gc.ember,
+                                        color: scan.effectiveWarningCount > 0 ? gc.warn : gc.textSecondary,
                                       ),
                                     ),
                                   ],

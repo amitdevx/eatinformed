@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/eatinformed_app.dart';
 import 'models/food_contracts.dart';
@@ -46,18 +49,27 @@ Future<void> _initializeAppState() async {
   // Welcome milestone is account-scoped; only reconcile for accounts with
   // account-level onboarding evidence (EI-004), without blocking startup (EI-003).
   final currentAcc = FoodRepository.instance.account;
+  final prefs = await SharedPreferences.getInstance();
+  final legacyAlreadyMigrated = prefs.getBool('legacy_onboard_migrated') ?? false;
+  final hasLegacyAccountOnboard =
+      fit.onboarded && !legacyAlreadyMigrated && (restoredAcc != null || currentAcc.uid == 'guest-local');
   if (currentAcc.state != AccountState.signedOut &&
-      (FoodRepository.instance.isCurrentAccountOnboarded ||
-          (fit.onboarded && currentAcc.uid == 'guest-local'))) {
+      (FoodRepository.instance.isCurrentAccountOnboarded || hasLegacyAccountOnboard)) {
     if (!FoodRepository.instance.isCurrentAccountOnboarded) {
-      FoodRepository.instance.markAccountOnboarded().catchError((e) {
+      await FoodRepository.instance.markAccountOnboarded().catchError((e) {
         debugPrint('Account onboarding flag persistence failed: $e');
       });
     }
-    FoodRepository.instance.markWelcome().catchError((e) {
-      debugPrint('Welcome milestone persistence failed: $e');
-    });
+    if (!legacyAlreadyMigrated) {
+      unawaited(prefs.setBool('legacy_onboard_migrated', true).catchError((Object _) => false));
+    }
+    unawaited(
+      FoodRepository.instance.markWelcome().then((_) => FoodAuthService.instance.syncCurrentAccountMilestones()).catchError((e) {
+        debugPrint('Welcome milestone persistence failed: $e');
+      }),
+    );
   }
+  unawaited(FoodRepository.instance.retryPendingWelcome());
   // Profile setters persist the full settings state, so restore settings first.
   if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
     fit.updateProfile(name: restoredAcc.name);

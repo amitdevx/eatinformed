@@ -8,10 +8,11 @@ export async function ensureGoogleProfile(
   displayName: string,
 ): Promise<DocumentData> {
   const profileRef = db.collection('profiles').doc(uid);
+  const deletedRef = db.collection('deletedAccounts').doc(uid);
   return db.runTransaction(async tx => {
-    const old = await tx.get(profileRef);
+    const [old, deletedSnap] = await tx.getAll(profileRef, deletedRef);
     const oldData = old.data() || {};
-    if (oldData.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+    if (deletedSnap.exists || oldData.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
     if (typeof oldData.handle === 'string' && oldData.handle.length > 0) {
       const currentClaim = await tx.get(db.collection('handles').doc(oldData.handle));
       if (!currentClaim.exists) {

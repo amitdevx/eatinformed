@@ -156,10 +156,17 @@ class _PullToCloseState extends State<_PullToClose> {
     setState(() => _pull = v);
   }
 
-  void _close() {
+  Future<void> _close() async {
     if (_closing) return;
-    _closing = true;
-    Navigator.of(context).maybePop();
+    setState(() => _closing = true);
+    final popped = await Navigator.of(context).maybePop();
+    if (!mounted) return;
+    if (!popped) {
+      setState(() {
+        _closing = false;
+        _pull = 0;
+      });
+    }
   }
 
   bool _onScroll(ScrollNotification n) {

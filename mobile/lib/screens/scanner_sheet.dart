@@ -52,6 +52,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   Map<String, dynamic>? _quota;
   bool _quotaLoading = false;
   bool _quotaUnavailable = false;
+  int _quotaRequestEpoch = 0;
+  Timer? _quotaResetTimer;
+
+  bool get _canDismiss => !_analyzing;
 
   @override
   void initState() {
@@ -60,6 +64,27 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     unawaited(_recoverLostImage());
     _initCamera();
     _loadQuota();
+  }
+
+  void _applyQuota(Map<String, dynamic> quota) {
+    _quotaResetTimer?.cancel();
+    _quotaResetTimer = null;
+    _quota = quota;
+    final remaining = quota['remaining'];
+    final nextAt = quota['nextAvailableAt'];
+    if (remaining is num && remaining <= 0 && nextAt is num) {
+      final resetAt = DateTime.fromMillisecondsSinceEpoch(nextAt.toInt());
+      final delay = resetAt.difference(DateTime.now()) + const Duration(seconds: 1);
+      if (delay <= Duration.zero) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_loadQuota());
+        });
+      } else {
+        _quotaResetTimer = Timer(delay, () {
+          if (mounted) unawaited(_loadQuota());
+        });
+      }
+    }
   }
 
   Future<void> _recoverLostImage() async {
@@ -84,6 +109,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       _quota?['remaining'] is num && (_quota!['remaining'] as num) <= 0;
 
   Future<void> _loadQuota() async {
+    final epoch = ++_quotaRequestEpoch;
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
     if (mounted) {
       setState(() {
         _quotaLoading = true;
@@ -92,15 +120,21 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     }
     try {
       final quota = await FoodScanService.instance.loadQuota();
-      if (mounted) {
+      if (mounted &&
+          epoch == _quotaRequestEpoch &&
+          FoodRepository.instance.account.uid == ownerUid &&
+          FoodRepository.instance.accountGeneration == ownerGen) {
         setState(() {
-          _quota = quota;
+          _applyQuota(quota);
           _quotaLoading = false;
           _quotaUnavailable = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted &&
+          epoch == _quotaRequestEpoch &&
+          FoodRepository.instance.account.uid == ownerUid &&
+          FoodRepository.instance.accountGeneration == ownerGen) {
         setState(() {
           _quotaLoading = false;
           _quotaUnavailable = true;
@@ -118,6 +152,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       _disposeCamera();
     } else if (state == AppLifecycleState.resumed) {
+      unawaited(_loadQuota());
       if (_controller == null || !_controller!.value.isInitialized) {
         _initCamera();
       }
@@ -126,6 +161,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _quotaResetTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _disposeCamera();
     super.dispose();
@@ -182,9 +218,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       if (mounted && generation == _cameraGeneration) {
         _cameraError = e is CameraException
             ? (e.code == 'CameraAccessDenied' || e.code == 'CameraAccessDeniedWithoutPrompt'
-                  ? 'Camera permission denied. Choose a photo from gallery.'
-                  : 'Camera unavailable on this device.')
-            : 'Camera could not be started.';
+                  ? t.foodCameraDeniedGallery
+                  : t.foodCameraUnavailable)
+            : t.foodCameraStartFailed;
         _cameraPermissionDenied = e is CameraException && e.code.toLowerCase().contains('denied');
       }
     } finally {
@@ -235,9 +271,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       if (mounted && generation == _cameraGeneration && identical(_controller, c)) {
         showNotchToast(
           context,
-          'Torch not supported on this device',
+          t.foodTorchUnavailable,
           icon: PhosphorIconsRegular.info,
-          accent: context.gc.accent,
+          accent: context.gc.primaryAction,
         );
       }
     } finally {
@@ -264,7 +300,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       if (mounted) {
         showNotchToast(
           context,
-          'Could not capture photo. Try gallery instead.',
+          t.foodCaptureFailedTryGallery,
           icon: PhosphorIconsFill.warningOctagon,
           accent: context.gc.danger,
         );
@@ -298,7 +334,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       if (!mounted) return;
       showNotchToast(
         context,
-        'Could not select photo from gallery.',
+        t.foodGalleryPickFailed,
         icon: PhosphorIconsFill.warningOctagon,
         accent: context.gc.danger,
       );
@@ -313,9 +349,18 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   void _notifyPhotoReady() {
     showNotchToast(
       context,
-      'Photo ready · Tap Analyze to inspect food label',
+      t.foodPhotoReadyToast,
       icon: PhosphorIconsRegular.info,
-      accent: context.gc.accent,
+      accent: context.gc.primaryAction,
+    );
+  }
+
+  void _showAnalysisInProgressToast() {
+    showNotchToast(
+      context,
+      t.foodAnalysisInProgress,
+      icon: PhosphorIconsRegular.info,
+      accent: context.gc.info,
     );
   }
 
@@ -325,18 +370,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     if (path == null) {
       showNotchToast(
         context,
-        'Choose a readable food label photo first.',
-        icon: PhosphorIconsFill.warningOctagon,
-        accent: context.gc.danger,
-      );
-      return;
-    }
-    final fileExists = await File(path).exists();
-    if (!mounted) return;
-    if (!fileExists) {
-      showNotchToast(
-        context,
-        'Choose a readable food label photo first.',
+        t.foodChooseReadablePhoto,
         icon: PhosphorIconsFill.warningOctagon,
         accent: context.gc.danger,
       );
@@ -345,41 +379,73 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     if (_quotaExhausted) {
       showNotchToast(
         context,
-        'Scan allowance reached. Wait until the reset time shown above.',
+        t.foodQuotaWaitToast,
         icon: PhosphorIconsRegular.clock,
         accent: context.gc.warn,
       );
       return;
     }
+    // Set analyzing gate synchronously before the first await to prevent double-tap/retake races (RE-015).
     setState(() => _analyzing = true);
-    late final String ownerUid;
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGeneration = FoodRepository.instance.accountGeneration;
 
     final rootNav = Navigator.of(context, rootNavigator: true);
     final navContext = rootNav.context;
 
-    late final FoodScanResult result;
+    FoodScanSubmission? submission;
     try {
+      final fileExists = await File(path).exists();
+      if (!mounted || _capturedPath != path) return;
+      if (!fileExists) {
+        showNotchToast(
+          context,
+          t.foodChooseReadablePhoto,
+          icon: PhosphorIconsFill.warningOctagon,
+          accent: context.gc.danger,
+        );
+        return;
+      }
       if (FoodRepository.instance.account.state == AccountState.signedOut) {
         throw Exception(t.foodSignInRequiredScan);
       }
       if (FoodRepository.instance.account.isGuest) {
         await FoodAuthService.instance.createGuestSession();
       }
-      if (!mounted) return;
-      ownerUid = FoodRepository.instance.account.uid;
+      if (!mounted || _capturedPath != path) return;
       // The server stores terminal failures for a key, so each explicit retry
       // needs a fresh key while this selected photo remains the same.
       _submissionKey ??= FoodScanService.instance.newSubmissionKey();
-      result = await FoodScanService.instance.scanImage(File(path), idempotencyKey: _submissionKey);
-      if (FoodRepository.instance.account.uid != ownerUid) return;
-      FoodRepository.instance.addScan(result);
+      final effectiveUid = FoodRepository.instance.account.uid;
+      final effectiveGen = FoodRepository.instance.accountGeneration;
+      submission = await FoodScanService.instance.submitScan(File(path), idempotencyKey: _submissionKey);
+      if (FoodRepository.instance.account.uid != effectiveUid ||
+          FoodRepository.instance.accountGeneration != effectiveGen) {
+        return;
+      }
+      FoodRepository.instance.commitCompletedScan(
+        submission.result,
+        expectedUid: submission.ownerUid,
+        expectedGeneration: submission.accountGeneration,
+        totalScans: submission.totalScans,
+        lifetimeScans: submission.lifetimeScans,
+        serverMilestones: submission.serverMilestones,
+      );
+      if (submission.quota != null && mounted) {
+        setState(() => _applyQuota(submission!.quota!));
+      } else if (mounted) {
+        unawaited(_loadQuota());
+      }
     } catch (err) {
       if (err is FoodScanFailure && err.terminal) _submissionKey = null;
-      if (mounted) {
+      if (mounted &&
+          FoodRepository.instance.account.uid == ownerUid &&
+          FoodRepository.instance.accountGeneration == ownerGeneration) {
         unawaited(_loadQuota());
+        final msg = err is FoodScanFailure ? err.displayMessage : err.toString().replaceFirst('Exception: ', '');
         showNotchToast(
           context,
-          err.toString().replaceFirst('Exception: ', ''),
+          msg,
           icon: PhosphorIconsFill.warningOctagon,
           accent: context.gc.danger,
         );
@@ -390,13 +456,13 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     }
 
     if (!mounted) return;
-    unawaited(_loadQuota());
+    final resolvedResult = submission.result;
     Navigator.of(context).pop();
 
     rootNav.push(
       MaterialPageRoute<void>(
         builder: (_) => FoodResultScreen(
-          result: result,
+          result: resolvedResult,
           onRetake: () {
             showScannerSheet(navContext);
           },
@@ -436,454 +502,447 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         ? 1.15
         : 0.9;
 
-    // Prevent dismissal while analyzing (EI-033): if user dismisses sheet during
-    // analysis, avoid cutting short active inspection.
     return PopScope(
-      canPop: !_analyzing,
+      canPop: _canDismiss,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_analyzing) {
-          showNotchToast(
-            context,
-            'Analysis in progress. Please wait.',
-            icon: PhosphorIconsRegular.info,
-            accent: context.gc.info,
-          );
-        }
+        if (_analyzing) _showAnalysisInProgressToast();
       },
       child: Container(
         constraints: BoxConstraints(maxHeight: h * 0.90),
-        padding: sheetPad(context),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         decoration: sheetDecoration(gc),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SheetHandle(),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.foodScanLabel,
-                          style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          t.foodScanSubtitle,
-                          style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
-                        ),
-                        if (_quota?['remaining'] is num && _quota?['limit'] is num) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            '${_quota!['remaining']} scans remaining of ${_quota!['limit']}',
-                            style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
-                          ),
-                          if (_quotaExhausted && _quota?['nextAvailableAt'] is num)
-                            Text(
-                              'Next scan available at ${DateFormat.jm(intlLocale).format(DateTime.fromMillisecondsSinceEpoch((_quota!['nextAvailableAt'] as num).toInt()).toLocal())}',
-                              style: AppTheme.f(11.5, color: gc.warn),
-                            )
-                          else if (_quotaExhausted && _quota?['retryAfterSeconds'] is num)
-                            Text(
-                              'Next scan available in ${((_quota!['retryAfterSeconds'] as num) / 60).ceil()} min',
-                              style: AppTheme.f(11.5, color: gc.warn),
-                            ),
-                        ] else if (_quotaLoading) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            t.foodCheckingAllowance,
-                            style: AppTheme.f(11.5, color: gc.textTertiary),
-                          ),
-                        ],
-                        if (_quotaUnavailable)
-                          TextButton(
-                            onPressed: _loadQuota,
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 28),
-                            ),
-                            child: Text(
-                              t.foodAllowanceUnavailableRetry,
-                              style: AppTheme.f(11.5, color: gc.warn),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (hasCamera)
-                    RoundAction(
-                      size: 38,
-                      label: _torchOn ? 'Turn off torch' : 'Turn on torch',
-                      onTap: _toggleTorch,
-                      child: Icon(
-                        _torchOn ? PhosphorIconsFill.flashlight : PhosphorIconsRegular.flashlight,
-                        size: 18,
-                        color: _torchOn ? gc.accent : gc.text,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              // Viewfinder Camera Preview
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: previewMaxHeight),
-                child: AspectRatio(
-                  aspectRatio: previewAspect,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: Container(
-                      color: Colors.black,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (_capturedPath != null)
-                            InteractiveViewer(
-                              minScale: 1.0,
-                              maxScale: 4.0,
-                              child: Image.file(File(_capturedPath!), fit: BoxFit.contain),
-                            )
-                          else if (hasCamera && previewSize != null)
-                          ClipRect(
-                            child: FittedBox(
-                              fit: BoxFit.cover,
-                              child: SizedBox(
-                                width: previewIsLandscape ? previewSize.width : previewSize.height,
-                                height: previewIsLandscape ? previewSize.height : previewSize.width,
-                                child: CameraPreview(c),
-                              ),
-                            ),
-                          )
-                        else if (_initializing)
-                          Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SheetHandle(),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final boundedMax = constraints.hasBoundedHeight
+                          ? (constraints.maxHeight - 108).clamp(110.0, previewMaxHeight)
+                          : previewMaxHeight;
+                      return SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
                               children: [
-                                CircularProgressIndicator(strokeWidth: 2.5, color: gc.accent),
-                                const SizedBox(height: 12),
-                                Text(t.foodStartingCamera, style: AppTheme.f(12.5, color: Colors.white70)),
-                              ],
-                            ),
-                          )
-                        else
-                          Center(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(PhosphorIconsRegular.cameraSlash, size: 36, color: Colors.white38),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _cameraError ?? t.foodCameraUnavailable,
-                                    textAlign: TextAlign.center,
-                                    style: AppTheme.f(13, color: Colors.white70, height: 1.4),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 8,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Pressable(
-                                        onTap: _pickGallery,
-                                        scale: 0.95,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: gc.accent,
-                                            borderRadius: BorderRadius.circular(100),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                PhosphorIconsRegular.image,
-                                                size: 14,
-                                                color: Colors.black,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Flexible(
-                                                child: Text(
-                                                  t.foodPickFromGallery,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: AppTheme.f(
-                                                    12,
-                                                    weight: FontWeight.w700,
-                                                    color: Colors.black,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                      Text(
+                                        t.foodScanLabel,
+                                        style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
                                       ),
-                                      Pressable(
-                                        onTap: _initCamera,
-                                        scale: 0.95,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white12,
-                                            borderRadius: BorderRadius.circular(100),
-                                            border: Border.all(color: Colors.white24),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        t.foodScanSubtitle,
+                                        style: AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary),
+                                      ),
+                                      if (_quota?['remaining'] is num && _quota?['limit'] is num) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          t.foodQuotaRemaining(
+                                            (_quota!['remaining'] as num).toInt(),
+                                            (_quota!['limit'] as num).toInt(),
                                           ),
-                                          child: Text(
-                                            t.foodRetryCamera,
-                                            style: AppTheme.f(
-                                              12,
-                                              weight: FontWeight.w700,
-                                              color: Colors.white,
+                                          style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
+                                        ),
+                                        if (_quotaExhausted && _quota?['nextAvailableAt'] is num)
+                                          Text(
+                                            t.foodQuotaNextAt(
+                                              DateFormat.jm(intlLocale).format(
+                                                DateTime.fromMillisecondsSinceEpoch(
+                                                  (_quota!['nextAvailableAt'] as num).toInt(),
+                                                ).toLocal(),
+                                              ),
                                             ),
+                                            style: AppTheme.f(11.5, color: gc.warn),
+                                          )
+                                        else if (_quotaExhausted && _quota?['retryAfterSeconds'] is num)
+                                          Text(
+                                            t.foodQuotaNextInMin(((_quota!['retryAfterSeconds'] as num) / 60).ceil()),
+                                            style: AppTheme.f(11.5, color: gc.warn),
                                           ),
+                                      ] else if (_quotaLoading) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          t.foodCheckingAllowance,
+                                          style: AppTheme.f(11.5, color: gc.textTertiary),
                                         ),
-                                      ),
-                                      if (_cameraPermissionDenied)
+                                      ],
+                                      if (_quotaUnavailable)
                                         TextButton(
-                                          onPressed: _openCameraSettings,
+                                          onPressed: _loadQuota,
+                                          style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero,
+                                            minimumSize: const Size(0, 28),
+                                          ),
                                           child: Text(
-                                            'Open app settings',
-                                            style: AppTheme.f(12, weight: FontWeight.w700, color: gc.accent),
+                                            t.foodAllowanceUnavailableRetry,
+                                            style: AppTheme.f(11.5, color: gc.warn),
                                           ),
                                         ),
                                     ],
                                   ),
-                                ],
-                              ),
+                                ),
+                                if (hasCamera)
+                                  RoundAction(
+                                    size: 38,
+                                    label: _torchOn ? 'Turn off torch' : 'Turn on torch',
+                                    onTap: _toggleTorch,
+                                    child: Icon(
+                                      _torchOn ? PhosphorIconsFill.flashlight : PhosphorIconsRegular.flashlight,
+                                      size: 18,
+                                      color: _torchOn ? gc.primaryAction : gc.text,
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ),
-
-                        // Reticle Corner Marks (visible only when viewfinder is live)
-                        if (_capturedPath == null)
-                          IgnorePointer(
-                            child: Center(
-                              child: FractionallySizedBox(
-                                widthFactor: 0.72,
-                                heightFactor: 0.62,
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 240, maxHeight: 160),
+                            const SizedBox(height: 14),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxHeight: boundedMax),
+                              child: AspectRatio(
+                                aspectRatio: previewAspect,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(22),
                                   child: Container(
-                                    decoration: BoxDecoration(
-                                      border: Border.all(color: gc.accent.withValues(alpha: 0.85), width: 2),
-                                      borderRadius: BorderRadius.circular(16),
+                                    color: Colors.black,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        if (_capturedPath != null)
+                                          InteractiveViewer(
+                                            minScale: 1.0,
+                                            maxScale: 4.0,
+                                            child: Image.file(
+                                              File(_capturedPath!),
+                                              fit: BoxFit.contain,
+                                              cacheWidth: 1080,
+                                            ),
+                                          )
+                                        else if (hasCamera && previewSize != null)
+                                          ClipRect(
+                                            child: FittedBox(
+                                              fit: BoxFit.cover,
+                                              child: SizedBox(
+                                                width: previewIsLandscape ? previewSize.width : previewSize.height,
+                                                height: previewIsLandscape ? previewSize.height : previewSize.width,
+                                                child: CameraPreview(c),
+                                              ),
+                                            ),
+                                          )
+                                        else if (_initializing)
+                                          Center(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                CircularProgressIndicator(strokeWidth: 2.5, color: gc.primaryAction),
+                                                const SizedBox(height: 12),
+                                                Text(t.foodStartingCamera, style: AppTheme.f(12.5, color: Colors.white70)),
+                                              ],
+                                            ),
+                                          )
+                                        else
+                                          Center(
+                                            child: SingleChildScrollView(
+                                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(PhosphorIconsRegular.cameraSlash, size: 36, color: Colors.white38),
+                                                  const SizedBox(height: 10),
+                                                  Text(
+                                                    _cameraError ?? t.foodCameraUnavailable,
+                                                    textAlign: TextAlign.center,
+                                                    style: AppTheme.f(13, color: Colors.white70, height: 1.4),
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  Wrap(
+                                                    alignment: WrapAlignment.center,
+                                                    spacing: 8,
+                                                    runSpacing: 8,
+                                                    children: [
+                                                      Pressable(
+                                                        onTap: _pickGallery,
+                                                        scale: 0.95,
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                                          decoration: BoxDecoration(
+                                                            color: gc.primaryAction,
+                                                            borderRadius: BorderRadius.circular(100),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize: MainAxisSize.min,
+                                                            children: [
+                                                              Icon(
+                                                                PhosphorIconsRegular.image,
+                                                                size: 14,
+                                                                color: gc.onPrimaryAction,
+                                                              ),
+                                                              const SizedBox(width: 6),
+                                                              Flexible(
+                                                                child: Text(
+                                                                  t.foodPickFromGallery,
+                                                                  maxLines: 1,
+                                                                  overflow: TextOverflow.ellipsis,
+                                                                  style: AppTheme.f(
+                                                                    12,
+                                                                    weight: FontWeight.w700,
+                                                                    color: gc.onPrimaryAction,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Pressable(
+                                                        onTap: _initCamera,
+                                                        scale: 0.95,
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.white12,
+                                                            borderRadius: BorderRadius.circular(100),
+                                                            border: Border.all(color: Colors.white24),
+                                                          ),
+                                                          child: Text(
+                                                            t.foodRetryCamera,
+                                                            style: AppTheme.f(
+                                                              12,
+                                                              weight: FontWeight.w700,
+                                                              color: Colors.white,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (_cameraPermissionDenied)
+                                                        TextButton(
+                                                          onPressed: _openCameraSettings,
+                                                          child: Text(
+                                                            'Open app settings',
+                                                            style: AppTheme.f(12, weight: FontWeight.w700, color: gc.primaryAction),
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        if (_capturedPath == null)
+                                          IgnorePointer(
+                                            child: Center(
+                                              child: FractionallySizedBox(
+                                                widthFactor: 0.72,
+                                                heightFactor: 0.62,
+                                                child: ConstrainedBox(
+                                                  constraints: const BoxConstraints(maxWidth: 240, maxHeight: 160),
+                                                  child: Container(
+                                                    decoration: BoxDecoration(
+                                                      border: Border.all(
+                                                        color: gc.primaryAction.withValues(alpha: 0.85),
+                                                        width: 2,
+                                                      ),
+                                                      borderRadius: BorderRadius.circular(16),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-
-                        // Retake pill if a photo was captured/selected
-                        if (_capturedPath != null)
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: GestureDetector(
-                              onTap: _analyzing ? null : _retakePhoto,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.75),
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      PhosphorIconsRegular.arrowCounterClockwise,
-                                      size: 13,
-                                      color: Colors.white,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      t.foodRetake,
-                                      style: AppTheme.f(11.5, weight: FontWeight.w700, color: Colors.white),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-              ),
-              const SizedBox(height: 16),
-              // Bottom Shutter & Gallery Controls
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  if (_capturedPath != null) ...[
-                    // Retake / Reset Button
-                    Semantics(
-                      button: true,
-                      label: 'Retake or choose another photo',
-                      child: Pressable(
-                        onTap: _analyzing ? null : _retakePhoto,
-                        scale: 0.92,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: gc.bgRaised,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    if (_capturedPath != null) ...[
+                      Semantics(
+                        button: true,
+                        label: t.foodRetakeSemantics,
+                        child: Pressable(
+                          onTap: _analyzing ? null : _retakePhoto,
+                          scale: 0.92,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: gc.bgRaised,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                            ),
+                            child: Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 20, color: gc.text),
                           ),
-                          child: Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 20, color: gc.text),
                         ),
                       ),
-                    ),
-
-                    // Analyze Action Button
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Semantics(
-                          button: true,
-                          enabled: !_analyzing && !_quotaExhausted,
-                          label: 'Analyze selected photo',
-                          child: Pressable(
-                            onTap: _analyzing || _quotaExhausted ? null : _analyzePhoto,
-                            scale: 0.93,
-                            child: Opacity(
-                              opacity: _quotaExhausted && !_analyzing ? 0.45 : 1.0,
-                              child: Container(
-                                height: 48,
-                                padding: const EdgeInsets.symmetric(horizontal: 18),
-                                decoration: BoxDecoration(
-                                  color: gc.accent,
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (_analyzing)
-                                      const SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                                      )
-                                    else
-                                      const Icon(PhosphorIconsBold.scan, size: 18, color: Colors.black),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        _analyzing
-                                            ? t.foodAnalyzingLabel
-                                            : _quotaExhausted
-                                            ? t.foodAllowanceReached
-                                            : t.foodAnalyzeLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.f(13.5, weight: FontWeight.w800, color: Colors.black),
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Semantics(
+                            button: true,
+                            enabled: !_analyzing && !_quotaExhausted,
+                            label: t.foodAnalyzeSemantics,
+                            child: Pressable(
+                              onTap: _analyzing || _quotaExhausted ? null : _analyzePhoto,
+                              scale: 0.93,
+                              child: Opacity(
+                                opacity: _quotaExhausted && !_analyzing ? 0.45 : 1.0,
+                                child: Container(
+                                  height: 48,
+                                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                                  decoration: BoxDecoration(
+                                    color: gc.primaryAction,
+                                    borderRadius: BorderRadius.circular(100),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (_analyzing)
+                                        SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: gc.onPrimaryAction),
+                                        )
+                                      else
+                                        Icon(PhosphorIconsBold.scan, size: 18, color: gc.onPrimaryAction),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          _analyzing
+                                              ? t.foodAnalyzingLabel
+                                              : _quotaExhausted
+                                              ? t.foodAllowanceReached
+                                              : t.foodAnalyzeLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTheme.f(
+                                            13.5,
+                                            weight: FontWeight.w800,
+                                            color: gc.onPrimaryAction,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ] else ...[
-                    // Gallery Button
-                    Semantics(
-                      button: true,
-                      label: 'Choose photo from gallery',
-                      child: Pressable(
-                        onTap: _pickGallery,
-                        scale: 0.92,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: gc.bgRaised,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                    ] else ...[
+                      Semantics(
+                        button: true,
+                        label: t.foodGallerySemantics,
+                        child: Pressable(
+                          onTap: _pickGallery,
+                          scale: 0.92,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: gc.bgRaised,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                            ),
+                            child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
                           ),
-                          child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
                         ),
                       ),
-                    ),
-
-                    // Capture Shutter Button
+                      Semantics(
+                        button: true,
+                        label: t.foodCaptureSemantics,
+                        child: Pressable(
+                          onTap: () {
+                            if (_capturing) return;
+                            if (hasCamera) {
+                              _takePhoto();
+                            } else {
+                              showNotchToast(
+                                context,
+                                t.foodCameraUnavailable,
+                                icon: PhosphorIconsRegular.cameraSlash,
+                                accent: gc.primaryAction,
+                              );
+                            }
+                          },
+                          scale: 0.93,
+                          child: Container(
+                            width: 72,
+                            height: 72,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: gc.primaryAction, width: 3.5),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: _capturing ? gc.primaryAction.withValues(alpha: 0.5) : gc.primaryAction,
+                                shape: BoxShape.circle,
+                              ),
+                              child: _capturing
+                                  ? Center(
+                                      child: SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: gc.onPrimaryAction),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     Semantics(
                       button: true,
-                      label: 'Capture photo',
+                      enabled: _canDismiss,
+                      label: t.foodCloseScannerSemantics,
                       child: Pressable(
-                        onTap: () {
-                          if (_capturing) return;
-                          if (hasCamera) {
-                            _takePhoto();
-                          } else {
-                            showNotchToast(
-                              context,
-                              'Camera unavailable. Use the gallery button or Retry camera.',
-                              icon: PhosphorIconsRegular.cameraSlash,
-                              accent: gc.accent,
-                            );
-                          }
-                        },
-                        scale: 0.93,
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: gc.accent, width: 3.5),
-                          ),
+                        onTap: _canDismiss
+                            ? () => Navigator.of(context).maybePop()
+                            : _showAnalysisInProgressToast,
+                        scale: 0.92,
+                        child: Opacity(
+                          opacity: _canDismiss ? 1.0 : 0.45,
                           child: Container(
+                            width: 48,
+                            height: 48,
                             decoration: BoxDecoration(
-                              color: _capturing ? gc.accent.withValues(alpha: 0.5) : gc.accent,
+                              color: gc.bgRaised,
                               shape: BoxShape.circle,
+                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
                             ),
-                            child: _capturing
-                                ? const Center(
-                                    child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
+                            child: Icon(PhosphorIconsRegular.x, size: 20, color: gc.text),
                           ),
                         ),
                       ),
                     ),
                   ],
-
-                  // Close / Back Button
-                  Semantics(
-                    button: true,
-                    label: 'Close scanner',
-                    child: Pressable(
-                      onTap: () => Navigator.of(context).pop(),
-                      scale: 0.92,
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: gc.bgRaised,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: gc.text.withValues(alpha: 0.1)),
-                        ),
-                        child: Icon(PhosphorIconsRegular.x, size: 20, color: gc.text),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -92,7 +92,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         'Unlocked: ${milestone.localizedTitle(t)}',
         subtitle: milestone.localizedDescription(t),
         icon: milestone.icon,
-        accent: context.gc.accent,
+        accent: context.gc.primaryAction,
       );
     });
   }
@@ -128,6 +128,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   void _fitChanged() {
+    if (fit.onboarded && FoodRepository.instance.milestoneUnlockNotifier.value != null) {
+      _onMilestoneUnlocked();
+    }
     if (_snap.allowSnapshotting) _changedUnder = true;
     _syncSnap();
     if (_blurred != null) {

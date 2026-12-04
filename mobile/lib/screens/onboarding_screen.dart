@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -136,8 +137,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       fit.markLowEndAsked();
       if (_draftPhoto != null) fit.setProfilePhoto(_draftPhoto!);
       await FoodRepository.instance.markAccountOnboarded();
-      await FoodRepository.instance.markWelcome();
       fit.completeOnboarding();
+      unawaited(
+        FoodRepository.instance.markWelcome().then((_) => FoodAuthService.instance.syncCurrentAccountMilestones()).catchError((Object e) {
+          debugPrint('Welcome milestone persistence deferred: $e');
+        }),
+      );
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
         await GraphicsMode.restartWith(_graphicsCompat);
       }

@@ -2,7 +2,7 @@
 
 [![Next.js](https://img.shields.io/badge/Next.js-15.2.6-black?style=flat&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-97.7%25-blue?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%20%2B%20Qwen-76B900?style=flat&logo=nvidia&logoColor=white)](https://build.nvidia.com/)
+[![NVIDIA NIM](https://img.shields.io/badge/NVIDIA%20NIM-Nemotron%203.5%20VL-76B900?style=flat&logo=nvidia&logoColor=white)](https://build.nvidia.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-Auth-FFCA28?style=flat&logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41.9-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -19,7 +19,7 @@
 
 ## Overview
 
-**EatInformed** empowers consumers to make healthier food choices by leveraging state-of-the-art vision and clinical reasoning AI to decode complex food packaging. Simply upload an image of a food product label, and receive a comprehensive health report including nutritional data, ingredient purpose, allergen alerts, and international NOVA processing classification—powered by NVIDIA NIM (`nvidia/nemotron-nano-12b-v2-vl` & `qwen/qwen3.5-122b-a10b`).
+**EatInformed** empowers consumers to make healthier food choices by leveraging state-of-the-art vision and clinical reasoning AI to decode complex food packaging. Simply upload an image of a food product label, and receive a comprehensive health report including nutritional data, ingredient purpose, allergen alerts, and international NOVA processing classification—powered by NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b`, with optional `NVIDIA_VISION_FALLBACK_MODEL` failover).
 
 Available as a Next.js web application and a Flutter Android app. An iOS application target is not included in this repository.
 
@@ -69,8 +69,8 @@ Available as a Next.js web application and a Flutter Android app. An iOS applica
 ### AI & Services
 | Technology | Provider | Purpose |
 |-----------|----------|---------|
-| **Nemotron Nano 12B v2 VL** | NVIDIA NIM | Optical character recognition & label layout parsing |
-| **Qwen 3.5 (122B)** | NVIDIA NIM | Clinical nutrition reasoning & additive analysis |
+| **Nemotron 3.5 Super VL (120B)** | NVIDIA NIM | Optical character recognition, label layout parsing & nutrition reasoning |
+| **Optional Fallback Vision Model** | NVIDIA NIM (`NVIDIA_VISION_FALLBACK_MODEL`) | Distinct tested vision fallback when configured |
 | **Firebase Auth** | Google | Multi-platform authentication & guest sessions |
 | **Sharp** | Node.js | EXIF auto-rotation & adaptive image normalization |
 

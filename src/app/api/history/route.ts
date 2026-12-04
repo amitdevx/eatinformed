@@ -12,7 +12,18 @@ export async function GET(request: NextRequest) {
     const identity = await authenticate(request);
     if (!adminDb) throw new ApiError(503, 'store_unavailable', 'History is temporarily unavailable.');
     const user = adminDb.collection('scanAccounts').doc(identity.uid);
-    let query = user.collection('history').orderBy('timestamp', 'desc').orderBy(FieldPath.documentId(), 'desc').limit(101);
+    const singleId = request.nextUrl.searchParams.get('id');
+    if (singleId) {
+      if (!/^[a-f0-9]{64}$/.test(singleId)) throw new ApiError(400, 'invalid_id', 'Choose a valid scan record.');
+      const doc = await user.collection('history').doc(singleId).get();
+      if (!doc.exists) throw new ApiError(404, 'not_found', 'Scan record not found.');
+      const row = doc.data()!;
+      const payload = row.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : row;
+      return NextResponse.json({ item: { id: row.id ?? doc.id, timestamp: row.timestamp, ...payload } }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    const rawLimit = Number(request.nextUrl.searchParams.get('limit') || 100);
+    const pageLimit = Number.isInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 100 ? rawLimit : 100;
+    let query = user.collection('history').orderBy('timestamp', 'desc').orderBy(FieldPath.documentId(), 'desc').limit(pageLimit + 1);
     const cursor = request.nextUrl.searchParams.get('cursor');
     if (cursor) {
       if (/^[a-f0-9]{64}$/.test(cursor)) {
@@ -31,26 +42,39 @@ export async function GET(request: NextRequest) {
       }
     }
     const [records, account] = await Promise.all([query.get(), user.get()]);
-    await getScanStore().reconcileStalePending(identity.uid);
+    await getScanStore().reconcileStalePending(identity.uid).catch(err => {
+      console.warn(JSON.stringify({ event: 'stale_pending_reconcile_failed', uid: identity.uid, error: err instanceof Error ? err.message : 'unknown' }));
+    });
     const totalScans = account.data()?.totalScans || 0;
     const lifetimeScans = account.data()?.lifetimeScans ?? totalScans;
     const summaryOnly = request.nextUrl.searchParams.get('view') === 'summary';
-    const items = records.docs.slice(0, 100).map(d => {
+    const items = records.docs.slice(0, pageLimit).map(d => {
       const row = d.data();
       if (!summaryOnly) return row;
+      const nested = row.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : row;
+      const evidence =
+        nested.allergenEvidence && typeof nested.allergenEvidence === 'object'
+          ? (nested.allergenEvidence as Record<string, unknown>)
+          : null;
       return {
         id: row.id ?? d.id,
         timestamp: row.timestamp,
         schemaVersion: row.schemaVersion ?? 1,
-        productName: row.productName ?? '',
-        brand: row.brand ?? '',
-        rating: row.rating ?? null,
-        novaGroup: row.novaGroup ?? null,
+        status: nested.status ?? 'success',
+        productName: nested.productName ?? '',
+        brand: nested.brand ?? '',
+        rating: nested.rating ?? null,
+        novaGroup: nested.novaGroup ?? null,
+        ingredientCount: Array.isArray(nested.ingredients) ? nested.ingredients.length : 0,
+        warningCount: Array.isArray(nested.warnings) ? nested.warnings.length : 0,
+        allergenEvidenceStatus: typeof evidence?.status === 'string' ? evidence.status : 'not_assessed',
+        hasAdditives: Array.isArray(nested.additives) && nested.additives.length > 0,
+        isSummary: true,
       };
     });
     return NextResponse.json({ items, totalScans, lifetimeScans,
-      nextCursor: records.size > 100
-        ? Buffer.from(JSON.stringify([records.docs[99].get('timestamp'), records.docs[99].id])).toString('base64url')
+      nextCursor: records.size > pageLimit
+        ? Buffer.from(JSON.stringify([records.docs[pageLimit - 1].get('timestamp'), records.docs[pageLimit - 1].id])).toString('base64url')
         : null }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return apiFailure(error, randomUUID()); }
 }
@@ -97,19 +121,23 @@ export async function DELETE(request: NextRequest) {
     await adminDb.runTransaction(async tx => {
       const ref = user.collection('history').doc(id);
       const operationRef = user.collection('operations').doc(id);
-      const [record, account, operation] = await tx.getAll(ref, user, operationRef);
-      if (account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      const tombstoneRef = user.collection('deletedHistory').doc(id);
+      const deletedRef = adminDb!.collection('deletedAccounts').doc(identity.uid);
+      const [record, account, operation, tombstone, deletedAccount] = await tx.getAll(ref, user, operationRef, tombstoneRef, deletedRef);
+      if (deletedAccount.exists || account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
       if (!record.exists) {
-        if (operation.data()?.response?.code === 'scan_deleted') return;
+        if (operation.data()?.response?.code === 'scan_deleted' || tombstone.exists) return;
         throw new ApiError(404, 'not_found', 'Scan record not found.');
       }
+      const deletedAt = Date.now();
       tx.delete(ref);
+      tx.set(tombstoneRef, { deletedAt, expiresAt: Timestamp.fromMillis(deletedAt + 30 * 24 * 60 * 60 * 1000) });
       // Remove retained product data from replay storage but keep the key tombstone.
       if (operation.exists) {
         tx.update(operationRef, {
           response: { status: 'error', code: 'scan_deleted', error: 'This scan was deleted.' },
           status: 410,
-          expiresAt: Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000),
+          expiresAt: Timestamp.fromMillis(deletedAt + 24 * 60 * 60 * 1000),
         });
       }
       tx.set(user, { totalScans: Math.max(0, (account.data()?.totalScans || 0) - 1) }, { merge: true });

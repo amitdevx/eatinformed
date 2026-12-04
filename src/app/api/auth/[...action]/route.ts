@@ -8,7 +8,7 @@ import { apiFailure } from '@/lib/scan-service';
 import { validateGoogleIdToken, DEFAULT_GOOGLE_WEB_CLIENT_ID } from '@/lib/google-auth';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '@/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '@/lib/google-profile';
-import { isNimConfigured } from '@/ai/nim';
+import { getNimHealth, isNimConfigured } from '@/ai/nim';
 import { Timestamp } from 'firebase-admin/firestore';
 
 type Context = { params: Promise<{ action?: string[] }> };
@@ -260,6 +260,7 @@ export async function GET(_request: NextRequest, context: Context) {
   const authConfigured = Boolean(adminAuth && adminDb && (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY));
   const googleAudience = process.env.GOOGLE_WEB_CLIENT_ID || DEFAULT_GOOGLE_WEB_CLIENT_ID;
   const bridgeConfigured = Boolean(process.env.BRIDGE_ENCRYPTION_KEY && Buffer.byteLength(process.env.BRIDGE_ENCRYPTION_KEY, 'utf8') >= 32);
+  const aiHealth = getNimHealth();
   return NextResponse.json(
     {
       status: authConfigured ? 'configured' : 'unavailable',
@@ -267,8 +268,10 @@ export async function GET(_request: NextRequest, context: Context) {
         auth: authConfigured,
         googleAuth: authConfigured && Boolean(googleAudience),
         aiAnalysis: isNimConfigured(),
+        aiOperational: aiHealth.operational,
         legacyBridge: bridgeConfigured,
       },
+      aiHealth,
     },
     { status: authConfigured ? 200 : 503, headers: { 'Cache-Control': 'no-store' } },
   );

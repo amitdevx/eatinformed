@@ -378,6 +378,19 @@ class FoodAuthService {
     if (parsed.isNotEmpty) FoodRepository.instance.applyServerMilestones(parsed);
   }
 
+  /// Syncs earned milestones for the current account when a session token is available (RE-021).
+  Future<void> syncCurrentAccountMilestones() async {
+    try {
+      final repo = FoodRepository.instance;
+      if (repo.account.state == AccountState.signedOut) return;
+      final token = await getSessionToken();
+      if (token == null || token.isEmpty) return;
+      await syncMilestones(token);
+    } catch (e) {
+      debugPrint('Milestone sync deferred: $e');
+    }
+  }
+
   /// Syncs locally earned milestone timestamps to the authenticated cloud profile (EI-022).
   Future<void> syncMilestones(String token) async {
     final repo = FoodRepository.instance;

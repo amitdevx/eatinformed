@@ -7679,10 +7679,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get foodAllowanceReached => 'Allowance reached';
 
   @override
-  String get foodAnalyzeLabel => 'Analyze label';
+  String get foodAnalyzeLabel => '分析标签';
 
   @override
-  String get foodAnalyzingLabel => 'Analyzing label...';
+  String get foodAnalyzingLabel => '正在分析标签...';
 
   @override
   String get foodStartingCamera => 'Starting camera...';
@@ -7691,13 +7691,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get foodCameraUnavailable => 'Camera unavailable on this device.';
 
   @override
-  String get foodPickFromGallery => 'Pick from gallery';
+  String get foodPickFromGallery => '从相册选择';
 
   @override
   String get foodRetryCamera => 'Retry camera';
 
   @override
-  String get foodRetake => 'Retake';
+  String get foodRetake => '重拍';
 
   @override
   String get foodNoAnalyzedProducts => 'No analyzed products yet';
@@ -7776,6 +7776,100 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get foodGoogleSignInFailed =>
       'Google sign-in could not be completed. You can retry or continue as guest.';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return '剩余 $remaining/$limit 次扫描';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return '下次可扫描时间：$time';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes 分钟后可再扫描',
+      one: '1 分钟后可再扫描',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'Retake or choose another photo';
+
+  @override
+  String get foodAnalyzeSemantics => 'Analyze selected photo';
+
+  @override
+  String get foodGallerySemantics => '从相册选择';
+
+  @override
+  String get foodCaptureSemantics => '拍照';
+
+  @override
+  String get foodCloseScannerSemantics => '关闭扫描仪';
+
+  @override
+  String get foodAnalysisInProgress => 'Analysis in progress. Please wait.';
+
+  @override
+  String get foodPhotoReadyToast => 'Photo ready · Tap Analyze to inspect food label';
+
+  @override
+  String get foodChooseReadablePhoto => 'Choose a readable food label photo first.';
+
+  @override
+  String get foodQuotaWaitToast => 'Scan allowance reached. Wait until the reset time shown above.';
+
+  @override
+  String get foodCameraDeniedGallery => 'Camera permission denied. Choose a photo from gallery.';
+
+  @override
+  String get foodCameraStartFailed => 'Camera could not be started.';
+
+  @override
+  String get foodTorchUnavailable => 'Torch not supported on this device.';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'Could not capture photo. Try gallery instead.';
+
+  @override
+  String get foodGalleryPickFailed => 'Could not select photo from gallery.';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ingredients',
+      one: '1 ingredient',
+      zero: 'Label summary saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count allergens or warnings',
+      one: '1 allergen or warning',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => '删除记录？';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -15409,6 +15503,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String get foodAiRow => 'Fill in with an AI';
+
+  @override
+  String get foodAiRowHint => 'From a label, a screenshot or a link';
+
+  @override
+  String get foodAiTitle => 'Food with AI';
+
+  @override
+  String get foodAiHow =>
+      'Copy the request and paste it into any chatbot together with a photo of the nutrition label, a screenshot of the product or a link to it. Then paste its answer here.';
+
+  @override
+  String get foodAiCheck => 'The form fills itself in. Check the values against the label before saving.';
+
+  @override
+  String get foodAiFill => 'Fill in the food';
+
+  @override
+  String get foodAiFilled => 'Food filled in';
+
+  @override
+  String get foodAiFilledHint => 'Check the values before saving';
+
+  @override
   String get foodScanHistory => '掃描記錄';
 
   @override
@@ -15431,4 +15550,209 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get foodKnowYourFood => '了解你的食物';
+
+  @override
+  String get foodScanSubtitle => 'Aim at ingredients or nutrition facts';
+
+  @override
+  String get foodCheckingAllowance => 'Checking scan allowance...';
+
+  @override
+  String get foodAllowanceUnavailableRetry => 'Allowance unavailable · Retry';
+
+  @override
+  String get foodAllowanceReached => 'Allowance reached';
+
+  @override
+  String get foodAnalyzeLabel => '分析標籤';
+
+  @override
+  String get foodAnalyzingLabel => '正在分析標籤...';
+
+  @override
+  String get foodStartingCamera => 'Starting camera...';
+
+  @override
+  String get foodCameraUnavailable => 'Camera unavailable on this device.';
+
+  @override
+  String get foodPickFromGallery => '從相簿選擇';
+
+  @override
+  String get foodRetryCamera => 'Retry camera';
+
+  @override
+  String get foodRetake => '重拍';
+
+  @override
+  String get foodNoAnalyzedProducts => 'No analyzed products yet';
+
+  @override
+  String get foodHistoryEmptyBody =>
+      'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.';
+
+  @override
+  String get foodSearchSavedScans => 'Search saved scans...';
+
+  @override
+  String get foodClearCache => 'Clear cache';
+
+  @override
+  String get foodNoMatchingScans => 'No matching scans found.';
+
+  @override
+  String get foodLoadMoreScans => 'Load more scans';
+
+  @override
+  String get foodLoadingMore => 'Loading…';
+
+  @override
+  String get foodAdditivesIntro =>
+      'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.';
+
+  @override
+  String get foodSearchAdditives => 'Search additives';
+
+  @override
+  String get foodAdditivesLoadError => 'Could not load the reference. Retry';
+
+  @override
+  String get foodNoMatchingAdditives => 'No matching additives.';
+
+  @override
+  String get foodMilestoneWelcomeTitle => 'Welcome';
+
+  @override
+  String get foodMilestoneWelcomeDesc => 'Started your EatInformed Food Passport.';
+
+  @override
+  String get foodMilestoneFirstScanTitle => 'First Scan';
+
+  @override
+  String get foodMilestoneFirstScanDesc => 'Scanned your first food label.';
+
+  @override
+  String get foodMilestoneAdditiveTitle => 'Additive Detective';
+
+  @override
+  String get foodMilestoneAdditiveDesc => 'Identify an additive in a completed label analysis.';
+
+  @override
+  String get foodMilestoneLabelMasterTitle => 'Label Master';
+
+  @override
+  String get foodMilestoneLabelMasterDesc => 'Logged 5 verified food label analyses.';
+
+  @override
+  String get foodAccountSignedOut => 'Signed out';
+
+  @override
+  String get foodAccountGuest => 'Guest session';
+
+  @override
+  String get foodAccountMemberOffline => 'Google Member (Offline / Unverified)';
+
+  @override
+  String get foodAccountMemberVerified => 'Google Member (Verified)';
+
+  @override
+  String get foodSignInRequiredScan => 'Choose Continue as guest or sign in before scanning.';
+
+  @override
+  String get foodGoogleSignInFailed =>
+      'Google sign-in could not be completed. You can retry or continue as guest.';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return '剩餘 $remaining/$limit 次掃描';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return '下次可掃描時間：$time';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes 分鐘後可再掃描',
+      one: '1 分鐘後可再掃描',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'Retake or choose another photo';
+
+  @override
+  String get foodAnalyzeSemantics => 'Analyze selected photo';
+
+  @override
+  String get foodGallerySemantics => '從相簿選擇';
+
+  @override
+  String get foodCaptureSemantics => '拍照';
+
+  @override
+  String get foodCloseScannerSemantics => '關閉掃描器';
+
+  @override
+  String get foodAnalysisInProgress => 'Analysis in progress. Please wait.';
+
+  @override
+  String get foodPhotoReadyToast => 'Photo ready · Tap Analyze to inspect food label';
+
+  @override
+  String get foodChooseReadablePhoto => 'Choose a readable food label photo first.';
+
+  @override
+  String get foodQuotaWaitToast => 'Scan allowance reached. Wait until the reset time shown above.';
+
+  @override
+  String get foodCameraDeniedGallery => 'Camera permission denied. Choose a photo from gallery.';
+
+  @override
+  String get foodCameraStartFailed => 'Camera could not be started.';
+
+  @override
+  String get foodTorchUnavailable => 'Torch not supported on this device.';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'Could not capture photo. Try gallery instead.';
+
+  @override
+  String get foodGalleryPickFailed => 'Could not select photo from gallery.';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ingredients',
+      one: '1 ingredient',
+      zero: 'Label summary saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count allergens or warnings',
+      one: '1 allergen or warning',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => '刪除紀錄？';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
+  }
 }

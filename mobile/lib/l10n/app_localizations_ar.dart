@@ -8042,162 +8042,255 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get foodAiRow => 'Fill in with an AI';
+  String get foodAiRow => 'إدخال بالذكاء الاصطناعي';
 
   @override
-  String get foodAiRowHint => 'From a label, a screenshot or a link';
+  String get foodAiRowHint => 'من ملصق أو لقطة شاشة أو رابط';
 
   @override
-  String get foodAiTitle => 'Food with AI';
+  String get foodAiTitle => 'الغذاء بالذكاء الاصطناعي';
 
   @override
   String get foodAiHow =>
-      'Copy the request and paste it into any chatbot together with a photo of the nutrition label, a screenshot of the product or a link to it. Then paste its answer here.';
+      'انسخ الطلب والصقه في أي محادثة مع صورة لملصق التغذية أو لقطة أو رابط، ثم الصق الإجابة هنا.';
 
   @override
-  String get foodAiCheck => 'The form fills itself in. Check the values against the label before saving.';
+  String get foodAiCheck => 'يمتلئ النموذج تلقائياً. راجع القيم مقارنةً بالملصق قبل الحفظ.';
 
   @override
-  String get foodAiFill => 'Fill in the food';
+  String get foodAiFill => 'ملء بيانات الطعام';
 
   @override
-  String get foodAiFilled => 'Food filled in';
+  String get foodAiFilled => 'تم ملء البيانات';
 
   @override
-  String get foodAiFilledHint => 'Check the values before saving';
+  String get foodAiFilledHint => 'راجع القيم قبل الحفظ';
 
   @override
-  String get foodScanHistory => 'سجل المسح';
+  String get foodScanHistory => 'سجل الفحوصات';
 
   @override
   String get foodAdditives => 'المضافات';
 
   @override
-  String get foodPassport => 'جواز الغذاء';
+  String get foodPassport => 'جواز الطعام';
 
   @override
-  String get foodScanLabel => 'مسح ملصق الطعام';
+  String get foodScanLabel => 'فحص ملصق الطعام';
 
   @override
   String get foodLabelAnalysis => 'تحليل الملصق';
 
   @override
-  String get foodAllergies => 'حساسية الطعام والتنبيهات';
+  String get foodAllergies => 'الحساسية والتنبيهات';
 
   @override
   String get foodSignInSync => 'تسجيل الدخول والمزامنة';
 
   @override
-  String get foodKnowYourFood => 'تعرّف على طعامك';
+  String get foodKnowYourFood => 'اعرف طعامك';
 
   @override
-  String get foodScanSubtitle => 'Aim at ingredients or nutrition facts';
+  String get foodScanSubtitle => 'وجّه الكاميرا نحو المكونات أو القيم الغذائية';
 
   @override
-  String get foodCheckingAllowance => 'Checking scan allowance...';
+  String get foodCheckingAllowance => 'جاري التحقق من رصيد الفحص...';
 
   @override
-  String get foodAllowanceUnavailableRetry => 'Allowance unavailable · Retry';
+  String get foodAllowanceUnavailableRetry => 'الرصيد غير متاح · إعادة المحاولة';
 
   @override
-  String get foodAllowanceReached => 'Allowance reached';
+  String get foodAllowanceReached => 'تم بلوغ الحد الأقصى';
 
   @override
-  String get foodAnalyzeLabel => 'Analyze label';
+  String get foodAnalyzeLabel => 'تحليل الملصق';
 
   @override
-  String get foodAnalyzingLabel => 'Analyzing label...';
+  String get foodAnalyzingLabel => 'جاري تحليل الملصق...';
 
   @override
-  String get foodStartingCamera => 'Starting camera...';
+  String get foodStartingCamera => 'جاري تشغيل الكاميرا...';
 
   @override
-  String get foodCameraUnavailable => 'Camera unavailable on this device.';
+  String get foodCameraUnavailable => 'الكاميرا غير متاحة على هذا الجهاز.';
 
   @override
-  String get foodPickFromGallery => 'Pick from gallery';
+  String get foodPickFromGallery => 'اختر من المعرض';
 
   @override
-  String get foodRetryCamera => 'Retry camera';
+  String get foodRetryCamera => 'إعادة تشغيل الكاميرا';
 
   @override
-  String get foodRetake => 'Retake';
+  String get foodRetake => 'إعادة الالتقاط';
 
   @override
-  String get foodNoAnalyzedProducts => 'No analyzed products yet';
+  String get foodNoAnalyzedProducts => 'لا توجد منتجات محللة بعد';
 
   @override
-  String get foodHistoryEmptyBody =>
-      'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.';
+  String get foodHistoryEmptyBody => 'ستظهر فحوصات الملصقات المحفوظة وتحليلات مسببات الحساسية هنا.';
 
   @override
-  String get foodSearchSavedScans => 'Search saved scans...';
+  String get foodSearchSavedScans => 'ابحث في الفحوصات المحفوظة...';
 
   @override
-  String get foodClearCache => 'Clear cache';
+  String get foodClearCache => 'مسح الذاكرة المؤقتة';
 
   @override
-  String get foodNoMatchingScans => 'No matching scans found.';
+  String get foodNoMatchingScans => 'لم يتم العثور على فحوصات مطابقة.';
 
   @override
-  String get foodLoadMoreScans => 'Load more scans';
+  String get foodLoadMoreScans => 'تحميل المزيد';
 
   @override
-  String get foodLoadingMore => 'Loading…';
+  String get foodLoadingMore => 'جاري التحميل…';
 
   @override
   String get foodAdditivesIntro =>
-      'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.';
+      'ابحث عن أسماء المكونات ورموز الملصقات. هذا المرجع لا يقيّم المنتج ولا يضمن سلامة الحساسية.';
 
   @override
-  String get foodSearchAdditives => 'Search additives';
+  String get foodSearchAdditives => 'البحث عن المضافات';
 
   @override
-  String get foodAdditivesLoadError => 'Could not load the reference. Retry';
+  String get foodAdditivesLoadError => 'تعذر تحميل المرجع. أعد المحاولة';
 
   @override
-  String get foodNoMatchingAdditives => 'No matching additives.';
+  String get foodNoMatchingAdditives => 'لا توجد مضافات مطابقة.';
 
   @override
-  String get foodMilestoneWelcomeTitle => 'Welcome';
+  String get foodMilestoneWelcomeTitle => 'مرحباً';
 
   @override
-  String get foodMilestoneWelcomeDesc => 'Started your EatInformed Food Passport.';
+  String get foodMilestoneWelcomeDesc => 'بدأت جواز EatInformed للطعام.';
 
   @override
-  String get foodMilestoneFirstScanTitle => 'First Scan';
+  String get foodMilestoneFirstScanTitle => 'أول فحص';
 
   @override
-  String get foodMilestoneFirstScanDesc => 'Scanned your first food label.';
+  String get foodMilestoneFirstScanDesc => 'قمت بفحص أول ملصق طعام.';
 
   @override
-  String get foodMilestoneAdditiveTitle => 'Additive Detective';
+  String get foodMilestoneAdditiveTitle => 'محقق المضافات';
 
   @override
-  String get foodMilestoneAdditiveDesc => 'Identify an additive in a completed label analysis.';
+  String get foodMilestoneAdditiveDesc => 'اكتشفت مادة مضافة في تحليل مكتمل.';
 
   @override
-  String get foodMilestoneLabelMasterTitle => 'Label Master';
+  String get foodMilestoneLabelMasterTitle => 'خبير الملصقات';
 
   @override
-  String get foodMilestoneLabelMasterDesc => 'Logged 5 verified food label analyses.';
+  String get foodMilestoneLabelMasterDesc => 'سجلت 5 تحليلات مؤكدة لملصقات الطعام.';
 
   @override
-  String get foodAccountSignedOut => 'Signed out';
+  String get foodAccountSignedOut => 'تم تسجيل الخروج';
 
   @override
-  String get foodAccountGuest => 'Guest session';
+  String get foodAccountGuest => 'جلسة ضيف';
 
   @override
-  String get foodAccountMemberOffline => 'Google Member (Offline / Unverified)';
+  String get foodAccountMemberOffline => 'عضو Google (دون اتصال)';
 
   @override
-  String get foodAccountMemberVerified => 'Google Member (Verified)';
+  String get foodAccountMemberVerified => 'عضو Google (موثق)';
 
   @override
-  String get foodSignInRequiredScan => 'Choose Continue as guest or sign in before scanning.';
+  String get foodSignInRequiredScan => 'اختر المتابعة كضيف أو سجل الدخول قبل الفحص.';
 
   @override
   String get foodGoogleSignInFailed =>
-      'Google sign-in could not be completed. You can retry or continue as guest.';
+      'تعذر إكمال تسجيل الدخول عبر Google. يمكنك إعادة المحاولة أو المتابعة كضيف.';
+
+  @override
+  String foodQuotaRemaining(int remaining, int limit) {
+    return 'متبقي $remaining من أصل $limit فحوصات';
+  }
+
+  @override
+  String foodQuotaNextAt(String time) {
+    return 'الفحص التالي متاح الساعة $time';
+  }
+
+  @override
+  String foodQuotaNextInMin(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'الفحص التالي بعد $minutes دقيقة',
+      one: 'الفحص التالي بعد دقيقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodRetakeSemantics => 'إعادة التقاط أو اختيار صورة أخرى';
+
+  @override
+  String get foodAnalyzeSemantics => 'تحليل الصورة المحددة';
+
+  @override
+  String get foodGallerySemantics => 'اختيار صورة من المعرض';
+
+  @override
+  String get foodCaptureSemantics => 'التقاط صورة';
+
+  @override
+  String get foodCloseScannerSemantics => 'إغلاق الماسح';
+
+  @override
+  String get foodAnalysisInProgress => 'التحليل قيد التقدم. يرجى الانتظار.';
+
+  @override
+  String get foodPhotoReadyToast => 'الصورة جاهزة · اضغط تحليل لفحص الملصق';
+
+  @override
+  String get foodChooseReadablePhoto => 'اختر صورة واضحة لملصق الطعام أولاً.';
+
+  @override
+  String get foodQuotaWaitToast => 'تم بلوغ حد الفحص. انتظر حتى وقت إعادة التعيين.';
+
+  @override
+  String get foodCameraDeniedGallery => 'تم رفض إذن الكاميرا. اختر صورة من المعرض.';
+
+  @override
+  String get foodCameraStartFailed => 'تعذر تشغيل الكاميرا.';
+
+  @override
+  String get foodTorchUnavailable => 'الفلاش غير مدعوم على هذا الجهاز.';
+
+  @override
+  String get foodCaptureFailedTryGallery => 'تعذر التقاط الصورة. جرّب المعرض.';
+
+  @override
+  String get foodGalleryPickFailed => 'تعذر اختيار صورة من المعرض.';
+
+  @override
+  String foodHistoryIngredientsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مكونات',
+      one: 'مكون واحد',
+      zero: 'تم حفظ ملخص الملصق',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String foodHistoryWarningsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تحذيرات أو مسببات حساسية',
+      one: 'تحذير أو مسبب حساسية واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodHistoryDeleteConfirmTitle => 'حذف الفحص؟';
+
+  @override
+  String foodHistoryDeleteConfirmBody(String name) {
+    return 'حذف \"$name\" من سجل هذا الحساب؟ لا يمكن التراجع عن ذلك.';
+  }
 }

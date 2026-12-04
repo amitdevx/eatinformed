@@ -11,6 +11,7 @@ import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
+import 'package:eatinformed/theme/app_colors.dart';
 import 'package:eatinformed/theme/app_theme.dart';
 
 class PermissionCamera extends CameraPlatform {
@@ -199,5 +200,94 @@ void main() {
     }
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('RE-012/RE-013/RE-015/RE-020: sticky green Analyze footer stays reachable, blocks double tap & close while analyzing', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'auth_session':
+          '{"v":1,"token":"tok-active","expiresAt":${DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch},"uid":"scanner-active","isGuest":true}',
+    });
+    FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+      'status': 'success',
+      'token': 'tok-active',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'scanner-active', 'isAnonymous': true},
+    };
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'scanner-active', isGuest: true));
+    FoodScanService.instance.testQuotaHandler = () async => {
+      'status': 'success',
+      'quota': {'remaining': 3, 'limit': 4, 'nextAvailableAt': null},
+    };
+    final tempDir = Directory.systemTemp.createTempSync('eatinformed-scanner-re012-');
+    final lostFile = File('${tempDir.path}/label.jpg')
+      ..writeAsBytesSync(img.encodeJpg(img.Image(width: 24, height: 24)));
+    final previousCamera = CameraPlatform.instance;
+    final previousPicker = ImagePickerPlatform.instance;
+    CameraPlatform.instance = _UnavailableCamera();
+    ImagePickerPlatform.instance = LostDataPicker(lostFile.path);
+    var scanCalls = 0;
+    final scanStarted = Completer<void>();
+    final pendingScan = Completer<Map<String, dynamic>>();
+    FoodScanService.instance.testHandler = (_, _) {
+      scanCalls++;
+      if (!scanStarted.isCompleted) scanStarted.complete();
+      return pendingScan.future;
+    };
+    addTearDown(() async {
+      FoodScanService.instance.testQuotaHandler = null;
+      FoodScanService.instance.testHandler = null;
+      CameraPlatform.instance = previousCamera;
+      ImagePickerPlatform.instance = previousPicker;
+      await FoodRepository.instance.reset();
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(320, 568), textScaler: TextScaler.linear(2.0)),
+          child: const Scaffold(body: ScannerSheet()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final analyzeFinder = find.text('Analyze label');
+    final closeFinder = find.bySemanticsLabel('Close scanner');
+    expect(analyzeFinder, findsOneWidget);
+    expect(closeFinder, findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Analyze selected photo')), findsOneWidget);
+    expect(tester.getRect(analyzeFinder).bottom, lessThanOrEqualTo(568));
+    expect(AppColors.dark.primaryAction, const Color(0xFF22C55E));
+
+    // Rapid double tap sets _analyzing synchronously before awaits and dispatches only 1 scan request.
+    await tester.tap(analyzeFinder);
+    await tester.tap(analyzeFinder);
+    await tester.pump();
+    expect(find.text('Analyzing label...'), findsOneWidget);
+    for (int i = 0; i < 30 && !scanStarted.isCompleted; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(scanCalls, 1);
+
+    // Tapping Close while analyzing does NOT dismiss the sheet.
+    await tester.tap(closeFinder);
+    await tester.pump();
+    expect(find.byType(ScannerSheet), findsOneWidget);
+
+    pendingScan.completeError(const FoodScanFailure('Upstream timed out', terminal: false, requestId: 'req-123'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
