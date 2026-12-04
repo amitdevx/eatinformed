@@ -52,7 +52,7 @@ export default function PrivacyPage() {
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary text-xs font-medium">3</div>
-                <p><strong>Account Data:</strong> Email, display name, handle, profile photo, allergy preferences, and allergy edit status (if you create an account).</p>
+                <p><strong>Account Data:</strong> Email, display name, handle, allergy preferences, earned milestones, and allergy edit status (if you create an account). Custom profile avatar and banner photos selected in the mobile app are stored only on your device and are not synced to cloud profiles.</p>
               </div>
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary text-xs font-medium">4</div>
@@ -96,8 +96,8 @@ export default function PrivacyPage() {
               <h2 className="text-xl font-semibold text-foreground">Retention &amp; Deletion</h2>
             </div>
             <div className="space-y-3 text-sm text-muted-foreground">
-              <p><strong>Account Data:</strong> Profile and server scan records remain until deleted. The mobile app&apos;s Settings → Account → Delete Account removes the profile, server scan history and operation records, associated authentication artifacts, and Firebase Auth user. Locally cached files and device settings may need to be cleared separately.</p>
-              <p><strong>Guest Sessions:</strong> Local scan cache and preferences are tied to the guest UID. Clearing the guest profile (Settings → Account → Reset Guest Profile) removes local data; server-side guest data is not automatically deleted (see EI-112).</p>
+              <p><strong>Account Data:</strong> Profile and server scan records remain until deleted. Using Delete Account (in Android Settings → Account or on the web <Link href="/support#data-controls" className="text-primary underline">Support data controls</Link> section) blocks concurrent writes, deletes your profile, server scan history, operation records, and authentication artifacts, and removes the Firebase Auth user. Locally cached files and device settings may need to be cleared separately.</p>
+              <p><strong>Guest Sessions:</strong> Local scan cache and preferences are tied to the guest UID. Clearing the guest profile in mobile Settings removes local data; server-side guest data requires deleting the active session via Delete Account before signing out.</p>
               <p><strong>Scan Images:</strong> Submitted images are processed by the configured provider and are not included in server scan history. Provider retention is controlled by the provider&apos;s current terms.</p>
               <p><strong>Mobile Backup Export:</strong> The ZIP backup contains the mobile device&apos;s local food data, including cached scans, allergy preferences, and earned milestones. It does not include all server records or profile data. Signed-in users can separately download server profile and scan data through the web account export endpoint.</p>
             </div>

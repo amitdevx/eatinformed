@@ -89,10 +89,13 @@ class HomeScreen extends StatelessWidget {
               children: [
                 HomeFolder(
                   title: t.foodScanHistory,
-                  detail:
-                      (FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length) == 0
-                      ? 'No analyzed products yet'
-                      : '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} ${(FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length) == 1 ? 'saved product' : 'saved products'}',
+                  detail: FoodRepository.instance.serverTotalScans != null
+                      ? (FoodRepository.instance.serverTotalScans == 0
+                            ? 'No saved scans yet'
+                            : '${FoodRepository.instance.serverTotalScans} ${FoodRepository.instance.serverTotalScans == 1 ? 'saved product' : 'saved products'}')
+                      : (FoodRepository.instance.scans.isEmpty
+                            ? 'Open to sync scan history'
+                            : '${FoodRepository.instance.scans.length} cached locally · Open to sync'),
                   peek: const Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
@@ -100,7 +103,7 @@ class HomeScreen extends StatelessWidget {
                       child: Icon(PhosphorIconsRegular.clockCounterClockwise),
                     ),
                   ),
-                  onTap: fit.goProgress,
+                  onTap: fit.goScanHistory,
                 ),
                 const SizedBox(height: 14),
                 HomeFolder(
@@ -110,7 +113,7 @@ class HomeScreen extends StatelessWidget {
                     alignment: Alignment.topCenter,
                     child: Padding(padding: EdgeInsets.only(top: 10), child: Icon(PhosphorIconsRegular.leaf)),
                   ),
-                  onTap: fit.goExercises,
+                  onTap: fit.goAdditives,
                 ),
               ],
             ),
@@ -168,7 +171,7 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(width: 12),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: fit.goProgress,
+          onTap: fit.goScanHistory,
           child: ListenableBuilder(
             listenable: FoodRepository.instance,
             builder: (context, _) => Semantics(

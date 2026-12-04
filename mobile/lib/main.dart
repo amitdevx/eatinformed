@@ -43,9 +43,17 @@ Future<void> _initializeAppState() async {
   await GraphicsMode.load();
   AppIcon.load();
   fit.loadFromStore(restoreFitnessSession: false);
-  // Welcome milestone is account-scoped; only reconcile for eligible accounts.
-  // Do not block startup on achievement persistence (EI-003).
-  if (fit.onboarded && FoodRepository.instance.account.state != AccountState.signedOut) {
+  // Welcome milestone is account-scoped; only reconcile for accounts with
+  // account-level onboarding evidence (EI-004), without blocking startup (EI-003).
+  final currentAcc = FoodRepository.instance.account;
+  if (currentAcc.state != AccountState.signedOut &&
+      (FoodRepository.instance.isCurrentAccountOnboarded ||
+          (fit.onboarded && currentAcc.uid == 'guest-local'))) {
+    if (!FoodRepository.instance.isCurrentAccountOnboarded) {
+      FoodRepository.instance.markAccountOnboarded().catchError((e) {
+        debugPrint('Account onboarding flag persistence failed: $e');
+      });
+    }
     FoodRepository.instance.markWelcome().catchError((e) {
       debugPrint('Welcome milestone persistence failed: $e');
     });

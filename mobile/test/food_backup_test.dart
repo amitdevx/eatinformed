@@ -1,7 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/food_backup.dart';
+
+class _FailingWritePrefsStore extends SharedPreferencesStorePlatform {
+  _FailingWritePrefsStore(this.delegate);
+  final SharedPreferencesStorePlatform delegate;
+
+  @override
+  Future<bool> clear() => delegate.clear();
+
+  @override
+  Future<Map<String, Object>> getAll() => delegate.getAll();
+
+  @override
+  Future<bool> remove(String key) => delegate.remove(key);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async => false;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,5 +67,49 @@ void main() {
     await repository.setAccount(const FoodAccount(uid: 'different-owner', isGuest: true));
     await expectLater(restoreFoodBackup(backup, repository), throwsFormatException);
     expect(repository.scans, isEmpty);
+  });
+
+  test('imported backup scans do not unlock verified-only scan achievements or leak on failed commit', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'backup-rollback-owner', isGuest: true));
+    repo.setAllergies(const FoodAllergies(items: ['Milk']));
+
+    final backup = {
+      'version': 2,
+      'ownerUid': repo.account.uid,
+      'allergies': {'items': ['Soy']},
+      'scans': [
+        FoodScanResult(
+          scanId: 'f' * 64,
+          productName: 'Imported Snack',
+          additives: const ['Citric Acid'],
+          scannedAt: DateTime(2025, 1, 1),
+        ).toJson(),
+      ],
+      'milestones': [
+        {'id': 'grocery_pro', 'earnedAt': '2025-02-01T00:00:00.000Z'},
+      ],
+    };
+
+    await restoreFoodBackup(backup, repo);
+    expect(repo.scans.single.isLocalImport, isTrue);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').isEarned, isFalse);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'additive_detective').isEarned, isFalse);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').isEarned, isTrue);
+
+    final originalStore = SharedPreferencesStorePlatform.instance;
+    SharedPreferencesStorePlatform.instance = _FailingWritePrefsStore(originalStore);
+    addTearDown(() => SharedPreferencesStorePlatform.instance = originalStore);
+    final nextBackup = {
+      'version': 2,
+      'ownerUid': repo.account.uid,
+      'allergies': {'items': ['Eggs']},
+      'scans': <dynamic>[],
+      'milestones': <dynamic>[],
+    };
+    await expectLater(restoreFoodBackup(nextBackup, repo), throwsStateError);
+    expect(repo.allergies.items, ['Soy']);
+    expect(repo.scans, hasLength(1));
   });
 }

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../l10n/l10n.dart';
+import '../models/food_contracts.dart';
 import '../screens/about_screen.dart';
 import '../screens/additives_screen.dart';
 import '../screens/scan_history_screen.dart';
@@ -27,6 +28,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/glass.dart';
+import '../widgets/liquid_notch.dart';
 import '../widgets/ui_kit.dart';
 import 'desktop.dart';
 
@@ -40,17 +42,10 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   static const _blurTop = {
     'home',
-    'progress',
-    'session',
+    'history',
+    'additives',
+    'passport',
     'about',
-    'ai-plan',
-    'exercise-detail',
-    'measures',
-    'routines',
-    'tools',
-    'tools-detail',
-    'health',
-    'nutrition',
   };
 
 
@@ -75,6 +70,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     glassShown.addListener(_syncSnap);
     sheetRecede.addListener(_syncBlurSnap);
     fit.addListener(_fitChanged);
+    FoodRepository.instance.milestoneUnlockNotifier.addListener(_onMilestoneUnlocked);
     NutritionWidgets.listenOpen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final open = await NutritionWidgets.takeOpen();
@@ -82,6 +78,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       if (open == 'scan' || open == 'play') _openFromWidget(open!);
       await fit.readDisplay();
       if (mounted) await _offerLiteMode();
+    });
+  }
+
+  void _onMilestoneUnlocked() {
+    final milestone = FoodRepository.instance.milestoneUnlockNotifier.value;
+    if (milestone == null || !mounted || !fit.onboarded) return;
+    FoodRepository.instance.milestoneUnlockNotifier.value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showNotchToast(
+        context,
+        'Unlocked: ${milestone.localizedTitle(t)}',
+        subtitle: milestone.localizedDescription(t),
+        icon: milestone.icon,
+        accent: context.gc.accent,
+      );
     });
   }
 
@@ -198,6 +210,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     glassOpen.removeListener(_syncSnap);
     glassShown.removeListener(_syncSnap);
     fit.removeListener(_fitChanged);
+    FoodRepository.instance.milestoneUnlockNotifier.removeListener(_onMilestoneUnlocked);
     _snap.dispose();
     _collapse.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -421,8 +434,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   String? _compactTitle() => switch (fit.route) {
         'home' => t.longDate(DateTime.now()),
-        'progress' => t.foodScanHistory,
-        'exercises' => t.foodAdditives,
+        'history' || 'progress' => t.foodScanHistory,
+        'additives' || 'exercises' => t.foodAdditives,
         'preferences' => t.settings,
         'routines' => t.routines,
         'tools' => t.tools,
@@ -440,6 +453,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       case 'progress':
       case 'history':
         return const ScanHistoryScreen();
+      case 'additives':
       case 'exercises':
         return const AdditivesScreen();
       case 'settings':
@@ -552,7 +566,7 @@ class _NavBarState extends State<_NavBar> {
   static const height = 68.0;
   double _iw = 58.0;
   static const _fabW = 48.0;
-  static const _routes = ['home', 'progress', 'exercises', 'settings'];
+  static const _routes = ['home', 'history', 'additives', 'settings'];
 
   double? _dragX;
   int? _hover;
@@ -563,9 +577,9 @@ class _NavBarState extends State<_NavBar> {
   int get _selectedIndex {
     if (_hover != null) return _hover!;
     final r = fit.route;
-    if (r == 'progress' || r == 'history' || r == 'compare' || r == 'timeline' || r == 'measures') return 1;
-    if (r == 'exercises' || r == 'exercise-detail' || r == 'places') return 2;
-    if (r == 'settings' || r == 'preferences' || r == 'awards' || r == 'passes' || r == 'about' || r == 'moments' || r == 'health' || r.startsWith('preferences/')) return 3;
+    if (r == 'history' || r == 'progress' || r == 'compare' || r == 'timeline' || r == 'measures') return 1;
+    if (r == 'additives' || r == 'exercises' || r == 'exercise-detail' || r == 'places') return 2;
+    if (r == 'settings' || r == 'passport' || r == 'preferences' || r == 'awards' || r == 'passes' || r == 'about' || r == 'moments' || r == 'health' || r.startsWith('preferences/')) return 3;
     final i = _routes.indexOf(r);
     return i < 0 ? 0 : i;
   }
@@ -577,7 +591,7 @@ class _NavBarState extends State<_NavBar> {
         _ => 3 * _iw + 4 * _gap + _fabW,
       };
 
-  void _go(int i) => [fit.goHome, fit.goProgress, fit.goExercises, fit.goSettings][i]();
+  void _go(int i) => [fit.goHome, fit.goScanHistory, fit.goAdditives, fit.goSettings][i]();
 
   int _nearest(double x) {
     var best = 0;
@@ -678,10 +692,10 @@ class _NavBarState extends State<_NavBar> {
                     children: [
                       _item(context, 0, PhosphorIconsRegular.house, PhosphorIconsFill.house, t.home, fit.goHome),
                       _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, t.foodScanHistory,
-                          fit.goProgress),
+                          fit.goScanHistory),
                       _fab(context),
                       _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, t.foodAdditives,
-                          fit.goExercises),
+                          fit.goAdditives),
                       _item(context, 3, PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle, t.foodPassport,
                           fit.goSettings),
                     ],
@@ -930,15 +944,15 @@ class _Sidebar extends StatelessWidget {
 
   static const _main = [
     ('home', PhosphorIconsRegular.house, PhosphorIconsFill.house),
-    ('progress', PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp),
-    ('exercises', PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf),
+    ('history', PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp),
+    ('additives', PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf),
     ('settings', PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle),
   ];
 
   String _label(String id) => switch (id) {
         'home' => titleCase(t.home),
-        'progress' => t.foodScanHistory,
-        'exercises' => t.foodAdditives,
+        'history' || 'progress' => t.foodScanHistory,
+        'additives' || 'exercises' => t.foodAdditives,
         'settings' => t.foodPassport,
         'routines' => 'Shopping Lists',
         'notes' => titleCase(t.journal),
@@ -951,10 +965,12 @@ class _Sidebar extends StatelessWidget {
     switch (id) {
       case 'home':
         fit.goHome();
+      case 'history':
       case 'progress':
-        fit.goProgress();
+        fit.goScanHistory();
+      case 'additives':
       case 'exercises':
-        fit.goExercises();
+        fit.goAdditives();
       case 'settings':
         fit.goSettings();
       case 'routines':
@@ -981,8 +997,8 @@ class _Sidebar extends StatelessWidget {
     if (r == 'routine-edit' || r == 'ai-plan') return 'routines';
     if (r == 'note-edit') return 'notes';
     if (r == 'tools-detail') return 'tools';
-    if (r == 'exercise-detail') return 'exercises';
-    if (const ['history', 'measures', 'timeline', 'compare', 'health'].contains(r)) return 'progress';
+    if (r == 'exercise-detail') return 'additives';
+    if (const ['progress', 'measures', 'timeline', 'compare', 'health'].contains(r)) return 'history';
     if (const ['awards', 'moments', 'passes', 'about', 'places'].contains(r)) return 'settings';
     return r;
   }

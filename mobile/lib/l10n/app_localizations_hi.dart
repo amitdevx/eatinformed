@@ -7962,4 +7962,115 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get foodKnowYourFood => 'अपने भोजन को जानें';
+
+  @override
+  String get foodScanSubtitle => 'Aim at ingredients or nutrition facts';
+
+  @override
+  String get foodCheckingAllowance => 'Checking scan allowance...';
+
+  @override
+  String get foodAllowanceUnavailableRetry => 'Allowance unavailable · Retry';
+
+  @override
+  String get foodAllowanceReached => 'Allowance reached';
+
+  @override
+  String get foodAnalyzeLabel => 'Analyze label';
+
+  @override
+  String get foodAnalyzingLabel => 'Analyzing label...';
+
+  @override
+  String get foodStartingCamera => 'Starting camera...';
+
+  @override
+  String get foodCameraUnavailable => 'Camera unavailable on this device.';
+
+  @override
+  String get foodPickFromGallery => 'Pick from gallery';
+
+  @override
+  String get foodRetryCamera => 'Retry camera';
+
+  @override
+  String get foodRetake => 'Retake';
+
+  @override
+  String get foodNoAnalyzedProducts => 'No analyzed products yet';
+
+  @override
+  String get foodHistoryEmptyBody =>
+      'Your saved food label scans and allergen analyses will appear here. Scan a product label to get started.';
+
+  @override
+  String get foodSearchSavedScans => 'Search saved scans...';
+
+  @override
+  String get foodClearCache => 'Clear cache';
+
+  @override
+  String get foodNoMatchingScans => 'No matching scans found.';
+
+  @override
+  String get foodLoadMoreScans => 'Load more scans';
+
+  @override
+  String get foodLoadingMore => 'Loading…';
+
+  @override
+  String get foodAdditivesIntro =>
+      'Search ingredient names and label codes. This reference does not assess a product or determine allergen safety.';
+
+  @override
+  String get foodSearchAdditives => 'Search additives';
+
+  @override
+  String get foodAdditivesLoadError => 'Could not load the reference. Retry';
+
+  @override
+  String get foodNoMatchingAdditives => 'No matching additives.';
+
+  @override
+  String get foodMilestoneWelcomeTitle => 'Welcome';
+
+  @override
+  String get foodMilestoneWelcomeDesc => 'Started your EatInformed Food Passport.';
+
+  @override
+  String get foodMilestoneFirstScanTitle => 'First Scan';
+
+  @override
+  String get foodMilestoneFirstScanDesc => 'Scanned your first food label.';
+
+  @override
+  String get foodMilestoneAdditiveTitle => 'Additive Detective';
+
+  @override
+  String get foodMilestoneAdditiveDesc => 'Identify an additive in a completed label analysis.';
+
+  @override
+  String get foodMilestoneLabelMasterTitle => 'Label Master';
+
+  @override
+  String get foodMilestoneLabelMasterDesc => 'Logged 5 verified food label analyses.';
+
+  @override
+  String get foodAccountSignedOut => 'Signed out';
+
+  @override
+  String get foodAccountGuest => 'Guest session';
+
+  @override
+  String get foodAccountMemberOffline => 'Google Member (Offline / Unverified)';
+
+  @override
+  String get foodAccountMemberVerified => 'Google Member (Verified)';
+
+  @override
+  String get foodSignInRequiredScan => 'Choose Continue as guest or sign in before scanning.';
+
+  @override
+  String get foodGoogleSignInFailed =>
+      'Google sign-in could not be completed. You can retry or continue as guest.';
 }

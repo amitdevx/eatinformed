@@ -10,9 +10,9 @@ import { authenticate } from '../src/lib/request';
 import { ScanStore } from '../src/lib/quota';
 import { createScanHandler } from '../src/lib/scan-service';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
-import { POST as authPost } from '../src/app/api/auth/[...action]/route';
+import { POST as authPost, GET as authGet } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
-import { PATCH as profilePatch, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
+import { PATCH as profilePatch, PUT as profilePut, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
 import { ApiError } from '../src/lib/api-error';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '../src/lib/google-profile';
@@ -421,4 +421,152 @@ test('browser-to-app exchange uses the same UID and is verifier-protected and si
     mode: 'exchange', code: mismatchCode, verifier: mismatchVerifier,
   }), context);
   assert.equal(mismatch.status, 401);
+});
+
+test('lifetimeScans and cloud milestones survive history deletion', async () => {
+  const account = await login(true);
+  const uid = account.user.uid;
+  const store = new ScanStore(adminDb!);
+  for (let i = 0; i < 5; i++) {
+    const key = `lifetime-${uid}-${i}-${randomUUID()}`;
+    const res = await store.reserve({ uid, isGuest: false }, key, `hash-${i}`);
+    assert.equal(res.status, 202);
+    const done = await store.finish({ uid, isGuest: false }, key, {
+      status: 'success',
+      productName: `Product ${i}`,
+      brand: 'Test Brand',
+      rating: 4,
+      novaGroup: 1,
+      ingredients: ['Oats'],
+      warnings: [],
+    }, 200);
+    assert.equal(done.lifetimeScans, i + 1);
+  }
+  const firstPage = await (await historyGet(req('/api/history', account.token, undefined, 'GET'))).json();
+  assert.equal(firstPage.totalScans, 5);
+  assert.equal(firstPage.lifetimeScans, 5);
+  const del = await historyDelete(req(`/api/history?id=${firstPage.items[0].id}`, account.token, undefined, 'DELETE'));
+  assert.equal(del.status, 200);
+  const afterDel = await (await historyGet(req('/api/history', account.token, undefined, 'GET'))).json();
+  assert.equal(afterDel.totalScans, 4);
+  assert.equal(afterDel.lifetimeScans, 5);
+  const profile = (await adminDb!.collection('profiles').doc(uid).get()).data();
+  assert.ok(profile?.milestones?.first_scan);
+  assert.ok(profile?.milestones?.label_master);
+});
+
+test('concurrent PUT /api/profile calls initialize handle once without overwriting profile', async () => {
+  const account = await login(true);
+  const [first, second] = await Promise.all([
+    profilePut(req('/api/profile', account.token, { name: 'Concurrent User', email: 'concurrent@example.com' }, 'PUT')),
+    profilePut(req('/api/profile', account.token, { name: 'Other Tab Name', email: 'concurrent@example.com' }, 'PUT')),
+  ]);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  const firstJson = await first.json();
+  const secondJson = await second.json();
+  assert.ok(firstJson.profile?.handle);
+  assert.equal(secondJson.profile?.handle, firstJson.profile?.handle);
+  assert.equal(secondJson.profile?.name, firstJson.profile?.name);
+});
+
+test('ensureGoogleProfile rechecks existing handle ownership and repairs stale claim (EI-108)', async () => {
+  const uid = `handle-recheck-${randomUUID()}`;
+  const otherUid = `other-${randomUUID()}`;
+  await adminDb!.collection('profiles').doc(uid).set({ name: 'Existing User', handle: 'stolen_handle' });
+  await adminDb!.collection('handles').doc('stolen_handle').set({ uid: otherUid });
+  const repaired = await ensureGoogleProfile(adminDb!, uid, 'recheck@example.com', 'Existing User');
+  assert.notEqual(repaired.handle, 'stolen_handle');
+  const claim = (await adminDb!.collection('handles').doc(repaired.handle as string).get()).data();
+  assert.equal(claim?.uid, uid);
+});
+
+test('operations store canonical pointer instead of duplicating 200 payload, and stale pending reconciles (EI-117, EI-118)', async () => {
+  const account = await login(true);
+  const uid = account.user.uid;
+  const clock = { now: 1_760_000_000_000 };
+  const store = new ScanStore(adminDb!, () => clock.now);
+
+  const key = `dedupe-${randomUUID()}`;
+  const res = await store.reserve({ uid, isGuest: false }, key, 'hash-dedupe');
+  assert.equal(res.status, 202);
+  await store.finish({ uid, isGuest: false }, key, {
+    status: 'success', productName: 'Yogurt', brand: 'Farm', rating: 4.5, novaGroup: 1,
+    ingredients: ['Milk'], warnings: [],
+  }, 200);
+  const opDoc = (await adminDb!.collection('scanAccounts').doc(uid).collection('operations').doc(res.id).get()).data();
+  assert.equal(opDoc?.response, undefined);
+  assert.equal(opDoc?.historyId, res.id);
+  const replay = await store.reserve({ uid, isGuest: false }, key, 'hash-dedupe');
+  assert.equal(replay.status, 200);
+  assert.equal(replay.replay?.productName, 'Yogurt');
+
+  const staleKey = `stale-${randomUUID()}`;
+  const staleRes = await store.reserve({ uid, isGuest: false }, staleKey, 'hash-stale');
+  assert.equal(staleRes.status, 202);
+  // Simulate abandoned pending op older than 120s settled by GET /api/history without same-key replay.
+  await adminDb!.collection('scanAccounts').doc(uid).collection('operations').doc(staleRes.id).update({
+    createdAt: Date.now() - 180_000,
+  });
+  const histResp = await historyGet(req('/api/history', account.token, undefined, 'GET'));
+  assert.equal(histResp.status, 200);
+  const settled = (await adminDb!.collection('scanAccounts').doc(uid).collection('operations').doc(staleRes.id).get()).data();
+  assert.equal(settled?.state, 'complete');
+  assert.equal(settled?.status, 504);
+  assert.equal(settled?.response?.code, 'scan_interrupted');
+});
+
+test('deletion tombstone blocks concurrent writers, auth status reports capabilities, and logout can revoke (EI-104, EI-107, EI-112)', async () => {
+  const statusResp = await authGet(req('/api/auth/status', undefined, undefined, 'GET'), { params: Promise.resolve({ action: ['status'] }) });
+  assert.equal(statusResp.status, 200);
+  const statusJson = await statusResp.json();
+  assert.equal(statusJson.capabilities?.auth, true);
+  assert.equal(statusJson.capabilities?.legacyBridge, true);
+
+  const account = await login(true);
+  const uid = account.user.uid;
+  await adminDb!.collection('profiles').doc(uid).set({ name: 'Deleting User', deletingAt: Date.now() }, { merge: true });
+  await adminDb!.collection('scanAccounts').doc(uid).set({ deletingAt: Date.now() }, { merge: true });
+
+  const blockedPatch = await profilePatch(req('/api/profile', account.token, { name: 'Race' }, 'PATCH'));
+  assert.equal(blockedPatch.status, 409);
+  const store = new ScanStore(adminDb!);
+  await assert.rejects(
+    () => store.reserve({ uid, isGuest: false }, `race-${randomUUID()}`, 'hash-race'),
+    (err: unknown) => err instanceof ApiError && err.code === 'account_deleting',
+  );
+
+  const delResp = await profileDelete(req('/api/profile', account.token, undefined, 'DELETE'));
+  assert.equal(delResp.status, 200);
+  await assert.rejects(() => adminAuth!.getUser(uid));
+
+  const logoutAccount = await login(true);
+  const logoutResp = await authPost(
+    req('/api/auth/logout', logoutAccount.token, { revokeAll: true }, 'POST'),
+    { params: Promise.resolve({ action: ['logout'] }) },
+  );
+  assert.equal(logoutResp.status, 200);
+  assert.equal((await logoutResp.json()).revokedTokens, true);
+});
+
+test('GET /api/history?view=summary returns lightweight records without nested payloads (EI-133)', async () => {
+  const account = await login(true);
+  const store = new ScanStore(adminDb!);
+  const key = `summary-${randomUUID()}`;
+  await store.reserve({ uid: account.user.uid, isGuest: false }, key, 'hash-summary');
+  await store.finish({ uid: account.user.uid, isGuest: false }, key, {
+    status: 'success',
+    productName: 'Oat Milk',
+    brand: 'GrainCo',
+    rating: 4,
+    novaGroup: 3,
+    ingredients: ['Water', 'Oats'],
+    warnings: [],
+  }, 200);
+  const resp = await historyGet(req('/api/history?view=summary', account.token, undefined, 'GET'));
+  assert.equal(resp.status, 200);
+  const json = await resp.json();
+  assert.equal(json.items.length, 1);
+  assert.equal(json.items[0].productName, 'Oat Milk');
+  assert.equal(json.items[0].data, undefined);
 });

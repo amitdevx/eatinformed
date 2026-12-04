@@ -498,5 +498,97 @@ void main() {
       await FoodAuthService.instance.syncAllergiesBeforeScan(token);
       expect(FoodRepository.instance.allergies.items, isEmpty);
     });
+
+    test('interrupted member write without auth_user fails closed on restore', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_session': jsonEncode({
+          'v': 1,
+          'token': 'member-token',
+          'uid': 'partial-member',
+          'isGuest': false,
+          'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        }),
+      });
+      SharedPreferences.setMockInitialValues({});
+
+      expect(await FoodAuthService.instance.getRestoredAccount(), isNull);
+      expect(await const FlutterSecureStorage().read(key: 'auth_session'), isNull);
+    });
+
+    test('delayed profile save cannot resurrect session after signOut', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'race-member', isGuest: false, state: AccountState.signedIn));
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_session': jsonEncode({
+          'v': 1,
+          'token': 'member-token',
+          'uid': 'race-member',
+          'isGuest': false,
+          'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        }),
+      });
+      final patchCompleter = Completer<Map<String, dynamic>>();
+      FoodAuthService.instance.testProfileHandler = (method, token, body) => patchCompleter.future;
+
+      final saving = FoodAuthService.instance.saveProfile(name: 'Updated Name', handle: 'updated_name');
+      final rejected = expectLater(saving, throwsException);
+      await FoodAuthService.instance.signOut();
+      patchCompleter.complete({
+        'status': 'success',
+        'profile': {'name': 'Updated Name', 'handle': 'updated_name'},
+      });
+      await rejected;
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('auth_user'), isNull);
+      expect(repo.account.state, AccountState.signedOut);
+    });
+
+    test('existing-member sign-in records conflict instead of cross-UID auto-merge', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'conflict-guest', isGuest: true));
+      repo.setAllergies(const FoodAllergies(items: ['Peanuts']));
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'member-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'existing-member-uid', 'isAnonymous': false, 'allergens': ['Milk']},
+      };
+
+      await FoodAuthService.instance.authenticateWithGoogle(
+        const GoogleAuthResult(idToken: 'google-token', email: 'member@example.test'),
+        currentGuestToken: 'guest-token',
+        nonce: 'n' * 64,
+      );
+
+      expect(repo.allergies.items, ['Milk']);
+      expect(FoodAuthService.instance.pendingAllergyConflict?.guestAllergies.items, ['Peanuts']);
+      FoodAuthService.instance.testProfileHandler = (method, _, body) async {
+        expect(method, 'PATCH');
+        expect(body, {'allergens': ['Milk', 'Peanuts']});
+        return {'status': 'success'};
+      };
+      await FoodAuthService.instance.resolveAllergyConflict(importGuest: true);
+      expect(repo.allergies.items, ['Milk', 'Peanuts']);
+      expect(FoodAuthService.instance.pendingAllergyConflict, isNull);
+    });
+
+    test('syncAllergiesBeforeScan skips redundant GET when forceRefresh is false', () async {
+      var getCalls = 0;
+      FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+        'status': 'success',
+        'token': 'guest-token',
+        'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        'user': {'uid': 'cache-sync-guest', 'isAnonymous': true},
+      };
+      final token = await FoodAuthService.instance.createGuestSession();
+      FoodAuthService.instance.testProfileHandler = (method, _, body) async {
+        if (method == 'GET') getCalls++;
+        return {'profile': {'allergens': ['Eggs']}};
+      };
+
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token, forceRefresh: false);
+      await FoodAuthService.instance.syncAllergiesBeforeScan(token, forceRefresh: false);
+      expect(getCalls, 1);
+    });
   });
 }

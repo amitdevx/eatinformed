@@ -54,6 +54,15 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warn;
   final Color danger;
 
+  // Semantic aliases preserving current palette values (EI-072).
+  Color get primaryBrand => accent;
+  Color get brandTint => accentSoft;
+  Color get secondaryText => textSecondary;
+  Color get tertiaryText => textTertiary;
+  Color get surface => bgRaised;
+  Color get surfaceAlt => bgRaised2;
+  Color get highlight => ember;
+
   static const dark = AppColors(
     pageBg: Color(0xFF0A0908),
     bg: Color(0xFF0A0A0A),

@@ -31,6 +31,7 @@ import '../services/exercise_match.dart';
 import '../services/food_library.dart';
 import '../services/health_metrics.dart';
 import '../services/health_steps.dart';
+import '../services/food_account_media.dart';
 import '../services/local_store.dart';
 import '../services/media_store.dart';
 import '../services/merged_ids.dart';
@@ -564,7 +565,7 @@ class FitState extends FitCore
 
   @override
   Map<String, dynamic> toJson() => {
-        'profile': profile.toJson(),
+        'profile': profile.toJson(includeMedia: !FoodAccountMedia.filesActive),
         'dark': dark,
         'theme': themePref,
         'units': units,

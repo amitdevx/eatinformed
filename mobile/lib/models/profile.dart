@@ -32,7 +32,7 @@ class Profile {
   DateTime? since;
   List<String> medals;
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeMedia = true}) => {
         'name': name,
         'sex': sex,
         'age': age,
@@ -40,10 +40,10 @@ class Profile {
         'w': weightKg,
         'act': activity,
         'goal': weeklyGoal,
-        if (photo.isNotEmpty) 'photo': photo,
+        if (includeMedia && photo.isNotEmpty) 'photo': photo,
         if (handle.isNotEmpty) 'handle': handle,
         'badge': badge,
-        if (banner.isNotEmpty) 'banner': banner,
+        if (includeMedia && banner.isNotEmpty) 'banner': banner,
         if (since != null) 'since': since!.toIso8601String(),
         if (medals.isNotEmpty) 'medals': medals,
       };

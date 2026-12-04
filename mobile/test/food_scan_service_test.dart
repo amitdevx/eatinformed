@@ -1,7 +1,11 @@
 import 'dart:io';
 import 'dart:async';
+import 'dart:convert';
 import 'package:eatinformed/models/food_contracts.dart';
-
+import 'package:eatinformed/services/food_http_client.dart';
+import 'package:eatinformed/theme/app_colors.dart';
+import 'package:eatinformed/widgets/food_medal_shelf.dart';
+import 'package:flutter/material.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -225,4 +229,235 @@ void main() {
     };
     await expectLater(FoodScanService.instance.scanImage(photo), throwsException);
   });
+
+  test('derives additives identically for live and history scans using token boundaries', () async {
+    FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+      'status': 'success',
+      'token': 'additive-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'additive-guest', 'isAnonymous': true},
+    };
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'additive-guest', isGuest: true));
+    FoodScanService.instance.testHandler = (_, _) async => {
+      'status': 'success',
+      'scanId': 'e' * 64,
+      'productName': 'Flavored Drink',
+      'ingredients': ['Water', 'Carrageenan', 'E10'],
+      'warnings': <String>[],
+      'allergenEvidence': {'status': 'not_assessed'},
+    };
+    FoodScanService.instance.testHistoryHandler = (method, {cursor, id}) async => {
+      'items': [
+        {
+          'id': 'e' * 64,
+          'timestamp': 1760000000000,
+          'data': {
+            'status': 'success',
+            'productName': 'Flavored Drink',
+            'ingredients': ['Water', 'Carrageenan', 'E10'],
+            'warnings': <String>[],
+            'allergenEvidence': {'status': 'not_assessed'},
+          },
+        },
+      ],
+    };
+
+    final live = await FoodScanService.instance.scanImage(photo);
+    final history = await FoodScanService.instance.loadHistory();
+    expect(live.additives, contains('Carrageenan'));
+    expect(live.additives, isNot(contains('Tartrazine (Yellow 5)')));
+    expect(history.scans.single.additives, live.additives);
+  });
+
+  testWidgets('FoodMedalShelf and detail sheet render without overflow at 2x text scale', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'shelf-ui', isGuest: true));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [AppColors.dark]),
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(320, 568), textScaler: TextScaler.linear(2.0)),
+          child: const Scaffold(body: FoodMedalShelf()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Welcome'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Complete onboarding'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('FoodHttpClient reuses HttpClient connections and rejects oversized JSON responses', () async {
+    FoodHttpClient.reset();
+    var clientsCreated = 0;
+    var responseBody = '{"ok":true}';
+
+    await HttpOverrides.runZoned(() async {
+      final first = await FoodHttpClient.requestJson(
+        'GET',
+        Uri.parse('https://example.test/one'),
+        maxResponseBytes: 64,
+      );
+      final second = await FoodHttpClient.requestJson(
+        'GET',
+        Uri.parse('https://example.test/two'),
+        maxResponseBytes: 64,
+      );
+      expect(first.body['ok'], isTrue);
+      expect(second.body['ok'], isTrue);
+      expect(clientsCreated, 1);
+
+      responseBody = '{"big":"${'x' * 128}"}';
+      await expectLater(
+        FoodHttpClient.requestJson('GET', Uri.parse('https://example.test/big'), maxResponseBytes: 64),
+        throwsA(isA<FormatException>()),
+      );
+    }, createHttpClient: (_) {
+      clientsCreated++;
+      return _FakeHttpClient(() => utf8.encode(responseBody));
+    });
+    FoodHttpClient.reset();
+  });
+
+  test('scanImage invalidates normalized image cache when file contents change cleanly', () async {
+    FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
+      'status': 'success',
+      'token': 'test-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'cache-guest', 'isAnonymous': true},
+    };
+    final payloads = <String>[];
+    FoodScanService.instance.testHandler = (imageBase64, idempotencyKey) async {
+      payloads.add(imageBase64);
+      return {
+        'status': 'success',
+        'scanId': 'f' * 64,
+        'productName': 'Scan ${payloads.length}',
+        'rating': 4,
+        'ingredients': ['Oats'],
+        'warnings': <String>[],
+        'additives': <String>[],
+        'allergenEvidence': {'status': 'none'},
+      };
+    };
+
+    await FoodScanService.instance.scanImage(photo, idempotencyKey: 'k1');
+    final modified = img.Image(width: 24, height: 24);
+    img.fill(modified, color: img.ColorRgb8(240, 120, 30));
+    await photo.writeAsBytes(img.encodeJpg(modified), flush: true);
+    await FoodScanService.instance.scanImage(photo, idempotencyKey: 'k2');
+
+    expect(payloads, hasLength(2));
+    expect(payloads[1], isNot(equals(payloads[0])));
+  });
+
+  test('structured nutrition basis, numeric ratings, and remote deletion reconciliation work cleanly', () async {
+    SharedPreferences.setMockInitialValues({});
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'stage5-user', isGuest: false));
+    final decoded = FoodScanService.decodeScanResult({
+      'scanId': 'a' * 64,
+      'productName': 'Granola',
+      'rating': 0,
+      'nutrition': {
+        'servingSizeLabel': '45 g',
+        'nutrients': [
+          {'nutrient': 'Energy', 'perServing': '190 kcal', 'per100g': '422 kcal'},
+        ],
+      },
+      'allergenEvidence': {'status': 'none'},
+    });
+    expect(decoded.ratingValue, 0.0);
+    expect(decoded.healthRating, '0/5');
+    expect(decoded.servingSizeLabel, '45 g');
+    expect(decoded.structuredNutrition.single.per100g, '422 kcal');
+    final roundtrip = FoodScanResult.fromJson(decoded.toJson());
+    expect(roundtrip.ratingValue, 0.0);
+    expect(roundtrip.structuredNutrition.single.perServing, '190 kcal');
+
+    final olderPage2 = decoded.copyWith(scanId: 'b' * 64, scannedAt: DateTime.utc(2025, 1, 1));
+    final page1Bottom = decoded.copyWith(scanId: 'f' * 64, scannedAt: DateTime.utc(2025, 1, 2));
+    final imported = decoded.copyWith(scanId: 'c' * 64, isLocalImport: true, scannedAt: DateTime.utc(2025, 1, 3));
+    final deletedRemotely = decoded.copyWith(scanId: 'd' * 64, scannedAt: DateTime.utc(2025, 1, 3, 12));
+    final keptServer = decoded.copyWith(scanId: 'e' * 64, scannedAt: DateTime.utc(2025, 1, 4));
+    FoodRepository.instance.addScans([olderPage2, page1Bottom, imported, deletedRemotely, keptServer], celebrate: false);
+    FoodRepository.instance.applyServerHistoryPage(
+      [keptServer, page1Bottom],
+      replace: true,
+      hasMore: true,
+      totalScans: 3,
+    );
+    expect(FoodRepository.instance.scans.map((s) => s.scanId), containsAll([keptServer.scanId, page1Bottom.scanId, imported.scanId, olderPage2.scanId]));
+    expect(FoodRepository.instance.scans.map((s) => s.scanId), isNot(contains(deletedRemotely.scanId)));
+    FoodRepository.instance.applyServerHistoryPage(
+      [keptServer, page1Bottom],
+      replace: true,
+      hasMore: false,
+      totalScans: 2,
+    );
+    expect(FoodRepository.instance.scans.map((s) => s.scanId), containsAll([keptServer.scanId, page1Bottom.scanId, imported.scanId]));
+    expect(FoodRepository.instance.scans.map((s) => s.scanId), isNot(contains(olderPage2.scanId)));
+  });
+}
+
+class _FakeHttpClient implements HttpClient {
+  _FakeHttpClient(this._body);
+  final List<int> Function() _body;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+  @override
+  bool autoUncompress = true;
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _FakeHttpRequest(_body());
+  @override
+  void close({bool force = false}) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpRequest implements HttpClientRequest {
+  _FakeHttpRequest(this._responseBytes);
+  final List<int> _responseBytes;
+  @override
+  final HttpHeaders headers = _FakeHttpHeaders();
+  @override
+  void add(List<int> data) {}
+  @override
+  void abort([Object? exception, StackTrace? stackTrace]) {}
+  @override
+  Future<HttpClientResponse> close() async => _FakeHttpResponse(_responseBytes);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpResponse extends Stream<List<int>> implements HttpClientResponse {
+  _FakeHttpResponse(this._bytes);
+  final List<int> _bytes;
+  @override
+  int get statusCode => 200;
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.fromIterable([_bytes]).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

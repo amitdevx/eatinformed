@@ -10,7 +10,7 @@ services:
     volumes:
       - ./eatinformed-data:/data
     environment:
-      GYMMANE_PASSWORD: ${GYMMANE_PASSWORD:-}
+      GYMMANE_PASSWORD: ${GYMMANE_PASSWORD:?Set a strong GYMMANE_PASSWORD before running legacy self-host}
       GYMMANE_SYNC: ${GYMMANE_SYNC:-}
       GYMMANE_KEEP_DAYS: ${GYMMANE_KEEP_DAYS:-}
 

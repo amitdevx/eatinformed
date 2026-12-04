@@ -6,11 +6,12 @@ export function getNimClient() {
   return instance;
 }
 export const isNimConfigured = () => Boolean(getNimClient());
-export async function callNimWithFallback(models: string[], messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[], options: { max_tokens?: number; temperature?: number; top_p?: number; deadline?: number; requestId?: string } = {}): Promise<string> {
+export async function callNimWithFallback(models: string[], messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[], options: { max_tokens?: number; temperature?: number; top_p?: number; deadline?: number; requestId?: string; maxAttempts?: number } = {}): Promise<string> {
   const client = getNimClient();
   if (!client) throw new ApiError(503, 'ai_offline', 'Food analysis is temporarily unavailable.');
   const deadline = options.deadline || Date.now() + 54000;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const maxAttempts = Math.max(1, Math.min(2, options.maxAttempts ?? Math.max(2, models.length)));
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining < 1000) throw new ApiError(504, 'upstream_timeout', 'Food analysis timed out.');
     const model = models[Math.min(attempt, models.length - 1)];
@@ -21,7 +22,7 @@ export async function callNimWithFallback(models: string[], messages: OpenAI.Cha
       if (response.choices[0]?.finish_reason === 'length') throw new ApiError(502, 'ai_output_truncated', 'The analysis was incomplete. Please try again.');
       const content = response.choices[0]?.message.content?.trim();
       if (content && content.length > 100000) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was too large.');
-  if (!content) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was incomplete.');
+      if (!content) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was incomplete.');
       return content;
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -29,7 +30,7 @@ export async function callNimWithFallback(models: string[], messages: OpenAI.Cha
       console.warn(JSON.stringify({ event: 'provider_failure', requestId: options.requestId, model, attempt: attempt + 1, status, durationMs: Date.now() - start }));
       if (status === 401 || status === 403) throw new ApiError(503, 'provider_authentication', 'Food analysis is temporarily unavailable.');
       if (status === 400 || status === 404 || status === 422) throw new ApiError(503, 'provider_configuration', 'Food analysis is temporarily unavailable.');
-      if (attempt === 1) throw new ApiError(status === 429 ? 503 : status ? 502 : 504, status === 429 ? 'provider_rate_limited' : status ? 'provider_unavailable' : 'upstream_timeout', 'Food analysis could not complete. Please try again later.');
+      if (attempt === maxAttempts - 1) throw new ApiError(status === 429 ? 503 : status ? 502 : 504, status === 429 ? 'provider_rate_limited' : status ? 'provider_unavailable' : 'upstream_timeout', 'Food analysis could not complete. Please try again later.');
       await new Promise(resolve => setTimeout(resolve, 250 + Math.random() * 250));
     }
   }

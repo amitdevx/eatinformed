@@ -10,6 +10,14 @@ import '../theme/app_theme.dart';
 import 'glass.dart';
 import 'ui_kit.dart';
 
+String _lockedHintFor(String id) => switch (id) {
+  'welcome' => 'Locked · Complete onboarding to earn',
+  'first_scan' => 'Locked · Complete your first food scan',
+  'additive_detective' => 'Locked · Scan a label with a known additive',
+  'label_master' => 'Locked · Log 5 verified food scans',
+  _ => 'Locked · Scan food labels to earn',
+};
+
 void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
   final gc = context.gc;
   showAppSheet<void>(
@@ -45,13 +53,13 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
               ),
               const SizedBox(height: 16),
               Text(
-                milestone.title,
+                milestone.localizedTitle(t),
                 textAlign: TextAlign.center,
                 style: AppTheme.f(20, weight: FontWeight.w800, color: gc.text),
               ),
               const SizedBox(height: 6),
               Text(
-                milestone.description,
+                milestone.localizedDescription(t),
                 textAlign: TextAlign.center,
                 style: AppTheme.f(14, color: gc.textSecondary, height: 1.4),
               ),
@@ -68,18 +76,19 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
                       color: milestone.isEarned ? gc.accent : gc.textTertiary,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      milestone.isEarned
-                          ? (milestone.earnedAt != null
-                                ? 'Earned on ${DateFormat.yMMMd(intlLocale).format(milestone.earnedAt!)}'
-                                : 'Unlocked')
-                          : (milestone.id == 'welcome'
-                                ? 'Locked · Complete onboarding to earn'
-                                : 'Locked · Scan food labels to earn'),
-                      style: AppTheme.f(
-                        13,
-                        weight: FontWeight.w600,
-                        color: milestone.isEarned ? gc.accent : gc.textTertiary,
+                    Flexible(
+                      child: Text(
+                        milestone.isEarned
+                            ? (milestone.earnedAt != null
+                                  ? 'Earned on ${DateFormat.yMMMd(intlLocale).format(milestone.earnedAt!)}'
+                                  : 'Unlocked')
+                            : _lockedHintFor(milestone.id),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.f(
+                          13,
+                          weight: FontWeight.w600,
+                          color: milestone.isEarned ? gc.accent : gc.textTertiary,
+                        ),
                       ),
                     ),
                   ],
@@ -108,8 +117,9 @@ class FoodMedalShelf extends StatelessWidget {
       listenable: FoodRepository.instance,
       builder: (context, _) {
         final milestones = FoodRepository.instance.getMilestones();
+        final labelReserve = MediaQuery.textScalerOf(context).scale(22).clamp(22.0, 64.0);
         return SizedBox(
-          height: size + 48,
+          height: size + labelReserve + 26,
           child: ListView.separated(
             key: const PageStorageKey('h-food_medal_shelf'),
             scrollDirection: Axis.horizontal,
@@ -120,7 +130,7 @@ class FoodMedalShelf extends StatelessWidget {
               final m = milestones[i];
               return Semantics(
                 button: true,
-                label: '${m.title} achievement, ${m.isEarned ? "unlocked" : "locked"}',
+                label: '${m.localizedTitle(t)} achievement, ${m.isEarned ? "unlocked" : "locked"}',
                 child: Pressable(
                   onTap: () {
                     HapticFeedback.selectionClick();
@@ -151,7 +161,7 @@ class FoodMedalShelf extends StatelessWidget {
                       SizedBox(
                         width: size + 16,
                         child: Text(
-                          m.title,
+                          m.localizedTitle(t),
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

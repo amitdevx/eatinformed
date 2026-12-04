@@ -37,10 +37,15 @@ List<FoodScanResult> validateFoodBackup(Map<String, dynamic> data, String uid) {
 Future<void> restoreFoodBackup(Map<String, dynamic> data, FoodRepository repository) async {
   final scans = validateFoodBackup(data, repository.account.uid);
   final earned = _validateMilestones(data);
-  repository.setAllergies(FoodAllergies.fromJson(data['allergies'] as Map<String, dynamic>));
-  repository.addScans(scans);
-  if (earned.isNotEmpty) repository.restoreMilestonesFromBackup(earned);
-  await repository.persistLocalSnapshot();
+  final allergies = FoodAllergies.fromJson(data['allergies'] as Map<String, dynamic>);
+  final previous = repository.captureInMemorySnapshot();
+  repository.stageBackupRestore(allergies: allergies, importedScans: scans, milestones: earned);
+  try {
+    await repository.persistLocalSnapshot();
+  } catch (_) {
+    repository.restoreInMemorySnapshot(previous);
+    rethrow;
+  }
 }
 
 Map<String, DateTime> _validateMilestones(Map<String, dynamic> data) {

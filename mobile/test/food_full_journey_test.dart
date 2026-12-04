@@ -90,8 +90,6 @@ void main() {
     // Photo step -> performance -> finish onboarding
     await tester.tap(find.byType(PrimaryButton).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PrimaryButton).last);
-    await tester.pumpAndSettle();
 
     expect(find.text('Make it run smooth'), findsOneWidget);
     await tester.tap(find.text('Start scanning'));
@@ -127,9 +125,8 @@ void main() {
             'productName': 'Organic Rolled Oats',
             'brand': 'Pure Harvest',
             'ingredients': ['100% Whole Grain Rolled Oats'],
-            'additives': <String>[],
             'warnings': <String>[],
-            'healthRating': 'A',
+            'rating': 4.5,
             'nutrition': {'nutrients': []},
           },
         },

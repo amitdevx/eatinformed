@@ -235,4 +235,31 @@ void main() {
     final capped = FoodAllergies.normalize([for (int i = 0; i < 25; i++) 'Allergen_$i']);
     expect(capped.length, 20);
   });
+
+  testWidgets('disposing onboarding during pending Google exchange causes no controller errors', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.lowEndAsked = true;
+    FoodRepository.instance.reset();
+
+    final pending = Completer<GoogleAuthResult?>();
+    NativeGoogleAuth.instance.testHandler = ({serverClientId, nonce, forcePicker = false}) => pending.future;
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pump();
+
+    // Dispose OnboardingScreen while Google sign-in is still in-flight.
+    await tester.pumpWidget(const SizedBox.shrink());
+    pending.complete(
+      const GoogleAuthResult(idToken: 'late-token', email: 'late@example.test', displayName: 'Late'),
+    );
+    await tester.pump();
+  });
 }

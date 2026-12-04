@@ -47,6 +47,12 @@ export async function issueGoogleAuthChallenge(
   clientKey: string | null = null,
   now = Date.now(),
 ) {
+  if (identity) {
+    const profileSnap = await db.collection('profiles').doc(identity.uid).get();
+    if (profileSnap.data()?.deletingAt) {
+      throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+    }
+  }
   // Rate limit challenge issuance to prevent Firestore abuse (EI-099).
   await checkChallengeRateLimit(db, identity, clientKey, now);
   const nonce = randomBytes(32).toString('hex');

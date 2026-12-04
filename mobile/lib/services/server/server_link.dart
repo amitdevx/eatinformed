@@ -24,8 +24,11 @@ class ServerLink extends ChangeNotifier {
 
   bool get busy => _sending || _pending != null;
 
+  /// Legacy Flutter-web self-host sync is opt-in only; Android is the supported Flutter target (EI-185).
+  static const bool webSyncEnabled = bool.fromEnvironment('EATINFORMED_ENABLE_WEB_SYNC');
+
   Future<void> connect() async {
-    if (!kIsWeb || !net.transportAvailable) return;
+    if (!webSyncEnabled || !kIsWeb || !net.transportAvailable) return;
     final r = await net.send('GET', 'api/state');
     if (r.status == 204 || (r.ok && (r.headers['content-type'] ?? '').contains('json'))) {
       available = true;

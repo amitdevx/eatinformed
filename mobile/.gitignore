@@ -61,7 +61,10 @@ __pycache__/
 
 # Not published
 doc-personal/
-tool/
+tool/*
+!tool/check_analyzer_warnings.sh
+!tool/run_supported_tests.sh
+!tool/supported-tests.txt
 fdroid/
 test/fixtures/
 test/failures/

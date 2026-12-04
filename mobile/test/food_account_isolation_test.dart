@@ -20,7 +20,10 @@ void main() {
         .setMockMethodCallHandler(pathProvider, (call) async => mediaDirectory.path);
   });
   tearDown(() async {
-    await mediaDirectory.delete(recursive: true);
+    await FoodAccountMedia.persistCurrent().catchError((Object _) {});
+    if (await mediaDirectory.exists()) {
+      await mediaDirectory.delete(recursive: true);
+    }
   });
 
   test('signed-out navigation cannot silently create a guest session or award Welcome', () async {
@@ -145,5 +148,48 @@ void main() {
     expect(prefs.getString('food_scans_original-guest'), isNull);
     expect(prefs.getString('food_allergies_original-guest'), isNull);
     expect(prefs.getString('food_milestones_original-guest'), isNull);
+  });
+
+  test('account media files avoid duplicating base64 photo and banner in FitState JSON', () async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    await FoodAccountMedia.switchTo('file-only-user');
+    fit.setProfilePhoto(Uint8List.fromList([7, 8, 9]));
+    fit.setProfileBanner(Uint8List.fromList([10, 11, 12]));
+
+    final serializedProfile = fit.toJson()['profile'] as Map<String, dynamic>;
+    expect(serializedProfile.containsKey('photo'), isFalse);
+    expect(serializedProfile.containsKey('banner'), isFalse);
+  });
+
+  test('account onboarding flag does not leak to a different account', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'onboarded-a', isGuest: false, state: AccountState.signedIn));
+    await repo.markAccountOnboarded();
+    expect(repo.isCurrentAccountOnboarded, isTrue);
+
+    await repo.setAccount(const FoodAccount(uid: 'fresh-b', isGuest: false, state: AccountState.signedIn));
+    expect(repo.isCurrentAccountOnboarded, isFalse);
+  });
+
+  test('cloud milestones preserve earliest dates and lifetimeScans survives deletion', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = FoodRepository.instance;
+    await repo.setAccount(const FoodAccount(uid: 'cloud-awards', isGuest: false, state: AccountState.signedIn));
+
+    final remoteDate = DateTime.utc(2025, 6, 1);
+    repo.applyServerMilestones({'welcome': remoteDate, 'grocery_pro': DateTime.utc(2025, 6, 5)});
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'welcome').earnedAt, remoteDate);
+    expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').isEarned, isTrue);
+
+    repo.updateServerScanCounts(totalScans: 1, lifetimeScans: 5);
+    expect(repo.serverTotalScans, 1);
+    expect(repo.serverLifetimeScans, 5);
+
+    repo.milestoneUnlockNotifier.value = null;
+    await repo.setAccount(const FoodAccount(uid: 'celebrate-user', isGuest: false, state: AccountState.signedIn));
+    await repo.markWelcome();
+    expect(repo.milestoneUnlockNotifier.value?.id, 'welcome');
   });
 }

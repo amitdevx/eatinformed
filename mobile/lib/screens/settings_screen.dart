@@ -157,12 +157,12 @@ class SettingsScreen extends StatelessWidget {
               'Account Type',
               Text(
                 acc.state == AccountState.signedOut
-                    ? 'Signed out'
+                    ? t.foodAccountSignedOut
                     : acc.isGuest
-                    ? 'Guest session'
+                    ? t.foodAccountGuest
                     : (acc.state == AccountState.offline
-                          ? 'Google Member (Offline / Unverified)'
-                          : 'Google Member (Verified)'),
+                          ? t.foodAccountMemberOffline
+                          : t.foodAccountMemberVerified),
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
@@ -193,7 +193,7 @@ class SettingsScreen extends StatelessWidget {
                   _settingsGoogleSignInPending.value = true;
                   try {
                     final guestToken = acc.isGuest
-                        ? await FoodAuthService.instance.ensureGuestSession()
+                        ? await FoodAuthService.instance.createGuestSession()
                         : null;
                     final nonce = await FoodAuthService.instance.createGoogleChallenge(
                       guestToken: guestToken,
@@ -210,6 +210,13 @@ class SettingsScreen extends StatelessWidget {
                       fit.updateProfile(name: serverAcc.name);
                       if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
                       _reconcileWelcomeLater();
+                      final conflict = FoodAuthService.instance.pendingAllergyConflict;
+                      if (conflict != null && context.mounted) {
+                        final importGuest = await _promptAllergyConflict(context, gc, conflict);
+                        if (importGuest != null) {
+                          await FoodAuthService.instance.resolveAllergyConflict(importGuest: importGuest);
+                        }
+                      }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -254,18 +261,26 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             if (acc.state == AccountState.signedOut)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () async {
-                  await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
-                  fit.updateProfile(name: 'Shopper');
-                  fit.setProfileHandle('shopper');
-                },
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.userCircle,
-                  'Continue as guest',
-                  Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+              ValueListenableBuilder<bool>(
+                valueListenable: _settingsGoogleSignInPending,
+                builder: (context, pending, _) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: pending
+                      ? null
+                      : () async {
+                          await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+                          fit.updateProfile(name: 'Shopper');
+                          fit.setProfileHandle('shopper');
+                        },
+                  child: Opacity(
+                    opacity: pending ? 0.45 : 1,
+                    child: _prefRow(
+                      gc,
+                      PhosphorIconsRegular.userCircle,
+                      'Continue as guest',
+                      Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                    ),
+                  ),
                 ),
               ),
             if (!acc.isGuest && acc.state != AccountState.signedOut)
@@ -287,6 +302,13 @@ class SettingsScreen extends StatelessWidget {
                     fit.updateProfile(name: switched.name);
                     fit.setProfileHandle(switched.handle);
                     _reconcileWelcomeLater();
+                    final conflict = FoodAuthService.instance.pendingAllergyConflict;
+                    if (conflict != null && context.mounted) {
+                      final importGuest = await _promptAllergyConflict(context, gc, conflict);
+                      if (importGuest != null) {
+                        await FoodAuthService.instance.resolveAllergyConflict(importGuest: importGuest);
+                      }
+                    }
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -1919,8 +1941,42 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {}
   }
 
+  Future<bool?> _promptAllergyConflict(
+    BuildContext context,
+    AppColors gc,
+    PendingAllergyConflict conflict,
+  ) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gc.bgRaised,
+        title: Text(
+          'Existing Account Allergies',
+          style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
+        ),
+        content: Text(
+          'Your previous guest session had unsynced allergies (${conflict.guestAllergies.items.join(', ')}). '
+          'Keep your Google account allergies or merge the guest selections into this account?',
+          style: AppTheme.f(14, color: gc.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Keep Account', style: AppTheme.f(14, color: gc.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Import Guest', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent)),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _editAllergiesSheet(BuildContext context) {
     final gc = context.gc;
+    var saving = false;
+    String? syncError;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -1956,42 +2012,51 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Changes are saved on this device as you edit. Save changes to sync them with your account now.',
+                FoodRepository.instance.allergiesEdited
+                    ? 'Pending cloud sync · Saved on this device.'
+                    : 'Synced with your current account.',
                 style: AppTheme.f(12, color: gc.textSecondary, height: 1.4),
               ),
+              if (syncError != null) ...[
+                const SizedBox(height: 6),
+                Text(syncError!, style: AppTheme.f(12, color: gc.danger)),
+              ],
               const SizedBox(height: 14),
               AllergyEditor(
                 allergies: FoodRepository.instance.allergies,
                 onChanged: (updated) {
                   FoodRepository.instance.setAllergies(updated);
-                  setSheetState(() {});
+                  setSheetState(() => syncError = null);
                 },
               ),
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () async {
-                    final buttonContext = ctx;
-                    try {
-                      final token = await FoodAuthService.instance.getSessionToken();
-                      if (token != null) {
-                        await FoodAuthService.instance.syncAllergiesBeforeScan(token);
-                      }
-                      if (buttonContext.mounted) Navigator.of(buttonContext).pop();
-                    } catch (error) {
-                      if (buttonContext.mounted) {
-                        ScaffoldMessenger.of(buttonContext).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Could not sync allergy preferences. They remain saved on this device. $error',
-                            ),
-                          ),
-                        );
-                      }
-                    }
-                  },
-                  child: const Text('Save changes'),
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final buttonContext = ctx;
+                          setSheetState(() {
+                            saving = true;
+                            syncError = null;
+                          });
+                          try {
+                            final token = await FoodAuthService.instance.getSessionToken();
+                            if (token != null) {
+                              await FoodAuthService.instance.syncAllergiesBeforeScan(token);
+                            }
+                            if (buttonContext.mounted) Navigator.of(buttonContext).pop();
+                          } catch (error) {
+                            if (buttonContext.mounted) {
+                              setSheetState(() {
+                                saving = false;
+                                syncError = 'Could not sync yet. Saved locally: $error';
+                              });
+                            }
+                          }
+                        },
+                  child: Text(saving ? 'Syncing…' : 'Save changes'),
                 ),
               ),
             ],

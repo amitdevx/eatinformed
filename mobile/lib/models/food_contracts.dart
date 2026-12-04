@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_localizations.dart';
+
 /// Account view state for food scanner users.
 enum AccountState { restoring, signedOut, guest, preparing, signedIn, expired, offline, error }
 
@@ -148,6 +150,35 @@ class FoodAllergies {
   }
 }
 
+/// Structured label nutrition entry retaining declared measurement bases (EI-055).
+class FoodNutritionRow {
+  const FoodNutritionRow({
+    required this.nutrient,
+    this.perServing,
+    this.per100g,
+    this.per100mL,
+  });
+
+  final String nutrient;
+  final String? perServing;
+  final String? per100g;
+  final String? per100mL;
+
+  Map<String, dynamic> toJson() => {
+    'nutrient': nutrient,
+    if (perServing != null) 'perServing': perServing,
+    if (per100g != null) 'per100g': per100g,
+    if (per100mL != null) 'per100mL': per100mL,
+  };
+
+  factory FoodNutritionRow.fromJson(Map<String, dynamic> j) => FoodNutritionRow(
+    nutrient: j['nutrient']?.toString() ?? '',
+    perServing: j['perServing']?.toString(),
+    per100g: j['per100g']?.toString(),
+    per100mL: j['per100mL']?.toString(),
+  );
+}
+
 /// Presentation model for food label scan analysis.
 class FoodScanResult {
   const FoodScanResult({
@@ -161,9 +192,13 @@ class FoodScanResult {
     this.mayContainStatements = const [],
     this.allergenEvidenceStatus = 'not_assessed',
     this.nutrition = const {},
+    this.structuredNutrition = const [],
+    this.servingSizeLabel,
     this.novaGroup,
     this.healthRating,
+    this.ratingValue,
     this.isFixture = false,
+    this.isLocalImport = false,
     required this.scannedAt,
     this.imagePath,
   });
@@ -178,9 +213,13 @@ class FoodScanResult {
   final List<String> mayContainStatements;
   final String allergenEvidenceStatus;
   final Map<String, String> nutrition;
+  final List<FoodNutritionRow> structuredNutrition;
+  final String? servingSizeLabel;
   final int? novaGroup; // 1 to 4
-  final String? healthRating; // e.g. 'A', 'B', 'C', 'D', 'E'
+  final String? healthRating; // e.g. '4.2/5'
+  final double? ratingValue;
   final bool isFixture;
+  final bool isLocalImport;
   final DateTime scannedAt;
   final String? imagePath;
 
@@ -195,9 +234,13 @@ class FoodScanResult {
     List<String>? mayContainStatements,
     String? allergenEvidenceStatus,
     Map<String, String>? nutrition,
+    List<FoodNutritionRow>? structuredNutrition,
+    String? servingSizeLabel,
     int? novaGroup,
     String? healthRating,
+    double? ratingValue,
     bool? isFixture,
+    bool? isLocalImport,
     DateTime? scannedAt,
     String? imagePath,
   }) => FoodScanResult(
@@ -211,9 +254,13 @@ class FoodScanResult {
     mayContainStatements: mayContainStatements ?? this.mayContainStatements,
     allergenEvidenceStatus: allergenEvidenceStatus ?? this.allergenEvidenceStatus,
     nutrition: nutrition ?? this.nutrition,
+    structuredNutrition: structuredNutrition ?? this.structuredNutrition,
+    servingSizeLabel: servingSizeLabel ?? this.servingSizeLabel,
     novaGroup: novaGroup ?? this.novaGroup,
     healthRating: healthRating ?? this.healthRating,
+    ratingValue: ratingValue ?? this.ratingValue,
     isFixture: isFixture ?? this.isFixture,
+    isLocalImport: isLocalImport ?? this.isLocalImport,
     scannedAt: scannedAt ?? this.scannedAt,
     imagePath: imagePath ?? this.imagePath,
   );
@@ -231,9 +278,14 @@ class FoodScanResult {
       'status': allergenEvidenceStatus,
     },
     'nutrition': nutrition,
+    if (structuredNutrition.isNotEmpty)
+      'structuredNutrition': structuredNutrition.map((row) => row.toJson()).toList(),
+    if (servingSizeLabel != null) 'servingSizeLabel': servingSizeLabel,
     if (novaGroup != null) 'novaGroup': novaGroup,
     if (healthRating != null) 'healthRating': healthRating,
+    if (ratingValue != null) 'ratingValue': ratingValue,
     'isFixture': isFixture,
+    if (isLocalImport) 'isLocalImport': true,
     'scannedAt': scannedAt.toIso8601String(),
     if (imagePath != null) 'imagePath': imagePath,
   };
@@ -244,6 +296,14 @@ class FoodScanResult {
       throw const FormatException('Invalid scan identifier.');
     }
     final evidence = j['allergenEvidence'] is Map ? j['allergenEvidence'] as Map : const {};
+    final rawRows = j['structuredNutrition'] is List ? j['structuredNutrition'] as List : const [];
+    final structuredRows = <FoodNutritionRow>[
+      for (final row in rawRows)
+        if (row is Map<String, dynamic> && (row['nutrient']?.toString().isNotEmpty ?? false))
+          FoodNutritionRow.fromJson(row),
+    ];
+    final parsedRating = j['ratingValue'] is num ? (j['ratingValue'] as num).toDouble() : null;
+    final healthRating = j['healthRating'] as String?;
     return FoodScanResult(
       scanId: scanId,
       productName: j['productName'] as String? ?? 'Unknown Product',
@@ -258,9 +318,15 @@ class FoodScanResult {
       allergenEvidenceStatus: evidence['status'] as String? ?? 'not_assessed',
       nutrition:
           (j['nutrition'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v.toString())) ?? const {},
+      structuredNutrition: structuredRows,
+      servingSizeLabel: j['servingSizeLabel'] as String?,
       novaGroup: (j['novaGroup'] as num?)?.toInt(),
-      healthRating: j['healthRating'] as String?,
+      healthRating: healthRating,
+      ratingValue:
+          parsedRating ??
+          (healthRating == null ? null : double.tryParse(healthRating.split('/').first.trim())),
       isFixture: j['isFixture'] as bool? ?? false,
+      isLocalImport: j['isLocalImport'] as bool? ?? false,
       scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
       imagePath: j['imagePath'] as String?,
     );
@@ -295,6 +361,22 @@ class FoodMilestone {
       earnedAt: earnedAt ?? this.earnedAt,
     );
   }
+
+  String localizedTitle(AppLocalizations l10n) => switch (id) {
+    'welcome' => l10n.foodMilestoneWelcomeTitle,
+    'first_scan' => l10n.foodMilestoneFirstScanTitle,
+    'additive_detective' => l10n.foodMilestoneAdditiveTitle,
+    'label_master' => l10n.foodMilestoneLabelMasterTitle,
+    _ => title,
+  };
+
+  String localizedDescription(AppLocalizations l10n) => switch (id) {
+    'welcome' => l10n.foodMilestoneWelcomeDesc,
+    'first_scan' => l10n.foodMilestoneFirstScanDesc,
+    'additive_detective' => l10n.foodMilestoneAdditiveDesc,
+    'label_master' => l10n.foodMilestoneLabelMasterDesc,
+    _ => description,
+  };
 
   static const List<FoodMilestone> catalog = [
     FoodMilestone(
@@ -336,13 +418,22 @@ class FoodRepository extends ChangeNotifier {
   FoodAccount _account = FoodAccount.defaultGuest;
   int _accountGeneration = 0;
   int? _serverTotalScans;
-  Future<void> _storageWrites = Future<void>.value();
+  int? _serverLifetimeScans;
+  bool _accountOnboarded = false;
+  Object? _welcomePersistenceError;
+  String? _storagePersistenceError;
+  final ValueNotifier<FoodMilestone?> milestoneUnlockNotifier = ValueNotifier<FoodMilestone?>(null);
+  Future<void>? _storageWrites;
   String _key(String name, String uid) => '${name}_$uid';
   String _canonicalMilestoneId(String id) => id == 'grocery_pro' ? 'label_master' : id;
 
   Future<void> _queueStorage(Future<void> Function() write) {
-    final next = _storageWrites.then((_) => write());
-    _storageWrites = next.catchError((Object _) {});
+    final next = _storageWrites == null ? write() : _storageWrites!.then((_) => write());
+    final settled = next.catchError((Object _) {});
+    _storageWrites = settled;
+    settled.then((_) {
+      if (identical(_storageWrites, settled)) _storageWrites = null;
+    });
     return next;
   }
 
@@ -351,11 +442,17 @@ class FoodRepository extends ChangeNotifier {
   bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
   int? get serverTotalScans => _serverTotalScans;
+  int? get serverLifetimeScans => _serverLifetimeScans;
+  bool get isCurrentAccountOnboarded => _accountOnboarded || _earnedMilestones.containsKey('welcome');
+  Object? get welcomePersistenceError => _welcomePersistenceError;
+  String? get storagePersistenceError => _storagePersistenceError;
 
-  void updateServerTotalScans(int total) {
-    if (total < 0) return;
+  void updateServerTotalScans(int total) => updateServerScanCounts(totalScans: total);
+
+  void updateServerScanCounts({int? totalScans, int? lifetimeScans}) {
     final milestoneCount = _earnedMilestones.length;
-    _serverTotalScans = total;
+    if (totalScans != null && totalScans >= 0) _serverTotalScans = totalScans;
+    if (lifetimeScans != null && lifetimeScans >= 0) _serverLifetimeScans = lifetimeScans;
     _evaluateMilestones();
     if (_earnedMilestones.length != milestoneCount) _persistScans();
     notifyListeners();
@@ -381,6 +478,9 @@ class FoodRepository extends ChangeNotifier {
       if (!await prefs.setBool(_key('food_allergies_edited', uid), edited)) {
         throw StateError('Could not save restored allergy preferences.');
       }
+      if (!await prefs.setBool(_key('food_onboarded', uid), _accountOnboarded)) {
+        throw StateError('Could not save onboarding state.');
+      }
     });
   }
 
@@ -393,6 +493,7 @@ class FoodRepository extends ChangeNotifier {
       }
       final allergiesRaw = prefs.getString(_key('food_allergies', _account.uid));
       _allergiesEdited = prefs.getBool(_key('food_allergies_edited', _account.uid)) ?? false;
+      _accountOnboarded = prefs.getBool(_key('food_onboarded', _account.uid)) ?? false;
       if (allergiesRaw != null && allergiesRaw.isNotEmpty) {
         _allergies = FoodAllergies.fromJson(jsonDecode(allergiesRaw) as Map<String, dynamic>);
       }
@@ -427,15 +528,29 @@ class FoodRepository extends ChangeNotifier {
     }
   }
 
+  static const int _maxCachedScans = 250;
+
   void _persistScans() {
     final uid = _account.uid;
-    final scansJson = jsonEncode(_scans.map((s) => s.toJson()).toList());
+    final trimmed = _scans.length > _maxCachedScans ? _scans.sublist(0, _maxCachedScans) : _scans;
+    final scansJson = jsonEncode(trimmed.map((s) => s.toJson()).toList());
     final milestonesJson = jsonEncode(_earnedMilestones.map((k, v) => MapEntry(k, v.toIso8601String())));
     _queueStorage(() async {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_key('food_scans', uid), scansJson);
-      await prefs.setString(_key('food_milestones', uid), milestonesJson);
-    }).catchError((Object _) {});
+      if (!await prefs.setString(_key('food_scans', uid), scansJson) ||
+          !await prefs.setString(_key('food_milestones', uid), milestonesJson)) {
+        throw StateError('Local device storage declined the save.');
+      }
+      if (_storagePersistenceError != null) {
+        _storagePersistenceError = null;
+        notifyListeners();
+      }
+    }).catchError((Object _) {
+      if (_storagePersistenceError == null) {
+        _storagePersistenceError = 'Could not save scan cache locally on this device.';
+        notifyListeners();
+      }
+    });
   }
 
   Future<void> setAccount(FoodAccount acc) async {
@@ -445,9 +560,14 @@ class FoodRepository extends ChangeNotifier {
     if (changed) {
       _scans.clear();
       _serverTotalScans = null;
+      _serverLifetimeScans = null;
       _earnedMilestones.clear();
       _allergies = const FoodAllergies();
       _allergiesEdited = false;
+      _accountOnboarded = false;
+      _welcomePersistenceError = null;
+      _storagePersistenceError = null;
+      milestoneUnlockNotifier.value = null;
     }
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
@@ -463,6 +583,7 @@ class FoodRepository extends ChangeNotifier {
     final scansRaw = prefs.getString(_key('food_scans', acc.uid));
     final allergiesRaw = prefs.getString(_key('food_allergies', acc.uid));
     final allergiesEdited = prefs.getBool(_key('food_allergies_edited', acc.uid)) ?? false;
+    final onboarded = prefs.getBool(_key('food_onboarded', acc.uid)) ?? false;
     final milestonesRaw = prefs.getString(_key('food_milestones', acc.uid));
     if (generation != _accountGeneration) return;
     try {
@@ -482,6 +603,7 @@ class FoodRepository extends ChangeNotifier {
         _allergies = FoodAllergies.fromJson(jsonDecode(allergiesRaw) as Map<String, dynamic>);
       }
       _allergiesEdited = allergiesEdited;
+      _accountOnboarded = onboarded;
       if (milestonesRaw != null) {
         (jsonDecode(milestonesRaw) as Map<String, dynamic>).forEach((k, v) {
           final date = DateTime.tryParse(v.toString());
@@ -515,31 +637,54 @@ class FoodRepository extends ChangeNotifier {
     return addScans([result]) > 0;
   }
 
-  int addScans(Iterable<FoodScanResult> results) {
+  int addScans(Iterable<FoodScanResult> results, {bool celebrate = true, bool evaluateMilestones = true}) {
     final known = _scans.map((scan) => scan.scanId).toSet();
     var added = 0;
     for (final result in results) {
-      if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId) || !known.add(result.scanId))
+      if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId) || !known.add(result.scanId)) {
         continue;
+      }
       _scans.insert(0, result);
       added++;
     }
     if (added == 0) return 0;
-    _evaluateMilestones();
+    if (evaluateMilestones) _evaluateMilestones(celebrate: celebrate);
     _persistScans();
     notifyListeners();
     return added;
   }
 
-  void applyServerHistoryPage(List<FoodScanResult> page, {required bool replace, int? totalScans}) {
+  void applyServerHistoryPage(
+    List<FoodScanResult> page, {
+    required bool replace,
+    bool hasMore = false,
+    int? totalScans,
+    int? lifetimeScans,
+  }) {
     if (totalScans != null && totalScans >= 0) _serverTotalScans = totalScans;
-    final byId = <String, FoodScanResult>{
-      // Always preserve existing local scans; merge server page by ID (EI-046).
-      for (final scan in _scans) scan.scanId: scan,
+    if (lifetimeScans != null && lifetimeScans >= 0) _serverLifetimeScans = lifetimeScans;
+    final pageIds = <String>{
+      for (final scan in page)
+        if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) scan.scanId,
     };
+    DateTime? cutoff;
+    if (replace && hasMore && page.isNotEmpty) {
+      cutoff = page.map((s) => s.scannedAt).reduce((a, b) => a.isBefore(b) ? a : b);
+    }
+    final byId = <String, FoodScanResult>{};
+    for (final scan in _scans) {
+      if (replace && !scan.isLocalImport) {
+        // First-page server refresh reconciles deletions down to cutoff (or entire cache if !hasMore) (EI-046).
+        if (!hasMore || (cutoff != null && !scan.scannedAt.isBefore(cutoff))) {
+          if (!pageIds.contains(scan.scanId)) continue;
+        }
+      }
+      byId[scan.scanId] = scan;
+    }
     for (final scan in page) {
       if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) {
-        byId[scan.scanId] = scan;
+        // Server-returned records supersede any unverified local-import flag (EI-063).
+        byId[scan.scanId] = scan.copyWith(isLocalImport: false);
       }
     }
     _scans
@@ -572,6 +717,8 @@ class FoodRepository extends ChangeNotifier {
     _allergies = const FoodAllergies();
     _allergiesEdited = false;
     _account = FoodAccount.defaultGuest;
+    _accountOnboarded = false;
+    _welcomePersistenceError = null;
     notifyListeners();
     await _queueStorage(() async {
       final prefs = await SharedPreferences.getInstance();
@@ -580,6 +727,7 @@ class FoodRepository extends ChangeNotifier {
         _key('food_milestones', uid),
         _key('food_allergies', uid),
         _key('food_allergies_edited', uid),
+        _key('food_onboarded', uid),
         'food_scans',
         'food_milestones',
         'food_allergies',
@@ -590,6 +738,61 @@ class FoodRepository extends ChangeNotifier {
     });
   }
 
+  /// Atomically adopts local guest scans, allergies, milestones, and onboarding state
+  /// onto a newly provisioned same-device Firebase guest UID (EI-001).
+  Future<void> adoptLocalGuest({
+    required FoodAccount account,
+    required List<FoodScanResult> scans,
+    required Map<String, DateTime> milestones,
+    required FoodAllergies allergies,
+    required bool allergiesEdited,
+    required bool onboarded,
+  }) async {
+    await setAccount(account);
+    final known = _scans.map((s) => s.scanId).toSet();
+    for (final scan in scans) {
+      if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId) && known.add(scan.scanId)) {
+        _scans.add(scan);
+      }
+    }
+    _scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+    milestones.forEach((id, date) {
+      final canonical = _canonicalMilestoneId(id);
+      _earnedMilestones.putIfAbsent(canonical, () => date);
+    });
+    if (_allergies.items.isEmpty && allergies.items.isNotEmpty) {
+      _allergies = allergies;
+      _allergiesEdited = allergiesEdited;
+    }
+    if (onboarded) _accountOnboarded = true;
+    _evaluateMilestones();
+    await persistLocalSnapshot();
+    notifyListeners();
+  }
+
+  Future<void> markAccountOnboarded() async {
+    if (_account.state == AccountState.signedOut) return;
+    _accountOnboarded = true;
+    notifyListeners();
+    final uid = _account.uid;
+    await _queueStorage(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool(_key('food_onboarded', uid), true)) {
+        throw StateError('Could not save onboarding state.');
+      }
+    });
+  }
+
+  Future<bool> retryPendingWelcome() async {
+    if (_welcomePersistenceError == null) return true;
+    try {
+      await markWelcome();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   List<FoodMilestone> getMilestones() {
     return FoodMilestone.catalog.map((m) {
       final earned = _earnedMilestones.containsKey(m.id);
@@ -597,11 +800,13 @@ class FoodRepository extends ChangeNotifier {
     }).toList();
   }
 
-  Future<void> markWelcome() async {
+  Future<void> markWelcome({bool celebrate = true}) async {
     if (_account.state == AccountState.signedOut) return;
-    if (_earnedMilestones.containsKey('welcome')) return;
-    final earnedAt = DateTime.now();
+    if (_earnedMilestones.containsKey('welcome') && _welcomePersistenceError == null) return;
+    _welcomePersistenceError = null;
+    final earnedAt = _earnedMilestones['welcome'] ?? DateTime.now();
     _earnedMilestones['welcome'] = earnedAt;
+    if (celebrate) _emitCelebration('welcome', earnedAt);
     notifyListeners();
     final uid = _account.uid;
     final json = jsonEncode(_earnedMilestones.map((key, value) => MapEntry(key, value.toIso8601String())));
@@ -612,7 +817,8 @@ class FoodRepository extends ChangeNotifier {
           throw StateError('Could not save Welcome achievement.');
         }
       });
-    } catch (_) {
+    } catch (error) {
+      _welcomePersistenceError = error;
       if (_account.uid == uid && _earnedMilestones['welcome'] == earnedAt) {
         _earnedMilestones.remove('welcome');
         notifyListeners();
@@ -621,19 +827,104 @@ class FoodRepository extends ChangeNotifier {
     }
   }
 
-  void _evaluateMilestones() {
+  void _emitCelebration(String id, DateTime earnedAt) {
+    final item = FoodMilestone.catalog.where((m) => m.id == id).firstOrNull;
+    if (item != null) {
+      milestoneUnlockNotifier.value = item.copyWith(isEarned: true, earnedAt: earnedAt);
+    }
+  }
+
+  void _evaluateMilestones({bool celebrate = false}) {
     final now = DateTime.now();
-    final chronological = List<FoodScanResult>.of(_scans)..sort((a, b) => a.scannedAt.compareTo(b.scannedAt));
-    if (chronological.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
-      _earnedMilestones['first_scan'] = chronological.first.scannedAt;
+    // Imported backup scans cannot unlock verified scan milestones until server-reconciled (EI-063).
+    final verifiedChronological = _scans.where((s) => !s.isLocalImport).toList()
+      ..sort((a, b) => a.scannedAt.compareTo(b.scannedAt));
+    if (verifiedChronological.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
+      final at = verifiedChronological.first.scannedAt;
+      _earnedMilestones['first_scan'] = at;
+      if (celebrate) _emitCelebration('first_scan', at);
     }
-    final additiveScans = chronological.where((s) => s.additives.isNotEmpty);
+    final additiveScans = verifiedChronological.where((s) => s.additives.isNotEmpty);
     if (additiveScans.isNotEmpty && !_earnedMilestones.containsKey('additive_detective')) {
-      _earnedMilestones['additive_detective'] = additiveScans.first.scannedAt;
+      final at = additiveScans.first.scannedAt;
+      _earnedMilestones['additive_detective'] = at;
+      if (celebrate) _emitCelebration('additive_detective', at);
     }
-    if ((_serverTotalScans ?? _scans.length) >= 5 && !_earnedMilestones.containsKey('label_master')) {
-      _earnedMilestones['label_master'] = chronological.length >= 5 ? chronological[4].scannedAt : now;
+    final lifetimeCount = _serverLifetimeScans ?? _serverTotalScans ?? verifiedChronological.length;
+    if (lifetimeCount >= 5 && !_earnedMilestones.containsKey('label_master')) {
+      final at = verifiedChronological.length >= 5 ? verifiedChronological[4].scannedAt : now;
+      _earnedMilestones['label_master'] = at;
+      if (celebrate) _emitCelebration('label_master', at);
     }
+  }
+
+  /// Merges canonical cloud achievement timestamps (earliest timestamp wins) (EI-022).
+  void applyServerMilestones(Map<String, DateTime> serverMilestones) {
+    var changed = false;
+    final supported = FoodMilestone.catalog.map((m) => m.id).toSet();
+    serverMilestones.forEach((rawId, remoteDate) {
+      final id = _canonicalMilestoneId(rawId);
+      if (!supported.contains(id)) return;
+      final current = _earnedMilestones[id];
+      if (current == null || remoteDate.isBefore(current)) {
+        _earnedMilestones[id] = remoteDate;
+        changed = true;
+      }
+    });
+    if (changed) {
+      _persistScans();
+      notifyListeners();
+    }
+  }
+
+  /// Captures an in-memory snapshot for rollback when atomic backup persistence fails (EI-062).
+  ({
+    List<FoodScanResult> scans,
+    Map<String, DateTime> milestones,
+    FoodAllergies allergies,
+    bool allergiesEdited,
+  }) captureInMemorySnapshot() => (
+    scans: List<FoodScanResult>.of(_scans),
+    milestones: Map<String, DateTime>.of(_earnedMilestones),
+    allergies: _allergies,
+    allergiesEdited: _allergiesEdited,
+  );
+
+  void restoreInMemorySnapshot(
+    ({
+      List<FoodScanResult> scans,
+      Map<String, DateTime> milestones,
+      FoodAllergies allergies,
+      bool allergiesEdited,
+    }) snapshot,
+  ) {
+    _scans
+      ..clear()
+      ..addAll(snapshot.scans);
+    _earnedMilestones
+      ..clear()
+      ..addAll(snapshot.milestones);
+    _allergies = snapshot.allergies;
+    _allergiesEdited = snapshot.allergiesEdited;
+    notifyListeners();
+  }
+
+  /// Stages validated backup changes in memory prior to durable persistence (EI-023, EI-062, EI-063).
+  void stageBackupRestore({
+    required FoodAllergies allergies,
+    required List<FoodScanResult> importedScans,
+    required Map<String, DateTime> milestones,
+  }) {
+    _allergies = allergies;
+    _allergiesEdited = true;
+    final known = _scans.map((s) => s.scanId).toSet();
+    for (final scan in importedScans) {
+      if (!scan.isFixture && RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId) && known.add(scan.scanId)) {
+        _scans.insert(0, scan.copyWith(isLocalImport: true));
+      }
+    }
+    milestones.forEach((id, date) => _earnedMilestones[_canonicalMilestoneId(id)] = date);
+    notifyListeners();
   }
 
   /// Restores milestones from backup without triggering evaluation (EI-023).

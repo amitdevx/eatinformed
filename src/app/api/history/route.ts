@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldPath, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
+import { getScanStore } from '@/lib/quota';
 import { authenticate, checkOrigin } from '@/lib/request';
 import { apiFailure } from '@/lib/scan-service';
 import { ApiError } from '@/lib/api-error';
@@ -30,7 +31,24 @@ export async function GET(request: NextRequest) {
       }
     }
     const [records, account] = await Promise.all([query.get(), user.get()]);
-    return NextResponse.json({ items: records.docs.slice(0, 100).map(d => d.data()), totalScans: account.data()?.totalScans || 0,
+    await getScanStore().reconcileStalePending(identity.uid);
+    const totalScans = account.data()?.totalScans || 0;
+    const lifetimeScans = account.data()?.lifetimeScans ?? totalScans;
+    const summaryOnly = request.nextUrl.searchParams.get('view') === 'summary';
+    const items = records.docs.slice(0, 100).map(d => {
+      const row = d.data();
+      if (!summaryOnly) return row;
+      return {
+        id: row.id ?? d.id,
+        timestamp: row.timestamp,
+        schemaVersion: row.schemaVersion ?? 1,
+        productName: row.productName ?? '',
+        brand: row.brand ?? '',
+        rating: row.rating ?? null,
+        novaGroup: row.novaGroup ?? null,
+      };
+    });
+    return NextResponse.json({ items, totalScans, lifetimeScans,
       nextCursor: records.size > 100
         ? Buffer.from(JSON.stringify([records.docs[99].get('timestamp'), records.docs[99].id])).toString('base64url')
         : null }, { headers: { 'Cache-Control': 'no-store' } });
@@ -52,6 +70,8 @@ export async function DELETE(request: NextRequest) {
         await adminDb.runTransaction(async tx => {
           const refs = records.docs.flatMap(record => [record.ref, operations.doc(record.id)]);
           const snapshots = await tx.getAll(...refs, user);
+          const account = snapshots[snapshots.length - 1];
+          if (account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
           let removed = 0;
           for (let i = 0; i < records.size; i++) {
             if (!snapshots[i * 2].exists) continue;
@@ -66,7 +86,6 @@ export async function DELETE(request: NextRequest) {
             removed++;
           }
           if (removed > 0) {
-            const account = snapshots[snapshots.length - 1];
             tx.set(user, { totalScans: Math.max(0, (account.data()?.totalScans || 0) - removed) }, { merge: true });
           }
         });
@@ -79,6 +98,7 @@ export async function DELETE(request: NextRequest) {
       const ref = user.collection('history').doc(id);
       const operationRef = user.collection('operations').doc(id);
       const [record, account, operation] = await tx.getAll(ref, user, operationRef);
+      if (account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
       if (!record.exists) {
         if (operation.data()?.response?.code === 'scan_deleted') return;
         throw new ApiError(404, 'not_found', 'Scan record not found.');

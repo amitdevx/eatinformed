@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,11 +12,14 @@ import 'package:eatinformed/screens/profile_screen.dart';
 import 'package:eatinformed/screens/scan_history_screen.dart';
 import 'package:eatinformed/screens/scanner_sheet.dart';
 import 'package:eatinformed/screens/settings_screen.dart';
+import 'package:eatinformed/l10n/app_localizations.dart';
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/food_scan_service.dart';
+import 'package:eatinformed/services/server/server_link.dart';
 import 'package:eatinformed/state/fit_state.dart';
+import 'package:eatinformed/theme/app_theme.dart';
 import 'package:eatinformed/widgets/award_celebration.dart';
 import 'package:eatinformed/widgets/home_folder.dart';
 
@@ -37,6 +41,7 @@ void main() {
     fit.onboarded = true;
     fit.lowEndAsked = true;
     fit.route = 'home';
+    rootBundle.evict('assets/data/additives.json');
   });
 
   tearDown(() {
@@ -251,6 +256,76 @@ void main() {
     expect(fit.isSessionActive, isFalse);
     expect(find.byType(HomeScreen), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('canonical food routes, additive search, RTL + 2x text scale, and web boundary work cleanly', (
+    tester,
+  ) async {
+    expect(ServerLink.webSyncEnabled, isFalse);
+    await ServerLink.instance.connect();
+    expect(ServerLink.instance.available, isFalse);
+
+    expect(await Store.instance.save({'broken': double.nan}), isTrue);
+
+    fit.goScanHistory();
+    expect(fit.route, 'history');
+    fit.goAdditives();
+    expect(fit.route, 'additives');
+
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        locale: const Locale('ar'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(320, 640), textScaler: TextScaler.linear(2.0)),
+          child: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: AdditivesScreen())),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField), '---');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('No matching additives.'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('No matching additives.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'كربون');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching additives.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'E407');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('Carrageenan'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Carrageenan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

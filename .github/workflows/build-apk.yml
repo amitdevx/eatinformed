@@ -91,6 +91,7 @@ jobs:
 
   build-release:
     name: Build Release APK
+    needs: [backend-checks, analyze-and-test]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
     defaults:
@@ -185,9 +186,14 @@ jobs:
       - name: Check APK sizes
         run: |
           echo "=== APK Sizes ==="
+          max_bytes=$((150 * 1024 * 1024))
           for apk in build/app/outputs/flutter-apk/*.apk; do
             [ -f "$apk" ] || continue
             size=$(stat -c%s "$apk")
+            if [ "$size" -eq 0 ] || [ "$size" -gt "$max_bytes" ]; then
+              echo "::error::$(basename "$apk") size $size bytes outside allowed budget (1..$max_bytes)"
+              exit 1
+            fi
             size_mb=$((size / 1024 / 1024))
             badging=$(aapt dump badging "$apk")
             package=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
