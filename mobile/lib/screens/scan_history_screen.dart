@@ -375,13 +375,10 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                       final scan = filtered[index];
                       final dateLabel = DateFormat.yMMMd(intlLocale).format(scan.scannedAt);
                       final sourceLabel = scan.isSummary ? 'Synced' : 'Cached detail';
-                      final additiveLabel = scan.effectiveHasAdditives
-                          ? t.foodAdditives
-                          : (scan.isSummary && scan.summaryHasAdditives == null ? null : null);
                       final summaryParts = [
                         if (scan.effectiveWarningCount > 0) t.foodHistoryWarningsCount(scan.effectiveWarningCount),
                         t.foodHistoryIngredientsCount(scan.effectiveIngredientCount),
-                        if (additiveLabel != null) additiveLabel,
+                        if (scan.effectiveHasAdditives) t.foodAdditives,
                       ];
                       final summaryLine = summaryParts.join(' · ');
                       return Padding(
