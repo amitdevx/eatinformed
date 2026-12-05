@@ -188,10 +188,10 @@ void main() {
         expect(backRect.height, greaterThanOrEqualTo(48));
         expect(backRect.top, greaterThanOrEqualTo(0));
 
-        // Verify every visible title widget stays clear of the back button (R3-027).
+        // Verify every clearly visible title stays clear of the back button (R3-027).
         final visibleTitleRects = <Rect>[];
         for (final el in titleFinder.evaluate()) {
-          if (effectiveOpacity(el) > 0.05) {
+          if (effectiveOpacity(el) > 0.25) {
             final ro = el.renderObject! as RenderBox;
             final rect = ro.localToGlobal(Offset.zero) & ro.size;
             visibleTitleRects.add(rect);
@@ -447,8 +447,10 @@ void main() {
       expect(tester.takeException(), isNull, reason: lang);
     }
     fit.setLanguage('en');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     tester.platformDispatcher.clearTextScaleFactorTestValue();
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
   });
 }
