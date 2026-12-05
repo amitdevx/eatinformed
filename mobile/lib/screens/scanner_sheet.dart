@@ -77,7 +77,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     }
     final remaining = quota['remaining'];
     final nextAt = quota['nextAvailableAt'];
-    final throttleNextAt = _attemptThrottle?['blocked'] == true ? _attemptThrottle?['nextAvailableAt'] : null;
+    final throttle = _attemptThrottle;
+    final throttleNextAt =
+        (throttle != null && throttle['blocked'] == true) ? throttle['nextAvailableAt'] : null;
     final targetResetAt = (remaining is num && remaining <= 0 && nextAt is num)
         ? nextAt
         : (throttleNextAt is num ? throttleNextAt : null);
