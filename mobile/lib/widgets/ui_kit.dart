@@ -148,8 +148,22 @@ class SoftCard extends StatelessWidget {
   }
 }
 
+class AppSpacing {
+  AppSpacing._();
+
+  static const double gutter = 20.0;
+  static const double iconTextGap = 8.0;
+  static const double relatedGap = 12.0;
+  static const double cardGap = 16.0;
+  static const double sectionGap = 24.0;
+  static const double minTarget = 48.0;
+  static const double buttonMinHeight = 52.0;
+  static const double navIconSize = 24.0;
+  static const double inlineIconSize = 16.0;
+}
+
 EdgeInsets sheetPad(BuildContext context, {double bottom = 28}) =>
-    EdgeInsets.fromLTRB(20, 12, 20, bottom + MediaQuery.paddingOf(context).bottom);
+    EdgeInsets.fromLTRB(AppSpacing.gutter, 12, AppSpacing.gutter, bottom + MediaQuery.paddingOf(context).bottom);
 
 class SearchField extends StatelessWidget {
   const SearchField({
@@ -159,6 +173,7 @@ class SearchField extends StatelessWidget {
     required this.onChanged,
     this.color,
     this.focusNode,
+    this.semanticsLabel,
   });
 
   final TextEditingController controller;
@@ -166,64 +181,76 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final Color? color;
   final FocusNode? focusNode;
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.only(left: 16, right: 6),
-      decoration: BoxDecoration(
-        color: color ?? gc.bgRaised,
-        borderRadius: BorderRadius.circular(100),
-      ),
-      child: Row(children: [
-        SvgPathIcon(Ic.search, size: 16, color: gc.textSecondary),
-        const SizedBox(width: 10),
-        Expanded(
-          child: TextField(
-            focusNode: focusNode,
-            controller: controller,
-            onChanged: onChanged,
-            style: AppTheme.f(14, weight: FontWeight.w500, color: gc.text),
-            cursorColor: gc.accent,
-            decoration: InputDecoration(
-              isCollapsed: true,
-              border: InputBorder.none,
-              hintText: hint,
-              hintStyle: AppTheme.f(14, weight: FontWeight.w500, color: gc.textSecondary),
-            ),
+    return Semantics(
+      textField: true,
+      label: semanticsLabel ?? hint,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+        child: Container(
+          padding: const EdgeInsetsDirectional.only(start: 16, end: 4, top: 4, bottom: 4),
+          decoration: BoxDecoration(
+            color: color ?? gc.bgRaised,
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(color: gc.border),
           ),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox(width: 10)
-              : Semantics(
-                  button: true,
-                  label: MaterialLocalizations.of(context).deleteButtonTooltip,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      controller.clear();
-                      onChanged('');
-                    },
-                    child: SizedBox(
-                      width: 40,
-                      height: 48,
-                      child: Center(
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(color: gc.bgRaised2, shape: BoxShape.circle),
-                          child: Center(child: SvgPathIcon(Ic.close, size: 10, color: gc.textSecondary)),
+          child: Row(children: [
+            SvgPathIcon(Ic.search, size: AppSpacing.inlineIconSize, color: gc.textSecondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                focusNode: focusNode,
+                controller: controller,
+                onChanged: onChanged,
+                style: AppTheme.f(14, weight: FontWeight.w500, color: gc.text),
+                cursorColor: gc.accent,
+                decoration: InputDecoration(
+                  filled: false,
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  hintText: hint,
+                  hintStyle: AppTheme.f(14, weight: FontWeight.w500, color: gc.textSecondary),
+                ),
+              ),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) => value.text.isEmpty
+                  ? const SizedBox(width: 12)
+                  : Semantics(
+                      button: true,
+                      label: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          controller.clear();
+                          onChanged('');
+                        },
+                        child: SizedBox(
+                          width: AppSpacing.minTarget,
+                          height: AppSpacing.minTarget,
+                          child: Center(
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(color: gc.bgRaised2, shape: BoxShape.circle),
+                              child: Center(child: SvgPathIcon(Ic.close, size: 10, color: gc.textSecondary)),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+            ),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
@@ -273,6 +300,7 @@ class Pressable extends StatefulWidget {
 
 class _PressableState extends State<Pressable> {
   bool _down = false;
+  bool _focused = false;
 
   void _set(bool v) {
     if (_down != v && mounted) setState(() => _down = v);
@@ -280,21 +308,43 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
-    final tap = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      onTapDown: widget.onTap == null ? null : (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: Duration(milliseconds: _down ? 90 : 260),
-        curve: _down ? Curves.easeOut : Curves.easeOutBack,
-        child: widget.child,
+    final disabled = widget.onTap == null && widget.onLongPress == null;
+    final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final child = reducedMotion
+        ? widget.child
+        : AnimatedScale(
+            scale: _down ? widget.scale : 1,
+            duration: Duration(milliseconds: _down ? 90 : 260),
+            curve: _down ? Curves.easeOut : Curves.easeOutBack,
+            child: widget.child,
+          );
+    final outlined = _focused
+        ? DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: context.gc.accent, width: 1.5),
+            ),
+            child: child,
+          )
+        : child;
+    final tap = FocusableActionDetector(
+      enabled: !disabled,
+      onShowFocusHighlight: (v) {
+        if (_focused != v && mounted) setState(() => _focused = v);
+      },
+      shortcuts: const <ShortcutActivator, Intent>{},
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onTapDown: disabled ? null : (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        child: outlined,
       ),
     );
-    if (!kIsWeb || widget.onTap == null) return tap;
+    if (!kIsWeb || disabled) return tap;
     return MouseRegion(cursor: SystemMouseCursors.click, child: tap);
   }
 }
@@ -309,24 +359,40 @@ class GhostButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.gc.bgRaised2,
-          borderRadius: BorderRadius.circular(100),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: gc.ember),
-            const SizedBox(width: 8),
-            Text(titleCase(label),
-                style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text)),
-          ],
+    return Semantics(
+      button: true,
+      label: titleCase(label),
+      child: Pressable(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: context.gc.bgRaised2,
+              borderRadius: BorderRadius.circular(100),
+              border: Border.all(color: gc.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: gc.ember),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    titleCase(label),
+                    maxLines: 2,
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -498,7 +564,7 @@ class RoundAction extends StatelessWidget {
     required this.child,
     required this.onTap,
     this.label,
-    this.size = 36,
+    this.size = 38,
     this.filled = false,
   });
 
@@ -511,18 +577,25 @@ class RoundAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
+    final minBox = math.max(size, AppSpacing.minTarget);
     final button = Pressable(
       onTap: onTap,
       scale: 0.9,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: filled ? gc.ember : gc.bgRaised,
-          shape: BoxShape.circle,
-          border: Border.all(color: filled ? gc.ember : gc.border),
+      child: SizedBox(
+        width: minBox,
+        height: minBox,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: filled ? gc.ember : gc.bgRaised,
+              shape: BoxShape.circle,
+              border: Border.all(color: filled ? gc.ember : gc.border),
+            ),
+            child: Center(child: child),
+          ),
         ),
-        child: Center(child: child),
       ),
     );
     return label == null ? button : Semantics(button: true, label: label, child: button);
@@ -530,14 +603,16 @@ class RoundAction extends StatelessWidget {
 }
 
 class RoundBtn extends StatelessWidget {
-  const RoundBtn({super.key, required this.icon, required this.onTap, this.iconColor});
+  const RoundBtn({super.key, required this.icon, required this.onTap, this.iconColor, this.label});
   final List<IconPath> icon;
   final VoidCallback onTap;
   final Color? iconColor;
+  final String? label;
 
   @override
   Widget build(BuildContext context) => RoundAction(
         onTap: onTap,
+        label: label ?? MaterialLocalizations.of(context).backButtonTooltip,
         child: SvgPathIcon(icon, size: 16, color: iconColor ?? context.gc.text),
       );
 }
@@ -1095,9 +1170,10 @@ class PrimaryButton extends StatelessWidget {
     required this.onTap,
     this.bg,
     this.fg,
-    this.height = 52,
+    this.height = AppSpacing.buttonMinHeight,
     this.icon,
     this.iconData,
+    this.loading = false,
   });
   final String label;
   final VoidCallback? onTap;
@@ -1106,37 +1182,66 @@ class PrimaryButton extends StatelessWidget {
   final double height;
   final List<IconPath>? icon;
   final IconData? iconData;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final f = fg ?? gc.onEmber;
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        height: height,
-        decoration: BoxDecoration(color: bg ?? gc.ember, borderRadius: BorderRadius.circular(100)),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (iconData != null) ...[
-              Icon(iconData, size: 20, color: f),
-              const SizedBox(width: 8),
-            ] else if (icon != null) ...[
-              SvgPathIcon(icon!, size: 15, color: f),
-              const SizedBox(width: 9),
-            ],
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(titleCase(label),
-                    maxLines: 1,
-                    style: AppTheme.f(15.5, weight: FontWeight.w700, color: f, letterSpacing: 0.2)),
-              ),
+    final disabled = onTap == null || loading;
+    final effectiveBg = disabled ? gc.bgRaised2 : (bg ?? gc.ember);
+    final effectiveFg = disabled ? gc.textSecondary : (fg ?? gc.onEmber);
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      label: titleCase(label),
+      child: Pressable(
+        onTap: disabled ? null : onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(height, AppSpacing.buttonMinHeight)),
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: effectiveBg,
+              borderRadius: BorderRadius.circular(100),
+              border: disabled ? Border.all(color: gc.border, width: 1.2) : null,
             ),
-          ],
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (loading) ...[
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: effectiveFg),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (iconData != null) ...[
+                  Icon(iconData, size: 20, color: effectiveFg),
+                  const SizedBox(width: 8),
+                ] else if (icon != null) ...[
+                  SvgPathIcon(icon!, size: 15, color: effectiveFg),
+                  const SizedBox(width: 9),
+                ],
+                Flexible(
+                  child: Text(
+                    titleCase(label),
+                    maxLines: 2,
+                    softWrap: true,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.f(
+                      15.5,
+                      weight: FontWeight.w700,
+                      color: effectiveFg,
+                      letterSpacing: 0.2,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

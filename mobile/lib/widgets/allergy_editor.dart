@@ -104,40 +104,47 @@ class _AllergyEditorState extends State<AllergyEditor> {
         Row(
           children: [
             Expanded(
-              child: Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: gc.bgRaised,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _error != null ? gc.danger : gc.border, width: 1.2),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextField(
-                  controller: _customController,
-                  style: AppTheme.f(14, weight: FontWeight.w600, color: gc.text),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    hintText: 'e.g. Corn, Casein, MSG',
-                    hintStyle: AppTheme.f(14, color: gc.textTertiary),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: gc.bgRaised,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _error != null ? gc.danger : gc.border, width: 1.2),
                   ),
-                  onSubmitted: (_) => _addCustom(),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: TextField(
+                    controller: _customController,
+                    style: AppTheme.f(14, weight: FontWeight.w600, color: gc.text),
+                    decoration: InputDecoration(
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      hintText: 'e.g. Corn, Casein, MSG',
+                      hintStyle: AppTheme.f(14, color: gc.textSecondary),
+                    ),
+                    onSubmitted: (_) => _addCustom(),
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            GestureDetector(
+            Pressable(
               onTap: _addCustom,
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: gc.accent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Add',
-                  style: AppTheme.f(14, weight: FontWeight.w700, color: gc.onEmber),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSpacing.minTarget, minWidth: AppSpacing.minTarget),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: gc.accent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'Add',
+                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.onAccent),
+                  ),
                 ),
               ),
             ),

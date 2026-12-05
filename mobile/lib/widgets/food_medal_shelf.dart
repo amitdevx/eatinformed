@@ -47,7 +47,7 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
                   child: Icon(
                     milestone.icon,
                     size: 32,
-                    color: milestone.isEarned ? gc.accent : gc.textTertiary,
+                    color: milestone.isEarned ? gc.accent : gc.textSecondary,
                   ),
                 ),
               ),
@@ -61,19 +61,23 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
               Text(
                 milestone.localizedDescription(t),
                 textAlign: TextAlign.center,
-                style: AppTheme.f(14, color: gc.textSecondary, height: 1.4),
+                style: AppTheme.body(14, color: gc.textSecondary, height: 1.45),
               ),
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: gc.bgRaised,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: gc.border),
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       milestone.isEarned ? PhosphorIconsBold.checkCircle : PhosphorIconsRegular.lock,
                       size: 16,
-                      color: milestone.isEarned ? gc.accent : gc.textTertiary,
+                      color: milestone.isEarned ? gc.accent : gc.textSecondary,
                     ),
                     const SizedBox(width: 8),
                     Flexible(
@@ -87,7 +91,7 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
                         style: AppTheme.f(
                           13,
                           weight: FontWeight.w600,
-                          color: milestone.isEarned ? gc.accent : gc.textTertiary,
+                          color: milestone.isEarned ? gc.accent : gc.textSecondary,
                         ),
                       ),
                     ),
@@ -117,15 +121,16 @@ class FoodMedalShelf extends StatelessWidget {
       listenable: FoodRepository.instance,
       builder: (context, _) {
         final milestones = FoodRepository.instance.getMilestones();
-        final labelReserve = MediaQuery.textScalerOf(context).scale(22).clamp(22.0, 64.0);
+        // Reserve two lines of localized badge name at current text scale (UI-025).
+        final labelReserve = MediaQuery.textScalerOf(context).scale(34).clamp(32.0, 88.0);
         return SizedBox(
-          height: size + labelReserve + 26,
+          height: size + labelReserve + 18,
           child: ListView.separated(
             key: const PageStorageKey('h-food_medal_shelf'),
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             itemCount: milestones.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) {
               final m = milestones[i];
               return Semantics(
@@ -137,42 +142,63 @@ class FoodMedalShelf extends StatelessWidget {
                     showFoodMedalSheet(context, m);
                   },
                   scale: 0.92,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: size,
-                        height: size,
-                        decoration: BoxDecoration(
-                          color: m.isEarned ? gc.accent.withValues(alpha: 0.15) : gc.bgRaised,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: m.isEarned ? gc.accent : gc.border,
-                            width: m.isEarned ? 2 : 1.2,
-                          ),
+                  child: SizedBox(
+                    width: size + 28,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: size,
+                              height: size,
+                              decoration: BoxDecoration(
+                                color: m.isEarned ? gc.accent.withValues(alpha: 0.16) : gc.bgRaised,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: m.isEarned ? gc.accent : gc.border,
+                                  width: m.isEarned ? 2 : 1.2,
+                                ),
+                              ),
+                              child: Icon(
+                                m.icon,
+                                size: size * 0.44,
+                                color: m.isEarned ? gc.accent : gc.textSecondary,
+                              ),
+                            ),
+                            if (!m.isEarned)
+                              PositionedDirectional(
+                                end: -2,
+                                bottom: -2,
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: gc.bgRaised2,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: gc.border),
+                                  ),
+                                  child: Icon(PhosphorIconsBold.lock, size: 11, color: gc.textSecondary),
+                                ),
+                              ),
+                          ],
                         ),
-                        child: Icon(
-                          m.icon,
-                          size: size * 0.44,
-                          color: m.isEarned ? gc.accent : gc.textTertiary.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        width: size + 16,
-                        child: Text(
+                        const SizedBox(height: 6),
+                        Text(
                           m.localizedTitle(t),
                           textAlign: TextAlign.center,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.f(
-                            10.5,
+                            11,
                             weight: FontWeight.w700,
-                            color: m.isEarned ? gc.text : gc.textTertiary,
+                            color: m.isEarned ? gc.text : gc.textSecondary,
+                            height: 1.2,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );

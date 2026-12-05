@@ -67,10 +67,13 @@ class _EatInformedAppState extends State<EatInformedApp> {
       ],
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        final system = media.textScaler.scale(100) / 100;
+        // Preserve system nonlinear TextScaler when app scaling is 1.0x (UI-058).
+        final textScaler = fit.textFactor == 1.0
+            ? media.textScaler
+            : TextScaler.linear((media.textScaler.scale(100) / 100) * fit.textFactor);
         return MediaQuery(
           data: media.copyWith(
-            textScaler: TextScaler.linear(system * fit.textFactor),
+            textScaler: textScaler,
             disableAnimations: media.disableAnimations || fit.calmMotion,
           ),
           child: kIsWeb ? _WebFrame(child: child!) : _ButtonNavScrim(child: child!),

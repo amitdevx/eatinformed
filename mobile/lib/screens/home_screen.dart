@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../app/app_shell.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../state/fit_state.dart';
@@ -28,7 +29,12 @@ class HomeScreen extends StatelessWidget {
         child: SingleChildScrollView(
           key: const PageStorageKey('home'),
           clipBehavior: Clip.none,
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 116),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.gutter,
+            14,
+            AppSpacing.gutter,
+            AppShell.contentBottomInset(context),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: riseAll([
@@ -96,23 +102,14 @@ class HomeScreen extends StatelessWidget {
                       : (FoodRepository.instance.scans.isEmpty
                             ? 'Open to sync scan history'
                             : '${FoodRepository.instance.scans.length} cached locally · Open to sync'),
-                  peek: const Align(
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 10),
-                      child: Icon(PhosphorIconsRegular.clockCounterClockwise),
-                    ),
-                  ),
+                  peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
                   onTap: fit.goScanHistory,
                 ),
                 const SizedBox(height: 14),
                 HomeFolder(
                   title: t.foodAdditives,
                   detail: 'Search ingredient names and label codes',
-                  peek: const Align(
-                    alignment: Alignment.topCenter,
-                    child: Padding(padding: EdgeInsets.only(top: 10), child: Icon(PhosphorIconsRegular.leaf)),
-                  ),
+                  peek: const Icon(PhosphorIconsRegular.leaf),
                   onTap: fit.goAdditives,
                 ),
               ],
@@ -147,7 +144,7 @@ class HomeScreen extends StatelessWidget {
             children: [
               Text(
                 t.today.toUpperCase(),
-                style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
+                style: AppTheme.label(10.5, color: gc.textSecondary, letterSpacing: 1.4),
               ),
               const SizedBox(height: 3),
               FittedBox(
@@ -172,23 +169,34 @@ class HomeScreen extends StatelessWidget {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: fit.goScanHistory,
-          child: ListenableBuilder(
-            listenable: FoodRepository.instance,
-            builder: (context, _) => Semantics(
-              label:
-                  '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} saved food scans',
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(100)),
-                child: Row(
-                  children: [
-                    Icon(PhosphorIconsRegular.scan, size: 15, color: gc.accent),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length}',
-                      style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: AppSpacing.minTarget, minHeight: AppSpacing.minTarget),
+            child: Center(
+              child: ListenableBuilder(
+                listenable: FoodRepository.instance,
+                builder: (context, _) => Semantics(
+                  button: true,
+                  label:
+                      '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} saved food scans',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: gc.bgRaised,
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(color: gc.border),
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(PhosphorIconsRegular.scan, size: 15, color: gc.accent),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length}',
+                          style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -204,19 +212,21 @@ class HomeScreen extends StatelessWidget {
       onTap: onMore,
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 4),
-        child: SizedBox(
-          height: 30,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 30),
           child: Row(
             children: [
-              Text(
-                titleCase(title),
-                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 0),
+              Expanded(
+                child: Text(
+                  titleCase(title),
+                  style: AppTheme.label(13, color: gc.textSecondary, letterSpacing: 0),
+                ),
               ),
-              const Spacer(),
-              if (onMore != null)
+              if (onMore != null) ...[
+                const SizedBox(width: 8),
                 Container(
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  constraints: const BoxConstraints(minHeight: 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(14)),
                   child: Text(
@@ -224,6 +234,7 @@ class HomeScreen extends StatelessWidget {
                     style: AppTheme.f(12, weight: FontWeight.w700, color: gc.text),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -261,69 +272,57 @@ class HomeScreen extends StatelessWidget {
                 decoration: BoxDecoration(color: gc.emberSoft, shape: BoxShape.circle),
               ),
             ),
-            Positioned(
-              right: 14,
-              top: 16,
-              width: 72,
-              height: 72,
-              child: Opacity(
-                opacity: 0.6,
-                child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.contain),
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    children: [
-                      Text(
-                        label,
-                        style: AppTheme.f(
-                          10.5,
-                          weight: FontWeight.w700,
-                          color: gc.textTertiary,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 9),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 96),
-                    child: Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.f(30, weight: FontWeight.w800, color: gc.text, height: 1.1),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      const Flexible(
-                        child: Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: PrimaryButton(
-                          label: t.foodScanLabel.toUpperCase(),
-                          iconData: PhosphorIconsBold.scan,
-                          height: 52,
-                          onTap: () => showScannerSheet(context),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              label,
+                              style: AppTheme.label(
+                                10.5,
+                                color: gc.textSecondary,
+                                letterSpacing: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.title(28, color: gc.text, height: 1.12),
+                            ),
+                          ],
                         ),
                       ),
+                      const SizedBox(width: 14),
+                      SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.contain),
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    subtitle,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.textSecondary),
+                  ),
+                  const SizedBox(height: 18),
+                  PrimaryButton(
+                    label: t.foodScanLabel.toUpperCase(),
+                    iconData: PhosphorIconsBold.scan,
+                    height: AppSpacing.buttonMinHeight,
+                    onTap: () => showScannerSheet(context),
                   ),
                 ],
               ),

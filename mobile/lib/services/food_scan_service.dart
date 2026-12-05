@@ -58,18 +58,74 @@ class FoodScanSubmission {
   final Map<String, DateTime> serverMilestones;
 }
 
-/// Additive catalog entry for client-side additive detection (EI-021).
-class _AdditiveEntry {
-  const _AdditiveEntry({required this.name, required this.code, required this.folded});
+/// Normalized additive catalog entry (UI-036).
+class AdditiveCatalogEntry {
+  const AdditiveCatalogEntry({
+    required this.name,
+    required this.code,
+    required this.category,
+    required this.foldedName,
+    required this.normalizedCodes,
+  });
+
   final String name;
   final String code;
-  final String folded;
+  final String category;
+  final String foldedName;
+  final Set<String> normalizedCodes;
 }
 
+class AdditiveInspection {
+  const AdditiveInspection({
+    required this.matchedEntries,
+    required this.unrecognizedCodes,
+  });
+
+  final List<AdditiveCatalogEntry> matchedEntries;
+  final List<String> unrecognizedCodes;
+
+  bool get hasAny => matchedEntries.isNotEmpty || unrecognizedCodes.isNotEmpty;
+}
+
+/// Extracted catalog helper for normalizing INS / E-number notation (UI-036).
 class _AdditiveCatalog {
   _AdditiveCatalog._();
-  static List<_AdditiveEntry>? _entries;
+  static List<AdditiveCatalogEntry>? _entries;
   static Future<void>? _loading;
+
+  static final _explicitCodeRe = RegExp(
+    r'\b(e|ins)[\s\-]*([0-9]{3,4}(?:[a-z]|\([ivx]+\)|[ivx]{1,4})?)\b',
+    caseSensitive: false,
+  );
+
+  /// Normalizes "INS 500ii", "E500(ii)", "E 320", "INS-320" -> "500ii" / "320".
+  static String normalizeCodeCore(String raw) {
+    final cleaned = raw.toLowerCase().replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    return cleaned.replaceFirst(RegExp(r'^(?:ins|e)'), '');
+  }
+
+  static Set<String> extractNormalizedCodes(String text) {
+    final out = <String>{};
+    for (final m in _explicitCodeRe.allMatches(text)) {
+      final core = normalizeCodeCore('${m.group(1)}${m.group(2)}');
+      if (core.isNotEmpty) out.add(core);
+    }
+    return out;
+  }
+
+  static List<({String display, String core})> extractExplicitDisplayCodes(String text) {
+    final seen = <String>{};
+    final out = <({String display, String core})>[];
+    for (final m in _explicitCodeRe.allMatches(text)) {
+      final prefix = m.group(1)!.toUpperCase();
+      final suffix = m.group(2)!.replaceAll(RegExp(r'\s+'), '');
+      final core = normalizeCodeCore('$prefix$suffix');
+      if (core.isNotEmpty && seen.add(core)) {
+        out.add((display: '$prefix $suffix', core: core));
+      }
+    }
+    return out;
+  }
 
   static Future<void> load() async {
     if (_entries != null) return;
@@ -90,7 +146,14 @@ class _AdditiveCatalog {
       final map = e as Map<String, dynamic>;
       final name = map['name'] as String;
       final code = map['code'] as String? ?? '';
-      return _AdditiveEntry(name: name, code: code, folded: foldText(name));
+      final category = map['category'] as String? ?? '';
+      return AdditiveCatalogEntry(
+        name: name,
+        code: code,
+        category: category,
+        foldedName: foldText(name),
+        normalizedCodes: extractNormalizedCodes(code),
+      );
     }).toList();
   }
 
@@ -100,20 +163,56 @@ class _AdditiveCatalog {
     return pattern.hasMatch(haystack);
   }
 
-  /// Matches ingredients against known additives with token-boundary checks (EI-021).
-  static List<String> matchAdditives(List<String> ingredients) {
-    if (_entries == null) return [];
-    final matched = <String>{};
-    for (final ingredient in ingredients) {
-      final foldedIngredient = foldText(ingredient);
-      for (final entry in _entries!) {
-        if (_containsWholePhrase(foldedIngredient, entry.folded) ||
-            (entry.code.isNotEmpty && _containsWholePhrase(foldedIngredient, foldText(entry.code)))) {
-          matched.add(entry.name);
+  /// Inspects ingredients and server additive tags for normalized E/INS codes (UI-036).
+  static AdditiveInspection inspect(List<String> ingredients, {List<String> serverAdditives = const []}) {
+    final entries = _entries;
+    if (entries == null) {
+      final fallbackUnknown = <String>[];
+      final seenCores = <String>{};
+      for (final text in [...ingredients, ...serverAdditives]) {
+        for (final token in extractExplicitDisplayCodes(text)) {
+          if (seenCores.add(token.core)) fallbackUnknown.add(token.display);
+        }
+      }
+      return AdditiveInspection(matchedEntries: const [], unrecognizedCodes: fallbackUnknown);
+    }
+
+    final matched = <AdditiveCatalogEntry>[];
+    final seenNames = <String>{};
+    final matchedCores = <String>{};
+    final explicitTokens = <({String display, String core})>[];
+    final seenExplicit = <String>{};
+
+    for (final text in [...ingredients, ...serverAdditives]) {
+      final folded = foldText(text);
+      for (final token in extractExplicitDisplayCodes(text)) {
+        if (seenExplicit.add(token.core)) explicitTokens.add(token);
+      }
+      final foundCodes = extractNormalizedCodes(text);
+      for (final entry in entries) {
+        final nameMatch = _containsWholePhrase(folded, entry.foldedName);
+        final codeMatch = entry.normalizedCodes.any(foundCodes.contains);
+        if (nameMatch || codeMatch) {
+          if (seenNames.add(entry.name)) matched.add(entry);
+          matchedCores.addAll(entry.normalizedCodes);
         }
       }
     }
-    return matched.toList();
+
+    final unrecognized = <String>[
+      for (final token in explicitTokens)
+        if (!matchedCores.contains(token.core)) token.display,
+    ];
+    return AdditiveInspection(matchedEntries: matched, unrecognizedCodes: unrecognized);
+  }
+
+  /// Matches ingredients against known additives with normalized INS/E codes (UI-036, EI-021).
+  static List<String> matchAdditives(List<String> ingredients) {
+    final result = inspect(ingredients);
+    return [
+      for (final e in result.matchedEntries) e.name,
+      ...result.unrecognizedCodes,
+    ];
   }
 }
 
@@ -128,6 +227,13 @@ class FoodHistoryPage {
 class FoodScanService {
   FoodScanService._();
   static final FoodScanService instance = FoodScanService._();
+
+  /// Inspects extracted ingredients & server tags against normalized E/INS catalog (UI-036).
+  static AdditiveInspection inspectAdditives(List<String> ingredients, {List<String> serverAdditives = const []}) =>
+      _AdditiveCatalog.inspect(ingredients, serverAdditives: serverAdditives);
+
+  /// Ensures bundled additive catalog is loaded before synchronous inspection.
+  static Future<void> ensureAdditiveCatalogLoaded() => _AdditiveCatalog.load();
 
   ScanRequestHandler? testHandler;
   HistoryRequestHandler? testHistoryHandler;
@@ -189,10 +295,9 @@ class FoodScanService {
     }
     final ingredientsList = (data['ingredients'] as List?)?.map((e) => e.toString()).toList() ?? [];
     final rawWarnings = (data['warnings'] as List?)?.map((e) => e.toString()).toList() ?? [];
-    final serverAdditives = (data['additives'] as List?)?.map((e) => e.toString()).toList();
-    final derivedAdditives = (serverAdditives != null && serverAdditives.isNotEmpty)
-        ? serverAdditives
-        : _AdditiveCatalog.matchAdditives(ingredientsList);
+    final serverAdditives = (data['additives'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final localDerived = _AdditiveCatalog.matchAdditives(ingredientsList);
+    final derivedAdditives = <String>{...serverAdditives, ...localDerived}.toList();
     final evidence = data['allergenEvidence'] is Map ? data['allergenEvidence'] as Map : const {};
     final rawNumericRating = data['rating'];
     final ratingValue = rawNumericRating is num ? rawNumericRating.toDouble() : null;

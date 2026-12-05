@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
-import '../widgets/ui_kit.dart';
+import '../widgets/sheet_page.dart';
 
 const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.1+144');
 const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
@@ -29,20 +30,14 @@ class AboutScreen extends StatelessWidget {
     return RiseScope(
       id: 'about',
       once: false,
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          clipBehavior: Clip.none,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: riseAll([
-              ScreenHeader(title: t.about, onBack: fit.backFromAbout, titleSize: 18, titleSpacing: 1),
-              const SizedBox(height: 18),
-              ..._content(gc),
-            ]),
-          ),
-        ),
+      child: SheetPage(
+        title: t.about,
+        eyebrow: 'EATINFORMED',
+        onBack: fit.backFromAbout,
+        children: [
+          ...riseAll(_content(gc)),
+          SizedBox(height: AppShell.contentBottomInset(context)),
+        ],
       ),
     );
   }
@@ -116,15 +111,12 @@ class AboutScreen extends StatelessWidget {
               decoration: BoxDecoration(color: gc.emberSoft, shape: BoxShape.circle),
             ),
           ),
-          Positioned(
-            right: 6,
-            top: 14,
-            bottom: 14,
-            child: Opacity(
-              opacity: 0.6,
+            Positioned(
+              right: 12,
+              top: 18,
+              bottom: 18,
               child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.fitHeight),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(22),
             child: Column(

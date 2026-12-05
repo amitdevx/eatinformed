@@ -240,7 +240,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: gc.bg, width: 3),
                         ),
-                        child: Icon(PhosphorIconsBold.camera, size: badge * 0.44, color: gc.onEmber),
+                        child: Icon(PhosphorIconsBold.camera, size: badge * 0.44, color: gc.onAccent),
                       ),
                     ),
                   ],
@@ -290,7 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
     return Scaffold(
       backgroundColor: gc.bg,
-      resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
           Positioned.fill(child: RepaintBoundary(child: _Glow(gc))),
@@ -402,13 +402,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }) {
     if (_wide) return _split(gc, step: step, title: title, why: why, child: child, hero: hero);
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (context, box) {
+        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + (bottomInset > 0 ? 12 : 0)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: math.max(0.0, box.maxHeight - 36)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (hero != null) ...[
                 () {
@@ -457,7 +459,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -553,7 +556,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _label(AppColors gc, String text) => Text(
     text.toUpperCase(),
-    style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
+    style: AppTheme.label(10.5, color: gc.textSecondary, letterSpacing: 1.4),
   );
 
   Widget _group(AppColors gc, List<Widget> rows) {
@@ -669,13 +672,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
     }
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (context, box) {
+        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + (bottomInset > 0 ? 12 : 0)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: math.max(0.0, box.maxHeight - 36)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _in(
                 0,
@@ -752,7 +757,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 

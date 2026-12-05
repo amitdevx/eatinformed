@@ -155,15 +155,21 @@ class SettingsScreen extends StatelessWidget {
               gc,
               PhosphorIconsRegular.user,
               'Account Type',
-              Text(
-                acc.state == AccountState.signedOut
-                    ? t.foodAccountSignedOut
-                    : acc.isGuest
-                    ? t.foodAccountGuest
-                    : (acc.state == AccountState.offline
-                          ? t.foodAccountMemberOffline
-                          : t.foodAccountMemberVerified),
-                style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(
+                  acc.state == AccountState.signedOut
+                      ? t.foodAccountSignedOut
+                      : acc.isGuest
+                      ? t.foodAccountGuest
+                      : (acc.state == AccountState.offline
+                            ? t.foodAccountMemberOffline
+                            : t.foodAccountMemberVerified),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                ),
               ),
             ),
             if (!acc.isGuest && acc.email.isNotEmpty)
@@ -171,18 +177,30 @@ class SettingsScreen extends StatelessWidget {
                 gc,
                 PhosphorIconsRegular.envelopeSimple,
                 'Email',
-                Text(
-                  acc.email,
-                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 190),
+                  child: Text(
+                    acc.email,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                  ),
                 ),
               ),
             _prefRow(
               gc,
               PhosphorIconsRegular.at,
               'Passport Handle',
-              Text(
-                '@${acc.handle}',
-                style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Text(
+                  '@${acc.handle}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
+                ),
               ),
             ),
             if (acc.isGuest || acc.state == AccountState.signedOut)
@@ -1042,20 +1060,26 @@ class SettingsScreen extends StatelessWidget {
     if (hint == null) {
       return _Flash(
         label: label,
-        child: SizedBox(
-          height: 52,
-          child: Row(
-            children: [
-              _rowIcon(gc, icon),
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                _rowIcon(gc, icon),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              control,
-            ],
+                const SizedBox(width: 12),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: control),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -1133,12 +1157,12 @@ class SettingsScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 128),
+              constraints: const BoxConstraints(maxWidth: 148),
               child: Text(
                 shown.$2,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.end,
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
@@ -2444,11 +2468,8 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     final gc = context.gc;
     final sheet = gc.bgRaised;
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
-        20 + MediaQuery.of(context).viewInsets.bottom + MediaQuery.paddingOf(context).bottom,
+      padding: sheetPad(context, bottom: 16).add(
+        EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       ),
       decoration: sheetDecoration(gc),
       child: SingleChildScrollView(

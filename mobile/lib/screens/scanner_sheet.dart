@@ -49,6 +49,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   bool _cameraPermissionDenied = false;
   String? _capturedPath;
   String? _submissionKey;
+  String? _inlineError;
   Map<String, dynamic>? _quota;
   bool _quotaLoading = false;
   bool _quotaUnavailable = false;
@@ -292,18 +293,14 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       setState(() {
         _capturedPath = file.path;
         _submissionKey = null;
+        _inlineError = null;
       });
       await _disposeCamera();
       if (!mounted) return;
       _notifyPhotoReady();
     } catch (_) {
       if (mounted) {
-        showNotchToast(
-          context,
-          t.foodCaptureFailedTryGallery,
-          icon: PhosphorIconsFill.warningOctagon,
-          accent: context.gc.danger,
-        );
+        setState(() => _inlineError = t.foodCaptureFailedTryGallery);
       }
     } finally {
       if (mounted) setState(() => _capturing = false);
@@ -312,7 +309,10 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   Future<void> _pickGallery() async {
     if (_picking || _capturing || _analyzing) return;
-    setState(() => _picking = true);
+    setState(() {
+      _picking = true;
+      _inlineError = null;
+    });
     HapticFeedback.selectionClick();
     try {
       await _disposeCamera();
@@ -328,16 +328,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       setState(() {
         _capturedPath = file.path;
         _submissionKey = null;
+        _inlineError = null;
       });
       _notifyPhotoReady();
     } catch (_) {
       if (!mounted) return;
-      showNotchToast(
-        context,
-        t.foodGalleryPickFailed,
-        icon: PhosphorIconsFill.warningOctagon,
-        accent: context.gc.danger,
-      );
+      setState(() => _inlineError = t.foodGalleryPickFailed);
     } finally {
       if (mounted) {
         setState(() => _picking = false);
@@ -347,12 +343,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   }
 
   void _notifyPhotoReady() {
-    showNotchToast(
-      context,
-      t.foodPhotoReadyToast,
-      icon: PhosphorIconsRegular.info,
-      accent: context.gc.primaryAction,
-    );
+    // UI-027: Keep capture-ready status inline inside the active scanner sheet
+    // instead of firing a redundant notch toast over the receded background.
   }
 
   void _showAnalysisInProgressToast() {
@@ -368,25 +360,18 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     if (_analyzing) return;
     final path = _capturedPath;
     if (path == null) {
-      showNotchToast(
-        context,
-        t.foodChooseReadablePhoto,
-        icon: PhosphorIconsFill.warningOctagon,
-        accent: context.gc.danger,
-      );
+      setState(() => _inlineError = t.foodChooseReadablePhoto);
       return;
     }
     if (_quotaExhausted) {
-      showNotchToast(
-        context,
-        t.foodQuotaWaitToast,
-        icon: PhosphorIconsRegular.clock,
-        accent: context.gc.warn,
-      );
+      setState(() => _inlineError = t.foodQuotaWaitToast);
       return;
     }
     // Set analyzing gate synchronously before the first await to prevent double-tap/retake races (RE-015).
-    setState(() => _analyzing = true);
+    setState(() {
+      _analyzing = true;
+      _inlineError = null;
+    });
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGeneration = FoodRepository.instance.accountGeneration;
 
@@ -398,12 +383,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       final fileExists = await File(path).exists();
       if (!mounted || _capturedPath != path) return;
       if (!fileExists) {
-        showNotchToast(
-          context,
-          t.foodChooseReadablePhoto,
-          icon: PhosphorIconsFill.warningOctagon,
-          accent: context.gc.danger,
-        );
+        setState(() => _inlineError = t.foodChooseReadablePhoto);
         return;
       }
       if (FoodRepository.instance.account.state == AccountState.signedOut) {
@@ -443,12 +423,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           FoodRepository.instance.accountGeneration == ownerGeneration) {
         unawaited(_loadQuota());
         final msg = err is FoodScanFailure ? err.displayMessage : err.toString().replaceFirst('Exception: ', '');
-        showNotchToast(
-          context,
-          msg,
-          icon: PhosphorIconsFill.warningOctagon,
-          accent: context.gc.danger,
-        );
+        setState(() => _inlineError = msg);
       }
       return;
     } finally {
@@ -476,6 +451,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     setState(() {
       _capturedPath = null;
       _submissionKey = null;
+      _inlineError = null;
     });
     _initCamera();
   }
@@ -555,7 +531,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                             (_quota!['remaining'] as num).toInt(),
                                             (_quota!['limit'] as num).toInt(),
                                           ),
-                                          style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
+                                          style: AppTheme.f(12, weight: FontWeight.w600, color: gc.textSecondary),
                                         ),
                                         if (_quotaExhausted && _quota?['nextAvailableAt'] is num)
                                           Text(
@@ -566,18 +542,18 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                                 ).toLocal(),
                                               ),
                                             ),
-                                            style: AppTheme.f(11.5, color: gc.warn),
+                                            style: AppTheme.f(12, weight: FontWeight.w600, color: gc.warn),
                                           )
                                         else if (_quotaExhausted && _quota?['retryAfterSeconds'] is num)
                                           Text(
                                             t.foodQuotaNextInMin(((_quota!['retryAfterSeconds'] as num) / 60).ceil()),
-                                            style: AppTheme.f(11.5, color: gc.warn),
+                                            style: AppTheme.f(12, weight: FontWeight.w600, color: gc.warn),
                                           ),
                                       ] else if (_quotaLoading) ...[
                                         const SizedBox(height: 3),
                                         Text(
                                           t.foodCheckingAllowance,
-                                          style: AppTheme.f(11.5, color: gc.textTertiary),
+                                          style: AppTheme.f(12, color: gc.textSecondary),
                                         ),
                                       ],
                                       if (_quotaUnavailable)
@@ -585,11 +561,11 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                           onPressed: _loadQuota,
                                           style: TextButton.styleFrom(
                                             padding: EdgeInsets.zero,
-                                            minimumSize: const Size(0, 28),
+                                            minimumSize: const Size(0, 32),
                                           ),
                                           child: Text(
                                             t.foodAllowanceUnavailableRetry,
-                                            style: AppTheme.f(11.5, color: gc.warn),
+                                            style: AppTheme.f(12, weight: FontWeight.w600, color: gc.warn),
                                           ),
                                         ),
                                     ],
@@ -767,6 +743,46 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                 ),
                               ),
                             ),
+                            if (_inlineError != null || (_capturedPath != null && !_analyzing)) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: _inlineError != null
+                                      ? gc.danger.withValues(alpha: 0.14)
+                                      : gc.primaryActionSoft,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: _inlineError != null
+                                        ? gc.danger.withValues(alpha: 0.45)
+                                        : gc.primaryAction.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      _inlineError != null
+                                          ? PhosphorIconsFill.warningOctagon
+                                          : PhosphorIconsRegular.checkCircle,
+                                      size: 16,
+                                      color: _inlineError != null ? gc.danger : gc.primaryAction,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _inlineError ?? t.foodPhotoReadyToast,
+                                        style: AppTheme.body(
+                                          12.5,
+                                          weight: FontWeight.w600,
+                                          color: gc.text,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       );
@@ -775,166 +791,185 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 ),
                 const SizedBox(height: 14),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    if (_capturedPath != null) ...[
-                      Semantics(
-                        button: true,
-                        label: t.foodRetakeSemantics,
-                        child: Pressable(
-                          onTap: _analyzing ? null : _retakePhoto,
-                          scale: 0.92,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: gc.bgRaised,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
-                            ),
-                            child: Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 20, color: gc.text),
-                          ),
-                        ),
-                      ),
-                      Flexible(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Semantics(
-                            button: true,
-                            enabled: !_analyzing && !_quotaExhausted,
-                            label: t.foodAnalyzeSemantics,
-                            child: Pressable(
-                              onTap: _analyzing || _quotaExhausted ? null : _analyzePhoto,
-                              scale: 0.93,
-                              child: Opacity(
-                                opacity: _quotaExhausted && !_analyzing ? 0.45 : 1.0,
+                    SizedBox(
+                      width: AppSpacing.minTarget,
+                      height: AppSpacing.minTarget,
+                      child: _capturedPath != null
+                          ? Semantics(
+                              button: true,
+                              label: t.foodRetakeSemantics,
+                              child: Pressable(
+                                onTap: _analyzing ? null : _retakePhoto,
+                                scale: 0.92,
                                 child: Container(
-                                  height: 48,
-                                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                                  width: AppSpacing.minTarget,
+                                  height: AppSpacing.minTarget,
                                   decoration: BoxDecoration(
-                                    color: gc.primaryAction,
-                                    borderRadius: BorderRadius.circular(100),
+                                    color: gc.bgRaised,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: gc.border),
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (_analyzing)
-                                        SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: gc.onPrimaryAction),
-                                        )
-                                      else
-                                        Icon(PhosphorIconsBold.scan, size: 18, color: gc.onPrimaryAction),
-                                      const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Text(
-                                          _analyzing
-                                              ? t.foodAnalyzingLabel
-                                              : _quotaExhausted
-                                              ? t.foodAllowanceReached
-                                              : t.foodAnalyzeLabel,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTheme.f(
-                                            13.5,
-                                            weight: FontWeight.w800,
-                                            color: gc.onPrimaryAction,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  child: Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 20, color: gc.text),
+                                ),
+                              ),
+                            )
+                          : Semantics(
+                              button: true,
+                              label: t.foodGallerySemantics,
+                              child: Pressable(
+                                onTap: _pickGallery,
+                                scale: 0.92,
+                                child: Container(
+                                  width: AppSpacing.minTarget,
+                                  height: AppSpacing.minTarget,
+                                  decoration: BoxDecoration(
+                                    color: gc.bgRaised,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: gc.border),
                                   ),
+                                  child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      Semantics(
-                        button: true,
-                        label: t.foodGallerySemantics,
-                        child: Pressable(
-                          onTap: _pickGallery,
-                          scale: 0.92,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: gc.bgRaised,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
-                            ),
-                            child: Icon(PhosphorIconsRegular.image, size: 22, color: gc.text),
-                          ),
-                        ),
-                      ),
-                      Semantics(
-                        button: true,
-                        label: t.foodCaptureSemantics,
-                        child: Pressable(
-                          onTap: () {
-                            if (_capturing) return;
-                            if (hasCamera) {
-                              _takePhoto();
-                            } else {
-                              showNotchToast(
-                                context,
-                                t.foodCameraUnavailable,
-                                icon: PhosphorIconsRegular.cameraSlash,
-                                accent: gc.primaryAction,
-                              );
-                            }
-                          },
-                          scale: 0.93,
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: gc.primaryAction, width: 3.5),
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: _capturing ? gc.primaryAction.withValues(alpha: 0.5) : gc.primaryAction,
-                                shape: BoxShape.circle,
-                              ),
-                              child: _capturing
-                                  ? Center(
-                                      child: SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: gc.onPrimaryAction),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Center(
+                        child: _capturedPath != null
+                            ? Semantics(
+                                button: true,
+                                enabled: !_analyzing && !_quotaExhausted,
+                                label: t.foodAnalyzeSemantics,
+                                child: Pressable(
+                                  onTap: _analyzing || _quotaExhausted ? null : _analyzePhoto,
+                                  scale: 0.93,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: _quotaExhausted && !_analyzing ? gc.bgRaised2 : gc.primaryAction,
+                                        borderRadius: BorderRadius.circular(100),
+                                        border: _quotaExhausted && !_analyzing
+                                            ? Border.all(color: gc.border)
+                                            : null,
                                       ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ),
-                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          if (_analyzing)
+                                            SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: gc.onPrimaryAction,
+                                              ),
+                                            )
+                                          else
+                                            Icon(
+                                              PhosphorIconsBold.scan,
+                                              size: 18,
+                                              color: _quotaExhausted ? gc.textSecondary : gc.onPrimaryAction,
+                                            ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              _analyzing
+                                                  ? t.foodAnalyzingLabel
+                                                  : _quotaExhausted
+                                                  ? t.foodAllowanceReached
+                                                  : t.foodAnalyzeLabel,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                              style: AppTheme.f(
+                                                13.5,
+                                                weight: FontWeight.w800,
+                                                color: _quotaExhausted && !_analyzing
+                                                    ? gc.textSecondary
+                                                    : gc.onPrimaryAction,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Semantics(
+                                button: true,
+                                label: t.foodCaptureSemantics,
+                                child: Pressable(
+                                  onTap: () {
+                                    if (_capturing) return;
+                                    if (hasCamera) {
+                                      _takePhoto();
+                                    } else {
+                                      setState(() => _inlineError = t.foodCameraUnavailable);
+                                    }
+                                  },
+                                  scale: 0.93,
+                                  child: Container(
+                                    width: 72,
+                                    height: 72,
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: gc.primaryAction, width: 3.5),
+                                    ),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: _capturing ? gc.primaryAction.withValues(alpha: 0.5) : gc.primaryAction,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: _capturing
+                                          ? Center(
+                                              child: SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: gc.onPrimaryAction,
+                                                ),
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  ),
+                                ),
+                              ),
                       ),
-                    ],
-                    Semantics(
-                      button: true,
-                      enabled: _canDismiss,
-                      label: t.foodCloseScannerSemantics,
-                      child: Pressable(
-                        onTap: _canDismiss
-                            ? () => Navigator.of(context).maybePop()
-                            : _showAnalysisInProgressToast,
-                        scale: 0.92,
-                        child: Opacity(
-                          opacity: _canDismiss ? 1.0 : 0.45,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: gc.bgRaised,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: gc.text.withValues(alpha: 0.1)),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: AppSpacing.minTarget,
+                      height: AppSpacing.minTarget,
+                      child: Semantics(
+                        button: true,
+                        enabled: _canDismiss,
+                        label: t.foodCloseScannerSemantics,
+                        child: Pressable(
+                          onTap: _canDismiss
+                              ? () => Navigator.of(context).maybePop()
+                              : _showAnalysisInProgressToast,
+                          scale: 0.92,
+                          child: Opacity(
+                            opacity: _canDismiss ? 1.0 : 0.45,
+                            child: Container(
+                              width: AppSpacing.minTarget,
+                              height: AppSpacing.minTarget,
+                              decoration: BoxDecoration(
+                                color: gc.bgRaised,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: gc.border),
+                              ),
+                              child: Icon(PhosphorIconsRegular.x, size: 20, color: gc.text),
                             ),
-                            child: Icon(PhosphorIconsRegular.x, size: 20, color: gc.text),
                           ),
                         ),
                       ),
