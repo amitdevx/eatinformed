@@ -14359,6 +14359,154 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete \"{name}\" from this account’s scan history? This cannot be undone.'**
   String foodHistoryDeleteConfirmBody(String name);
+
+  /// In en, this message translates to:
+  /// **'Signed out · Preferences stored locally only when signed in'**
+  String get foodPassportStatusSignedOut;
+
+  /// In en, this message translates to:
+  /// **'Guest passport · Saved on this device'**
+  String get foodPassportStatusGuest;
+
+  /// In en, this message translates to:
+  /// **'Member · Offline sync pending'**
+  String get foodPassportStatusOffline;
+
+  /// In en, this message translates to:
+  /// **'Member · Synced ({identity})'**
+  String foodPassportStatusSynced(String identity);
+
+  /// In en, this message translates to:
+  /// **'No allergen preferences configured yet.'**
+  String get foodNoAllergensConfigured;
+
+  /// In en, this message translates to:
+  /// **'Active allergen guard ({count}): {summary}'**
+  String foodActiveAllergenGuard(int count, String summary);
+
+  /// In en, this message translates to:
+  /// **'{total} total saved on account · {cached} loaded on this device.'**
+  String foodHistoryServerTotalSummary(int total, int cached);
+
+  /// In en, this message translates to:
+  /// **'No scans cached on this device. Open Scan History to check your server history.'**
+  String get foodHistoryNoCachedScans;
+
+  /// In en, this message translates to:
+  /// **'{cached} cached on this device. Open Scan History to sync full server totals.'**
+  String foodHistoryCachedOnlySummary(int cached);
+
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get foodPillSignedOut;
+
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get foodPillGuest;
+
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get foodPillOffline;
+
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get foodPillMember;
+
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get foodPillSaved;
+
+  /// In en, this message translates to:
+  /// **'Cached'**
+  String get foodPillCached;
+
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get foodPillAccount;
+
+  /// In en, this message translates to:
+  /// **'Declared allergens & cross-contact'**
+  String get foodDeclaredAllergensTitle;
+
+  /// In en, this message translates to:
+  /// **'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.'**
+  String get foodAllergenStatementNotSeen;
+
+  /// In en, this message translates to:
+  /// **'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.'**
+  String get foodAllergenStatementNotAssessed;
+
+  /// In en, this message translates to:
+  /// **'DECLARED ALLERGENS (CONTAINS)'**
+  String get foodDeclaredAllergensContains;
+
+  /// In en, this message translates to:
+  /// **'Contains statement'**
+  String get foodContainsStatementTag;
+
+  /// In en, this message translates to:
+  /// **'CROSS-CONTACT DECLARATION (MAY CONTAIN)'**
+  String get foodCrossContactMayContain;
+
+  /// In en, this message translates to:
+  /// **'May contain / shared line'**
+  String get foodMayContainTag;
+
+  /// In en, this message translates to:
+  /// **'Analysis notes'**
+  String get foodAnalysisNotesTitle;
+
+  /// In en, this message translates to:
+  /// **'Automated extraction can be incomplete. Always verify the original packaging.'**
+  String get foodAnalysisNotesCaution;
+
+  /// In en, this message translates to:
+  /// **'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.'**
+  String get foodNoIngredientWarning;
+
+  /// In en, this message translates to:
+  /// **'Ingredients were not readable in this photo. Check physical packaging for allergens.'**
+  String get foodIngredientsUnreadable;
+
+  /// In en, this message translates to:
+  /// **'Additives & INS / E-Numbers'**
+  String get foodAdditivesSectionTitle;
+
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 detected} other{{count} detected}}'**
+  String foodAdditivesDetectedCount(int count);
+
+  /// In en, this message translates to:
+  /// **'Declared Ingredients'**
+  String get foodDeclaredIngredientsTitle;
+
+  /// In en, this message translates to:
+  /// **'Nutrition Facts'**
+  String get foodNutritionFactsTitle;
+
+  /// In en, this message translates to:
+  /// **'Nutrition information was not extracted or visible in this label photo.'**
+  String get foodNutritionMissing;
+
+  /// In en, this message translates to:
+  /// **'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.'**
+  String get foodCautionBanner;
+
+  /// In en, this message translates to:
+  /// **'/ {total} unlocked'**
+  String foodMilestonesUnlockedSuffix(int total);
+
+  /// In en, this message translates to:
+  /// **'Food scanning milestones'**
+  String get foodScanningMilestonesSubtitle;
+
+  /// In en, this message translates to:
+  /// **'unlocked'**
+  String get foodMilestoneUnlocked;
+
+  /// In en, this message translates to:
+  /// **'locked'**
+  String get foodMilestoneLocked;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

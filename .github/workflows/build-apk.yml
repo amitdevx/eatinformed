@@ -83,11 +83,23 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate localizations
+        run: flutter gen-l10n
+
       - name: Analyze code
         run: bash tool/check_analyzer_warnings.sh
 
       - name: Run full supported test suite
-        run: bash tool/run_supported_tests.sh
+        run: bash tool/run_supported_tests.sh | tee supported-tests.log
+
+      - name: Upload supported test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-supported-tests-log
+          path: mobile/supported-tests.log
+          if-no-files-found: warn
+          retention-days: 7
 
   build-release:
     name: Build Release APK

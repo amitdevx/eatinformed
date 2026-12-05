@@ -34,6 +34,10 @@ void main() {
       expect(strings.foodAnalyzeLabel, isNot('Analyze label'), reason: code);
       expect(strings.foodQuotaRemaining(2, 4), contains('2'), reason: code);
       expect(strings.foodQuotaRemaining(2, 4), contains('4'), reason: code);
+      expect(strings.foodDeclaredAllergensTitle, isNot('Declared allergens & cross-contact'), reason: code);
+      expect(strings.foodNutritionFactsTitle, isNot('Nutrition Facts'), reason: code);
+      expect(strings.foodPassportStatusGuest, isNot('Guest passport · Saved on this device'), reason: code);
+      expect(strings.foodScanningMilestonesSubtitle, isNot('Food scanning milestones'), reason: code);
     }
   });
 }

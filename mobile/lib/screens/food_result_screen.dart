@@ -19,6 +19,109 @@ class FoodResultScreen extends StatefulWidget {
   final FoodScanResult result;
   final VoidCallback? onRetake;
 
+  /// Splits comma/semicolon-separated ingredient statements outside (), [], and {} (UI-038, R3-013).
+  static List<String> parseStructuredIngredients(List<String> raw) {
+    final out = <String>[];
+    for (final entry in raw) {
+      final buf = StringBuffer();
+      final stack = <String>[];
+      for (final rune in entry.runes) {
+        final ch = String.fromCharCode(rune);
+        if (ch == '(' || ch == '[' || ch == '{') {
+          stack.add(ch);
+        } else if (ch == ')' || ch == ']' || ch == '}') {
+          final expectedOpen = ch == ')' ? '(' : (ch == ']' ? '[' : '{');
+          if (stack.isNotEmpty && stack.last == expectedOpen) {
+            stack.removeLast();
+          } else if (stack.contains(expectedOpen)) {
+            while (stack.isNotEmpty && stack.last != expectedOpen) {
+              stack.removeLast();
+            }
+            if (stack.isNotEmpty) stack.removeLast();
+          }
+        }
+        if ((ch == ',' || ch == ';') && stack.isEmpty) {
+          final item = buf.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+          if (item.isNotEmpty) out.add(item);
+          buf.clear();
+        } else {
+          buf.write(ch);
+        }
+      }
+      final tail = buf.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (tail.isNotEmpty) out.add(tail);
+    }
+    return out;
+  }
+
+  /// Deduplicates notes and preference matches per allergen and evidence category (R3-014).
+  static List<String> distinctNotes(List<String> raw) {
+    final seenExact = <String>{};
+    final prefBuckets = <String, ({String templatePrefix, String templateSuffix, List<String> terms})>{};
+    final orderedEntries = <({String? bucketKey, String? literal})>[];
+    const genericTrailing =
+        'automated label analysis can miss text and does not establish safety. check the physical packaging.';
+    final prefRe = RegExp(
+      r'^(Your (.+?) preference: possible ingredient match|A contains statement mentions your (.+?) preference|A may-contain or cross-contact statement mentions your (.+?) preference)\s*\(([^)]+)\)(.*)$',
+      caseSensitive: false,
+    );
+
+    for (final item in raw) {
+      final cleaned = item
+          .replaceAll(RegExp(r'\s*automated[^.]*check the physical packaging\.?', caseSensitive: false), '')
+          .replaceAll(RegExp(r'\s*check (the )?(original|physical) packaging\.?$', caseSensitive: false), '')
+          .trim();
+      if (cleaned.isEmpty) continue;
+      final lower = cleaned.toLowerCase();
+      if (lower == genericTrailing) continue;
+
+      final prefMatch = prefRe.firstMatch(cleaned);
+      if (prefMatch != null) {
+        final allergen = (prefMatch.group(2) ?? prefMatch.group(3) ?? prefMatch.group(4) ?? '').trim().toLowerCase();
+        final category = prefMatch.group(2) != null
+            ? 'ingredient'
+            : (prefMatch.group(3) != null ? 'contains' : 'may_contain');
+        final bucketKey = 'pref:$allergen:$category';
+        final terms = prefMatch
+            .group(5)!
+            .split(',')
+            .map((t) => t.trim())
+            .where((t) => t.isNotEmpty)
+            .toList();
+        final existing = prefBuckets[bucketKey];
+        if (existing == null) {
+          prefBuckets[bucketKey] = (
+            templatePrefix: prefMatch.group(1)!,
+            templateSuffix: prefMatch.group(6) ?? '',
+            terms: List<String>.of(terms),
+          );
+          orderedEntries.add((bucketKey: bucketKey, literal: null));
+        } else {
+          final seenTerms = existing.terms.map((t) => t.toLowerCase()).toSet();
+          for (final term in terms) {
+            if (seenTerms.add(term.toLowerCase())) existing.terms.add(term);
+          }
+        }
+        continue;
+      }
+
+      if (seenExact.add(lower)) {
+        orderedEntries.add((bucketKey: null, literal: cleaned));
+      }
+    }
+
+    return [
+      for (final entry in orderedEntries)
+        if (entry.bucketKey != null)
+          () {
+            final b = prefBuckets[entry.bucketKey!]!;
+            return '${b.templatePrefix} (${b.terms.join(', ')})${b.templateSuffix}';
+          }()
+        else
+          entry.literal!,
+    ];
+  }
+
   @override
   State<FoodResultScreen> createState() => _FoodResultScreenState();
 }
@@ -39,47 +142,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
     });
   }
 
-  /// Splits comma-separated ingredient statements outside parentheses/brackets (UI-038).
-  List<String> _structuredIngredients(List<String> raw) {
-    final out = <String>[];
-    for (final entry in raw) {
-      final buf = StringBuffer();
-      var depth = 0;
-      for (final rune in entry.runes) {
-        final ch = String.fromCharCode(rune);
-        if (ch == '(' || ch == '[') depth++;
-        if (ch == ')' || ch == ']') depth = (depth - 1).clamp(0, 99);
-        if ((ch == ',' || ch == ';') && depth == 0) {
-          final item = buf.toString().trim();
-          if (item.isNotEmpty) out.add(item);
-          buf.clear();
-        } else {
-          buf.write(ch);
-        }
-      }
-      final tail = buf.toString().trim();
-      if (tail.isNotEmpty) out.add(tail);
-    }
-    return out;
-  }
+  List<String> _structuredIngredients(List<String> raw) => FoodResultScreen.parseStructuredIngredients(raw);
 
-  List<String> _distinctNotes(List<String> raw) {
-    final seen = <String>{};
-    final notes = <String>[];
-    const genericTrailing =
-        'automated label analysis can miss text and does not establish safety. check the physical packaging.';
-    for (final item in raw) {
-      final cleaned = item
-          .replaceAll(RegExp(r'\s*automated[^.]*check the physical packaging\.?', caseSensitive: false), '')
-          .replaceAll(RegExp(r'\s*check (the )?(original|physical) packaging\.?$', caseSensitive: false), '')
-          .trim();
-      if (cleaned.isEmpty) continue;
-      final key = cleaned.toLowerCase();
-      if (key == genericTrailing || !seen.add(key)) continue;
-      notes.add(cleaned);
-    }
-    return notes;
-  }
+  List<String> _distinctNotes(List<String> raw) => FoodResultScreen.distinctNotes(raw);
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +297,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Declared allergens & cross-contact',
+                          t.foodDeclaredAllergensTitle,
                           style: AppTheme.label(14.5, color: gc.text),
                         ),
                       ),
@@ -242,14 +307,14 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                   if (!hasAnyStatements)
                     Text(
                       result.allergenEvidenceStatus == 'not_seen'
-                          ? 'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.'
-                          : 'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.',
+                          ? t.foodAllergenStatementNotSeen
+                          : t.foodAllergenStatementNotAssessed,
                       style: AppTheme.body(13.5, color: gc.textSecondary),
                     )
                   else ...[
                     if (result.containsStatements.isNotEmpty) ...[
                       Text(
-                        'DECLARED ALLERGENS (CONTAINS)',
+                        t.foodDeclaredAllergensContains,
                         style: AppTheme.label(11, color: gc.warn, letterSpacing: 0.9),
                       ),
                       const SizedBox(height: 8),
@@ -258,14 +323,14 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                           icon: PhosphorIconsBold.warningOctagon,
                           iconColor: gc.warn,
                           title: statement,
-                          tag: 'Contains statement',
+                          tag: t.foodContainsStatementTag,
                           gc: gc,
                         ),
                       if (result.mayContainStatements.isNotEmpty) const SizedBox(height: 12),
                     ],
                     if (result.mayContainStatements.isNotEmpty) ...[
                       Text(
-                        'CROSS-CONTACT DECLARATION (MAY CONTAIN)',
+                        t.foodCrossContactMayContain,
                         style: AppTheme.label(11, color: gc.info, letterSpacing: 0.9),
                       ),
                       const SizedBox(height: 8),
@@ -274,7 +339,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                           icon: PhosphorIconsRegular.info,
                           iconColor: gc.info,
                           title: statement,
-                          tag: 'May contain / shared line',
+                          tag: t.foodMayContainTag,
                           gc: gc,
                         ),
                     ],
@@ -327,7 +392,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Analysis notes',
+                            t.foodAnalysisNotesTitle,
                             style: AppTheme.label(14.5, color: gc.warn),
                           ),
                         ),
@@ -360,7 +425,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                       ),
                     const SizedBox(height: 4),
                     Text(
-                      'Automated extraction can be incomplete. Always verify the original packaging.',
+                      t.foodAnalysisNotesCaution,
                       style: AppTheme.caption(12, color: gc.textSecondary),
                     ),
                   ],
@@ -381,7 +446,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Ingredients were not readable in this photo. Check physical packaging for allergens.',
+                        t.foodIngredientsUnreadable,
                         style: AppTheme.body(13.5, weight: FontWeight.w600, color: gc.textSecondary),
                       ),
                     ),
@@ -403,7 +468,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.',
+                        t.foodNoIngredientWarning,
                         style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.text),
                       ),
                     ),
@@ -434,13 +499,11 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Additives & INS / E-Numbers',
+                            t.foodAdditivesSectionTitle,
                             style: AppTheme.label(14.5, color: gc.text),
                           ),
                           Text(
-                            totalDetectedAdditives == 1
-                                ? '1 detected'
-                                : '$totalDetectedAdditives detected',
+                            t.foodAdditivesDetectedCount(totalDetectedAdditives),
                             style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.textSecondary),
                           ),
                         ],
@@ -524,7 +587,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Declared Ingredients',
+                          t.foodDeclaredIngredientsTitle,
                           style: AppTheme.label(14.5, color: gc.text),
                         ),
                       ),
@@ -605,13 +668,13 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Nutrition Facts',
+                    t.foodNutritionFactsTitle,
                     style: AppTheme.label(14.5, color: gc.text),
                   ),
                   const SizedBox(height: 10),
                   if (result.nutrition.isEmpty)
                     Text(
-                      'Nutrition information was not extracted or visible in this label photo.',
+                      t.foodNutritionMissing,
                       style: AppTheme.body(13.5, color: gc.textSecondary),
                     )
                   else
@@ -646,7 +709,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
-                'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.',
+                t.foodCautionBanner,
                 style: AppTheme.caption(12.5, color: gc.textSecondary, height: 1.45),
               ),
             ),

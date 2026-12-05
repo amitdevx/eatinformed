@@ -8056,4 +8056,132 @@ class AppLocalizationsVi extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Đã đăng xuất · Tùy chọn chỉ lưu khi đăng nhập';
+
+  @override
+  String get foodPassportStatusGuest => 'Hộ chiếu khách · Đã lưu trên thiết bị này';
+
+  @override
+  String get foodPassportStatusOffline => 'Thành viên · Đang chờ đồng bộ ngoại tuyến';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Thành viên · Đã đồng bộ ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Chưa thiết lập dị ứng thực phẩm.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Bảo vệ dị ứng đang bật ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'Tổng $total đã lưu · Đã tải $cached trên thiết bị này.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Chưa có bản quét nào trong bộ nhớ đệm. Mở Lịch sử quét để kiểm tra.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'Đã lưu đệm $cached trên thiết bị này. Mở Lịch sử để đồng bộ.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Đã thoát';
+
+  @override
+  String get foodPillGuest => 'Khách';
+
+  @override
+  String get foodPillOffline => 'Ngoại tuyến';
+
+  @override
+  String get foodPillMember => 'Thành viên';
+
+  @override
+  String get foodPillSaved => 'Đã lưu';
+
+  @override
+  String get foodPillCached => 'Bộ nhớ đệm';
+
+  @override
+  String get foodPillAccount => 'Tài khoản';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Chất gây dị ứng & nhiễm chéo';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Không thấy mục \'Chứa\' hoặc \'Có thể chứa\' trên nhãn. Kiểm tra bao bì gốc.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Không đọc được vùng khai báo dị ứng. Hãy kiểm tra bao bì gốc.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'CHẤT GÂY DỊ ỨNG CÔNG BỐ (CHỨA)';
+
+  @override
+  String get foodContainsStatementTag => 'Khai báo chứa';
+
+  @override
+  String get foodCrossContactMayContain => 'NHIỄM CHÉO (CÓ THỂ CHỨA)';
+
+  @override
+  String get foodMayContainTag => 'Có thể chứa / dây chuyền chung';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Ghi chú phân tích';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Trích xuất tự động có thể thiếu sót. Luôn kiểm tra bao bì gốc.';
+
+  @override
+  String get foodNoIngredientWarning => 'Không có cảnh báo thành phần cụ thể. Không đảm bảo không có dị ứng.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Không đọc được thành phần trong ảnh này. Hãy xem bao bì thật.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Phụ gia & Mã INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Phát hiện $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Thành phần công bố';
+
+  @override
+  String get foodNutritionFactsTitle => 'Thông tin dinh dưỡng';
+
+  @override
+  String get foodNutritionMissing => 'Không trích xuất được thông tin dinh dưỡng từ ảnh này.';
+
+  @override
+  String get foodCautionBanner => 'Lưu ý: Phân tích tự động chỉ mang tính tham khảo, không phải lời khuyên y tế.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total đã mở khóa';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Cột mốc quét thực phẩm';
+
+  @override
+  String get foodMilestoneUnlocked => 'đã mở khóa';
+
+  @override
+  String get foodMilestoneLocked => 'đã khóa';
 }

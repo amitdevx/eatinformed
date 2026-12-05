@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldPath, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
 import { getScanStore } from '@/lib/quota';
+import { inspectAdditives } from '@/lib/additives';
 import { authenticate, checkOrigin } from '@/lib/request';
 import { apiFailure } from '@/lib/scan-service';
 import { ApiError } from '@/lib/api-error';
@@ -19,7 +20,28 @@ export async function GET(request: NextRequest) {
       if (!doc.exists) throw new ApiError(404, 'not_found', 'Scan record not found.');
       const row = doc.data()!;
       const payload = row.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>) : row;
-      return NextResponse.json({ item: { id: row.id ?? doc.id, timestamp: row.timestamp, ...payload } }, { headers: { 'Cache-Control': 'no-store' } });
+      const ingredientsList = Array.isArray(payload.ingredients)
+        ? payload.ingredients.filter((x): x is string => typeof x === 'string')
+        : [];
+      const persistedAdditives = Array.isArray(payload.additives)
+        ? payload.additives.filter((x): x is string => typeof x === 'string')
+        : [];
+      const enriched = payload.additiveDetails
+        ? payload
+        : (() => {
+            const inspection = inspectAdditives(ingredientsList, persistedAdditives);
+            return {
+              ...payload,
+              additives: Array.from(new Set([...persistedAdditives, ...inspection.additives])),
+              additiveDetails: {
+                matchedEntries: inspection.matchedEntries,
+                unrecognizedCodes: inspection.unrecognizedCodes,
+                catalogVersion: inspection.catalogVersion,
+              },
+              hasAdditives: typeof payload.hasAdditives === 'boolean' ? payload.hasAdditives : inspection.hasAdditives,
+            };
+          })();
+      return NextResponse.json({ item: { id: row.id ?? doc.id, timestamp: row.timestamp, ...enriched } }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const rawLimit = Number(request.nextUrl.searchParams.get('limit') || 100);
     const pageLimit = Number.isInteger(rawLimit) && rawLimit >= 1 && rawLimit <= 100 ? rawLimit : 100;
@@ -56,6 +78,18 @@ export async function GET(request: NextRequest) {
         nested.allergenEvidence && typeof nested.allergenEvidence === 'object'
           ? (nested.allergenEvidence as Record<string, unknown>)
           : null;
+      const ingredientsList = Array.isArray(nested.ingredients)
+        ? nested.ingredients.filter((x): x is string => typeof x === 'string')
+        : [];
+      const persistedFlag = typeof row.hasAdditives === 'boolean'
+        ? row.hasAdditives
+        : (typeof nested.hasAdditives === 'boolean' ? nested.hasAdditives : null);
+      const hasAdditives: boolean | null =
+        persistedFlag !== null
+          ? persistedFlag
+          : ingredientsList.length > 0
+          ? inspectAdditives(ingredientsList).hasAdditives
+          : (Array.isArray(nested.additives) && nested.additives.length > 0 ? true : null);
       return {
         id: row.id ?? d.id,
         timestamp: row.timestamp,
@@ -65,10 +99,10 @@ export async function GET(request: NextRequest) {
         brand: nested.brand ?? '',
         rating: nested.rating ?? null,
         novaGroup: nested.novaGroup ?? null,
-        ingredientCount: Array.isArray(nested.ingredients) ? nested.ingredients.length : 0,
+        ingredientCount: ingredientsList.length,
         warningCount: Array.isArray(nested.warnings) ? nested.warnings.length : 0,
         allergenEvidenceStatus: typeof evidence?.status === 'string' ? evidence.status : 'not_assessed',
-        hasAdditives: Array.isArray(nested.additives) && nested.additives.length > 0,
+        hasAdditives,
         isSummary: true,
       };
     });

@@ -13,7 +13,17 @@ export async function GET(request: NextRequest) {
   try {
     if (request.nextUrl.searchParams.get('quota') === 'true') {
       const identity = await authenticate(request);
-      return NextResponse.json({ status: 'success', quota: await getScanStore().inspect(identity), requestId }, { headers: { 'Cache-Control': 'no-store' } });
+      const status = await getScanStore().inspectStatus(identity);
+      return NextResponse.json(
+        {
+          status: 'success',
+          quota: status.quota,
+          customerQuota: status.customerQuota,
+          attemptThrottle: status.attemptThrottle,
+          requestId,
+        },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     }
     const aiHealth = getNimHealth();
     return NextResponse.json({ status: 'ok', kind: 'liveness', aiHealth, requestId }, { headers: { 'Cache-Control': 'no-store' } });

@@ -228,15 +228,20 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                               final allergies = FoodRepository.instance.allergies.items;
                               final acc = FoodRepository.instance.account;
                               final statusLine = acc.state == AccountState.signedOut
-                                  ? 'Signed out · Preferences stored locally only when signed in'
+                                  ? t.foodPassportStatusSignedOut
                                   : acc.isGuest
-                                  ? 'Guest passport · Saved on this device'
+                                  ? t.foodPassportStatusGuest
                                   : acc.state == AccountState.offline
-                                  ? 'Member · Offline sync pending'
-                                  : 'Member · Synced (${acc.email.isNotEmpty ? acc.email : '@${acc.handle}'})';
+                                  ? t.foodPassportStatusOffline
+                                  : t.foodPassportStatusSynced(
+                                      acc.email.isNotEmpty ? acc.email : '@${acc.handle}',
+                                    );
                               final guardLine = allergies.isEmpty
-                                  ? 'No allergen preferences configured yet.'
-                                  : 'Active allergen guard (${allergies.length}): ${allergies.take(4).join(', ')}${allergies.length > 4 ? '…' : ''}';
+                                  ? t.foodNoAllergensConfigured
+                                  : t.foodActiveAllergenGuard(
+                                      allergies.length,
+                                      '${allergies.take(4).join(', ')}${allergies.length > 4 ? '…' : ''}',
+                                    );
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -261,17 +266,17 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         child: _box(
                           gc,
                           title: t.foodScanHistory,
-                          onMore: fit.goProgress,
+                          onMore: fit.goScanHistory,
                           child: ListenableBuilder(
                             listenable: FoodRepository.instance,
                             builder: (context, _) {
                               final localCount = FoodRepository.instance.scans.length;
                               final serverTotal = FoodRepository.instance.serverTotalScans;
                               final text = serverTotal != null
-                                  ? '$serverTotal total saved on account · $localCount loaded on this device.'
+                                  ? t.foodHistoryServerTotalSummary(serverTotal, localCount)
                                   : localCount == 0
-                                  ? 'No scans cached on this device. Open Scan History to check your server history.'
-                                  : '$localCount cached on this device. Open Scan History to sync full server totals.';
+                                  ? t.foodHistoryNoCachedScans
+                                  : t.foodHistoryCachedOnlySummary(localCount);
                               return Text(
                                 text,
                                 style: AppTheme.body(13.5, color: gc.textSecondary, height: 1.45),
@@ -685,57 +690,59 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   Widget _pills(AppColors gc) {
     final account = FoodRepository.instance.account;
     final profileState = account.state == AccountState.signedOut
-        ? 'Signed out'
+        ? t.foodPillSignedOut
         : account.isGuest
-        ? 'Guest'
+        ? t.foodPillGuest
         : account.state == AccountState.offline
-        ? 'Offline'
-        : 'Member';
+        ? t.foodPillOffline
+        : t.foodPillMember;
     final totalScans = FoodRepository.instance.serverTotalScans;
     final cachedScans = FoodRepository.instance.scans.length;
     final scanCountValue = totalScans != null ? '$totalScans' : '$cachedScans';
-    final scanLabel = totalScans != null ? 'Saved' : 'Cached';
+    final scanLabel = totalScans != null ? t.foodPillSaved : t.foodPillCached;
     final cells = [
       (PhosphorIconsRegular.scan, scanCountValue, scanLabel),
-      (PhosphorIconsRegular.userCircle, profileState, 'Account'),
+      (PhosphorIconsRegular.userCircle, profileState, t.foodPillAccount),
     ];
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        key: const PageStorageKey('h-profile_screen-561'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-        itemCount: cells.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final (icon, value, label) = cells[i];
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(18)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: gc.text),
-                const SizedBox(width: 7),
-                Text(
-                  value,
-                  style: AppTheme.f(
-                    13.5,
-                    weight: FontWeight.w800,
-                    color: gc.text,
-                  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+    return SingleChildScrollView(
+      key: const PageStorageKey('h-profile_screen-561'),
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+      child: Row(
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(cells[i].$1, size: 15, color: gc.text),
+                    const SizedBox(width: 7),
+                    Text(
+                      cells[i].$2,
+                      style: AppTheme.f(
+                        13.5,
+                        weight: FontWeight.w800,
+                        color: gc.text,
+                      ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                    if (cells[i].$3.isNotEmpty) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        cells[i].$3,
+                        style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
-                if (label.isNotEmpty) ...[
-                  const SizedBox(width: 5),
-                  Text(
-                    label,
-                    style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary),
-                  ),
-                ],
-              ],
+              ),
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }

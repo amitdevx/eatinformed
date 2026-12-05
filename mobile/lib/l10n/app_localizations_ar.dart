@@ -8293,4 +8293,133 @@ class AppLocalizationsAr extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'حذف \"$name\" من سجل هذا الحساب؟ لا يمكن التراجع عن ذلك.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'تم تسجيل الخروج · تُحفظ التفضيلات محليًا عند تسجيل الدخول فقط';
+
+  @override
+  String get foodPassportStatusGuest => 'جواز ضيف · محفوظ على هذا الجهاز';
+
+  @override
+  String get foodPassportStatusOffline => 'عضو · المزامنة دون اتصال معلّقة';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'عضو · متزامن ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'لم يتم إعداد تفضيلات الحساسية بعد.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'تنبيه الحساسية النشط ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'إجمالي المحفوظ بالحساب $total · المحمّل على هذا الجهاز $cached.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'لا توجد فحوصات مخزنة محليًا. افتح سجل الفحص للتحقق من سجل الخادم.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '$cached محفوظة محليًا على هذا الجهاز. افتح سجل الفحص لمزامنة إجمالي الخادم.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'غير مسجل';
+
+  @override
+  String get foodPillGuest => 'ضيف';
+
+  @override
+  String get foodPillOffline => 'دون اتصال';
+
+  @override
+  String get foodPillMember => 'عضو';
+
+  @override
+  String get foodPillSaved => 'محفوظ';
+
+  @override
+  String get foodPillCached => 'مخزن';
+
+  @override
+  String get foodPillAccount => 'الحساب';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'مسببات الحساسية المعلنة والتلامس المتبادل';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'لم يظهر بيان \'يحتوي على\' أو \'قد يحتوي على\' في منطقة الملصق المفحوصة. تحقق من العبوة الفعلية.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'تعذر تقييم أو قراءة منطقة بيان مسببات الحساسية. تحقق من العبوة الأصلية؛ هذا لا يعني خلو المنتج.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'مسببات حساسية معلنة (يحتوي على)';
+
+  @override
+  String get foodContainsStatementTag => 'بيان المحتويات';
+
+  @override
+  String get foodCrossContactMayContain => 'إقرار التلامس المتبادل (قد يحتوي على)';
+
+  @override
+  String get foodMayContainTag => 'قد يحتوي / خط إنتاج مشترك';
+
+  @override
+  String get foodAnalysisNotesTitle => 'ملاحظات التحليل';
+
+  @override
+  String get foodAnalysisNotesCaution => 'قد يكون الاستخراج الآلي غير مكتمل. تحقق دائمًا من العبوة الأصلية.';
+
+  @override
+  String get foodNoIngredientWarning => 'لم يتم إرجاع تحذير مكونات محدد. هذا لا يؤكد خلو المنتج من مسببات الحساسية. تحقق من العبوة الأصلية.';
+
+  @override
+  String get foodIngredientsUnreadable => 'تعذر قراءة المكونات في هذه الصورة. تحقق من العبوة الفعلية لمسببات الحساسية.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'المضافات وأرقام INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم اكتشاف $count',
+      one: 'تم اكتشاف 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'المكونات المعلنة';
+
+  @override
+  String get foodNutritionFactsTitle => 'الحقائق التغذوية';
+
+  @override
+  String get foodNutritionMissing => 'لم يتم استخراج معلومات التغذية أو لم تكن واضحة في صورة الملصق.';
+
+  @override
+  String get foodCautionBanner => 'تنبيه: التحليل الآلي للملصق أداة مساعدة وليس نصيحة طبية. اقرأ العبوة الفعلية بعناية دائمًا قبل الاستهلاك.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total مفتوح';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'إنجازات فحص الطعام';
+
+  @override
+  String get foodMilestoneUnlocked => 'مفتوح';
+
+  @override
+  String get foodMilestoneLocked => 'مغلق';
 }

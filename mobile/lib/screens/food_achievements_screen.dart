@@ -48,47 +48,63 @@ class FoodAchievementsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(color: gc.accentSoft, shape: BoxShape.circle),
-                              child: Icon(PhosphorIconsRegular.medal, size: 22, color: gc.accent),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final compact = constraints.maxWidth < 250 ||
+                                MediaQuery.textScalerOf(context).scale(14) > 22;
+                            final countText = Text.rich(
+                              TextSpan(
                                 children: [
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                                    textBaseline: TextBaseline.alphabetic,
-                                    children: [
-                                      Text(
-                                        '${earned.length}',
-                                        style: AppTheme.f(30, weight: FontWeight.w900, color: gc.text),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        '/ $total unlocked',
-                                        style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
-                                      ),
-                                    ],
+                                  TextSpan(
+                                    text: '${earned.length}',
+                                    style: AppTheme.f(30, weight: FontWeight.w900, color: gc.text),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Food scanning milestones',
-                                    style: AppTheme.caption(12.5, color: gc.textSecondary),
+                                  const TextSpan(text: ' '),
+                                  TextSpan(
+                                    text: t.foodMilestonesUnlockedSuffix(total),
+                                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
                                   ),
                                 ],
                               ),
-                            ),
-                            Text(
+                            );
+                            final pctText = Text(
                               '${(ratio * 100).round()}%',
                               style: AppTheme.f(15, weight: FontWeight.w800, color: gc.accent),
-                            ),
-                          ],
+                            );
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(color: gc.accentSoft, shape: BoxShape.circle),
+                                  child: Icon(PhosphorIconsRegular.medal, size: 22, color: gc.accent),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      countText,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        t.foodScanningMilestonesSubtitle,
+                                        style: AppTheme.caption(12.5, color: gc.textSecondary),
+                                      ),
+                                      if (compact) ...[
+                                        const SizedBox(height: 6),
+                                        pctText,
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (!compact) ...[
+                                  const SizedBox(width: 10),
+                                  pctText,
+                                ],
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 16),
                         ClipRRect(
@@ -160,7 +176,7 @@ class _MilestoneCard extends StatelessWidget {
     final gc = context.gc;
     return Semantics(
       button: true,
-      label: '${milestone.localizedTitle(t)}, ${milestone.isEarned ? "unlocked" : "locked"}',
+      label: '${milestone.localizedTitle(t)}, ${milestone.isEarned ? t.foodMilestoneUnlocked : t.foodMilestoneLocked}',
       child: Pressable(
         onTap: () => showFoodMedalSheet(context, milestone),
         scale: 0.98,

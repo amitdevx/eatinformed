@@ -249,10 +249,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: fit,
+      animation: Listenable.merge([fit, FoodRepository.instance]),
       builder: (context, _) {
-        if (!fit.onboarded) {
-          return const OnboardingScreen();
+        final account = FoodRepository.instance.account;
+        final needsDeviceSetup = !fit.onboarded;
+        final needsAccountSetup =
+            account.state == AccountState.signedIn &&
+            !account.isGuest &&
+            !FoodRepository.instance.isCurrentAccountOnboarded;
+        if (needsDeviceSetup || needsAccountSetup) {
+          return OnboardingScreen(initialStep: needsDeviceSetup ? 0 : 2);
         }
         final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
 
@@ -467,6 +473,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       case 'additives':
       case 'exercises':
         return const AdditivesScreen();
+      case 'passport':
       case 'settings':
         return ProfileScreen();
       case 'awards':
@@ -608,7 +615,7 @@ class _NavGeometry {
 class _NavBarState extends State<_NavBar> {
   static const height = 68.0;
   static const _fabW = 48.0;
-  static const _routes = ['home', 'history', 'additives', 'settings'];
+  static const _routes = ['home', 'history', 'additives', 'passport'];
 
   double? _dragX;
   int? _hover;
@@ -625,7 +632,7 @@ class _NavBarState extends State<_NavBar> {
     return i < 0 ? 0 : i;
   }
 
-  void _go(int i) => [fit.goHome, fit.goScanHistory, fit.goAdditives, fit.goSettings][i]();
+  void _go(int i) => [fit.goHome, fit.goScanHistory, fit.goAdditives, fit.goPassport][i]();
 
   void _dragTo(double x) {
     final near = _geom.nearest(x);
@@ -781,7 +788,7 @@ class _NavBarState extends State<_NavBar> {
                         PhosphorIconsRegular.userCircle,
                         PhosphorIconsFill.userCircle,
                         t.foodPassport,
-                        fit.goSettings,
+                        fit.goPassport,
                       ),
                     ),
                   ],
@@ -1044,14 +1051,14 @@ class _Sidebar extends StatelessWidget {
     ('home', PhosphorIconsRegular.house, PhosphorIconsFill.house),
     ('history', PhosphorIconsRegular.clockCounterClockwise, PhosphorIconsFill.clockCounterClockwise),
     ('additives', PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf),
-    ('settings', PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle),
+    ('passport', PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle),
   ];
 
   String _label(String id) => switch (id) {
         'home' => titleCase(t.home),
         'history' || 'progress' => t.foodScanHistory,
         'additives' || 'exercises' => t.foodAdditives,
-        'settings' => t.foodPassport,
+        'passport' || 'settings' => t.foodPassport,
         'routines' => 'Shopping Lists',
         'notes' => titleCase(t.journal),
         'tools' => titleCase(t.tools),
@@ -1069,8 +1076,9 @@ class _Sidebar extends StatelessWidget {
       case 'additives':
       case 'exercises':
         fit.goAdditives();
+      case 'passport':
       case 'settings':
-        fit.goSettings();
+        fit.goPassport();
       case 'routines':
         fit.goHome();
         fit.goRoutines();
@@ -1084,7 +1092,7 @@ class _Sidebar extends StatelessWidget {
         fit.goHome();
         fit.goNutrition();
       default:
-        fit.goSettings();
+        fit.goPassport();
         fit.goPreferences();
     }
   }
@@ -1097,7 +1105,7 @@ class _Sidebar extends StatelessWidget {
     if (r == 'tools-detail') return 'tools';
     if (r == 'exercise-detail') return 'additives';
     if (const ['progress', 'measures', 'timeline', 'compare', 'health'].contains(r)) return 'history';
-    if (const ['awards', 'moments', 'passes', 'about', 'places'].contains(r)) return 'settings';
+    if (const ['settings', 'awards', 'moments', 'passes', 'about', 'places'].contains(r)) return 'passport';
     return r;
   }
 
@@ -1298,7 +1306,7 @@ class _DesktopPage extends StatelessWidget {
 
   static const _sheets = {'history', 'awards'};
 
-  static const _flow = {'home', 'progress', 'settings', 'tools', 'nutrition', 'preferences', 'notes', 'routines', 'exercises', 'history', 'awards', 'exercise-detail'};
+  static const _flow = {'home', 'progress', 'passport', 'settings', 'tools', 'nutrition', 'preferences', 'notes', 'routines', 'exercises', 'history', 'awards', 'exercise-detail'};
 
   @override
   Widget build(BuildContext context) {

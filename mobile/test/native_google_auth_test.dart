@@ -590,5 +590,60 @@ void main() {
       await FoodAuthService.instance.syncAllergiesBeforeScan(token, forceRefresh: false);
       expect(getCalls, 1);
     });
+
+    test('R3-001/R3-002: syncMilestones sends only welcome and guards against account switch', () async {
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'sync-alice', isGuest: false, state: AccountState.signedIn));
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_session': jsonEncode({
+          'v': 1,
+          'token': 'alice-token',
+          'uid': 'sync-alice',
+          'isGuest': false,
+          'expiresAt': DateTime.now().millisecondsSinceEpoch + 3600000,
+        }),
+      });
+      await repo.markWelcome();
+      repo.addScan(
+        FoodScanResult(
+          scanId: '9' * 64,
+          productName: 'Crackers',
+          ingredients: const ['INS 320'],
+          additives: const ['Butylated Hydroxyanisole (BHA)'],
+          scannedAt: DateTime.utc(2026, 12, 1),
+        ),
+      );
+      expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').isEarned, isTrue);
+
+      Map<String, dynamic>? sentBody;
+      final patchCompleter = Completer<Map<String, dynamic>>();
+      FoodAuthService.instance.testProfileHandler = (method, token, body) {
+        expect(method, 'PATCH');
+        sentBody = body;
+        return patchCompleter.future;
+      };
+
+      final syncFuture = FoodAuthService.instance.syncMilestones('alice-token');
+      final expectRejected = expectLater(syncFuture, throwsException);
+      // Verify only 'welcome' is sent even when first_scan / additive_detective are earned locally.
+      await Future<void>.delayed(Duration.zero);
+      expect(sentBody, isNotNull);
+      final sentMilestones = sentBody!['milestones'] as Map<String, dynamic>;
+      expect(sentMilestones.keys, ['welcome']);
+
+      // Switch to Bob while PATCH is in flight: stale response must not mutate Bob's milestones.
+      await repo.setAccount(const FoodAccount(uid: 'sync-bob', isGuest: false, state: AccountState.signedIn));
+      patchCompleter.complete({
+        'status': 'success',
+        'profile': {
+          'milestones': {
+            'welcome': DateTime.utc(2026, 12, 1).toIso8601String(),
+            'first_scan': DateTime.utc(2026, 12, 1).toIso8601String(),
+          },
+        },
+      });
+      await expectRejected;
+      expect(repo.getMilestones().where((m) => m.isEarned), isEmpty);
+    });
   });
 }

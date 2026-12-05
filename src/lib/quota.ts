@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
 import { ApiError } from './api-error';
+import { inspectAdditives } from './additives';
 import type { Identity } from './request';
 export const GUEST_QUOTA_LIMIT = 4;
 export const GUEST_WINDOW_MS = 7_200_000;
@@ -33,6 +34,17 @@ export function quotaStatus(events: Event[], guest: boolean, now: number, custom
     nextAvailableAt, retryAfterSeconds: nextAvailableAt ? Math.max(1, Math.ceil((nextAvailableAt - now) / 1000)) : 0,
     isGuest: guest, windowDurationSeconds: windowMs / 1000, nextAvailableScanTimestamp: nextAvailableAt };
 }
+
+export function toAttemptThrottle(attemptQuota: ReturnType<typeof quotaStatus>) {
+  return {
+    blocked: !attemptQuota.allowed,
+    retryAfterSeconds: attemptQuota.retryAfterSeconds,
+    nextAvailableAt: attemptQuota.nextAvailableAt,
+    limit: attemptQuota.limit,
+    remaining: attemptQuota.remaining,
+  };
+}
+
 // One UID document serializes admission across instances. No disk or memory fallback.
 export class ScanStore {
   constructor(private db: Firestore, private clock = Date.now) {}
@@ -41,12 +53,31 @@ export class ScanStore {
     return this.user(uid).collection('operations').doc(createHash('sha256').update(key).digest('hex'));
   }
   async inspect(identity: Identity) {
+    await this.reconcileStalePending(identity.uid).catch(() => 0);
     const snapshot = await this.user(identity.uid).get();
     return quotaStatus(snapshot.data()?.events || [], identity.isGuest, this.clock());
   }
   async inspectAttempts(identity: Identity) {
+    await this.reconcileStalePending(identity.uid).catch(() => 0);
     const snapshot = await this.user(identity.uid).get();
     return quotaStatus(snapshot.data()?.attemptEvents || snapshot.data()?.events || [], identity.isGuest, this.clock(), attemptQuotaLimit(identity.isGuest));
+  }
+  async inspectStatus(identity: Identity) {
+    await this.reconcileStalePending(identity.uid).catch(() => 0);
+    const snapshot = await this.user(identity.uid).get();
+    const now = this.clock();
+    const quota = quotaStatus(snapshot.data()?.events || [], identity.isGuest, now);
+    const attemptQuota = quotaStatus(
+      snapshot.data()?.attemptEvents || snapshot.data()?.events || [],
+      identity.isGuest,
+      now,
+      attemptQuotaLimit(identity.isGuest),
+    );
+    return {
+      quota,
+      customerQuota: quota,
+      attemptThrottle: toAttemptThrottle(attemptQuota),
+    };
   }
   async recordRejectedAttempt(identity: Identity, key: string) {
     const user = this.user(identity.uid);
@@ -57,19 +88,23 @@ export class ScanStore {
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
       const attemptEvents: Event[] = (account.data()?.attemptEvents || account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
       const attemptQuota = quotaStatus(attemptEvents, identity.isGuest, now, attemptQuotaLimit(identity.isGuest));
+      const quota = quotaStatus(account.data()?.events || [], identity.isGuest, now);
       if (!attemptQuota.allowed) {
-        return { allowed: false as const, attemptQuota, quota: quotaStatus(account.data()?.events || [], identity.isGuest, now) };
+        return { allowed: false as const, attemptQuota, attemptThrottle: toAttemptThrottle(attemptQuota), quota };
       }
       attemptEvents.push({ id: `rejected:${key}:${now}`, at: now });
       tx.set(user, { attemptEvents }, { merge: true });
-      return { allowed: true as const, attemptQuota: quotaStatus(attemptEvents, identity.isGuest, now, attemptQuotaLimit(identity.isGuest)), quota: quotaStatus(account.data()?.events || [], identity.isGuest, now) };
+      const nextAttemptQuota = quotaStatus(attemptEvents, identity.isGuest, now, attemptQuotaLimit(identity.isGuest));
+      return { allowed: true as const, attemptQuota: nextAttemptQuota, attemptThrottle: toAttemptThrottle(nextAttemptQuota), quota };
     });
   }
   async reserve(identity: Identity, key: string, hash: string) {
+    await this.reconcileStalePending(identity.uid).catch(() => 0);
     const user = this.user(identity.uid), op = this.operation(identity.uid, key);
     const deletedRef = this.db.collection('deletedAccounts').doc(identity.uid);
+    const profileRef = this.db.collection('profiles').doc(identity.uid);
     return this.db.runTransaction(async tx => {
-      const [account, previous, deletedSnap] = await tx.getAll(user, op, deletedRef);
+      const [account, previous, deletedSnap, profileSnap] = await tx.getAll(user, op, deletedRef, profileRef);
       if (deletedSnap.exists || account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
       const now = this.clock();
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
@@ -77,6 +112,8 @@ export class ScanStore {
       const attemptEvents: Event[] = (account.data()?.attemptEvents || account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
       const quota = quotaStatus(events, identity.isGuest, now);
       const attemptQuota = quotaStatus(attemptEvents, identity.isGuest, now, attemptQuotaLimit(identity.isGuest));
+      const attemptThrottle = toAttemptThrottle(attemptQuota);
+      const profileMilestones = (profileSnap.data()?.milestones as Record<string, string> | undefined) || undefined;
       if (previous.exists) {
         const data = previous.data()!;
         if (data.hash !== hash) throw new ApiError(409, 'idempotency_conflict', 'This request key belongs to a different image.');
@@ -84,33 +121,64 @@ export class ScanStore {
           events = events.filter(e => e.id !== op.id);
           tx.set(user, { events }, { merge: true });
           const nextQuota = quotaStatus(events, identity.isGuest, now);
-          const response = { status: 'error', code: 'scan_interrupted', operationState: 'complete', retryDisposition: 'new_attempt', error: 'This scan was interrupted. Start a new scan.', quota: nextQuota };
+          const response = { status: 'error', code: 'scan_interrupted', operationState: 'complete', retryDisposition: 'new_attempt', error: 'This scan was interrupted. Start a new scan.', quota: nextQuota, customerQuota: nextQuota };
           tx.update(op, {
             state: 'complete',
             response,
             status: 504,
             expiresAt: Timestamp.fromMillis(now + OPERATION_REPLAY_TTL_MS),
           });
-          return { id: op.id, quota: nextQuota, replay: response, status: 504 };
+          return { id: op.id, quota: nextQuota, attemptQuota, attemptThrottle, throttledBy: null, replay: response, status: 504 };
         }
         if (data.state === 'pending') throw new ApiError(409, 'scan_in_progress', 'This scan is still processing. Retry with the same request key.');
         if (data.status === 200 && typeof data.historyId === 'string' && !data.response) {
           const historySnap = await tx.get(user.collection('history').doc(data.historyId));
           const historyData = historySnap.exists ? (historySnap.data()?.data as Record<string, unknown> | undefined) : undefined;
           if (historyData) {
-            return { id: op.id, quota, replay: { ...historyData, operationState: 'complete' }, status: 200 };
+            return {
+              id: op.id,
+              quota,
+              attemptQuota,
+              attemptThrottle,
+              throttledBy: null,
+              replay: {
+                ...historyData,
+                ...(profileMilestones ? { milestones: profileMilestones } : {}),
+                operationState: 'complete',
+              },
+              status: 200,
+            };
           }
           return {
             id: op.id,
             quota,
+            attemptQuota,
+            attemptThrottle,
+            throttledBy: null,
             replay: { status: 'error', code: 'scan_deleted', operationState: 'complete', retryDisposition: 'new_attempt', error: 'This scan was deleted.' },
             status: 410,
           };
         }
-        return { id: op.id, quota, replay: { ...data.response, operationState: 'complete' }, status: data.status as number };
+        return {
+          id: op.id,
+          quota,
+          attemptQuota,
+          attemptThrottle,
+          throttledBy: null,
+          replay: {
+            ...data.response,
+            ...(data.status === 200 && profileMilestones ? { milestones: profileMilestones } : {}),
+            operationState: 'complete',
+          },
+          status: data.status as number,
+        };
       }
-      if (!quota.allowed) return { id: op.id, quota, status: 429, replay: null };
-      if (!attemptQuota.allowed) return { id: op.id, quota: attemptQuota, status: 429, replay: null };
+      if (!quota.allowed) {
+        return { id: op.id, quota, attemptQuota, attemptThrottle, throttledBy: 'customer_quota' as const, status: 429, replay: null };
+      }
+      if (!attemptQuota.allowed) {
+        return { id: op.id, quota, attemptQuota, attemptThrottle, throttledBy: 'attempt_throttle' as const, status: 429, replay: null };
+      }
       events.push({ id: op.id, at: now });
       attemptEvents.push({ id: op.id, at: now });
       tx.set(user, { events, attemptEvents }, { merge: true });
@@ -120,10 +188,75 @@ export class ScanStore {
         createdAt: now,
         expiresAt: Timestamp.fromMillis(now + OPERATION_REPLAY_TTL_MS),
       });
-      return { id: op.id, quota: quotaStatus(events, identity.isGuest, now), replay: null, status: 202 };
+      const nextCustomerQuota = quotaStatus(events, identity.isGuest, now);
+      const nextAttemptQuota = quotaStatus(attemptEvents, identity.isGuest, now, attemptQuotaLimit(identity.isGuest));
+      return {
+        id: op.id,
+        quota: nextCustomerQuota,
+        attemptQuota: nextAttemptQuota,
+        attemptThrottle: toAttemptThrottle(nextAttemptQuota),
+        throttledBy: null,
+        replay: null,
+        status: 202,
+      };
     });
   }
-  async finish(identity: Identity, key: string, response: Record<string, unknown>, status: number) {
+  async lookupOperation(identity: Identity, key: string) {
+    const user = this.user(identity.uid), op = this.operation(identity.uid, key);
+    const profileRef = this.db.collection('profiles').doc(identity.uid);
+    const [accountSnap, opSnap, profileSnap] = await Promise.all([user.get(), op.get(), profileRef.get()]);
+    if (!opSnap.exists) return null;
+    const data = opSnap.data()!;
+    if (data.state !== 'complete') return null;
+    const now = this.clock();
+    const quota = quotaStatus(accountSnap.data()?.events || [], identity.isGuest, now);
+    const profileMilestones = (profileSnap.data()?.milestones as Record<string, string> | undefined) || undefined;
+    if (data.status === 200 && typeof data.historyId === 'string' && !data.response) {
+      const historySnap = await user.collection('history').doc(data.historyId).get();
+      const historyData = historySnap.exists ? (historySnap.data()?.data as Record<string, unknown> | undefined) : undefined;
+      if (historyData) {
+        return {
+          status: 200,
+          payload: {
+            ...historyData,
+            ...(profileMilestones ? { milestones: profileMilestones } : {}),
+            quota,
+            customerQuota: quota,
+            operationState: 'complete',
+          },
+        };
+      }
+      return {
+        status: 410,
+        payload: {
+          status: 'error',
+          code: 'scan_deleted',
+          operationState: 'complete',
+          retryDisposition: 'new_attempt',
+          error: 'This scan was deleted.',
+          quota,
+          customerQuota: quota,
+        },
+      };
+    }
+    return {
+      status: data.status as number,
+      payload: {
+        ...data.response,
+        ...(data.status === 200 && profileMilestones ? { milestones: profileMilestones } : {}),
+        quota,
+        customerQuota: quota,
+        operationState: 'complete',
+      },
+    };
+  }
+  async finish(
+    identity: Identity,
+    key: string,
+    response: Record<string, unknown>,
+    status: number,
+    options: { refundCredit?: boolean } = {},
+  ) {
     const user = this.user(identity.uid), op = this.operation(identity.uid, key);
     const profileRef = this.db.collection('profiles').doc(identity.uid);
     const deletedRef = this.db.collection('deletedAccounts').doc(identity.uid);
@@ -135,7 +268,7 @@ export class ScanStore {
       if (operation.data()?.state !== 'pending') throw new ApiError(409, 'operation_completed', 'This scan has already completed.');
       const now = this.clock();
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
-      const refundCredit = isServiceFailureRefundable(status);
+      const refundCredit = options.refundCredit === true || isServiceFailureRefundable(status);
       let nextEvents: Event[] = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
       if (refundCredit) {
         nextEvents = nextEvents.filter(e => e.id !== op.id);
@@ -145,33 +278,27 @@ export class ScanStore {
       const nextTotalScans = (account.data()?.totalScans || 0) + (status === 200 ? 1 : 0);
       const nextLifetimeScans = (account.data()?.lifetimeScans ?? account.data()?.totalScans ?? 0) + (status === 200 ? 1 : 0);
       const scannedAtIso = new Date(operation.data()!.createdAt).toISOString();
-      const completed = JSON.parse(JSON.stringify({
-        ...response,
-        operationState: 'complete',
-        ...(status === 200 ? {} : { retryDisposition: response.retryDisposition ?? 'new_attempt' }),
-        quota,
-        totalScans: nextTotalScans,
-        lifetimeScans: nextLifetimeScans,
-        scannedAt: scannedAtIso,
-      }));
       const operationData = operation.data()!;
       const expiresAt = typeof operationData.createdAt === 'number'
         ? operationData.createdAt + OPERATION_REPLAY_TTL_MS
         : now + OPERATION_REPLAY_TTL_MS;
-      // Keep canonical payload once in history for 200 OK and point operations to it (EI-118).
+
+      let nextMilestones = { ...((profile.data()?.milestones as Record<string, string> | undefined) || {}) };
+      let canonicalAdditivePayload: Record<string, unknown> = {};
       if (status === 200) {
-        tx.update(op, {
-          state: 'complete',
-          historyId: op.id,
-          status,
-          expiresAt: Timestamp.fromMillis(expiresAt),
-        });
-        tx.create(user.collection('history').doc(op.id), { id: op.id, timestamp: operation.data()!.createdAt,
-          schemaVersion: 1, productName: response.productName ?? '', brand: response.brand ?? '',
-          rating: response.rating ?? null, novaGroup: response.novaGroup ?? null, data: completed });
-        tx.set(user, { totalScans: nextTotalScans, lifetimeScans: nextLifetimeScans }, { merge: true });
-        const existingMilestones = (profile.data()?.milestones as Record<string, string> | undefined) || {};
-        const nextMilestones: Record<string, string> = { ...existingMilestones };
+        const ingredientsList = Array.isArray(response.ingredients)
+          ? response.ingredients.filter((item): item is string => typeof item === 'string')
+          : [];
+        const additiveInspection = inspectAdditives(ingredientsList);
+        canonicalAdditivePayload = {
+          additives: additiveInspection.additives,
+          additiveDetails: {
+            matchedEntries: additiveInspection.matchedEntries,
+            unrecognizedCodes: additiveInspection.unrecognizedCodes,
+            catalogVersion: additiveInspection.catalogVersion,
+          },
+          hasAdditives: additiveInspection.hasAdditives,
+        };
         let milestoneUpdated = false;
         if (!nextMilestones.first_scan) {
           nextMilestones.first_scan = scannedAtIso;
@@ -181,26 +308,48 @@ export class ScanStore {
           nextMilestones.label_master = scannedAtIso;
           milestoneUpdated = true;
         }
-        const allergensList = Array.isArray(response.allergens)
-          ? response.allergens
-          : (response.dietaryInfo && typeof response.dietaryInfo === 'object' && Array.isArray((response.dietaryInfo as Record<string, unknown>).allergens)
-              ? (response.dietaryInfo as Record<string, unknown>).allergens as unknown[]
-              : []);
-        const containsList = response.allergenEvidence && typeof response.allergenEvidence === 'object' && Array.isArray((response.allergenEvidence as Record<string, unknown>).containsStatements)
-          ? (response.allergenEvidence as Record<string, unknown>).containsStatements as unknown[]
-          : [];
-        const ingredientsList = Array.isArray(response.ingredients) ? response.ingredients : [];
-        if (!nextMilestones.additive_detective && (allergensList.length > 0 || containsList.length > 0 || ingredientsList.length > 0)) {
-          const warningsList = Array.isArray(response.warnings) ? response.warnings : [];
-          const hasAdditiveNote = warningsList.some(w => typeof w === 'string' && /additive|preservative|carrageenan|gum|dye|sweetener/i.test(w));
-          if (hasAdditiveNote || ingredientsList.some(item => typeof item === 'string' && /\b(E\d{3,4}[a-z]?|carrageenan|guar gum|xanthan gum|lecithin|maltodextrin|aspartame|sucralose|benzoate|sorbate|nitrite|nitrate|sulfite)\b/i.test(item))) {
-            nextMilestones.additive_detective = scannedAtIso;
-            milestoneUpdated = true;
-          }
+        if (!nextMilestones.additive_detective && additiveInspection.hasAdditives) {
+          nextMilestones.additive_detective = scannedAtIso;
+          milestoneUpdated = true;
         }
         if (milestoneUpdated) {
           tx.set(profileRef, { milestones: nextMilestones }, { merge: true });
         }
+      }
+
+      const completed = JSON.parse(JSON.stringify({
+        ...response,
+        ...canonicalAdditivePayload,
+        ...(status === 200 ? { milestones: nextMilestones } : {}),
+        operationState: 'complete',
+        ...(status === 200 ? {} : { retryDisposition: response.retryDisposition ?? 'new_attempt' }),
+        quota,
+        customerQuota: quota,
+        totalScans: nextTotalScans,
+        lifetimeScans: nextLifetimeScans,
+        scannedAt: scannedAtIso,
+      }));
+
+      // Keep canonical payload once in history for 200 OK and point operations to it (EI-118).
+      if (status === 200) {
+        tx.update(op, {
+          state: 'complete',
+          historyId: op.id,
+          status,
+          expiresAt: Timestamp.fromMillis(expiresAt),
+        });
+        tx.create(user.collection('history').doc(op.id), {
+          id: op.id,
+          timestamp: operation.data()!.createdAt,
+          schemaVersion: 1,
+          productName: response.productName ?? '',
+          brand: response.brand ?? '',
+          rating: response.rating ?? null,
+          novaGroup: response.novaGroup ?? null,
+          hasAdditives: canonicalAdditivePayload.hasAdditives ?? false,
+          data: completed,
+        });
+        tx.set(user, { totalScans: nextTotalScans, lifetimeScans: nextLifetimeScans }, { merge: true });
       } else {
         tx.update(op, {
           state: 'complete',

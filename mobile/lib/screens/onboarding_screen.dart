@@ -24,16 +24,18 @@ import '../widgets/speed_panel.dart';
 import '../widgets/ui_kit.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  const OnboardingScreen({super.key, this.initialStep = 0});
+
+  final int initialStep;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _page = PageController();
+  late final PageController _page = PageController(initialPage: widget.initialStep.clamp(0, 5));
   late final TextEditingController _name = TextEditingController();
-  final _at = ValueNotifier<int>(0);
+  late final ValueNotifier<int> _at = ValueNotifier<int>(widget.initialStep.clamp(0, 5));
 
   int get _index => _at.value;
   int get _last => 5;

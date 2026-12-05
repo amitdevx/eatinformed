@@ -11,6 +11,16 @@ const aliases: Record<string, string[]> = {
   sesame: ['sesame', 'tahini'],
 };
 
+export type AllergenEvidenceCategory = 'ingredient' | 'contains' | 'may_contain';
+
+export interface StructuredPreferenceMatch {
+  preference: string;
+  key: string;
+  category: AllergenEvidenceCategory;
+  matchedTerms: string[];
+  message: string;
+}
+
 // Multi-word phrase matcher for custom allergens (EI-127).
 function matchPhrase(tokens: string[], phrase: string): boolean {
   const phraseTokens = phrase.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 0);
@@ -33,23 +43,73 @@ function matchedTerms(text: string[], aliasesToMatch: string[]): string[] {
   ))];
 }
 
+function normalizePreferenceKey(preference: string): { raw: string; canonical: string; aliasList: string[] } {
+  const raw = preference.trim().toLowerCase();
+  const singular = raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw;
+  const canonical = aliases[raw] ? raw : aliases[singular] ? singular : raw;
+  const aliasList = aliases[raw] ?? aliases[singular] ?? [raw];
+  return { raw, canonical, aliasList };
+}
+
+/**
+ * Produces structured, deduplicated preference matches keyed by allergen and evidence
+ * category (ingredient, contains, may_contain) without collapsing distinct declaration tiers (R3-014).
+ */
+export function structuredPreferenceMatches(
+  ingredients: string[],
+  preferences: string[],
+  containsStatements: string[] = [],
+  mayContainStatements: string[] = [],
+): StructuredPreferenceMatch[] {
+  const deduped = new Map<string, { preference: string; key: string; category: AllergenEvidenceCategory; terms: Set<string> }>();
+
+  for (const preference of preferences) {
+    const { raw, canonical, aliasList } = normalizePreferenceKey(preference);
+    if (!raw) continue;
+    const checks: Array<{ category: AllergenEvidenceCategory; source: string[] }> = [
+      { category: 'ingredient', source: ingredients },
+      { category: 'contains', source: containsStatements },
+      { category: 'may_contain', source: mayContainStatements },
+    ];
+    for (const { category, source } of checks) {
+      const terms = matchedTerms(source, aliasList);
+      if (!terms.length) continue;
+      const mapKey = `${canonical}:${category}`;
+      let entry = deduped.get(mapKey);
+      if (!entry) {
+        entry = { preference: preference.trim(), key: canonical, category, terms: new Set() };
+        deduped.set(mapKey, entry);
+      }
+      for (const term of terms) entry.terms.add(term);
+    }
+  }
+
+  return Array.from(deduped.values()).map(entry => {
+    const terms = Array.from(entry.terms);
+    const joined = terms.join(', ');
+    const message =
+      entry.category === 'ingredient'
+        ? `Your ${entry.preference} preference: possible ingredient match (${joined}). Check the label and manufacturer; this is not an allergy-safety assessment.`
+        : entry.category === 'contains'
+        ? `A contains statement mentions your ${entry.preference} preference (${joined}). Check the package.`
+        : `A may-contain or cross-contact statement mentions your ${entry.preference} preference (${joined}). Check the package.`;
+    return {
+      preference: entry.preference,
+      key: entry.key,
+      category: entry.category,
+      matchedTerms: terms,
+      message,
+    };
+  });
+}
+
 export function preferenceWarnings(
   ingredients: string[],
   preferences: string[],
   containsStatements: string[] = [],
   mayContainStatements: string[] = [],
 ): string[] {
-  return preferences.flatMap(preference => {
-    const raw = preference.trim().toLowerCase();
-    const singular = raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw;
-    const aliasList = aliases[raw] ?? aliases[singular] ?? [raw];
-    const warnings: string[] = [];
-    const ingredientMatches = matchedTerms(ingredients, aliasList);
-    const containsMatches = matchedTerms(containsStatements, aliasList);
-    const mayContainMatches = matchedTerms(mayContainStatements, aliasList);
-    if (ingredientMatches.length) warnings.push(`Your ${preference} preference: possible ingredient match (${ingredientMatches.join(', ')}). Check the label and manufacturer; this is not an allergy-safety assessment.`);
-    if (containsMatches.length) warnings.push(`A contains statement mentions your ${preference} preference (${containsMatches.join(', ')}). Check the package.`);
-    if (mayContainMatches.length) warnings.push(`A may-contain or cross-contact statement mentions your ${preference} preference (${mayContainMatches.join(', ')}). Check the package.`);
-    return warnings;
-  });
+  return structuredPreferenceMatches(ingredients, preferences, containsStatements, mayContainStatements).map(
+    match => match.message,
+  );
 }

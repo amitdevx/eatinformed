@@ -8249,4 +8249,133 @@ class AppLocalizationsDe extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return '\"$name\" aus dem Verlauf dieses Kontos löschen?';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Abgemeldet · Einstellungen werden nur angemeldet gespeichert';
+
+  @override
+  String get foodPassportStatusGuest => 'Gastpass · Auf diesem Gerät gespeichert';
+
+  @override
+  String get foodPassportStatusOffline => 'Mitglied · Offline-Sync ausstehend';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Mitglied · Synchronisiert ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Noch keine Allergenpräferenzen eingerichtet.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Aktiver Allergen-Schutz ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '$total gesamt im Konto · $cached auf diesem Gerät geladen.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Keine Scans auf diesem Gerät zwischengespeichert. Öffne den Scan-Verlauf für deinen Server-Verlauf.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '$cached auf diesem Gerät zwischengespeichert. Öffne den Scan-Verlauf für die Server-Gesamtzahl.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Abgemeldet';
+
+  @override
+  String get foodPillGuest => 'Gast';
+
+  @override
+  String get foodPillOffline => 'Offline';
+
+  @override
+  String get foodPillMember => 'Mitglied';
+
+  @override
+  String get foodPillSaved => 'Gespeichert';
+
+  @override
+  String get foodPillCached => 'Lokal';
+
+  @override
+  String get foodPillAccount => 'Konto';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Deklarierte Allergene & Kreuzkontakt';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Im geprüften Etikettenbereich war kein Hinweis auf \'Enthält\' oder \'Kann enthalten\' sichtbar. Verpackung prüfen.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Der Bereich für Allergenhinweise konnte nicht gelesen werden. Originalverpackung prüfen; dies bedeutet nicht, dass keine Allergene vorliegen.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'DEKLARIERTE ALLERGENE (ENTHÄLT)';
+
+  @override
+  String get foodContainsStatementTag => 'Allergen-Angabe';
+
+  @override
+  String get foodCrossContactMayContain => 'KREUZKONTAKT-HINWEIS (KANN ENTHALTEN)';
+
+  @override
+  String get foodMayContainTag => 'Spuren / gemeinsame Produktionslinie';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Analysehinweise';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Automatische Erkennung kann unvollständig sein. Immer Originalverpackung prüfen.';
+
+  @override
+  String get foodNoIngredientWarning => 'Keine spezifische Zutatenwarnung erkannt. Dies bestätigt keine Allergenfreiheit. Originalverpackung prüfen.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Zutaten waren auf diesem Foto nicht lesbar. Verpackung auf Allergene prüfen.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Zusatzstoffe & INS / E-Nummern';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count erkannt',
+      one: '1 erkannt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Deklarierte Zutaten';
+
+  @override
+  String get foodNutritionFactsTitle => 'Nährwertangaben';
+
+  @override
+  String get foodNutritionMissing => 'Nährwertinformationen konnten aus diesem Foto nicht extrahiert werden.';
+
+  @override
+  String get foodCautionBanner => 'Hinweis: Die automatische Etikettenanalyse ist eine Orientierungshilfe, keine medizinische Beratung. Vor Verzehr Verpackung prüfen.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total freigeschaltet';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Meilensteine beim Etiketten-Scan';
+
+  @override
+  String get foodMilestoneUnlocked => 'freigeschaltet';
+
+  @override
+  String get foodMilestoneLocked => 'gesperrt';
 }

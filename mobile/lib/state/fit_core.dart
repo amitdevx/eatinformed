@@ -274,6 +274,8 @@ abstract class FitCore extends ChangeNotifier {
 
   void goAdditives() => _setRoute('additives', reset: true);
 
+  void goPassport() => _setRoute('passport', reset: true);
+
   void goProgress() => goScanHistory();
 
   void goExercises() => goAdditives();
@@ -282,7 +284,7 @@ abstract class FitCore extends ChangeNotifier {
 
   void goPreferences() => pushRoute('preferences');
 
-  void backFromPreferences() => popRoute(fallback: 'settings');
+  void backFromPreferences() => popRoute(fallback: 'passport');
 
   void _setRoute(String r, {bool reset = false}) {
     if (reset) _routeStack.clear();
@@ -316,7 +318,7 @@ abstract class FitCore extends ChangeNotifier {
 
   int get routeDepth => _routeStack.length;
 
-  bool get showNav => const ['home', 'history', 'additives', 'progress', 'exercises', 'settings'].contains(route);
+  bool get showNav => const ['home', 'history', 'additives', 'passport', 'progress', 'exercises', 'settings'].contains(route);
 
   void setUnits(String u) {
     units = u;

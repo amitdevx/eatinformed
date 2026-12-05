@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server';
 import { quotaStatus } from '../src/lib/quota';
 import { authenticate, checkOrigin, readJson } from '../src/lib/request';
 import { prevalidateImageUri, validateImagePayload } from '../src/lib/image-validation';
-import { buildVisionRequestBody, callVisionAttempt, getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, resetNimClientForTests, resetNimHealthForTests } from '../src/ai/nim';
+import { buildVisionRequestBody, callVisionAttempt, getNimHealth, parseNIMResponse, recordNimFailure, recordNimSuccess, recordNimTransportSuccess, resetNimClientForTests, resetNimHealthForTests } from '../src/ai/nim';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { analyzeProduct, isRetryableAnalysisError } from '../src/ai/flows/product-analysis';
 import { ApiError } from '../src/lib/api-error';
@@ -251,16 +251,20 @@ test('analyzeProduct fails over from timeout or model_unavailable to distinct fa
   }
 });
 
-test('getNimHealth distinguishes configured vs degraded, prevalidateImageUri skips Sharp, retryDisposition classifies errors (RE-006, RE-010, RE-011)', () => {
+test('getNimHealth distinguishes unknown, degraded, and validated healthy states; prevalidateImageUri skips Sharp; retryDisposition classifies errors (R3-010, RE-006, RE-010, RE-011)', () => {
   const mutableEnv = process.env as Record<string, string | undefined>;
   const origKey = mutableEnv.NVIDIA_API_KEY;
   try {
     mutableEnv.NVIDIA_API_KEY = 'nvapi-test-placeholder-key';
     resetNimHealthForTests();
-    assert.equal(getNimHealth(1000).operational, 'healthy');
+    assert.equal(getNimHealth(1000).operational, 'unknown');
+    recordNimTransportSuccess(1500);
+    assert.equal(getNimHealth(1600).operational, 'unknown');
     recordNimFailure('upstream_timeout', 2000);
     assert.equal(getNimHealth(3000).operational, 'degraded');
     assert.equal(getNimHealth(3000).lastFailureCode, 'upstream_timeout');
+    // Expired failure without subsequent validated success remains unknown, not healthy.
+    assert.equal(getNimHealth(2000 + 6 * 60 * 1000).operational, 'unknown');
     recordNimSuccess(4000);
     assert.equal(getNimHealth(5000).operational, 'healthy');
   } finally {
@@ -272,8 +276,11 @@ test('getNimHealth distinguishes configured vs degraded, prevalidateImageUri ski
   assert.equal(prevalidateImageUri('not-an-image').httpStatus, 415);
   assert.equal(prevalidateImageUri('data:image/gif;base64,R0lGODlhAQAB').httpStatus, 415);
   assert.equal(classifyRetryDisposition(504, 'upstream_timeout'), 'new_attempt');
+  assert.equal(classifyRetryDisposition(500, 'internal_error', 'persistence'), 'same_key');
+  assert.equal(classifyRetryDisposition(409, 'operation_completed'), 'same_key');
   assert.equal(classifyRetryDisposition(409, 'scan_in_progress'), 'same_key');
   assert.equal(classifyRetryDisposition(429, 'quota_limit_reached'), 'wait_quota');
+  assert.equal(classifyRetryDisposition(429, 'attempt_throttled'), 'wait_quota');
   assert.equal(classifyRetryDisposition(401, 'auth_required'), 'reauth');
 });
 

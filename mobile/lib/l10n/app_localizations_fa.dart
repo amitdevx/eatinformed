@@ -8100,4 +8100,133 @@ class AppLocalizationsFa extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'خارج شده · تنظیمات فقط هنگام ورود ذخیره می‌شوند';
+
+  @override
+  String get foodPassportStatusGuest => 'گذرنامه مهمان · ذخیره شده در این دستگاه';
+
+  @override
+  String get foodPassportStatusOffline => 'عضو · در انتظار همگام‌سازی آفلاین';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'عضو · همگام‌سازی شده ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'هنوز حساسیتی تنظیم نشده است.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'محافظت فعال حساسیت ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '$total مورد در حساب ذخیره شده · $cached مورد بارگذاری شده.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'اسکنی در حافظه پنهان نیست. تاریخچه اسکن را باز کنید.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '$cached مورد در این دستگاه ذخیره شده. تاریخچه اسکن را باز کنید.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'خارج شده';
+
+  @override
+  String get foodPillGuest => 'مهمان';
+
+  @override
+  String get foodPillOffline => 'آفلاین';
+
+  @override
+  String get foodPillMember => 'عضو';
+
+  @override
+  String get foodPillSaved => 'ذخیره شده';
+
+  @override
+  String get foodPillCached => 'حافظه پنهان';
+
+  @override
+  String get foodPillAccount => 'حساب';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'آلرژن‌های اعلام‌شده و تماس متقاطع';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'عبارت «دارای» یا «ممکن است حاوی» دیده نشد. بسته‌بندی اصلی را بررسی کنید.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'بخش آلرژن خوانا نبود. بسته‌بندی اصلی را بررسی کنید.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'آلرژن‌های اعلام‌شده (دارای)';
+
+  @override
+  String get foodContainsStatementTag => 'بیانیه ترکیبات';
+
+  @override
+  String get foodCrossContactMayContain => 'هشدار تماس متقاطع (ممکن است حاوی)';
+
+  @override
+  String get foodMayContainTag => 'خط تولید مشترک';
+
+  @override
+  String get foodAnalysisNotesTitle => 'یادداشت‌های تحلیل';
+
+  @override
+  String get foodAnalysisNotesCaution => 'استخراج خودکار ممکن است ناقص باشد. همیشه بسته‌بندی اصلی را بررسی کنید.';
+
+  @override
+  String get foodNoIngredientWarning => 'هشدار خاصی یافت نشد. این به معنای نبود آلرژن نیست.';
+
+  @override
+  String get foodIngredientsUnreadable => 'ترکیبات در این عکس خوانا نبودند. بسته‌بندی را بررسی کنید.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'افزودنی‌ها و کدهای INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مورد شناسایی شد',
+      one: '1 مورد شناسایی شد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'ترکیبات اعلام‌شده';
+
+  @override
+  String get foodNutritionFactsTitle => 'جدول ارزش غذایی';
+
+  @override
+  String get foodNutritionMissing => 'اطلاعات تغذیه‌ای از این تصویر استخراج نشد.';
+
+  @override
+  String get foodCautionBanner => 'احتیاط: تحلیل خودکار جایگزین توصیه پزشکی نیست. همیشه بسته‌بندی را بخوانید.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total باز شده';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'دستاوردهای اسکن غذا';
+
+  @override
+  String get foodMilestoneUnlocked => 'باز شده';
+
+  @override
+  String get foodMilestoneLocked => 'قفل';
 }
