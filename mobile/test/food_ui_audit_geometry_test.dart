@@ -45,6 +45,17 @@ class _LostPicker extends ImagePickerPlatform {
   Future<LostDataResponse> getLostData() async => LostDataResponse(file: XFile(path));
 }
 
+class _NonlinearTestScaler extends TextScaler {
+  const _NonlinearTestScaler();
+
+  @override
+  double scale(double fontSize) => fontSize <= 16 ? fontSize * 1.5 : fontSize * 1.1;
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => 1.5;
+}
+
 double _lin(double c) => c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
 double _lum(Color c) => 0.2126 * _lin(c.r) + 0.7152 * _lin(c.g) + 0.0722 * _lin(c.b);
 double _contrast(Color a, Color b) {
@@ -149,6 +160,11 @@ void main() {
       go();
       await tester.pumpAndSettle();
       expect(find.byType(SheetPage), findsOneWidget);
+      final expectedTitle = go == fit.goAdditives
+          ? t.foodAdditives
+          : (go == fit.goScanHistory ? t.foodScanHistory : t.about);
+      // Verify single visible title text and non-overlapping back button across scroll offsets (R3-027).
+      expect(find.text(expectedTitle), findsOneWidget);
 
       final scrollable = find.byType(Scrollable).first;
       final state = tester.state<ScrollableState>(scrollable);
@@ -159,9 +175,11 @@ void main() {
         final backFinder = find.descendant(of: find.byType(SheetPage), matching: find.byType(RoundBtn));
         expect(backFinder, findsOneWidget);
         final backRect = tester.getRect(backFinder);
+        final titleRect = tester.getRect(find.text(expectedTitle));
         expect(backRect.width, greaterThanOrEqualTo(48));
         expect(backRect.height, greaterThanOrEqualTo(48));
         expect(backRect.top, greaterThanOrEqualTo(0));
+        expect(backRect.right, lessThanOrEqualTo(titleRect.left + 4));
       }
     }
 
@@ -323,6 +341,87 @@ void main() {
     expect((analyzeCenterX - sheetCenterX).abs(), lessThanOrEqualTo(1.0));
     
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('R3-021/022/023/025/026/027: RTL folder mirror, 320dp 2x Passport/Achievements overflow-free, nonlinear scaler, and localization', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // R3-025: ComposedTextScaler preserves nonlinear system curve when combined with app factor.
+    const composed = ComposedTextScaler(_NonlinearTestScaler(), 1.2);
+    expect(composed.scale(14), closeTo(14 * 1.5 * 1.2, 0.001));
+    expect(composed.scale(100), closeTo(100 * 1.1 * 1.2, 0.001));
+    expect(composed.scale(14) / 14, isNot(closeTo(composed.scale(100) / 100, 0.01)));
+
+    // R3-021: HomeFolder icon flips to left tab in RTL and back to right tab in LTR.
+    Widget buildFolder(TextDirection dir) => MaterialApp(
+      theme: AppTheme.dark,
+      home: Directionality(
+        textDirection: dir,
+        child: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: HomeFolder(
+              title: 'Scan History',
+              detail: '2 scans',
+              peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(buildFolder(TextDirection.ltr));
+    await tester.pumpAndSettle();
+    final ltrFolder = tester.getRect(find.byType(HomeFolder));
+    final ltrIcon = tester.getRect(find.byIcon(PhosphorIconsRegular.clockCounterClockwise));
+    expect(ltrIcon.center.dx, greaterThan(ltrFolder.center.dx));
+
+    await tester.pumpWidget(buildFolder(TextDirection.rtl));
+    await tester.pumpAndSettle();
+    final rtlFolder = tester.getRect(find.byType(HomeFolder));
+    final rtlIcon = tester.getRect(find.byIcon(PhosphorIconsRegular.clockCounterClockwise));
+    expect(rtlIcon.center.dx, lessThan(rtlFolder.center.dx));
+
+    // R3-022 / R3-023 / R3-027: 320dp at 2.0x text scale on Passport & Achievements has zero overflow and scales pill height.
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    fit.goPassport();
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final guestPill = find.text(t.foodPillGuest);
+    expect(guestPill, findsOneWidget);
+    expect(tester.getRect(guestPill).height, greaterThan(18));
+
+    // Scroll ProfileScreen across offsets and verify no exceptions or negative pill overlap with top.
+    final profScroll = tester.state<ScrollableState>(find.descendant(of: find.byType(ProfileScreen), matching: find.byType(Scrollable)).first);
+    for (final offset in [0.0, 50.0, 120.0]) {
+      profScroll.position.jumpTo(offset);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    fit.goAwards();
+    await tester.pumpAndSettle();
+    expect(find.byType(FoodAchievementsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // R3-026: Switch Hindi, Arabic, German -> no hardcoded English Passport/Achievements labels.
+    for (final lang in ['hi', 'ar', 'de']) {
+      fit.setLanguage(lang);
+      await tester.pumpAndSettle();
+      expect(find.text('Food scanning milestones'), findsNothing, reason: lang);
+      expect(tester.takeException(), isNull, reason: lang);
+    }
+    fit.setLanguage('en');
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });

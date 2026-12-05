@@ -137,7 +137,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Navigate to Scan History
-    fit.goProgress();
+    fit.goScanHistory();
     await tester.pumpAndSettle();
     expect(find.byType(ScanHistoryScreen), findsOneWidget);
     expect(find.text('Organic Rolled Oats'), findsOneWidget);

@@ -504,6 +504,65 @@ void main() {
     expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').earnedAt, fifthTime);
     expect(repo.milestoneUnlockNotifier.value?.id, 'label_master');
   });
+
+  test('R3-012/R3-015/R3-006: E500(ii) subtype precision, summary hasAdditives unknown vs false, and attemptThrottle parsing', () async {
+    await FoodScanService.ensureAdditiveCatalogLoaded();
+    final e500ii = FoodScanService.inspectAdditives(['Raising Agent (E500(ii))']);
+    expect(e500ii.matchedEntries.map((e) => e.name), ['Sodium Hydrogen Carbonate (Baking Soda)']);
+    expect(e500ii.unrecognizedCodes, isEmpty);
+
+    final bareE500 = FoodScanService.inspectAdditives(['Raising Agent (E500)']);
+    expect(bareE500.matchedEntries.map((e) => e.name), ['Sodium Carbonates']);
+
+    final e160ai = FoodScanService.inspectAdditives(['Color E160a(i)']);
+    expect(e160ai.unrecognizedCodes, ['E 160a(i)']);
+
+    final summaryPage = FoodScanService.parseHistoryPage({
+      'items': [
+        {
+          'id': '6' * 64,
+          'timestamp': 1760000001000,
+          'isSummary': true,
+          'status': 'success',
+          'productName': 'Soda',
+          'ingredientCount': 2,
+          'hasAdditives': true,
+        },
+        {
+          'id': '7' * 64,
+          'timestamp': 1760000002000,
+          'isSummary': true,
+          'status': 'success',
+          'productName': 'Legacy Item',
+          'ingredientCount': 2,
+        },
+      ],
+    });
+    final soda = summaryPage.scans.firstWhere((s) => s.productName == 'Soda');
+    final legacy = summaryPage.scans.firstWhere((s) => s.productName == 'Legacy Item');
+    expect(soda.summaryHasAdditives, isTrue);
+    expect(soda.effectiveHasAdditives, isTrue);
+    expect(legacy.summaryHasAdditives, isNull);
+    expect(legacy.effectiveHasAdditives, isFalse);
+
+    FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
+      'status': 'success',
+      'token': 'throttle-token',
+      'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      'user': {'uid': 'throttle-guest', 'isAnonymous': true},
+    };
+    await FoodRepository.instance.setAccount(const FoodAccount(uid: 'throttle-guest', isGuest: true));
+    FoodScanService.instance.testQuotaHandler = () async => {
+      'status': 'success',
+      'quota': {'remaining': 4, 'limit': 4, 'nextAvailableAt': null},
+      'customerQuota': {'remaining': 4, 'limit': 4, 'nextAvailableAt': null},
+      'attemptThrottle': {'blocked': true, 'retryAfterSeconds': 120},
+    };
+    final status = await FoodScanService.instance.loadQuotaStatus();
+    expect(status.customerQuota['limit'], 4);
+    expect(status.customerQuota['remaining'], 4);
+    expect(status.attemptThrottle?['blocked'], isTrue);
+  });
 }
 
 class _FakeHttpClient implements HttpClient {

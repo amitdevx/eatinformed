@@ -58,6 +58,10 @@ export function CheckPageClient() {
   const activeScanController = useRef<AbortController | null>(null);
   const historyGeneration = useRef(0);
   const historyController = useRef<AbortController | null>(null);
+  const loadMoreGeneration = useRef(0);
+  const loadMoreController = useRef<AbortController | null>(null);
+  const detailGeneration = useRef(0);
+  const detailController = useRef<AbortController | null>(null);
   const scanGeneration = useRef(0);
   const pendingScanAfterAuth = useRef<string | null>(null);
   const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
@@ -87,43 +91,58 @@ export function CheckPageClient() {
   useEffect(() => {
     const generation = ++historyGeneration.current;
     historyController.current?.abort();
+    loadMoreController.current?.abort();
+    loadMoreGeneration.current++;
+    detailController.current?.abort();
+    detailGeneration.current++;
     const controller = new AbortController();
     historyController.current = controller;
     let active = true;
     setRecentScans([]);
     setHistoryCursor(null);
     setHistoryError(null);
+    setHistoryLoadingMore(false);
     setHistoryLoading(Boolean(user));
     if (!searchParams.get('sample')) {
       setAnalysisData(null);
     }
-    if (user) user.getIdToken().then(token => fetch('/api/history?view=summary&limit=25', {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: controller.signal,
-    }))
-      .then(async response => {
-        if (!response.ok) throw new Error('Could not load scan history. Retry when connected.');
-        return response.json();
-      })
-      .then(data => {
-        if (active && generation === historyGeneration.current && activeHistoryUid.current === user.uid) {
-          setRecentScans(data.items);
-          setHistoryCursor(data.nextCursor);
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (active && generation === historyGeneration.current && activeHistoryUid.current === user.uid) {
-          setHistoryError(error instanceof Error ? error.message : 'Could not load scan history.');
-        }
-      })
-      .finally(() => {
-        if (active && generation === historyGeneration.current) setHistoryLoading(false);
-      });
-    else setHistoryLoading(false);
+    if (user) {
+      const ownerUid = user.uid;
+      user.getIdToken().then(token => fetch('/api/history?view=summary&limit=25', {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      }))
+        .then(async response => {
+          if (!response.ok) throw new Error('Could not load scan history. Retry when connected.');
+          return response.json();
+        })
+        .then(data => {
+          if (active && generation === historyGeneration.current && activeHistoryUid.current === ownerUid) {
+            setRecentScans(current => {
+              const incoming = Array.isArray(data.items) ? (data.items as HistoryItem[]) : [];
+              const incomingIds = new Set(incoming.map(item => item.id));
+              const newlyAdded = current.filter(item => !incomingIds.has(item.id));
+              return [...newlyAdded, ...incoming];
+            });
+            setHistoryCursor(data.nextCursor);
+          }
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          if (active && generation === historyGeneration.current && activeHistoryUid.current === ownerUid) {
+            setHistoryError(error instanceof Error ? error.message : 'Could not load scan history.');
+          }
+        })
+        .finally(() => {
+          if (active && generation === historyGeneration.current) setHistoryLoading(false);
+        });
+    } else {
+      setHistoryLoading(false);
+    }
     return () => {
       active = false;
       controller.abort();
+      loadMoreController.current?.abort();
     };
   }, [user, searchParams, historyReloadToken]);
 
@@ -131,15 +150,26 @@ export function CheckPageClient() {
     if (!user || !historyCursor || historyLoadingMore) return;
     const ownerUid = user.uid;
     const generation = historyGeneration.current;
+    const myLoadMoreGen = ++loadMoreGeneration.current;
+    loadMoreController.current?.abort();
+    const controller = new AbortController();
+    loadMoreController.current = controller;
     setHistoryLoadingMore(true);
     try {
       const token = await user.getIdToken();
+      if (controller.signal.aborted || activeHistoryUid.current !== ownerUid || generation !== historyGeneration.current) return;
       const response = await fetch(`/api/history?view=summary&limit=25&cursor=${encodeURIComponent(historyCursor)}`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error('Could not load older scan history. Retry.');
       const page: { items: HistoryItem[]; nextCursor: string | null } = await response.json();
-      if (activeHistoryUid.current !== ownerUid || generation !== historyGeneration.current) return;
+      if (
+        controller.signal.aborted ||
+        activeHistoryUid.current !== ownerUid ||
+        generation !== historyGeneration.current ||
+        myLoadMoreGen !== loadMoreGeneration.current
+      ) return;
       setRecentScans(current => {
         const known = new Set(current.map(item => item.id));
         return [...current, ...page.items.filter(item => !known.has(item.id))];
@@ -147,25 +177,46 @@ export function CheckPageClient() {
       setHistoryCursor(page.nextCursor);
       setHistoryError(null);
     } catch (error) {
-      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
+      if (controller.signal.aborted) return;
+      if (
+        activeHistoryUid.current === ownerUid &&
+        generation === historyGeneration.current &&
+        myLoadMoreGen === loadMoreGeneration.current
+      ) {
         setHistoryError(error instanceof Error ? error.message : 'Could not load older scan history.');
       }
     } finally {
-      if (generation === historyGeneration.current) setHistoryLoadingMore(false);
+      if (generation === historyGeneration.current && myLoadMoreGen === loadMoreGeneration.current) {
+        setHistoryLoadingMore(false);
+      }
     }
   };
 
   useEffect(() => {
     activeScanController.current?.abort();
+    scanGeneration.current++;
+    detailController.current?.abort();
+    detailGeneration.current++;
     setIsLoading(false);
     setError(null);
     return () => {
       activeScanController.current?.abort();
+      detailController.current?.abort();
     };
   }, [user?.uid]);
 
   const saveToHistory = useCallback((data: ProductAnalysisOutput & { scanId?: string }, _previewUrl: string | null) => {
-    setRecentScans(prev => [{ id: data.scanId || crypto.randomUUID(), timestamp: Date.now(), productName: data.productName, brand: data.brand, rating: data.rating, novaGroup: data.novaGroup, data }, ...prev]);
+    const id = data.scanId || crypto.randomUUID();
+    const entry: HistoryItem = {
+      id,
+      timestamp: Date.now(),
+      productName: data.productName,
+      brand: data.brand,
+      rating: data.rating,
+      novaGroup: data.novaGroup,
+      data,
+    };
+    setRecentScans(prev => [entry, ...prev.filter(item => item.id !== id)]);
   }, []);
 
   // Show elapsed time only; request duration varies with image decoding and AI response.
@@ -430,12 +481,31 @@ export function CheckPageClient() {
 
     // ponytail: release camera hardware stream immediately so it doesn't run in the background during scan
     stopCameraStream();
+    detailController.current?.abort();
+    detailGeneration.current++;
     const ownerUid = user.uid;
     const controller = new AbortController();
     activeScanController.current?.abort();
     activeScanController.current = controller;
     const myGeneration = ++scanGeneration.current;
-    const stillOwner = () => activeHistoryUid.current === ownerUid && scanGeneration.current === myGeneration;
+    const stillOwner = () =>
+      !controller.signal.aborted && activeHistoryUid.current === ownerUid && scanGeneration.current === myGeneration;
+    const waitBackoff = (ms: number) =>
+      new Promise<void>((resolve, reject) => {
+        if (controller.signal.aborted) {
+          reject(new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        const timer = setTimeout(() => {
+          controller.signal.removeEventListener('abort', onAbort);
+          resolve();
+        }, ms);
+        const onAbort = () => {
+          clearTimeout(timer);
+          reject(new DOMException('Aborted', 'AbortError'));
+        };
+        controller.signal.addEventListener('abort', onAbort, { once: true });
+      });
     setIsLoading(true);
     setError(null);
     setAnalysisData(null);
@@ -551,25 +621,38 @@ export function CheckPageClient() {
         lastResult = data;
         lastError = new Error(data.error || `Server responded with status ${response.status}`);
         if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 800));
+          await waitBackoff(800);
         }
       } catch (e: any) {
-        if (!stillOwner()) return;
         if (controller.signal.aborted) {
           clearDeadline();
-          if (timedOut) {
+          if (timedOut && activeHistoryUid.current === ownerUid && scanGeneration.current === myGeneration) {
             setError('The scan took too long. Your saved request can be retried safely.');
             setIsLoading(false);
           }
           return;
         }
+        if (!stillOwner()) {
+          clearDeadline();
+          return;
+        }
         lastError = e;
         if (attempt < 2) {
-          await new Promise((r) => setTimeout(r, 800));
+          try {
+            await waitBackoff(800);
+          } catch {
+            clearDeadline();
+            if (timedOut && activeHistoryUid.current === ownerUid && scanGeneration.current === myGeneration) {
+              setError('The scan took too long. Your saved request can be retried safely.');
+              setIsLoading(false);
+            }
+            return;
+          }
         }
       }
     }
     clearDeadline();
+    if (!stillOwner()) return;
 
     if (lastResult) {
       const refSuffix = typeof lastResult.requestId === 'string' && lastResult.requestId ? ` (Ref: ${lastResult.requestId.slice(0, 8)})` : '';
@@ -583,12 +666,13 @@ export function CheckPageClient() {
         description: lastError?.message || 'Could not process the image.',
       });
     }
-    if (!stillOwner()) return;
     setIsLoading(false);
   }, [user, toast, saveToHistory, stopCameraStream]);
   
   const handleReset = () => {
     stopCameraStream();
+    detailController.current?.abort();
+    detailGeneration.current++;
     fileReadGeneration.current++;
     scanKey.current = null;
     setImagePreviewUrl(null);
@@ -600,6 +684,8 @@ export function CheckPageClient() {
   };
 
   const handleSelectSample = (sample: SampleProduct) => {
+    detailController.current?.abort();
+    detailGeneration.current++;
     setError(null);
     setImagePreviewUrl(null);
     setAnalysisData(sample.data);
@@ -610,9 +696,14 @@ export function CheckPageClient() {
   };
 
   const handleSelectHistoryItem = async (item: HistoryItem) => {
+    detailController.current?.abort();
+    const myDetailGen = ++detailGeneration.current;
+    const myHistoryGen = historyGeneration.current;
+    const myScanGen = scanGeneration.current;
     setError(null);
     setImagePreviewUrl(item.imagePreviewUrl || null);
     if (item.data) {
+      setIsLoading(false);
       setAnalysisData(item.data);
       toast({
         title: `Restored ${item.productName || 'Scan'}`,
@@ -622,26 +713,39 @@ export function CheckPageClient() {
     }
     if (!user) return;
     const ownerUid = user.uid;
+    const controller = new AbortController();
+    detailController.current = controller;
+    const stillValid = () =>
+      !controller.signal.aborted &&
+      activeHistoryUid.current === ownerUid &&
+      detailGeneration.current === myDetailGen &&
+      historyGeneration.current === myHistoryGen &&
+      scanGeneration.current === myScanGen;
     setIsLoading(true);
     try {
       const token = await user.getIdToken();
+      if (!stillValid()) return;
       const resp = await fetch(`/api/history?id=${encodeURIComponent(item.id)}`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
       if (!resp.ok) throw new Error('Could not load full scan report.');
       const body = await resp.json();
-      if (activeHistoryUid.current !== ownerUid) return;
+      if (!stillValid()) return;
       setAnalysisData(body.item);
       toast({
         title: `Restored ${item.productName || 'Scan'}`,
         description: 'Loaded from your recent scan history.',
       });
     } catch (err) {
-      if (activeHistoryUid.current === ownerUid) {
+      if (controller.signal.aborted) return;
+      if (stillValid()) {
         setError(err instanceof Error ? err.message : 'Could not load full scan report.');
       }
     } finally {
-      setIsLoading(false);
+      if (stillValid()) {
+        setIsLoading(false);
+      }
     }
   };
 

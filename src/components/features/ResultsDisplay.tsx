@@ -5,7 +5,7 @@ import html2canvas from 'html2canvas';
 import { useToast } from '@/hooks/use-toast';
 import { type ProductAnalysisOutput } from '@/ai/flows/product-analysis-types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Star, AlertTriangle, ListChecks, FileText, CheckCircle, XCircle, Share2, Download, Copy, Twitter } from 'lucide-react';
+import { Star, AlertTriangle, ListChecks, FileText, CheckCircle, XCircle, Share2, Download, Copy, Twitter, FlaskConical } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import NutritionChart from './NutritionChart';
@@ -14,6 +14,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { SITE_URL } from '@/lib/constants';
+import { inspectAdditives } from '@/lib/additives';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 
@@ -126,6 +127,24 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
   const resultsCardRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
+  const additiveInspection = useMemo(() => {
+    if (!analysisData) return { matchedEntries: [], unrecognizedCodes: [], additives: [], hasAdditives: false, catalogVersion: 1 };
+    const serverDetails = analysisData.additiveDetails;
+    if (serverDetails && Array.isArray(serverDetails.matchedEntries) && Array.isArray(serverDetails.unrecognizedCodes)) {
+      return {
+        matchedEntries: serverDetails.matchedEntries,
+        unrecognizedCodes: serverDetails.unrecognizedCodes,
+        additives: [...serverDetails.matchedEntries.map(e => e.name), ...serverDetails.unrecognizedCodes],
+        hasAdditives: serverDetails.matchedEntries.length > 0 || serverDetails.unrecognizedCodes.length > 0,
+        catalogVersion: serverDetails.catalogVersion ?? 1,
+      };
+    }
+    return inspectAdditives(analysisData.ingredients || [], analysisData.additives || []);
+  }, [analysisData]);
+
+  const totalDetectedAdditives =
+    additiveInspection.matchedEntries.length + additiveInspection.unrecognizedCodes.length;
+
   const generateSummaryText = useCallback(() => {
     if (!analysisData) return '';
     const { rating, pros, cons } = analysisData;
@@ -178,7 +197,7 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
           ? 'Seasoning & Preservative'
           : 'Formulation Ingredient',
         isAllergen: /milk|dairy|whey|casein|soy|wheat|gluten|peanut|nut|coconut|egg|fish|sesame/i.test(ing),
-        isControversial: /artificial|dye|red 40|yellow 5|yellow 6|msg|monosodium|high-fructose|bha|bht|tbhq|carrageenan|polysorbate/i.test(ing),
+        isControversial: inspectAdditives([ing]).hasAdditives || /artificial|dye|high-fructose/i.test(ing),
       };
     });
   }, [analysisData?.ingredientAnalysis, analysisData?.ingredients]);
@@ -448,6 +467,52 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
               <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">The statement area was not fully readable. Check the package.</p>
             )}
             <p className="mt-2 text-xs text-muted-foreground">Extracted statements are not a complete allergen or cross-contact assessment.</p>
+          </ResultSection>
+
+          <ResultSection
+            title="Additives & INS / E-Numbers"
+            icon={<FlaskConical className="h-4 w-4" />}
+          >
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <p className="text-xs text-muted-foreground">
+                Matched against canonical INS / E-number and additive reference rules.
+              </p>
+              <Badge variant="outline" className="text-[11px] shrink-0">
+                {totalDetectedAdditives === 1 ? '1 detected' : `${totalDetectedAdditives} detected`}
+              </Badge>
+            </div>
+            {totalDetectedAdditives === 0 ? (
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                {!analysisData.ingredients?.length
+                  ? 'Additive data is not available because no ingredients were extracted.'
+                  : 'No recognized additive names or INS/E codes were found in the extracted ingredients. Automated extraction may be incomplete.'}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {additiveInspection.matchedEntries.map((entry, idx) => (
+                  <div
+                    key={`additive-entry-${idx}`}
+                    className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs"
+                  >
+                    <div className="font-semibold text-foreground">{entry.name}</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      {[entry.code, entry.category].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                ))}
+                {additiveInspection.unrecognizedCodes.map((code, idx) => (
+                  <div
+                    key={`additive-unknown-${idx}`}
+                    className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs"
+                  >
+                    <div className="font-semibold text-foreground">{code}</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">
+                      Code visible on label · Not in catalog
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </ResultSection>
 
           <ResultSection

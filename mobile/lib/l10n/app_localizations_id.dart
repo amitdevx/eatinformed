@@ -8048,4 +8048,132 @@ class AppLocalizationsId extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Keluar · Preferensi disimpan lokal hanya saat masuk';
+
+  @override
+  String get foodPassportStatusGuest => 'Paspor tamu · Disimpan di perangkat ini';
+
+  @override
+  String get foodPassportStatusOffline => 'Anggota · Sinkronisasi luring tertunda';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Anggota · Tersinkron ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Belum ada preferensi alergen yang diatur.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Penjaga alergen aktif ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '$total tersimpan di akun · $cached dimuat di perangkat ini.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Belum ada pindaian di cache. Buka Riwayat Pindai untuk melihat server.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '$cached di cache perangkat ini. Buka Riwayat Pindai untuk sinkronisasi.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Keluar';
+
+  @override
+  String get foodPillGuest => 'Tamu';
+
+  @override
+  String get foodPillOffline => 'Luring';
+
+  @override
+  String get foodPillMember => 'Anggota';
+
+  @override
+  String get foodPillSaved => 'Tersimpan';
+
+  @override
+  String get foodPillCached => 'Cache';
+
+  @override
+  String get foodPillAccount => 'Akun';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Alergen & kontak silang tercantum';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Tidak terlihat pernyataan \'Mengandung\' atau \'Dapat mengandung\'. Periksa kemasan fisik.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Area pernyataan alergen tidak terbaca. Periksa kemasan asli.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'ALERGEN TERCANTUM (MENGANDUNG)';
+
+  @override
+  String get foodContainsStatementTag => 'Pernyataan mengandung';
+
+  @override
+  String get foodCrossContactMayContain => 'KONTAK SILANG (DAPAT MENGANDUNG)';
+
+  @override
+  String get foodMayContainTag => 'Dapat mengandung / jalur bersama';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Catatan analisis';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Ekstraksi otomatis mungkin tidak lengkap. Selalu verifikasi kemasan asli.';
+
+  @override
+  String get foodNoIngredientWarning => 'Tidak ada peringatan bahan spesifik. Ini tidak memastikan bebas alergen.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Komposisi tidak terbaca pada foto ini. Periksa kemasan fisik.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Bahan Tambahan & Nomor INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count terdeteksi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Komposisi Bahan';
+
+  @override
+  String get foodNutritionFactsTitle => 'Informasi Nilai Gizi';
+
+  @override
+  String get foodNutritionMissing => 'Informasi gizi tidak terekstrak dari foto label ini.';
+
+  @override
+  String get foodCautionBanner => 'Peringatan: Analisis otomatis hanya alat bantu, bukan saran medis. Selalu baca kemasan fisik.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total terbuka';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Pencapaian pemindaian makanan';
+
+  @override
+  String get foodMilestoneUnlocked => 'terbuka';
+
+  @override
+  String get foodMilestoneLocked => 'terkunci';
 }

@@ -3,9 +3,13 @@ import { ApiError } from '@/lib/api-error';
 
 let instance: OpenAI | null = null;
 const HEALTH_TTL_MS = 5 * 60 * 1000;
-let lastSuccessAt: number | null = null;
+let lastTransportSuccessAt: number | null = null;
+let lastValidatedSuccessAt: number | null = null;
 let lastFailureAt: number | null = null;
 let lastFailureCode: string | null = null;
+let eventSeq = 0;
+let lastValidatedSuccessSeq = 0;
+let lastFailureSeq = 0;
 
 export function getNimClient() {
   if (!instance && process.env.NVIDIA_API_KEY?.trim()) {
@@ -21,15 +25,26 @@ export function getNimClient() {
 
 export const isNimConfigured = () => Boolean(getNimClient());
 
-export function recordNimSuccess(now = Date.now()) {
-  lastSuccessAt = now;
+export function recordNimTransportSuccess(now = Date.now()) {
+  lastTransportSuccessAt = now;
+}
+
+export function recordNimValidatedSuccess(now = Date.now()) {
+  lastTransportSuccessAt = now;
+  lastValidatedSuccessAt = now;
+  lastValidatedSuccessSeq = ++eventSeq;
   lastFailureCode = null;
   lastFailureAt = null;
+}
+
+export function recordNimSuccess(now = Date.now()) {
+  recordNimValidatedSuccess(now);
 }
 
 export function recordNimFailure(code: string, now = Date.now()) {
   lastFailureCode = code;
   lastFailureAt = now;
+  lastFailureSeq = ++eventSeq;
 }
 
 export function resetNimClientForTests() {
@@ -37,20 +52,67 @@ export function resetNimClientForTests() {
 }
 
 export function resetNimHealthForTests() {
-  lastSuccessAt = null;
+  lastTransportSuccessAt = null;
+  lastValidatedSuccessAt = null;
   lastFailureAt = null;
   lastFailureCode = null;
+  eventSeq = 0;
+  lastValidatedSuccessSeq = 0;
+  lastFailureSeq = 0;
 }
 
 export function getNimHealth(now = Date.now()) {
   const configured = isNimConfigured();
   if (!configured) {
-    return { configured: false, operational: 'offline' as const, lastFailureCode: 'ai_offline', lastFailureAt: null as number | null };
+    return {
+      configured: false,
+      operational: 'offline' as const,
+      scope: 'process_local' as const,
+      lastFailureCode: 'ai_offline',
+      lastFailureAt: null as number | null,
+      lastSuccessAt: null as number | null,
+      lastTransportSuccessAt: null as number | null,
+    };
   }
-  if (lastFailureAt && now - lastFailureAt < HEALTH_TTL_MS && (!lastSuccessAt || lastFailureAt > lastSuccessAt)) {
-    return { configured: true, operational: 'degraded' as const, lastFailureCode, lastFailureAt };
+  if (
+    lastFailureAt &&
+    now - lastFailureAt < HEALTH_TTL_MS &&
+    (!lastValidatedSuccessAt || lastFailureAt > lastValidatedSuccessAt || (lastFailureAt === lastValidatedSuccessAt && lastFailureSeq > lastValidatedSuccessSeq))
+  ) {
+    return {
+      configured: true,
+      operational: 'degraded' as const,
+      scope: 'process_local' as const,
+      lastFailureCode,
+      lastFailureAt,
+      lastSuccessAt: lastValidatedSuccessAt,
+      lastTransportSuccessAt,
+    };
   }
-  return { configured: true, operational: 'healthy' as const, lastFailureCode: null as string | null, lastFailureAt: null as number | null };
+  if (
+    lastValidatedSuccessAt !== null &&
+    (!lastFailureAt || lastValidatedSuccessAt > lastFailureAt || (lastValidatedSuccessAt === lastFailureAt && lastValidatedSuccessSeq > lastFailureSeq))
+  ) {
+    return {
+      configured: true,
+      operational: 'healthy' as const,
+      scope: 'process_local' as const,
+      lastFailureCode: null as string | null,
+      lastFailureAt: null as number | null,
+      lastSuccessAt: lastValidatedSuccessAt,
+      lastTransportSuccessAt,
+    };
+  }
+  // Cold instance with no verified schema-validated analysis, or expired failure with no recovery yet (R3-010).
+  return {
+    configured: true,
+    operational: 'unknown' as const,
+    scope: 'process_local' as const,
+    lastFailureCode: lastFailureAt ? lastFailureCode : null,
+    lastFailureAt,
+    lastSuccessAt: lastValidatedSuccessAt,
+    lastTransportSuccessAt,
+  };
 }
 
 function sanitizeToken(value: unknown): string | undefined {
@@ -160,7 +222,7 @@ export async function callVisionAttempt(
       recordNimFailure('invalid_ai_output');
       throw new ApiError(502, 'invalid_ai_output', 'The analysis response was incomplete.');
     }
-    recordNimSuccess();
+    recordNimTransportSuccess();
     return content;
   } catch (error) {
     if (error instanceof ApiError) throw error;

@@ -8506,4 +8506,133 @@ class AppLocalizationsRu extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Выход выполнен · Настройки сохраняются только после входа';
+
+  @override
+  String get foodPassportStatusGuest => 'Гостевой паспорт · Сохранено на устройстве';
+
+  @override
+  String get foodPassportStatusOffline => 'Участник · Ожидается синхронизация';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Участник · Синхронизировано ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Аллергены ещё не настроены.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Активная защита от аллергенов ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'Всего в аккаунте: $total · Загружено здесь: $cached.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'На устройстве нет кэша. Откройте историю сканирований.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'В кэше на устройстве: $cached. Откройте историю для синхронизации.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Вышел';
+
+  @override
+  String get foodPillGuest => 'Гость';
+
+  @override
+  String get foodPillOffline => 'Офлайн';
+
+  @override
+  String get foodPillMember => 'Участник';
+
+  @override
+  String get foodPillSaved => 'Сохранено';
+
+  @override
+  String get foodPillCached => 'В кэше';
+
+  @override
+  String get foodPillAccount => 'Аккаунт';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Заявленные аллергены и следы';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Надписи «Содержит» или «Может содержать» не найдены. Проверьте упаковку.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Область с аллергенами не прочитана. Проверьте оригинальную упаковку.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'ЗАЯВЛЕННЫЕ АЛЛЕРГЕНЫ (СОДЕРЖИТ)';
+
+  @override
+  String get foodContainsStatementTag => 'Указано в составе';
+
+  @override
+  String get foodCrossContactMayContain => 'СЛЕДЫ И ПЕРЕКРЁСТНЫЙ КОНТАКТ';
+
+  @override
+  String get foodMayContainTag => 'Может содержать / общая линия';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Примечания анализа';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Автораспознавание может быть неполным. Проверяйте упаковку.';
+
+  @override
+  String get foodNoIngredientWarning => 'Предупреждений по ингредиентам нет. Это не гарантирует безопасность.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Состав на фото не читается. Проверьте упаковку.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Добавки и коды INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Обнаружено: $count',
+      one: 'Обнаружена 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Состав';
+
+  @override
+  String get foodNutritionFactsTitle => 'Пищевая ценность';
+
+  @override
+  String get foodNutritionMissing => 'Пищевая ценность на фото не найдена.';
+
+  @override
+  String get foodCautionBanner => 'Внимание: автоматический анализ не является медицинской рекомендацией. Проверяйте упаковку.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total открыто';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Достижения сканирования';
+
+  @override
+  String get foodMilestoneUnlocked => 'открыто';
+
+  @override
+  String get foodMilestoneLocked => 'закрыто';
 }

@@ -46,6 +46,7 @@ class FoodScanSubmission {
     this.totalScans,
     this.lifetimeScans,
     this.quota,
+    this.attemptThrottle,
     this.serverMilestones = const {},
   });
 
@@ -55,7 +56,15 @@ class FoodScanSubmission {
   final int? totalScans;
   final int? lifetimeScans;
   final Map<String, dynamic>? quota;
+  final Map<String, dynamic>? attemptThrottle;
   final Map<String, DateTime> serverMilestones;
+}
+
+class FoodQuotaStatus {
+  const FoodQuotaStatus({required this.customerQuota, this.attemptThrottle});
+
+  final Map<String, dynamic> customerQuota;
+  final Map<String, dynamic>? attemptThrottle;
 }
 
 /// Normalized additive catalog entry (UI-036).
@@ -87,16 +96,17 @@ class AdditiveInspection {
   bool get hasAny => matchedEntries.isNotEmpty || unrecognizedCodes.isNotEmpty;
 }
 
-/// Extracted catalog helper for normalizing INS / E-number notation (UI-036).
+/// Extracted catalog helper for normalizing INS / E-number notation (UI-036, R3-012).
 class _AdditiveCatalog {
   _AdditiveCatalog._();
   static List<AdditiveCatalogEntry>? _entries;
   static Future<void>? _loading;
 
   static final _explicitCodeRe = RegExp(
-    r'\b(e|ins)[\s\-]*([0-9]{3,4}(?:[a-z]|\([ivx]+\)|[ivx]{1,4})?)\b',
+    r'(?<![a-z0-9])(e|ins)[\s\-]*([0-9]{3,4}(?:(?:\s*\([ivx]+\)|[ivx]{1,4}|\s+[ivx]{1,4})|[a-z](?:\s*\([ivx]+\)|\s+[ivx]{1,4}|[ivx]{1,4})?)?)(?![a-z0-9])',
     caseSensitive: false,
   );
+  static final _vitaminPrefixRe = RegExp(r'\bvitamin\s*$', caseSensitive: false);
 
   /// Normalizes "INS 500ii", "E500(ii)", "E 320", "INS-320" -> "500ii" / "320".
   static String normalizeCodeCore(String raw) {
@@ -106,9 +116,8 @@ class _AdditiveCatalog {
 
   static Set<String> extractNormalizedCodes(String text) {
     final out = <String>{};
-    for (final m in _explicitCodeRe.allMatches(text)) {
-      final core = normalizeCodeCore('${m.group(1)}${m.group(2)}');
-      if (core.isNotEmpty) out.add(core);
+    for (final token in extractExplicitDisplayCodes(text)) {
+      out.add(token.core);
     }
     return out;
   }
@@ -118,6 +127,9 @@ class _AdditiveCatalog {
     final out = <({String display, String core})>[];
     for (final m in _explicitCodeRe.allMatches(text)) {
       final prefix = m.group(1)!.toUpperCase();
+      if (prefix == 'E' && m.start > 0 && _vitaminPrefixRe.hasMatch(text.substring(0, m.start))) {
+        continue;
+      }
       final suffix = m.group(2)!.replaceAll(RegExp(r'\s+'), '');
       final core = normalizeCodeCore('$prefix$suffix');
       if (core.isNotEmpty && seen.add(core)) {
@@ -125,6 +137,35 @@ class _AdditiveCatalog {
       }
     }
     return out;
+  }
+
+  static List<String> _buildNameAliases(String name) {
+    final folded = foldText(name).trim();
+    final aliases = <String>{};
+    if (folded.isNotEmpty) aliases.add(folded);
+    final withoutParen = folded.replaceAll(RegExp(r'\s*\([^)]*\)'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (withoutParen.isNotEmpty && withoutParen.contains('/')) {
+      final parts = withoutParen.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+      final tailWords = parts.isNotEmpty ? parts.last.split(' ') : const <String>[];
+      final sharedNoun = tailWords.length > 1 ? tailWords.last : '';
+      for (final part in parts) {
+        if (part.contains(' ')) {
+          aliases.add(part);
+        } else if (sharedNoun.isNotEmpty) {
+          aliases.add('$part $sharedNoun');
+        }
+      }
+    } else if (withoutParen.isNotEmpty && withoutParen != folded) {
+      aliases.add(withoutParen);
+    }
+    final parenMatch = RegExp(r'\(([^)]+)\)').firstMatch(folded);
+    if (parenMatch != null) {
+      final inner = parenMatch.group(1)!.trim();
+      if (inner.isNotEmpty && inner != 'vitamin c') {
+        aliases.add(inner);
+      }
+    }
+    return aliases.toList();
   }
 
   static Future<void> load() async {
@@ -190,7 +231,7 @@ class _AdditiveCatalog {
       }
       final foundCodes = extractNormalizedCodes(text);
       for (final entry in entries) {
-        final nameMatch = _containsWholePhrase(folded, entry.foldedName);
+        final nameMatch = _buildNameAliases(entry.name).any((alias) => _containsWholePhrase(folded, alias));
         final codeMatch = entry.normalizedCodes.any(foundCodes.contains);
         if (nameMatch || codeMatch) {
           if (seenNames.add(entry.name)) matched.add(entry);
@@ -352,7 +393,7 @@ class FoodScanService {
       isSummary: isSummary,
       summaryIngredientCount: isSummary ? (data['ingredientCount'] as num?)?.toInt() : null,
       summaryWarningCount: isSummary ? (data['warningCount'] as num?)?.toInt() : null,
-      summaryHasAdditives: isSummary && data['hasAdditives'] == true,
+      summaryHasAdditives: isSummary ? (data['hasAdditives'] is bool ? data['hasAdditives'] as bool : null) : null,
       scannedAt:
           scannedAtOverride ??
           DateTime.tryParse(data['scannedAt'] as String? ?? '')?.toLocal() ??
@@ -491,7 +532,7 @@ class FoodScanService {
     }
   }
 
-  Future<Map<String, dynamic>> loadQuota() async {
+  Future<FoodQuotaStatus> loadQuotaStatus() async {
     final token = await FoodAuthService.instance.ensureAuthenticatedSession(
       allowGuestCreation: FoodRepository.instance.account.isGuest,
     );
@@ -500,12 +541,20 @@ class FoodScanService {
     if (FoodRepository.instance.account.uid != ownerUid) {
       throw Exception('Account changed. Refresh the scan allowance.');
     }
-    final quota = response['quota'];
+    final quota = response['customerQuota'] ?? response['quota'];
     if (response['status'] != 'success' || quota is! Map<String, dynamic>) {
       throw Exception('Scan allowance is unavailable.');
     }
-    return quota;
+    final attemptThrottle = response['attemptThrottle'];
+    return FoodQuotaStatus(
+      customerQuota: quota,
+      attemptThrottle: attemptThrottle is Map<String, dynamic>
+          ? attemptThrottle
+          : (attemptThrottle is Map ? Map<String, dynamic>.from(attemptThrottle) : null),
+    );
   }
+
+  Future<Map<String, dynamic>> loadQuota() async => (await loadQuotaStatus()).customerQuota;
 
   Future<Map<String, dynamic>> _quotaRequest(String token) async {
     final result = await FoodHttpClient.requestJson(
@@ -638,13 +687,16 @@ class FoodScanService {
         }
       });
     }
+    final rawQuota = data['customerQuota'] ?? data['quota'];
+    final rawThrottle = data['attemptThrottle'];
     return FoodScanSubmission(
       result: result,
       ownerUid: ownerUid,
       accountGeneration: ownerGeneration,
       totalScans: data['totalScans'] is int ? data['totalScans'] as int : null,
       lifetimeScans: data['lifetimeScans'] is int ? data['lifetimeScans'] as int : null,
-      quota: data['quota'] is Map ? Map<String, dynamic>.from(data['quota'] as Map) : null,
+      quota: rawQuota is Map ? Map<String, dynamic>.from(rawQuota) : null,
+      attemptThrottle: rawThrottle is Map ? Map<String, dynamic>.from(rawThrottle) : null,
       serverMilestones: serverMilestones,
     );
   }
@@ -679,13 +731,41 @@ class FoodScanService {
     final decoded = result.body;
     if (result.statusCode != 200) {
       if (result.statusCode == 429) {
-        final quota = decoded['quota'];
+        final code = decoded['code'] as String?;
+        if (code == 'attempt_throttled') {
+          final throttle = decoded['attemptThrottle'];
+          final nextAt = decoded['nextAvailableAt'] ?? (throttle is Map ? throttle['nextAvailableAt'] : null);
+          final retrySec = decoded['retryAfterSeconds'] ?? (throttle is Map ? throttle['retryAfterSeconds'] : null);
+          if (nextAt is num) {
+            final time = DateTime.fromMillisecondsSinceEpoch(nextAt.toInt()).toLocal();
+            throw FoodScanFailure(
+              'Too many scan attempts. Try after ${DateFormat.jm().format(time)}.',
+              terminal: false,
+              code: code,
+              requestId: decoded['requestId'] as String?,
+              retryDisposition: decoded['retryDisposition'] as String?,
+            );
+          }
+          if (retrySec is num) {
+            throw FoodScanFailure(
+              'Too many scan attempts. Wait ${retrySec.ceil()}s before retrying.',
+              terminal: false,
+              code: code,
+              requestId: decoded['requestId'] as String?,
+              retryDisposition: decoded['retryDisposition'] as String?,
+            );
+          }
+        }
+        final quota = decoded['customerQuota'] ?? decoded['quota'];
         final next = quota is Map ? quota['nextAvailableAt'] : null;
         if (next is num) {
           final time = DateTime.fromMillisecondsSinceEpoch(next.toInt()).toLocal();
           throw FoodScanFailure(
             'Scan allowance exhausted. Try after ${DateFormat.jm().format(time)}.',
             terminal: false,
+            code: code,
+            requestId: decoded['requestId'] as String?,
+            retryDisposition: decoded['retryDisposition'] as String?,
           );
         }
       }
@@ -714,6 +794,7 @@ class FoodScanService {
 bool _isRetryableWithoutNewAttempt(String? code) =>
     code == 'scan_in_progress' ||
     code == 'quota_limit_reached' ||
+    code == 'attempt_throttled' ||
     code == 'internal_error' ||
     code == 'store_unavailable' ||
     code == 'profile_unavailable';

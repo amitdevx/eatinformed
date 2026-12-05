@@ -8394,4 +8394,133 @@ class AppLocalizationsUk extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Вихід виконано · Налаштування зберігаються після входу';
+
+  @override
+  String get foodPassportStatusGuest => 'Гостьовий паспорт · Збережено на пристрої';
+
+  @override
+  String get foodPassportStatusOffline => 'Учасник · Очікується синхронізація';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Учасник · Синхронізовано ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Алергени ще не налаштовано.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Активний захист від алергенів ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'Всього в акаунті: $total · Завантажено тут: $cached.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Немає кешованих сканувань. Відкрийте Історію.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'Кешовано: $cached. Відкрийте Історію для синхронізації.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Вийшов';
+
+  @override
+  String get foodPillGuest => 'Гість';
+
+  @override
+  String get foodPillOffline => 'Офлайн';
+
+  @override
+  String get foodPillMember => 'Учасник';
+
+  @override
+  String get foodPillSaved => 'Збережено';
+
+  @override
+  String get foodPillCached => 'Кеш';
+
+  @override
+  String get foodPillAccount => 'Акаунт';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Заявлені алергени та сліди';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Позначок «Містить» чи «Може містити» не виявлено. Перевірте упаковку.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Зону алергенів не розпізнано. Перевірте оригінальну упаковку.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'ЗАЯВЛЕНІ АЛЕРГЕНИ (МІСТИТЬ)';
+
+  @override
+  String get foodContainsStatementTag => 'Містить';
+
+  @override
+  String get foodCrossContactMayContain => 'СЛІДИ (МОЖЕ МІСТИТИ)';
+
+  @override
+  String get foodMayContainTag => 'Може містити / спільна лінія';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Нотатки аналізу';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Автоматичне зчитування може бути неповним. Перевіряйте упаковку.';
+
+  @override
+  String get foodNoIngredientWarning => 'Специфічних попереджень немає. Це не підтверджує безпечність.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Інгредієнти нерозбірливі. Перевірте упаковку.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Добавки та коди INS / E';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Виявлено: $count',
+      one: '1 виявлено',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Склад';
+
+  @override
+  String get foodNutritionFactsTitle => 'Харчова цінність';
+
+  @override
+  String get foodNutritionMissing => 'Харчову цінність не витягнуто з фото.';
+
+  @override
+  String get foodCautionBanner => 'Увага: автоматичний аналіз не є медичною порадою. Завжди перевіряйте упаковку.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total відкрито';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Досягнення сканування';
+
+  @override
+  String get foodMilestoneUnlocked => 'відкрито';
+
+  @override
+  String get foodMilestoneLocked => 'заблоковано';
 }

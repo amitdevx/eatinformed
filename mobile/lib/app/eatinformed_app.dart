@@ -67,10 +67,10 @@ class _EatInformedAppState extends State<EatInformedApp> {
       ],
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        // Preserve system nonlinear TextScaler when app scaling is 1.0x (UI-058).
+        // Compose system nonlinear TextScaler with app factor rather than flattening curve (R3-025).
         final textScaler = fit.textFactor == 1.0
             ? media.textScaler
-            : TextScaler.linear((media.textScaler.scale(100) / 100) * fit.textFactor);
+            : ComposedTextScaler(media.textScaler, fit.textFactor);
         return MediaQuery(
           data: media.copyWith(
             textScaler: textScaler,
@@ -82,6 +82,29 @@ class _EatInformedAppState extends State<EatInformedApp> {
       home: _startup == null ? const AppShell() : _StartupGate(startup: _startup!, retry: _retryStartup),
     );
   }
+}
+
+/// Preserves nonlinear system text scaling when combined with an app text factor (R3-025).
+class ComposedTextScaler extends TextScaler {
+  const ComposedTextScaler(this.system, this.factor);
+
+  final TextScaler system;
+  final double factor;
+
+  @override
+  double scale(double fontSize) => system.scale(fontSize) * factor;
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => system.textScaleFactor * factor;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ComposedTextScaler && other.system == system && other.factor == factor);
+
+  @override
+  int get hashCode => Object.hash(system, factor);
 }
 
 class _StartupGate extends StatelessWidget {

@@ -13,6 +13,7 @@ import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-ty
 import { POST as authPost, GET as authGet } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
 import { PATCH as profilePatch, PUT as profilePut, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
+import { GET as scanGet } from '../src/app/api/scan/route';
 import { ApiError } from '../src/lib/api-error';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '../src/lib/google-profile';
@@ -583,7 +584,20 @@ test('two 504 failures + one 200 consume 1 customer credit and 3 internal attemp
   }
   const throttled = await handler(req('/api/scan', guest.token, { image: 'not-a-uri' }, 'POST', { 'idempotency-key': `bad-13-${randomUUID()}` }));
   assert.equal(throttled.status, 429);
+  const throttledJson = await throttled.json();
+  assert.equal(throttledJson.code, 'attempt_throttled');
+  assert.equal(throttledJson.quota.limit, 4);
+  assert.equal(throttledJson.quota.remaining, 4);
+  assert.equal(throttledJson.attemptThrottle.blocked, true);
   assert.equal((await store.inspect({ uid: guest.user.uid, isGuest: true })).remaining, 4);
+
+  // R3-006: GET /api/scan?quota=true reports customerQuota (4/4) AND attemptThrottle.blocked = true.
+  const quotaGetResp = await scanGet(req('/api/scan?quota=true', guest.token, undefined, 'GET'));
+  assert.equal(quotaGetResp.status, 200);
+  const quotaGetJson = await quotaGetResp.json();
+  assert.equal(quotaGetJson.quota.limit, 4);
+  assert.equal(quotaGetJson.quota.remaining, 4);
+  assert.equal(quotaGetJson.attemptThrottle.blocked, true);
 });
 
 test('deletion tombstone blocks concurrent writers, auth status reports capabilities, and logout can revoke (EI-104, EI-107, EI-112)', async () => {
@@ -708,4 +722,58 @@ test('PATCH rejects forged verified milestones, PUT ignores mismatched email, an
     () => new ScanStore(adminDb!).reserve({ uid, isGuest: false }, `post-del-${randomUUID()}`, 'hash-post-del'),
     (err: unknown) => err instanceof ApiError && err.code === 'account_deleting',
   );
+});
+
+test('R3-003/007/009/015: milestones returned on scan+replay, corrupt image refunds credit, history summary computes canonical hasAdditives', async () => {
+  const member = await login(true);
+  const uid = member.user.uid;
+  const jpeg = await sharp({ create: { width: 24, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validImage = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  const corruptImage = `data:image/jpeg;base64,${Buffer.from('not-real-jpeg-bytes').toString('base64')}`;
+
+  const handler = createScanHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'success',
+      productName: 'INS 320 Snack',
+      ingredients: ['Wheat Flour', 'Antioxidant (INS 320)'],
+      allergenEvidence: { containsStatements: ['Contains: Wheat'], mayContainStatements: [], status: 'readable' },
+    }),
+  );
+
+  // Corrupt JPEG after reservation increments attempt quota, keeps customer credits at 50.
+  const corruptResp = await handler(req('/api/scan', member.token, { image: corruptImage }, 'POST', { 'idempotency-key': `corrupt-${randomUUID()}` }));
+  assert.equal(corruptResp.status, 400);
+  const quotaAfterCorrupt = await (await scanGet(req('/api/scan?quota=true', member.token, undefined, 'GET'))).json();
+  assert.equal(quotaAfterCorrupt.quota.remaining, 50);
+  assert.equal(quotaAfterCorrupt.attemptThrottle.remaining, 99);
+
+  // Completed scan returns authoritative milestones + canonical additives; replay agrees.
+  const scanKey = `ins320-${randomUUID()}`;
+  const okResp = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': scanKey }));
+  assert.equal(okResp.status, 200);
+  const okJson = await okResp.json();
+  assert.ok(okJson.milestones?.first_scan);
+  assert.ok(okJson.milestones?.additive_detective);
+  assert.deepEqual(okJson.additives, ['Butylated Hydroxyanisole (BHA)']);
+  assert.equal(okJson.hasAdditives, true);
+
+  const replayResp = await handler(req('/api/scan', member.token, { image: validImage }, 'POST', { 'idempotency-key': scanKey }));
+  assert.equal(replayResp.status, 200);
+  const replayJson = await replayResp.json();
+  assert.equal(replayJson.milestones?.additive_detective, okJson.milestones?.additive_detective);
+
+  // History summary reports hasAdditives: true for INS 320 scan, and null for legacy record without ingredients/hasAdditives.
+  await adminDb!.collection('scanAccounts').doc(uid).collection('history').doc('a'.repeat(64)).set({
+    id: 'a'.repeat(64),
+    timestamp: Date.now() - 10_000,
+    schemaVersion: 1,
+    data: { status: 'success', productName: 'Legacy Minimal', brand: '' },
+  });
+  const summaryResp = await historyGet(req('/api/history?view=summary', member.token, undefined, 'GET'));
+  assert.equal(summaryResp.status, 200);
+  const summaryItems = (await summaryResp.json()).items as Array<Record<string, unknown>>;
+  const insItem = summaryItems.find(i => i.productName === 'INS 320 Snack');
+  const legacyItem = summaryItems.find(i => i.productName === 'Legacy Minimal');
+  assert.equal(insItem?.hasAdditives, true);
+  assert.equal(legacyItem?.hasAdditives, null);
 });

@@ -262,4 +262,30 @@ void main() {
     );
     await tester.pump();
   });
+
+  testWidgets('R3-030: new signed-in member on onboarded device gets preference setup while returning member skips it', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.onboarded = true;
+    fit.lowEndAsked = true;
+    final repo = FoodRepository.instance;
+
+    // Fresh member with no account-level onboarding sees preference setup step (step 2).
+    await repo.setAccount(const FoodAccount(uid: 'new-member-uid', isGuest: false, state: AccountState.signedIn));
+    expect(repo.isCurrentAccountOnboarded, isFalse);
+
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.text('What should we call you?'), findsOneWidget);
+
+    // Returning member with account-level onboarding goes directly to Home.
+    await repo.markAccountOnboarded();
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

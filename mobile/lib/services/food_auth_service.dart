@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -77,9 +78,12 @@ class FoodAuthService {
   Future<void>? _sessionWrite;
   int _authGeneration = 0;
   String? _allergiesSyncedUid;
+  String? _welcomeSyncedUid;
+  Object? _lastMilestoneSyncError;
   PendingAllergyConflict? _pendingAllergyConflict;
 
   PendingAllergyConflict? get pendingAllergyConflict => _pendingAllergyConflict;
+  Object? get lastMilestoneSyncError => _lastMilestoneSyncError;
 
   void _checkGeneration(int generation) {
     if (generation != _authGeneration) throw Exception('Account changed. Please retry.');
@@ -329,8 +333,14 @@ class FoodAuthService {
   Future<void> syncAllergiesBeforeScan(String token, {bool forceRefresh = true}) async {
     final repo = FoodRepository.instance;
     final uid = repo.account.uid;
+    final repoGen = repo.accountGeneration;
+    final authGen = _authGeneration;
     final snap = await _readSessionSnapshot();
-    if (!snap.valid || snap.uid != uid) {
+    if (!snap.valid ||
+        snap.uid != uid ||
+        repo.account.uid != uid ||
+        repo.accountGeneration != repoGen ||
+        _authGeneration != authGen) {
       throw Exception('Account changed. Please retry the scan.');
     }
     if (repo.allergiesEdited) {
@@ -341,7 +351,9 @@ class FoodAuthService {
       if (response['status'] != 'success') {
         throw Exception('Could not save allergy preferences. Retry the scan.');
       }
-      if (repo.account.uid != uid) throw Exception('Account changed. Please retry the scan.');
+      if (repo.account.uid != uid || repo.accountGeneration != repoGen || _authGeneration != authGen) {
+        throw Exception('Account changed. Please retry the scan.');
+      }
       if (listEquals(items, repo.allergies.items)) {
         repo.setAllergies(repo.allergies, edited: false);
         _allergiesSyncedUid = uid;
@@ -350,10 +362,16 @@ class FoodAuthService {
       final response = testProfileHandler != null
           ? await testProfileHandler!('GET', token, null)
           : await _profileRequest('GET', token, null);
-      if (repo.account.uid != uid) throw Exception('Account changed. Please retry the scan.');
+      if (repo.account.uid != uid || repo.accountGeneration != repoGen || _authGeneration != authGen) {
+        throw Exception('Account changed. Please retry the scan.');
+      }
       final profile = response['profile'];
       if (profile is Map) {
-        _applyServerMilestones(profile['milestones']);
+        _applyServerMilestones(
+          profile['milestones'],
+          expectedUid: uid,
+          expectedGeneration: repoGen,
+        );
         final raw = profile['allergens'];
         if (raw is List && !repo.allergiesEdited) {
           repo.setAllergies(
@@ -364,10 +382,17 @@ class FoodAuthService {
       }
       _allergiesSyncedUid = uid;
     }
+    if (_welcomeSyncedUid != uid &&
+        repo.getMilestones().any((m) => m.id == 'welcome' && m.isEarned && m.earnedAt != null)) {
+      unawaited(syncCurrentAccountMilestones());
+    }
   }
 
-  void _applyServerMilestones(dynamic raw) {
+  void _applyServerMilestones(dynamic raw, {String? expectedUid, int? expectedGeneration}) {
     if (raw is! Map) return;
+    final repo = FoodRepository.instance;
+    if (expectedUid != null && repo.account.uid != expectedUid) return;
+    if (expectedGeneration != null && repo.accountGeneration != expectedGeneration) return;
     final parsed = <String, DateTime>{};
     raw.forEach((key, value) {
       if (key is String && value is String) {
@@ -375,36 +400,82 @@ class FoodAuthService {
         if (date != null) parsed[key] = date;
       }
     });
-    if (parsed.isNotEmpty) FoodRepository.instance.applyServerMilestones(parsed);
+    if (parsed.isNotEmpty) repo.applyServerMilestones(parsed);
   }
 
-  /// Syncs earned milestones for the current account when a session token is available (RE-021).
+  /// Syncs client-writable welcome achievement for the current account with owner/generation guards (R3-001, R3-002).
   Future<void> syncCurrentAccountMilestones() async {
+    final repo = FoodRepository.instance;
+    if (repo.account.state == AccountState.signedOut) return;
+    final ownerUid = repo.account.uid;
+    final repoGen = repo.accountGeneration;
+    final authGen = _authGeneration;
     try {
-      final repo = FoodRepository.instance;
-      if (repo.account.state == AccountState.signedOut) return;
       final token = await getSessionToken();
       if (token == null || token.isEmpty) return;
-      await syncMilestones(token);
+      if (repo.account.uid != ownerUid || repo.accountGeneration != repoGen || _authGeneration != authGen) {
+        return;
+      }
+      await syncMilestones(
+        token,
+        expectedUid: ownerUid,
+        expectedRepositoryGeneration: repoGen,
+        expectedAuthGeneration: authGen,
+      );
     } catch (e) {
+      if (repo.account.uid == ownerUid && repo.accountGeneration == repoGen && _authGeneration == authGen) {
+        _lastMilestoneSyncError = e;
+      }
       debugPrint('Milestone sync deferred: $e');
     }
   }
 
-  /// Syncs locally earned milestone timestamps to the authenticated cloud profile (EI-022).
-  Future<void> syncMilestones(String token) async {
+  /// Syncs only client-writable milestones ('welcome') to the authenticated cloud profile (R3-001, R3-002).
+  Future<void> syncMilestones(
+    String token, {
+    String? expectedUid,
+    int? expectedRepositoryGeneration,
+    int? expectedAuthGeneration,
+  }) async {
     final repo = FoodRepository.instance;
     if (repo.account.state == AccountState.signedOut) return;
-    final earned = {
-      for (final m in repo.getMilestones())
-        if (m.isEarned && m.earnedAt != null) m.id: m.earnedAt!.toUtc().toIso8601String(),
-    };
-    if (earned.isEmpty) return;
+    final ownerUid = expectedUid ?? repo.account.uid;
+    final repoGen = expectedRepositoryGeneration ?? repo.accountGeneration;
+    final authGen = expectedAuthGeneration ?? _authGeneration;
+
+    bool isStillOwner() =>
+        repo.account.state != AccountState.signedOut &&
+        repo.account.uid == ownerUid &&
+        repo.accountGeneration == repoGen &&
+        _authGeneration == authGen;
+
+    if (!isStillOwner()) throw Exception('Account changed. Milestone sync aborted.');
+
+    final snap = await _readSessionSnapshot();
+    if (!isStillOwner()) throw Exception('Account changed. Milestone sync aborted.');
+    if (snap.present && (!snap.valid || (snap.uid != null && snap.uid != ownerUid))) {
+      throw Exception('Session owner mismatch. Milestone sync aborted.');
+    }
+
+    // Only 'welcome' is client-writable; scan/additive/label_master milestones are server-owned (R3-001).
+    final welcome = repo.getMilestones().where((m) => m.id == 'welcome' && m.isEarned && m.earnedAt != null).firstOrNull;
+    if (welcome == null) return;
+    final payload = {'welcome': welcome.earnedAt!.toUtc().toIso8601String()};
+
     final response = testProfileHandler != null
-        ? await testProfileHandler!('PATCH', token, {'milestones': earned})
-        : await _profileRequest('PATCH', token, {'milestones': earned});
+        ? await testProfileHandler!('PATCH', token, {'milestones': payload})
+        : await _profileRequest('PATCH', token, {'milestones': payload});
+    if (!isStillOwner()) throw Exception('Account changed. Milestone response ignored.');
     final profile = response['profile'];
-    if (profile is Map) _applyServerMilestones(profile['milestones']);
+    if (profile is Map) {
+      _applyServerMilestones(
+        profile['milestones'],
+        expectedUid: ownerUid,
+        expectedGeneration: repoGen,
+      );
+    }
+    _welcomeSyncedUid = ownerUid;
+    _lastMilestoneSyncError = null;
   }
 
   Future<Map<String, dynamic>> _profileRequest(
@@ -713,6 +784,7 @@ class FoodAuthService {
     final previousAccount = repository.account;
     final previousAllergies = repository.allergies;
     final previousEdited = repository.allergiesEdited;
+    final previousOnboarded = repository.isCurrentAccountOnboarded;
     final pendingGuestAllergies =
         currentGuestToken != null &&
             previousAccount.isGuest &&
@@ -742,6 +814,13 @@ class FoodAuthService {
           repo.setAllergies(pendingGuestAllergies, edited: true);
         }
         _applyServerMilestones(user['milestones']);
+        final hasServerProfileHistory =
+            (user['milestones'] is Map && (user['milestones'] as Map).isNotEmpty) ||
+            normalizedRemote.isNotEmpty ||
+            (previousAccount.isGuest && previousAccount.uid == uid && previousOnboarded);
+        if (hasServerProfileHistory && !repo.isCurrentAccountOnboarded) {
+          await repo.markAccountOnboarded();
+        }
         if (previousAccount.isGuest &&
             previousAccount.uid != uid &&
             previousEdited &&
@@ -802,6 +881,8 @@ class FoodAuthService {
     _guestInFlight = null;
     _refreshInFlight = null;
     _allergiesSyncedUid = null;
+    _welcomeSyncedUid = null;
+    _lastMilestoneSyncError = null;
     _pendingAllergyConflict = null;
     await _enqueueSessionWrite(_clearSession);
     await NativeGoogleAuth.instance.signOut();

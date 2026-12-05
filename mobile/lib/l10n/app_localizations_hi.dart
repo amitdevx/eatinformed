@@ -8142,9 +8142,9 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count ingredients',
-      one: '1 ingredient',
-      zero: 'Label summary saved',
+      other: '$count सामग्री',
+      one: '1 सामग्री',
+      zero: 'लेबल सारांश सहेजा गया',
     );
     return '$_temp0';
   }
@@ -8154,8 +8154,8 @@ class AppLocalizationsHi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count allergens or warnings',
-      one: '1 allergen or warning',
+      other: '$count एलर्जेन या चेतावनियाँ',
+      one: '1 एलर्जेन या चेतावनी',
     );
     return '$_temp0';
   }
@@ -8167,4 +8167,133 @@ class AppLocalizationsHi extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'साइन आउट · प्राथमिकताएँ केवल साइन इन होने पर सहेजी जाती हैं';
+
+  @override
+  String get foodPassportStatusGuest => 'अतिथि पासपोर्ट · इस डिवाइस पर सहेजा गया';
+
+  @override
+  String get foodPassportStatusOffline => 'सदस्य · ऑफ़लाइन सिंक लंबित';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'सदस्य · सिंक किया गया ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'अभी कोई एलर्जेन प्राथमिकता सेट नहीं है।';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'सक्रिय एलर्जेन सुरक्षा ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'खाते पर कुल $total सहेजे गए · इस डिवाइस पर $cached लोड।';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'इस डिवाइस पर कोई स्कैन कैश नहीं है। सर्वर इतिहास देखने के लिए स्कैन इतिहास खोलें।';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'इस डिवाइस पर $cached कैश हैं। सर्वर कुल सिंक करने के लिए स्कैन इतिहास खोलें।';
+  }
+
+  @override
+  String get foodPillSignedOut => 'साइन आउट';
+
+  @override
+  String get foodPillGuest => 'अतिथि';
+
+  @override
+  String get foodPillOffline => 'ऑफ़लाइन';
+
+  @override
+  String get foodPillMember => 'सदस्य';
+
+  @override
+  String get foodPillSaved => 'सहेजे गए';
+
+  @override
+  String get foodPillCached => 'कैश';
+
+  @override
+  String get foodPillAccount => 'खाता';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'घोषित एलर्जेन और क्रॉस-संपर्क';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'जांचे गए लेबल क्षेत्र में कोई \'शामिल है\' या \'हो सकता है\' कथन नहीं दिखा। मूल पैकेजिंग जांचें।';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'एलर्जेन-कथन क्षेत्र की जांच नहीं हो सकी या पढ़ा नहीं जा सका। मूल पैकेजिंग जांचें; इसका अर्थ यह नहीं कि कोई एलर्जेन नहीं है।';
+
+  @override
+  String get foodDeclaredAllergensContains => 'घोषित एलर्जेन (शामिल है)';
+
+  @override
+  String get foodContainsStatementTag => 'घोषित सामग्री कथन';
+
+  @override
+  String get foodCrossContactMayContain => 'क्रॉस-संपर्क घोषणा (हो सकता है)';
+
+  @override
+  String get foodMayContainTag => 'संभावित / साझा उत्पादन लाइन';
+
+  @override
+  String get foodAnalysisNotesTitle => 'विश्लेषण नोट्स';
+
+  @override
+  String get foodAnalysisNotesCaution => 'स्वचालित पहचान अधूरी हो सकती है। हमेशा मूल पैकेजिंग की पुष्टि करें।';
+
+  @override
+  String get foodNoIngredientWarning => 'कोई विशिष्ट घटक चेतावनी नहीं मिली। यह एलर्जेन-मुक्त होने की पुष्टि नहीं करता। मूल पैकेजिंग जांचें।';
+
+  @override
+  String get foodIngredientsUnreadable => 'इस फ़ोटो में सामग्री पढ़ी नहीं जा सकी। एलर्जेन के लिए मूल पैकेजिंग जांचें।';
+
+  @override
+  String get foodAdditivesSectionTitle => 'एडिटिव्स और INS / E-नंबर';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count पहचाने गए',
+      one: '1 पहचाना गया',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'घोषित सामग्री';
+
+  @override
+  String get foodNutritionFactsTitle => 'पोषण तथ्य';
+
+  @override
+  String get foodNutritionMissing => 'इस लेबल फ़ोटो में पोषण जानकारी उपलब्ध या पठनीय नहीं थी।';
+
+  @override
+  String get foodCautionBanner => 'सावधानी: स्वचालित लेबल विश्लेषण केवल सहायता है, चिकित्सा सलाह नहीं। उपभोग से पहले हमेशा पैकेजिंग ध्यान से पढ़ें।';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total अनलॉक';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'खाद्य स्कैनिंग उपलब्धियाँ';
+
+  @override
+  String get foodMilestoneUnlocked => 'अनलॉक';
+
+  @override
+  String get foodMilestoneLocked => 'लॉक';
 }

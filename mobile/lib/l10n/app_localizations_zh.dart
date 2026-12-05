@@ -7870,6 +7870,133 @@ class AppLocalizationsZh extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+  @override
+  String get foodPassportStatusSignedOut => '已退出登录 · 仅在登录后保存偏好设置';
+
+  @override
+  String get foodPassportStatusGuest => '访客通行证 · 已保存在此设备';
+
+  @override
+  String get foodPassportStatusOffline => '成员 · 等待离线同步';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return '成员 · 已同步 ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => '尚未配置过敏原偏好。';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return '已启用过敏原防护 ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '账户共保存 $total 条 · 当前设备已加载 $cached 条。';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => '此设备暂无缓存扫描。打开扫描历史查看云端记录。';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '此设备已缓存 $cached 条。打开扫描历史同步总计。';
+  }
+
+  @override
+  String get foodPillSignedOut => '未登录';
+
+  @override
+  String get foodPillGuest => '访客';
+
+  @override
+  String get foodPillOffline => '离线';
+
+  @override
+  String get foodPillMember => '成员';
+
+  @override
+  String get foodPillSaved => '已保存';
+
+  @override
+  String get foodPillCached => '已缓存';
+
+  @override
+  String get foodPillAccount => '账户';
+
+  @override
+  String get foodDeclaredAllergensTitle => '声明的过敏原与交叉接触';
+
+  @override
+  String get foodAllergenStatementNotSeen => '在已评估的标签区域未见“含有”或“可能含有”声明。请核对实物包装。';
+
+  @override
+  String get foodAllergenStatementNotAssessed => '过敏原声明区域无法读取或未评估。请查看原包装。';
+
+  @override
+  String get foodDeclaredAllergensContains => '声明过敏原（含有）';
+
+  @override
+  String get foodContainsStatementTag => '含有声明';
+
+  @override
+  String get foodCrossContactMayContain => '交叉接触声明（可能含有）';
+
+  @override
+  String get foodMayContainTag => '可能含有 / 共用生产线';
+
+  @override
+  String get foodAnalysisNotesTitle => '分析说明';
+
+  @override
+  String get foodAnalysisNotesCaution => '自动识别可能不完整，请务必核对原包装。';
+
+  @override
+  String get foodNoIngredientWarning => '未返回特定配料警告，但这不代表无过敏原。请查看原包装。';
+
+  @override
+  String get foodIngredientsUnreadable => '此照片中的配料无法识别，请查看实物包装。';
+
+  @override
+  String get foodAdditivesSectionTitle => '添加剂与 INS / E 编号';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '检测到 $count 项',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => '配料表';
+
+  @override
+  String get foodNutritionFactsTitle => '营养成分表';
+
+  @override
+  String get foodNutritionMissing => '未能从此标签照片中提取营养信息。';
+
+  @override
+  String get foodCautionBanner => '注意：自动标签分析仅供参考，不构成医疗建议。食用前请务必仔细阅读实物包装。';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total 已解锁';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => '食品扫描里程碑';
+
+  @override
+  String get foodMilestoneUnlocked => '已解锁';
+
+  @override
+  String get foodMilestoneLocked => '未解锁';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -15755,4 +15882,132 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => '已登出 · 僅於登入後儲存偏好設定';
+
+  @override
+  String get foodPassportStatusGuest => '訪客護照 · 已儲存於此裝置';
+
+  @override
+  String get foodPassportStatusOffline => '成員 · 等待離線同步';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return '成員 · 已同步 ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => '尚未設定過敏原偏好。';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return '啟用中的過敏原防護 ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '帳戶共儲存 $total 筆 · 此裝置已載入 $cached 筆。';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => '此裝置無快取掃描。開啟掃描紀錄以檢視雲端紀錄。';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '此裝置已快取 $cached 筆。開啟掃描紀錄以同步總數。';
+  }
+
+  @override
+  String get foodPillSignedOut => '已登出';
+
+  @override
+  String get foodPillGuest => '訪客';
+
+  @override
+  String get foodPillOffline => '離線';
+
+  @override
+  String get foodPillMember => '成員';
+
+  @override
+  String get foodPillSaved => '已儲存';
+
+  @override
+  String get foodPillCached => '已快取';
+
+  @override
+  String get foodPillAccount => '帳戶';
+
+  @override
+  String get foodDeclaredAllergensTitle => '標示過敏原與交叉接觸';
+
+  @override
+  String get foodAllergenStatementNotSeen => '評估區域未見「含有」或「可能含有」標示。請檢查實體包裝。';
+
+  @override
+  String get foodAllergenStatementNotAssessed => '無法讀取或評估過敏原標示區域。請查看原包裝。';
+
+  @override
+  String get foodDeclaredAllergensContains => '標示過敏原（含有）';
+
+  @override
+  String get foodContainsStatementTag => '含有標示';
+
+  @override
+  String get foodCrossContactMayContain => '交叉接觸標示（可能含有）';
+
+  @override
+  String get foodMayContainTag => '可能含有 / 共用產線';
+
+  @override
+  String get foodAnalysisNotesTitle => '分析備註';
+
+  @override
+  String get foodAnalysisNotesCaution => '自動擷取可能不完整，請務必核對原包裝。';
+
+  @override
+  String get foodNoIngredientWarning => '未傳回特定成分警告，不代表不含過敏原。請檢查原包裝。';
+
+  @override
+  String get foodIngredientsUnreadable => '此照片中的成分無法辨識，請檢查實體包裝。';
+
+  @override
+  String get foodAdditivesSectionTitle => '添加物與 INS / E 編號';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '偵測到 $count 項',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => '標示成分';
+
+  @override
+  String get foodNutritionFactsTitle => '營養標示';
+
+  @override
+  String get foodNutritionMissing => '無法從此標籤照片擷取營養資訊。';
+
+  @override
+  String get foodCautionBanner => '注意：自動標籤分析僅供參考，非醫療建議。食用前請務必詳閱實體包裝。';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total 已解鎖';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => '食品掃描里程碑';
+
+  @override
+  String get foodMilestoneUnlocked => '已解鎖';
+
+  @override
+  String get foodMilestoneLocked => '未解鎖';
 }

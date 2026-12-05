@@ -8199,4 +8199,133 @@ class AppLocalizationsTr extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Çıkış yapıldı · Tercihler yalnızca giriş yapıldığında saklanır';
+
+  @override
+  String get foodPassportStatusGuest => 'Misafir pasaportu · Bu cihazda kayıtlı';
+
+  @override
+  String get foodPassportStatusOffline => 'Üye · Çevrimdışı eşitleme bekliyor';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Üye · Eşitlendi ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Henüz alerjen tercihi ayarlanmadı.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Etkin alerjen koruması ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'Hesapta toplam $total · Bu cihazda $cached yüklü.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Önbellekte tarama yok. Sunucu geçmişi için Tarama Geçmişini açın.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'Bu cihazda $cached önbellekte. Toplamı eşitlemek için Tarama Geçmişini açın.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Çıkış';
+
+  @override
+  String get foodPillGuest => 'Misafir';
+
+  @override
+  String get foodPillOffline => 'Çevrimdışı';
+
+  @override
+  String get foodPillMember => 'Üye';
+
+  @override
+  String get foodPillSaved => 'Kayıtlı';
+
+  @override
+  String get foodPillCached => 'Önbellek';
+
+  @override
+  String get foodPillAccount => 'Hesap';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Beyan edilen alerjenler ve çapraz bulaşma';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'İncelenen alanda \'İçerir\' veya \'İçerebilir\' ifadesi görülmedi. Ambalajı kontrol edin.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Alerjen beyan alanı okunamadı. Orijinal ambalajı kontrol edin.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'BEYAN EDİLEN ALERJENLER (İÇERİR)';
+
+  @override
+  String get foodContainsStatementTag => 'İçerir beyanı';
+
+  @override
+  String get foodCrossContactMayContain => 'ÇAPRAZ BULAŞMA BEYANI (İÇEREBİLİR)';
+
+  @override
+  String get foodMayContainTag => 'İçerebilir / ortak hat';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Analiz notları';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Otomatik okuma eksik olabilir. Her zaman orijinal ambalajı doğrulayın.';
+
+  @override
+  String get foodNoIngredientWarning => 'Belirli bir bileşen uyarısı yok. Bu, ürünün alerjensiz olduğunu doğrulamaz.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Bu fotoğrafta içerikler okunamadı. Ambalajı kontrol edin.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Katkı Maddeleri ve INS / E Kodları';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tespit edildi',
+      one: '1 tespit edildi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'İçindekiler';
+
+  @override
+  String get foodNutritionFactsTitle => 'Besin Değerleri';
+
+  @override
+  String get foodNutritionMissing => 'Bu etikette besin bilgisi okunamadı.';
+
+  @override
+  String get foodCautionBanner => 'Uyarı: Otomatik etiket analizi tıbbi tavsiye değildir. Tüketmeden önce ambalajı okuyun.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total açıldı';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Gıda tarama başarıları';
+
+  @override
+  String get foodMilestoneUnlocked => 'açıldı';
+
+  @override
+  String get foodMilestoneLocked => 'kilitli';
 }

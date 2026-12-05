@@ -240,7 +240,7 @@ class _FrontPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FrontPainter o) =>
-      o.top != top || o.bottom != bottom || o.edge != edge || o.shadow != shadow;
+      o.top != top || o.bottom != bottom || o.edge != edge || o.shadow != shadow || o.tabLeft != tabLeft;
 }
 
 class _Fan extends StatelessWidget {

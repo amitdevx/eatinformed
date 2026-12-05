@@ -7949,4 +7949,132 @@ class AppLocalizationsKo extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => '로그아웃됨 · 로그인 시에만 설정이 저장됩니다';
+
+  @override
+  String get foodPassportStatusGuest => '게스트 패스포트 · 이 기기에 저장됨';
+
+  @override
+  String get foodPassportStatusOffline => '회원 · 오프라인 동기화 대기 중';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return '회원 · 동기화됨 ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => '설정된 알레르기 항목이 없습니다.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return '활성 알레르기 보호 ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '계정에 총 $total개 저장됨 · 이 기기에 $cached개 로드됨.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => '이 기기에 캐시된 스캔이 없습니다. 스캔 기록을 열어 확인하세요.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '이 기기에 $cached개 캐시됨. 스캔 기록을 열어 동기화하세요.';
+  }
+
+  @override
+  String get foodPillSignedOut => '로그아웃';
+
+  @override
+  String get foodPillGuest => '게스트';
+
+  @override
+  String get foodPillOffline => '오프라인';
+
+  @override
+  String get foodPillMember => '회원';
+
+  @override
+  String get foodPillSaved => '저장됨';
+
+  @override
+  String get foodPillCached => '캐시됨';
+
+  @override
+  String get foodPillAccount => '계정';
+
+  @override
+  String get foodDeclaredAllergensTitle => '표기된 알레르기 및 교차오염';
+
+  @override
+  String get foodAllergenStatementNotSeen => '확인된 라벨 영역에서 함유 또는 혼입 가능성 문구가 보이지 않았습니다. 실물 포장을 확인하세요.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => '알레르기 문구 영역을 읽을 수 없었습니다. 실물 포장을 확인하세요.';
+
+  @override
+  String get foodDeclaredAllergensContains => '표기된 알레르기(함유)';
+
+  @override
+  String get foodContainsStatementTag => '함유 문구';
+
+  @override
+  String get foodCrossContactMayContain => '교차오염 표기(혼입 가능성)';
+
+  @override
+  String get foodMayContainTag => '혼입 가능 / 동일 제조시설';
+
+  @override
+  String get foodAnalysisNotesTitle => '분석 참고';
+
+  @override
+  String get foodAnalysisNotesCaution => '자동 추출은 불완전할 수 있습니다. 항상 실제 포장을 확인하세요.';
+
+  @override
+  String get foodNoIngredientWarning => '특정 성분 경고가 없습니다. 알레르기 안전을 보장하지 않습니다.';
+
+  @override
+  String get foodIngredientsUnreadable => '이 사진에서 성분을 읽을 수 없습니다. 실제 포장을 확인하세요.';
+
+  @override
+  String get foodAdditivesSectionTitle => '첨가물 및 INS / E번호';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 감지됨',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => '표기된 원재료';
+
+  @override
+  String get foodNutritionFactsTitle => '영양성분';
+
+  @override
+  String get foodNutritionMissing => '이 라벨 사진에서 영양 정보를 추출하지 못했습니다.';
+
+  @override
+  String get foodCautionBanner => '주의: 자동 라벨 분석은 참고용이며 의학적 조언이 아닙니다. 섭취 전 반드시 실제 포장을 확인하세요.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total 달성';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => '식품 스캔 마일스톤';
+
+  @override
+  String get foodMilestoneUnlocked => '달성됨';
+
+  @override
+  String get foodMilestoneLocked => '잠김';
 }

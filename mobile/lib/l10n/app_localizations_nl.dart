@@ -8230,4 +8230,133 @@ class AppLocalizationsNl extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'Uitgelogd · Voorkeuren worden alleen ingelogd bewaard';
+
+  @override
+  String get foodPassportStatusGuest => 'Gastpaspoort · Opgeslagen op dit apparaat';
+
+  @override
+  String get foodPassportStatusOffline => 'Lid · Offline synchronisatie wachtend';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'Lid · Gesynchroniseerd ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'Nog geen allergeenvoorkeuren ingesteld.';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'Actieve allergeenbewaking ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return '$total opgeslagen op account · $cached lokaal geladen.';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'Geen scans gecachet. Open Scangeschiedenis voor je servergeschiedenis.';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return '$cached lokaal gecachet. Open Scangeschiedenis om te synchroniseren.';
+  }
+
+  @override
+  String get foodPillSignedOut => 'Uitgelogd';
+
+  @override
+  String get foodPillGuest => 'Gast';
+
+  @override
+  String get foodPillOffline => 'Offline';
+
+  @override
+  String get foodPillMember => 'Lid';
+
+  @override
+  String get foodPillSaved => 'Opgeslagen';
+
+  @override
+  String get foodPillCached => 'Gecachet';
+
+  @override
+  String get foodPillAccount => 'Account';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'Vermelde allergenen & kruisbesmetting';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'Geen \'Bevat\' of \'Kan bevatten\' melding zichtbaar. Controleer de verpakking.';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'Allergeengebied niet leesbaar. Controleer de originele verpakking.';
+
+  @override
+  String get foodDeclaredAllergensContains => 'VERMELDE ALLERGENEN (BEVAT)';
+
+  @override
+  String get foodContainsStatementTag => 'Bevat-vermelding';
+
+  @override
+  String get foodCrossContactMayContain => 'KRUISBESMETTING (KAN BEVATTEN)';
+
+  @override
+  String get foodMayContainTag => 'Kan bevatten / gedeelde lijn';
+
+  @override
+  String get foodAnalysisNotesTitle => 'Analysenotities';
+
+  @override
+  String get foodAnalysisNotesCaution => 'Automatische extractie kan onvolledig zijn. Controleer altijd de verpakking.';
+
+  @override
+  String get foodNoIngredientWarning => 'Geen specifieke ingrediëntwaarschuwing. Bevestigt geen allergeenvrijheid.';
+
+  @override
+  String get foodIngredientsUnreadable => 'Ingrediënten onleesbaar op deze foto. Controleer de verpakking.';
+
+  @override
+  String get foodAdditivesSectionTitle => 'Additieven & INS / E-nummers';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gedetecteerd',
+      one: '1 gedetecteerd',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'Ingrediënten';
+
+  @override
+  String get foodNutritionFactsTitle => 'Voedingswaarden';
+
+  @override
+  String get foodNutritionMissing => 'Voedingsinformatie niet leesbaar op deze foto.';
+
+  @override
+  String get foodCautionBanner => 'Let op: Automatische analyse is een hulpmiddel, geen medisch advies.';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total ontgrendeld';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'Mijlpalen voedselscans';
+
+  @override
+  String get foodMilestoneUnlocked => 'ontgrendeld';
+
+  @override
+  String get foodMilestoneLocked => 'vergrendeld';
 }

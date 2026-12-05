@@ -202,7 +202,7 @@ class FoodScanResult {
     this.isSummary = false,
     this.summaryIngredientCount,
     this.summaryWarningCount,
-    this.summaryHasAdditives = false,
+    this.summaryHasAdditives,
     required this.scannedAt,
     this.imagePath,
   });
@@ -227,7 +227,7 @@ class FoodScanResult {
   final bool isSummary;
   final int? summaryIngredientCount;
   final int? summaryWarningCount;
-  final bool summaryHasAdditives;
+  final bool? summaryHasAdditives;
   final DateTime scannedAt;
   final String? imagePath;
 
@@ -238,7 +238,7 @@ class FoodScanResult {
 
   int get effectiveIngredientCount => ingredients.isNotEmpty ? ingredients.length : (summaryIngredientCount ?? 0);
   int get effectiveWarningCount => warnings.isNotEmpty ? warnings.length : (summaryWarningCount ?? 0);
-  bool get effectiveHasAdditives => additives.isNotEmpty || summaryHasAdditives;
+  bool get effectiveHasAdditives => additives.isNotEmpty || summaryHasAdditives == true;
 
   FoodScanResult copyWith({
     String? scanId,
@@ -314,7 +314,7 @@ class FoodScanResult {
     if (isSummary) 'isSummary': true,
     if (isSummary && summaryIngredientCount != null) 'summaryIngredientCount': summaryIngredientCount,
     if (isSummary && summaryWarningCount != null) 'summaryWarningCount': summaryWarningCount,
-    if (isSummary && summaryHasAdditives) 'summaryHasAdditives': true,
+    if (isSummary && summaryHasAdditives != null) 'summaryHasAdditives': summaryHasAdditives,
     'scannedAt': scannedAt.toIso8601String(),
     if (imagePath != null) 'imagePath': imagePath,
   };
@@ -360,7 +360,7 @@ class FoodScanResult {
       isSummary: j['isSummary'] as bool? ?? false,
       summaryIngredientCount: (j['summaryIngredientCount'] as num?)?.toInt(),
       summaryWarningCount: (j['summaryWarningCount'] as num?)?.toInt(),
-      summaryHasAdditives: j['summaryHasAdditives'] as bool? ?? false,
+      summaryHasAdditives: j['summaryHasAdditives'] is bool ? j['summaryHasAdditives'] as bool : null,
       scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
       imagePath: j['imagePath'] as String?,
     );

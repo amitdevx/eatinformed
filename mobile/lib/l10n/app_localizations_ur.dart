@@ -8127,4 +8127,133 @@ class AppLocalizationsUr extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
+  @override
+  String get foodPassportStatusSignedOut => 'سائن آؤٹ · ترجیحات صرف سائن ان ہونے پر محفوظ ہوتی ہیں';
+
+  @override
+  String get foodPassportStatusGuest => 'مہمان پاسپورٹ · اس ڈیوائس پر محفوظ';
+
+  @override
+  String get foodPassportStatusOffline => 'رکن · آف لائن ہم آہنگی باقی ہے';
+
+  @override
+  String foodPassportStatusSynced(String identity) {
+    return 'رکن · ہم آہنگ ($identity)';
+  }
+
+  @override
+  String get foodNoAllergensConfigured => 'ابھی کوئی الرجن ترجیح سیٹ نہیں کی گئی۔';
+
+  @override
+  String foodActiveAllergenGuard(int count, String summary) {
+    return 'فعال الرجن تحفظ ($count): $summary';
+  }
+
+  @override
+  String foodHistoryServerTotalSummary(int total, int cached) {
+    return 'اکاؤنٹ میں کل $total محفوظ · اس ڈیوائس پر $cached لوڈ۔';
+  }
+
+  @override
+  String get foodHistoryNoCachedScans => 'اس ڈیوائس پر کوئی اسکین کیش نہیں ہے۔ سرور ہسٹری کے لیے اسکین ہسٹری کھولیں۔';
+
+  @override
+  String foodHistoryCachedOnlySummary(int cached) {
+    return 'اس ڈیوائس پر $cached کیش ہیں۔ مکمل تعداد کے لیے اسکین ہسٹری کھولیں۔';
+  }
+
+  @override
+  String get foodPillSignedOut => 'سائن آؤٹ';
+
+  @override
+  String get foodPillGuest => 'مہمان';
+
+  @override
+  String get foodPillOffline => 'آف لائن';
+
+  @override
+  String get foodPillMember => 'رکن';
+
+  @override
+  String get foodPillSaved => 'محفوظ';
+
+  @override
+  String get foodPillCached => 'کیش';
+
+  @override
+  String get foodPillAccount => 'اکاؤنٹ';
+
+  @override
+  String get foodDeclaredAllergensTitle => 'اعلان شدہ الرجن اور کراس کنٹیکٹ';
+
+  @override
+  String get foodAllergenStatementNotSeen => 'جائزہ لیے گئے حصے میں کوئی \'شامل ہے\' یا \'ممکنہ طور پر شامل\' بیان نظر نہیں آیا۔ پیکنگ چیک کریں۔';
+
+  @override
+  String get foodAllergenStatementNotAssessed => 'الرجن بیان والا حصہ پڑھا نہیں جا سکا۔ اصل پیکنگ چیک کریں۔';
+
+  @override
+  String get foodDeclaredAllergensContains => 'اعلان شدہ الرجن (شامل ہے)';
+
+  @override
+  String get foodContainsStatementTag => 'شامل ہونے کا بیان';
+
+  @override
+  String get foodCrossContactMayContain => 'کراس کنٹیکٹ اعلان (ممکنہ طور پر شامل)';
+
+  @override
+  String get foodMayContainTag => 'مشترکہ پروڈکشن لائن';
+
+  @override
+  String get foodAnalysisNotesTitle => 'تجزیہ نوٹس';
+
+  @override
+  String get foodAnalysisNotesCaution => 'خودکار شناخت نامکمل ہو سکتی ہے۔ ہمیشہ اصل پیکنگ کی تصدیق کریں۔';
+
+  @override
+  String get foodNoIngredientWarning => 'کوئی خاص انتباہ نہیں ملا۔ یہ الرجن سے پاک ہونے کی تصدیق نہیں کرتا۔';
+
+  @override
+  String get foodIngredientsUnreadable => 'اس تصویر میں اجزاء پڑھے نہیں جا سکے۔ اصل پیکنگ چیک کریں۔';
+
+  @override
+  String get foodAdditivesSectionTitle => 'ایڈیٹوز اور INS / E-نمبر';
+
+  @override
+  String foodAdditivesDetectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count شناخت ہوئے',
+      one: '1 شناخت ہوا',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get foodDeclaredIngredientsTitle => 'اعلان شدہ اجزاء';
+
+  @override
+  String get foodNutritionFactsTitle => 'غذائی حقائق';
+
+  @override
+  String get foodNutritionMissing => 'اس لیبل تصویر سے غذائی معلومات حاصل نہیں ہو سکیں۔';
+
+  @override
+  String get foodCautionBanner => 'احتیاط: خودکار تجزیہ طبی مشورہ نہیں ہے۔ استعمال سے پہلے اصل پیکنگ ضرور پڑھیں۔';
+
+  @override
+  String foodMilestonesUnlockedSuffix(int total) {
+    return '/ $total ان لاک';
+  }
+
+  @override
+  String get foodScanningMilestonesSubtitle => 'فوڈ اسکیننگ سنگ میل';
+
+  @override
+  String get foodMilestoneUnlocked => 'ان لاک';
+
+  @override
+  String get foodMilestoneLocked => 'لاک';
 }

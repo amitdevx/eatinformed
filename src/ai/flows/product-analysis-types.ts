@@ -51,6 +51,17 @@ export const ProductAnalysisOutputSchema = z.object({
   }).nullable().optional().transform(v => v ?? {
     containsStatements: [], mayContainStatements: [], status: 'not_assessed' as const,
   }),
+  additives: z.array(z.string().max(200)).max(200).optional(),
+  additiveDetails: z.object({
+    matchedEntries: z.array(z.object({
+      name: z.string().max(200),
+      code: z.string().max(100),
+      category: z.string().max(200),
+    })).max(200),
+    unrecognizedCodes: z.array(z.string().max(100)).max(200),
+    catalogVersion: z.number().int().min(1),
+  }).optional(),
+  hasAdditives: z.boolean().optional(),
   status: z.enum(['success', 'no_data', 'unreadable']),
 });
 

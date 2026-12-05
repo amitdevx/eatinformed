@@ -1,5 +1,5 @@
 import type OpenAI from 'openai';
-import { callVisionAttempt, parseNIMResponse, type VisionAttemptOptions } from '@/ai/nim';
+import { callVisionAttempt, parseNIMResponse, recordNimFailure, recordNimValidatedSuccess, type VisionAttemptOptions } from '@/ai/nim';
 import { ApiError } from '@/lib/api-error';
 import { ProductAnalysisOutput, ProductAnalysisOutputSchema } from './product-analysis-types';
 
@@ -14,9 +14,18 @@ export function resolveVisionModels() {
 
 export function isRetryableAnalysisError(code: string, hasDistinctAlternate: boolean): boolean {
   if (hasDistinctAlternate) {
-    return ['upstream_timeout', 'model_unavailable', 'provider_rate_limited', 'provider_unavailable', 'ai_output_truncated', 'invalid_ai_output'].includes(code);
+    return ['upstream_timeout', 'model_unavailable', 'provider_rate_limited', 'provider_unavailable', 'ai_output_truncated', 'invalid_ai_output', 'missing_label_evidence'].includes(code);
   }
   return ['provider_rate_limited', 'provider_unavailable', 'ai_output_truncated', 'invalid_ai_output'].includes(code);
+}
+
+export function hasUsableLabelEvidence(data: ProductAnalysisOutput): boolean {
+  const hasIngredients = data.ingredients.some(item => item.trim().length > 0);
+  const hasRawNutrition = data.nutrition.rawText.trim().length > 0;
+  const hasStructuredNutrients = data.nutrition.nutrients.some(
+    n => n.nutrient.trim().length > 0 && Boolean(n.perServing?.trim() || n.per100g?.trim() || n.per100mL?.trim()),
+  );
+  return hasIngredients || hasRawNutrition || hasStructuredNutrients;
 }
 
 export interface AnalyzeProductDeps {
@@ -68,24 +77,36 @@ NOVA and rating are uncertain estimates, never medical advice. Return null unles
         requestId: context.requestId,
         logicalAttempt: attempt + 1,
       });
-      const parsed = ProductAnalysisOutputSchema.safeParse(parseResponse(raw));
-      if (parsed.success) {
-        result = parsed.data;
-        break;
-      }
-      console.warn(
-        JSON.stringify({
-          event: 'analysis_validation_failed',
-          requestId: context.requestId,
-          model: selectedModel,
-          attempt: attempt + 1,
-          issues: parsed.error.issues.map(issue => ({ code: issue.code, path: issue.path })),
-        }),
-      );
-      if (attempt === candidateModels.length - 1 || deadline - now() < 8000) {
+      const rawJson = parseResponse(raw);
+      const parsed = ProductAnalysisOutputSchema.safeParse(rawJson);
+      if (!parsed.success) {
+        console.warn(
+          JSON.stringify({
+            event: 'analysis_validation_failed',
+            requestId: context.requestId,
+            model: selectedModel,
+            attempt: attempt + 1,
+            issues: parsed.error.issues.map(issue => ({ code: issue.code, path: issue.path })),
+          }),
+        );
+        recordNimFailure('invalid_ai_output', now());
         throw new ApiError(502, 'invalid_ai_output', 'The food analysis did not match the expected format.');
       }
+      const normalized: ProductAnalysisOutput = {
+        ...parsed.data,
+        ingredients: parsed.data.ingredients.map(item => item.trim()).filter(Boolean),
+      };
+      if (normalized.status === 'success' && !hasUsableLabelEvidence(normalized)) {
+        recordNimFailure('missing_label_evidence', now());
+        throw new ApiError(502, 'missing_label_evidence', 'The analysis did not contain readable label evidence.');
+      }
+      recordNimValidatedSuccess(now());
+      result = normalized;
+      break;
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'invalid_ai_output') {
+        recordNimFailure('invalid_ai_output', now());
+      }
       const canRetry =
         attempt === 0 &&
         error instanceof ApiError &&
@@ -96,9 +117,6 @@ NOVA and rating are uncertain estimates, never medical advice. Return null unles
     }
   }
   if (!result) throw new ApiError(502, 'invalid_ai_output', 'The food analysis did not match the expected format.');
-  if (result.status === 'success' && !result.ingredients.length && !result.nutrition.rawText.trim() && !result.nutrition.nutrients.length) {
-    throw new ApiError(502, 'missing_label_evidence', 'The analysis did not contain readable label evidence.');
-  }
   result.warnings = Array.from(new Set([...result.warnings, 'AI estimates may be incomplete. Check the original label, especially for allergens.']));
   return result;
 }

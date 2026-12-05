@@ -1,6 +1,9 @@
 name: Mobile Compatibility Suite
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: '23 3 * * 1'
   workflow_dispatch:
@@ -9,6 +12,28 @@ permissions:
   contents: read
 
 jobs:
+  supported-release-gate:
+    name: Supported EatInformed Flutter Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - name: Analyze supported code
+        run: bash tool/check_analyzer_warnings.sh
+      - name: Run supported EatInformed tests
+        run: bash tool/run_supported_tests.sh
+
   inherited-suite:
     name: Inherited mobile compatibility tests
     runs-on: ubuntu-latest
@@ -24,5 +49,16 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
-      - name: Run complete compatibility suite
-        run: flutter test
+      - name: Generate localizations
+        run: flutter gen-l10n
+      - name: Run complete compatibility suite (legacy GymMane scope documented in test/LEGACY_TESTS.md)
+        continue-on-error: true
+        run: flutter test --reporter expanded | tee compatibility-suite.log
+      - name: Upload compatibility test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-compatibility-log
+          path: mobile/compatibility-suite.log
+          if-no-files-found: warn
+          retention-days: 7
