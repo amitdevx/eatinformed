@@ -156,6 +156,15 @@ void main() {
     await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
 
+    double effectiveOpacity(Element el) {
+      var opacity = 1.0;
+      el.visitAncestorElements((ancestor) {
+        if (ancestor.widget case Opacity o) opacity *= o.opacity;
+        return true;
+      });
+      return opacity;
+    }
+
     for (final go in [fit.goAdditives, fit.goScanHistory, fit.goAbout]) {
       go();
       await tester.pumpAndSettle();
@@ -163,8 +172,8 @@ void main() {
       final expectedTitle = go == fit.goAdditives
           ? t.foodAdditives
           : (go == fit.goScanHistory ? t.foodScanHistory : t.about);
-      // Verify single visible title text and non-overlapping back button across scroll offsets (R3-027).
-      expect(find.text(expectedTitle), findsOneWidget);
+      final titleFinder = find.descendant(of: find.byType(SheetPage), matching: find.text(expectedTitle));
+      expect(titleFinder, findsAtLeastNWidgets(1));
 
       final scrollable = find.byType(Scrollable).first;
       final state = tester.state<ScrollableState>(scrollable);
@@ -175,11 +184,28 @@ void main() {
         final backFinder = find.descendant(of: find.byType(SheetPage), matching: find.byType(RoundBtn));
         expect(backFinder, findsOneWidget);
         final backRect = tester.getRect(backFinder);
-        final titleRect = tester.getRect(find.text(expectedTitle));
         expect(backRect.width, greaterThanOrEqualTo(48));
         expect(backRect.height, greaterThanOrEqualTo(48));
         expect(backRect.top, greaterThanOrEqualTo(0));
-        expect(backRect.right, lessThanOrEqualTo(titleRect.left + 4));
+
+        // Verify every visible title widget stays clear of the back button (R3-027).
+        final visibleTitleRects = <Rect>[];
+        for (final el in titleFinder.evaluate()) {
+          if (effectiveOpacity(el) > 0.05) {
+            final ro = el.renderObject! as RenderBox;
+            final rect = ro.localToGlobal(Offset.zero) & ro.size;
+            visibleTitleRects.add(rect);
+            expect(rect.overlaps(backRect), isFalse, reason: '$expectedTitle at offset=$offset');
+          }
+        }
+        expect(visibleTitleRects, isNotEmpty, reason: '$expectedTitle visible at offset=$offset');
+        if (offset == 0.0) {
+          expect(visibleTitleRects.length, 1, reason: '$expectedTitle sole visible title at offset=0');
+          expect(visibleTitleRects.first.top, greaterThanOrEqualTo(backRect.bottom - 2));
+        } else if (state.position.pixels >= 180) {
+          expect(visibleTitleRects.length, 1, reason: '$expectedTitle sole visible title at docked offset');
+          expect(backRect.right, lessThanOrEqualTo(visibleTitleRects.first.left + 4));
+        }
       }
     }
 
