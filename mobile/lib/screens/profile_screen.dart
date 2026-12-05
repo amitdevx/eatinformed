@@ -648,38 +648,64 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 6, 2),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
-                          ),
-                        ),
-                        if (count != null) ...[
-                          const SizedBox(width: 7),
-                          Text(
-                            count,
-                            style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
-                          ),
-                        ],
-                      ],
+            child: LayoutBuilder(
+              builder: (context, footerBox) {
+                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14.0;
+                final stackFooter = footerBox.maxWidth < 280 && textScale > 1.35;
+                final titleGroup = Row(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: stackFooter ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
+                      ),
                     ),
-                  ),
-                  if (onMore != null) ...[
-                    const SizedBox(width: 8),
-                    _seeAll(gc, onMore, label: moreLabel),
+                    if (count != null) ...[
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          count,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                );
+                if (stackFooter) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      titleGroup,
+                      if (onMore != null) ...[
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: _seeAll(gc, onMore, label: moreLabel),
+                        ),
+                      ],
+                    ],
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: titleGroup),
+                      if (onMore != null) ...[
+                        const SizedBox(width: 8),
+                        _seeAll(gc, onMore, label: moreLabel),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -764,70 +790,79 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       child: Pressable(
         onTap: shots.isEmpty ? _snapshot : fit.goMoments,
         scale: 0.97,
-        child: SizedBox(
-          height: h + 20,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              const n = 4;
-              final step = math.min(w * 0.8, (box.maxWidth - w) / (n - 1));
-              final pad = math.max(0.0, (box.maxWidth - w - step * (n - 1)) / 2);
-              return Stack(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            const n = 4;
+            final step = math.min(w * 0.8, (box.maxWidth - w) / (n - 1));
+            final pad = math.max(0.0, (box.maxWidth - w - step * (n - 1)) / 2);
+            return ConstrainedBox(
+              constraints: BoxConstraints(minHeight: h + 20),
+              child: Stack(
+                alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
-                  for (var i = 0; i < n; i++)
-                    Positioned(
-                      left: pad + i * step,
-                      top: i.isOdd ? 12 : 6,
-                      width: w,
-                      height: h,
-                      child: Transform.rotate(
-                        angle: _turns[i],
-                        child: i < shots.length ? _shot(gc, shots[i]) : _ghost(gc),
-                      ),
-                    ),
-                  if (shots.isEmpty)
-                    Positioned.fill(
-                      child: Center(
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 12),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: gc.bgRaised,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: gc.border),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14),
-                            ],
+                  Positioned.fill(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (var i = 0; i < n; i++)
+                          Positioned(
+                            left: pad + i * step,
+                            top: i.isOdd ? 12 : 6,
+                            width: w,
+                            height: h,
+                            child: Transform.rotate(
+                              angle: _turns[i],
+                              child: i < shots.length ? _shot(gc, shots[i]) : _ghost(gc),
+                            ),
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(PhosphorIconsRegular.camera, size: 16, color: gc.accent),
-                                  const SizedBox(width: 7),
-                                  Text(
+                      ],
+                    ),
+                  ),
+                  if (shots.isEmpty)
+                    Center(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: gc.bgRaised,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: gc.border),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(PhosphorIconsRegular.camera, size: 16, color: gc.accent),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  child: Text(
                                     t.addPhoto,
+                                    textAlign: TextAlign.center,
                                     style: AppTheme.f(13.5, weight: FontWeight.w800, color: gc.text),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Keep meal or package photos on this device',
-                                textAlign: TextAlign.center,
-                                style: AppTheme.caption(11.5, color: gc.textSecondary),
-                              ),
-                            ],
-                          ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Keep meal or package photos on this device',
+                              textAlign: TextAlign.center,
+                              style: AppTheme.caption(11.5, color: gc.textSecondary),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                 ],
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
