@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../app/app_shell.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/profile.dart';
@@ -191,8 +192,13 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                 ),
                 Padding(
                   padding: DesktopScope.of(context)
-                      ? const EdgeInsets.fromLTRB(32, 26, 32, 48)
-                      : const EdgeInsets.fromLTRB(20, 26, 20, 110),
+                      ? const EdgeInsets.fromLTRB(32, 20, 32, 48)
+                      : EdgeInsets.fromLTRB(
+                          AppSpacing.gutter,
+                          20,
+                          AppSpacing.gutter,
+                          AppShell.contentBottomInset(context),
+                        ),
                   child: _boxes(
                     context,
                     children: [
@@ -200,27 +206,56 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         index: 1,
                         child: _box(
                           gc,
-                          title: 'Achievements',
+                          title: t.awardsTitle,
+                          onMore: fit.goAwards,
                           child: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
+                            padding: EdgeInsets.symmetric(vertical: 6),
                             child: FoodMedalShelf(size: 54),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: AppSpacing.cardGap),
                       Rise(
                         index: 2,
                         child: _box(
                           gc,
                           title: t.foodPassport,
                           onMore: () => showProfileSheet(context),
-                          child: Text(
-                            'Your Food Passport brings together your saved preferences and completed label scans.',
-                            style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+                          moreLabel: t.editProfile,
+                          child: ListenableBuilder(
+                            listenable: FoodRepository.instance,
+                            builder: (context, _) {
+                              final allergies = FoodRepository.instance.allergies.items;
+                              final acc = FoodRepository.instance.account;
+                              final statusLine = acc.state == AccountState.signedOut
+                                  ? 'Signed out · Preferences stored locally only when signed in'
+                                  : acc.isGuest
+                                  ? 'Guest passport · Saved on this device'
+                                  : acc.state == AccountState.offline
+                                  ? 'Member · Offline sync pending'
+                                  : 'Member · Synced (${acc.email.isNotEmpty ? acc.email : '@${acc.handle}'})';
+                              final guardLine = allergies.isEmpty
+                                  ? 'No allergen preferences configured yet.'
+                                  : 'Active allergen guard (${allergies.length}): ${allergies.take(4).join(', ')}${allergies.length > 4 ? '…' : ''}';
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    guardLine,
+                                    style: AppTheme.body(13.5, weight: FontWeight.w600, color: gc.text, height: 1.4),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    statusLine,
+                                    style: AppTheme.caption(12.5, color: gc.textSecondary, height: 1.35),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: AppSpacing.cardGap),
                       Rise(
                         index: 3,
                         child: _box(
@@ -229,16 +264,23 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                           onMore: fit.goProgress,
                           child: ListenableBuilder(
                             listenable: FoodRepository.instance,
-                            builder: (context, _) => Text(
-                              FoodRepository.instance.scans.isEmpty
-                                  ? 'No scans are currently cached. Open Scan History to refresh this account’s records.'
-                                  : '${FoodRepository.instance.scans.length} scans are currently loaded for this account.',
-                              style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
-                            ),
+                            builder: (context, _) {
+                              final localCount = FoodRepository.instance.scans.length;
+                              final serverTotal = FoodRepository.instance.serverTotalScans;
+                              final text = serverTotal != null
+                                  ? '$serverTotal total saved on account · $localCount loaded on this device.'
+                                  : localCount == 0
+                                  ? 'No scans cached on this device. Open Scan History to check your server history.'
+                                  : '$localCount cached on this device. Open Scan History to sync full server totals.';
+                              return Text(
+                                text,
+                                style: AppTheme.body(13.5, color: gc.textSecondary, height: 1.45),
+                              );
+                            },
                           ),
                         ),
                       ),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: AppSpacing.cardGap),
                       Rise(
                         index: 4,
                         child: _box(
@@ -541,17 +583,27 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _seeAll(AppColors gc, VoidCallback onTap) => Pressable(
-    onTap: onTap,
-    scale: 0.94,
-    child: Container(
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(14)),
-      child: Text(
-        t.healthSeeAll,
-        style: AppTheme.f(12, weight: FontWeight.w700, color: gc.text),
+  Widget _seeAll(AppColors gc, VoidCallback onTap, {String? label}) => Semantics(
+    button: true,
+    label: label ?? t.healthSeeAll,
+    child: Pressable(
+      onTap: onTap,
+      scale: 0.94,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: AppSpacing.minTarget, minHeight: AppSpacing.minTarget),
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          widthFactor: 1.0,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 30),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(15)),
+            child: Text(
+              label ?? t.healthSeeAll,
+              style: AppTheme.f(12, weight: FontWeight.w700, color: gc.text),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -561,6 +613,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     required String title,
     String? count,
     VoidCallback? onMore,
+    String? moreLabel,
     required Widget child,
   }) {
     final dark = gc.bg.computeLuminance() < 0.5;
@@ -575,7 +628,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: LinearGradient(
@@ -589,25 +642,39 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             child: child,
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
-            child: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    title,
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text),
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 6, 2),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
+                          ),
+                        ),
+                        if (count != null) ...[
+                          const SizedBox(width: 7),
+                          Text(
+                            count,
+                            style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                if (count != null) ...[
-                  const SizedBox(width: 7),
-                  Text(
-                    count,
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textTertiary),
-                  ),
+                  if (onMore != null) ...[
+                    const SizedBox(width: 8),
+                    _seeAll(gc, onMore, label: moreLabel),
+                  ],
                 ],
-                const Spacer(),
-                if (onMore != null) _seeAll(gc, onMore),
-              ],
+              ),
             ),
           ),
         ],
@@ -617,21 +684,27 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Widget _pills(AppColors gc) {
     final account = FoodRepository.instance.account;
-    final profileState = account.isGuest
+    final profileState = account.state == AccountState.signedOut
+        ? 'Signed out'
+        : account.isGuest
         ? 'Guest'
         : account.state == AccountState.offline
         ? 'Offline'
         : 'Member';
+    final totalScans = FoodRepository.instance.serverTotalScans;
+    final cachedScans = FoodRepository.instance.scans.length;
+    final scanCountValue = totalScans != null ? '$totalScans' : '$cachedScans';
+    final scanLabel = totalScans != null ? 'Saved' : 'Cached';
     final cells = [
-      (PhosphorIconsRegular.scan, FoodRepository.instance.scans.length.toString(), 'Scans'),
-      (PhosphorIconsRegular.userCircle, profileState, 'Profile'),
+      (PhosphorIconsRegular.scan, scanCountValue, scanLabel),
+      (PhosphorIconsRegular.userCircle, profileState, 'Account'),
     ];
     return SizedBox(
       height: 36,
       child: ListView.separated(
         key: const PageStorageKey('h-profile_screen-561'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
         itemCount: cells.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
@@ -709,23 +782,35 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     Positioned.fill(
                       child: Center(
                         child: Container(
-                          height: 36,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          margin: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: gc.text,
+                            color: gc.bgRaised,
                             borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: gc.border),
                             boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 18),
+                              BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14),
                             ],
                           ),
-                          child: Row(
+                          child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(PhosphorIconsRegular.camera, size: 16, color: gc.bg),
-                              const SizedBox(width: 7),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(PhosphorIconsRegular.camera, size: 16, color: gc.accent),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    t.addPhoto,
+                                    style: AppTheme.f(13.5, weight: FontWeight.w800, color: gc.text),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
                               Text(
-                                t.addPhoto,
-                                style: AppTheme.f(13, weight: FontWeight.w800, color: gc.bg),
+                                'Keep meal or package photos on this device',
+                                textAlign: TextAlign.center,
+                                style: AppTheme.caption(11.5, color: gc.textSecondary),
                               ),
                             ],
                           ),
@@ -841,14 +926,17 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
     final bytes = fit.profileBanner;
     final p = fit.profile;
     final bannerBottom = math.max(minExtent, _banner - shrinkOffset);
-    final fade = (1 - shrunk * 2).clamp(0.0, 1.0);
+    // Fade expanded identity before body pills approach the pinned toolbar (UI-018).
+    final fade = (1 - shrunk * 3.0).clamp(0.0, 1.0);
     final avatarTop = bannerBottom - _avatar + 18;
     final gone = ((shrunk - 0.35) / 0.45).clamp(0.0, 1.0);
-    final bar = ((shrunk - 0.7) / 0.3).clamp(0.0, 1.0);
+    final bar = ((shrunk - 0.55) / 0.35).clamp(0.0, 1.0);
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
+    return ClipRect(
+      clipBehavior: shrunk > 0.01 ? Clip.hardEdge : Clip.none,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
         Positioned(
           left: 0,
           right: 0,
@@ -916,14 +1004,33 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
             left: 0,
             right: 0,
             top: 0,
+            height: minExtent,
             child: IgnorePointer(
-              child: Opacity(
-                opacity: bar,
-                child: EdgeBlur(height: top + 64, sigma: 14),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Opacity(
+                    opacity: bar,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: gc.bg.withValues(alpha: 0.94),
+                        border: Border(bottom: BorderSide(color: gc.border.withValues(alpha: 0.5))),
+                      ),
+                    ),
+                  ),
+                  Opacity(
+                    opacity: bar,
+                    child: EdgeBlur(height: minExtent, sigma: 12),
+                  ),
+                ],
               ),
             ),
           ),
-        Positioned(top: top + 9, right: 16, child: _round(PhosphorIconsRegular.gearSix, fit.goPreferences)),
+        PositionedDirectional(
+          top: top + 5,
+          end: 12,
+          child: _round(PhosphorIconsRegular.gearSix, fit.goPreferences, toolbarMode: bar > 0.5),
+        ),
         Positioned(
           left: 0,
           right: 0,
@@ -957,7 +1064,7 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
         ),
         Positioned(
           right: 20,
-          top: avatarTop + _avatar - 36,
+          top: avatarTop + _avatar - 42,
           child: Opacity(
             opacity: fade,
             child: IgnorePointer(ignoring: fade < 0.5, child: _editPill()),
@@ -967,13 +1074,16 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
           left: 20,
           right: 20,
           top: avatarTop + _avatar + 14,
-          child: Opacity(opacity: fade, child: _full(p)),
+          child: IgnorePointer(
+            ignoring: fade < 0.2,
+            child: Opacity(opacity: fade, child: _full(p)),
+          ),
         ),
         Positioned(
           left: 72,
           right: 72,
-          top: top + 9,
-          height: 38,
+          top: top + 6,
+          height: 48,
           child: IgnorePointer(
             child: Opacity(
               opacity: bar,
@@ -985,44 +1095,72 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
           ),
         ),
       ],
+      ),
     );
   }
 
-  Widget _round(IconData icon, VoidCallback onTap) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.38), shape: BoxShape.circle),
-        child: Icon(icon, size: 18, color: Colors.white),
+  Widget _round(IconData icon, VoidCallback onTap, {required bool toolbarMode}) {
+    final bg = toolbarMode ? gc.bgRaised : Colors.black.withValues(alpha: 0.48);
+    final fg = toolbarMode ? gc.text : Colors.white;
+    return Semantics(
+      button: true,
+      label: t.settings,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: AppSpacing.minTarget,
+          height: AppSpacing.minTarget,
+          child: Center(
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: bg,
+                shape: BoxShape.circle,
+                border: toolbarMode ? Border.all(color: gc.border) : null,
+              ),
+              child: Icon(icon, size: 18, color: fg),
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _editPill() {
-    return Pressable(
-      onTap: onEdit,
-      scale: 0.94,
-      child: Container(
-        height: 26,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: gc.text.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: gc.text.withValues(alpha: 0.12)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(PhosphorIconsRegular.pencilSimple, size: 11.5, color: gc.textSecondary),
-            const SizedBox(width: 5),
-            Text(
-              t.editProfile,
-              style: AppTheme.f(11.5, weight: FontWeight.w700, color: gc.textSecondary),
+    return Semantics(
+      button: true,
+      label: t.editProfile,
+      child: Pressable(
+        onTap: onEdit,
+        scale: 0.94,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTarget, minWidth: AppSpacing.minTarget),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            widthFactor: 1.0,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 30),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: gc.bgRaised,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: gc.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(PhosphorIconsRegular.pencilSimple, size: 12, color: gc.text),
+                  const SizedBox(width: 5),
+                  Text(
+                    t.editProfile,
+                    style: AppTheme.f(12, weight: FontWeight.w700, color: gc.text),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

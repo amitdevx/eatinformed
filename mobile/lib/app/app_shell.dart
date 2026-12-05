@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../screens/about_screen.dart';
 import '../screens/additives_screen.dart';
+import '../screens/food_achievements_screen.dart';
 import '../screens/scan_history_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/moments_screen.dart';
@@ -35,17 +36,25 @@ import 'desktop.dart';
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
+  /// Shared bottom content inset accounting for navigation bar and safe area (UI-048).
+  static double contentBottomInset(BuildContext context, {bool withNav = true}) {
+    final viewPaddingBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom >= 60;
+    if (!withNav || !fit.showNav || wide || keyboardOpen) {
+      return 32.0 + viewPaddingBottom;
+    }
+    return _NavBarState.height + 36.0 + viewPaddingBottom;
+  }
+
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // AppShell only owns the Home global collapsing title; SheetPage routes own their own header (UI-008/009).
   static const _blurTop = {
     'home',
-    'history',
-    'additives',
-    'passport',
-    'about',
   };
 
 
@@ -117,7 +126,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical || !_blurTop.contains(fit.route)) return false;
     final y = n.metrics.pixels;
     final next = y > 44 ? true : (y < 16 ? false : _collapsed);
     if (next != _collapsed) {
@@ -315,13 +324,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                       ? _CollapsedBar(progress: _collapse, title: _compactTitle())
                       : const SizedBox.shrink(),
                 ),
-                if (fit.showNav && !wide)
+                if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60)
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: EdgeBlur(
-                        top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom + 0),
+                    child: EdgeBlur(top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom),
                   ),
                 if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
                   Positioned(
@@ -461,6 +469,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         return const AdditivesScreen();
       case 'settings':
         return ProfileScreen();
+      case 'awards':
+        return const FoodAchievementsScreen();
       case 'preferences':
         return SettingsScreen();
       case 'moments':
@@ -514,7 +524,6 @@ class _CollapsedBar extends StatelessWidget {
       builder: (context, _) {
         final p = _ease.transform(progress.value.clamp(0.0, 1.0));
         if (p <= 0.001) return const SizedBox.shrink();
-        final soft = math.sin(p * math.pi) * 7;
         return IgnorePointer(
           child: Stack(
             children: [
@@ -529,18 +538,14 @@ class _CollapsedBar extends StatelessWidget {
                     child: Transform.translate(
                       offset: Offset(0, 10 * (1 - p)),
                       child: Transform.scale(
-                        scale: 1.22 - 0.22 * p,
-                        child: ImageFiltered(
-                          enabled: soft > 0.3,
-                          imageFilter: ui.ImageFilter.blur(sigmaX: soft, sigmaY: soft),
-                          child: Text(
-                            titleCase(title!),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.f(15.5, weight: FontWeight.w800, color: context.gc.text, letterSpacing: -0.2)
-                                .copyWith(decoration: TextDecoration.none),
-                          ),
+                        scale: 1.08 - 0.08 * p,
+                        child: Text(
+                          titleCase(title!),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.f(15.5, weight: FontWeight.w800, color: context.gc.text, letterSpacing: -0.2)
+                              .copyWith(decoration: TextDecoration.none),
                         ),
                       ),
                     ),
@@ -565,17 +570,50 @@ class _NavBar extends StatefulWidget {
   State<_NavBar> createState() => _NavBarState();
 }
 
+class _NavGeometry {
+  _NavGeometry({required this.innerWidth, required this.fabWidth}) {
+    itemWidth = ((innerWidth - fabWidth) / 4).clamp(40.0, 58.0);
+    gap = ((innerWidth - 4 * itemWidth - fabWidth) / 4).clamp(0.0, 40.0);
+    final total = 4 * itemWidth + fabWidth + 4 * gap;
+    startOffset = math.max(0.0, (innerWidth - total) / 2);
+  }
+
+  final double innerWidth;
+  final double fabWidth;
+  late final double itemWidth;
+  late final double gap;
+  late final double startOffset;
+
+  double slotX(int i) => switch (i) {
+        0 => startOffset,
+        1 => startOffset + itemWidth + gap,
+        2 => startOffset + 2 * itemWidth + 3 * gap + fabWidth,
+        _ => startOffset + 3 * itemWidth + 4 * gap + fabWidth,
+      };
+
+  double slotCenterX(int i) => slotX(i) + itemWidth / 2;
+
+  double get fabLeft => startOffset + 2 * itemWidth + 2 * gap;
+  double get fabCenterX => fabLeft + fabWidth / 2;
+
+  int nearest(double x) {
+    var best = 0;
+    for (var i = 1; i < 4; i++) {
+      if ((slotCenterX(i) - x).abs() < (slotCenterX(best) - x).abs()) best = i;
+    }
+    return best;
+  }
+}
+
 class _NavBarState extends State<_NavBar> {
   static const height = 68.0;
-  double _iw = 58.0;
   static const _fabW = 48.0;
   static const _routes = ['home', 'history', 'additives', 'settings'];
 
   double? _dragX;
   int? _hover;
   int? _pressed;
-  double _slotW = 0;
-  double _gap = 0;
+  _NavGeometry _geom = _NavGeometry(innerWidth: 300, fabWidth: _fabW);
 
   int get _selectedIndex {
     if (_hover != null) return _hover!;
@@ -587,28 +625,14 @@ class _NavBarState extends State<_NavBar> {
     return i < 0 ? 0 : i;
   }
 
-  double _slotX(int i) => switch (i) {
-        0 => 0,
-        1 => _iw + _gap,
-        2 => 2 * _iw + 3 * _gap + _fabW,
-        _ => 3 * _iw + 4 * _gap + _fabW,
-      };
-
   void _go(int i) => [fit.goHome, fit.goScanHistory, fit.goAdditives, fit.goSettings][i]();
 
-  int _nearest(double x) {
-    var best = 0;
-    for (var i = 1; i < 4; i++) {
-      if ((_slotX(i) + _iw / 2 - x).abs() < (_slotX(best) + _iw / 2 - x).abs()) best = i;
-    }
-    return best;
-  }
-
   void _dragTo(double x) {
-    final near = _nearest(x);
+    final near = _geom.nearest(x);
     if (near != _hover) HapticFeedback.selectionClick();
     setState(() {
-      _dragX = x.clamp(_iw / 2, _slotW - _iw / 2);
+      _dragX = x.clamp(_geom.startOffset + _geom.itemWidth / 2,
+          _geom.innerWidth - _geom.startOffset - _geom.itemWidth / 2);
       _hover = near;
     });
   }
@@ -624,94 +648,161 @@ class _NavBarState extends State<_NavBar> {
 
   @override
   Widget build(BuildContext context) {
-
     return SizedBox(height: height, child: _bar(context, height));
   }
 
   Widget _bar(BuildContext context, double h) {
     final gc = context.gc;
     return LayoutBuilder(
-        builder: (context, c) {
-          _slotW = c.maxWidth - 28;
-          _iw = ((_slotW - _fabW) / 4).clamp(0.0, 58.0);
-          _gap = ((_slotW - 4 * _iw - _fabW) / 4).clamp(0.0, 40.0);
-          final drag = _dragX;
+      builder: (context, c) {
+        final innerW = math.max(180.0, c.maxWidth - 28);
+        _geom = _NavGeometry(innerWidth: innerW, fabWidth: _fabW);
+        final g = _geom;
+        final drag = _dragX;
+        final pillW = g.itemWidth + g.gap * 0.4;
+        final pillLeft = g.slotCenterX(_selectedIndex) - pillW / 2;
 
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(h / 2),
-                    boxShadow: [
-                      BoxShadow(color: const Color(0x66000000), blurRadius: 28, offset: const Offset(0, 10)),
-                    ],
-                  ),
-                  child: GlassSurface(
-                    radius: h / 2,
-                    blur: 30,
-                    tint: fit.dark ? const Color(0xFF131313).withValues(alpha: 0.72) : null,
-                    child: const SizedBox.expand(),
-                  ),
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(h / 2),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 10)),
+                  ],
+                ),
+                child: GlassSurface(
+                  radius: h / 2,
+                  blur: 30,
+                  tint: fit.dark ? const Color(0xFF131313).withValues(alpha: 0.72) : null,
+                  child: const SizedBox.expand(),
                 ),
               ),
-              Positioned(
-                left: 14,
-                right: 14,
-                top: 0,
-                bottom: 0,
-                child: _LiquidPill(
-                  left: _slotX(_selectedIndex) - _gap * 0.2,
-                  dragLeft: drag == null ? null : drag - _iw / 2 - _gap * 0.2,
-                  width: _iw + _gap * 0.4,
-                  color: gc.text.withValues(alpha: fit.dark ? 0.13 : 0.08),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              top: 0,
+              bottom: 0,
+              child: _LiquidPill(
+                left: pillLeft,
+                dragLeft: drag == null ? null : drag - pillW / 2,
+                width: pillW,
+                color: gc.text.withValues(alpha: fit.dark ? 0.13 : 0.08),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              top: 0,
+              bottom: 0,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: (d) {
+                  if ((d.localPosition.dx - g.fabCenterX).abs() < _fabW / 2 + 4) return;
+                  HapticFeedback.selectionClick();
+                  _dragTo(d.localPosition.dx);
+                },
+                onHorizontalDragUpdate: (d) {
+                  if (_dragX != null) _dragTo(d.localPosition.dx);
+                },
+                onHorizontalDragEnd: (_) {
+                  if (_dragX != null) _dragEnd();
+                },
+                onHorizontalDragCancel: () {
+                  if (_dragX != null) _dragEnd();
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: g.slotX(0),
+                      top: 0,
+                      bottom: 0,
+                      width: g.itemWidth,
+                      child: _item(
+                        context,
+                        0,
+                        g.slotX(0),
+                        PhosphorIconsRegular.house,
+                        PhosphorIconsFill.house,
+                        t.home,
+                        fit.goHome,
+                      ),
+                    ),
+                    Positioned(
+                      left: g.slotX(1),
+                      top: 0,
+                      bottom: 0,
+                      width: g.itemWidth,
+                      child: _item(
+                        context,
+                        1,
+                        g.slotX(1),
+                        PhosphorIconsRegular.clockCounterClockwise,
+                        PhosphorIconsFill.clockCounterClockwise,
+                        t.foodScanHistory,
+                        fit.goScanHistory,
+                      ),
+                    ),
+                    Positioned(
+                      left: g.fabLeft,
+                      top: (h - _fabW) / 2,
+                      width: _fabW,
+                      height: _fabW,
+                      child: _fab(context),
+                    ),
+                    Positioned(
+                      left: g.slotX(2),
+                      top: 0,
+                      bottom: 0,
+                      width: g.itemWidth,
+                      child: _item(
+                        context,
+                        2,
+                        g.slotX(2),
+                        PhosphorIconsRegular.leaf,
+                        PhosphorIconsFill.leaf,
+                        t.foodAdditives,
+                        fit.goAdditives,
+                      ),
+                    ),
+                    Positioned(
+                      left: g.slotX(3),
+                      top: 0,
+                      bottom: 0,
+                      width: g.itemWidth,
+                      child: _item(
+                        context,
+                        3,
+                        g.slotX(3),
+                        PhosphorIconsRegular.userCircle,
+                        PhosphorIconsFill.userCircle,
+                        t.foodPassport,
+                        fit.goSettings,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Positioned(
-                left: 14,
-                right: 14,
-                top: 0,
-                bottom: 0,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (d) {
-                    final fab = 2 * _iw + 2 * _gap + _fabW / 2;
-                    if ((d.localPosition.dx - fab).abs() < _fabW / 2 + 4) return;
-                    HapticFeedback.selectionClick();
-                    _dragTo(d.localPosition.dx);
-                  },
-                  onHorizontalDragUpdate: (d) {
-                    if (_dragX != null) _dragTo(d.localPosition.dx);
-                  },
-                  onHorizontalDragEnd: (_) {
-                    if (_dragX != null) _dragEnd();
-                  },
-                  onHorizontalDragCancel: () {
-                    if (_dragX != null) _dragEnd();
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _item(context, 0, PhosphorIconsRegular.house, PhosphorIconsFill.house, t.home, fit.goHome),
-                      _item(context, 1, PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp, t.foodScanHistory,
-                          fit.goScanHistory),
-                      _fab(context),
-                      _item(context, 2, PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf, t.foodAdditives,
-                          fit.goAdditives),
-                      _item(context, 3, PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle, t.foodPassport,
-                          fit.goSettings),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
+            ),
+          ],
+        );
+      },
+    );
   }
 
-  Widget _item(BuildContext context, int index, IconData icon, IconData iconFill, String label, VoidCallback onTap) {
+  Widget _item(
+    BuildContext context,
+    int index,
+    double slotLeft,
+    IconData icon,
+    IconData iconFill,
+    String label,
+    VoidCallback onTap,
+  ) {
     final gc = context.gc;
     final selected = _selectedIndex == index;
     final lifted = selected && _dragX != null;
@@ -729,9 +820,9 @@ class _NavBarState extends State<_NavBar> {
         onTapCancel: () => setState(() => _pressed = null),
         onLongPressStart: (d) {
           HapticFeedback.mediumImpact();
-          _dragTo(_slotX(index) + d.localPosition.dx);
+          _dragTo(slotLeft + d.localPosition.dx);
         },
-        onLongPressMoveUpdate: (d) => _dragTo(_slotX(index) + d.localPosition.dx),
+        onLongPressMoveUpdate: (d) => _dragTo(slotLeft + d.localPosition.dx),
         onLongPressEnd: (_) => _dragEnd(),
         onLongPressCancel: () {
           if (_dragX != null) _dragEnd();
@@ -741,7 +832,7 @@ class _NavBarState extends State<_NavBar> {
           duration: Duration(milliseconds: pressed ? 110 : 340),
           curve: pressed ? Curves.easeOut : Curves.easeOutBack,
           child: SizedBox(
-            width: _iw,
+            width: _geom.itemWidth,
             height: height,
             child: TweenAnimationBuilder<double>(
               tween: Tween(begin: selected ? 1 : 0, end: selected ? 1 : 0),
@@ -765,24 +856,28 @@ class _NavBarState extends State<_NavBar> {
 
   Widget _fab(BuildContext context) {
     final gc = context.gc;
-    return GestureDetector(
-      onTap: () => _play(context),
-      onLongPress: () => showScannerSheet(context),
-      child: Container(
-        width: _fabW,
-        height: _fabW,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [gc.accent, gc.brass],
+    return Semantics(
+      button: true,
+      label: t.foodScanLabel,
+      child: GestureDetector(
+        onTap: () => _play(context),
+        onLongPress: () => showScannerSheet(context),
+        child: Container(
+          width: _fabW,
+          height: _fabW,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [gc.accent, gc.brass],
+            ),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: gc.accent.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6)),
+            ],
           ),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(color: gc.accent.withValues(alpha: 0.45), blurRadius: 18, offset: const Offset(0, 6)),
-          ],
+          child: Icon(PhosphorIconsBold.scan, size: 21, color: gc.onAccent),
         ),
-        child: Icon(PhosphorIconsBold.scan, size: 21, color: gc.bg),
       ),
     );
   }
@@ -947,7 +1042,7 @@ class _Sidebar extends StatelessWidget {
 
   static const _main = [
     ('home', PhosphorIconsRegular.house, PhosphorIconsFill.house),
-    ('history', PhosphorIconsRegular.chartLineUp, PhosphorIconsFill.chartLineUp),
+    ('history', PhosphorIconsRegular.clockCounterClockwise, PhosphorIconsFill.clockCounterClockwise),
     ('additives', PhosphorIconsRegular.leaf, PhosphorIconsFill.leaf),
     ('settings', PhosphorIconsRegular.userCircle, PhosphorIconsFill.userCircle),
   ];

@@ -87,7 +87,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
               color: on ? gc.accent : Colors.black.withValues(alpha: 0.3),
               border: Border.all(color: Colors.white, width: 1.6),
             ),
-            child: on ? const Icon(PhosphorIconsBold.check, size: 12, color: Colors.black) : null,
+            child: on ? Icon(PhosphorIconsBold.check, size: 12, color: gc.onAccent) : null,
           ),
         ),
       ],
@@ -153,9 +153,9 @@ class _MomentsScreenState extends State<MomentsScreen> {
             RollIn(value, style: AppTheme.f(26, weight: FontWeight.w800, color: gc.text, height: 1.05)),
             const SizedBox(height: 5),
             Text(label.toUpperCase(),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTheme.f(9.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.1)),
+                style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textSecondary, letterSpacing: 1.0, height: 1.25)),
           ]),
         );
     return Container(
@@ -242,20 +242,19 @@ class _MomentsScreenState extends State<MomentsScreen> {
 
   Widget _empty(AppColors gc) {
     return Padding(
-      padding: const EdgeInsets.only(top: 60),
+      padding: const EdgeInsets.only(top: 48),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(PhosphorIconsRegular.camera, size: 34, color: gc.textTertiary),
+          Icon(PhosphorIconsRegular.camera, size: 36, color: gc.textSecondary),
           const SizedBox(height: 14),
-          Text(t.momentsEmptyTitle, style: AppTheme.f(16, color: gc.text)),
+          Text(t.momentsEmptyTitle, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
           const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Text(t.momentsEmptyHint,
                 textAlign: TextAlign.center,
-                style: AppTheme.f(12.5,
-                    weight: FontWeight.w500, color: gc.textTertiary, height: 1.45)),
+                style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45)),
           ),
           const SizedBox(height: 18),
           GhostButton(label: t.snapNow, icon: PhosphorIconsRegular.camera, onTap: _add),

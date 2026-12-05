@@ -334,7 +334,8 @@ class _EdgeBlurState extends State<EdgeBlur> {
   }
 
   List<Widget> _strips() {
-    const n = 6;
+    // Cap fallback blur strip layers to avoid excessive stacking overhead (UI-053).
+    const n = 4;
     final strip = widget.height * 0.8 / n;
     return [
       for (var i = 0; i < n; i++)

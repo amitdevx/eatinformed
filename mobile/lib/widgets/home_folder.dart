@@ -25,92 +25,138 @@ class HomeFolder extends StatelessWidget {
   final VoidCallback onTap;
   final Widget? badge;
 
-  static const height = 150.0;
-  static const _front = 60.0;
+  static const double tabSplitFraction = 0.48;
+  static const double backTopOffset = 12.0;
+  static const double frontTopOffset = 46.0;
+  static const double _frontDip = 12.0;
+  static const double _backTabInset = 10.0;
+  static const double _cornerRadius = 16.0;
+
+  /// Canonical bounds of the exposed rear tab shared with painters (UI-001).
+  static Rect exposedTabRect(double width, {TextDirection textDirection = TextDirection.ltr}) {
+    final split = width * tabSplitFraction;
+    final ltrLeft = (width - split + _backTabInset).clamp(0.0, width);
+    final ltrRight = math.max(ltrLeft, width - _cornerRadius * 0.75);
+    final top = backTopOffset + 4;
+    final bottom = frontTopOffset + _frontDip - 4;
+    if (textDirection == TextDirection.rtl) {
+      return Rect.fromLTRB(width - ltrRight, top, width - ltrLeft, bottom);
+    }
+    return Rect.fromLTRB(ltrLeft, top, ltrRight, bottom);
+  }
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
     final dark = gc.bg.computeLuminance() < 0.5;
+    final direction = Directionality.of(context);
     return Semantics(
       button: true,
       label: '$title, $detail',
       child: Pressable(
         onTap: onTap,
         scale: 0.96,
-        child: SizedBox(
-          height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                top: 26,
-                child: CustomPaint(
-                  painter: _BackPainter(Color.lerp(gc.bgRaised, gc.bg, dark ? 0.45 : 0.6)!),
-                ),
-              ),
-              Positioned(left: 10, right: 10, top: 22, height: _front + 6, child: peek),
-              Positioned.fill(
-                top: _front,
-                child: CustomPaint(
-                  painter: _FrontPainter(
-                    top: Color.lerp(gc.bgRaised, dark ? Colors.white : gc.bgRaised, dark ? 0.1 : 0)!,
-                    bottom: Color.lerp(gc.bgRaised, dark ? Colors.white : gc.bg, dark ? 0.02 : 0.35)!,
-                    edge: dark ? Colors.white.withValues(alpha: 0.08) : gc.border,
-                    shadow: Colors.black.withValues(alpha: dark ? 0.5 : 0.12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(13, 24, 10, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(title,
-                                  maxLines: 1,
-                                  style: AppTheme.f(15.5, weight: FontWeight.w800, color: gc.text)),
-                            ),
-                          ),
-                          if (badge != null) ...[const SizedBox(width: 7), badge!],
-                        ]),
-                        const Spacer(),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text.rich(
-                            TextSpan(children: [
-                              for (final (i, part) in detail.split('☆').indexed) ...[
-                                if (i > 0)
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Icon(PhosphorIconsRegular.star, size: 11, color: gc.textSecondary),
-                                  ),
-                                TextSpan(text: part),
-                              ],
-                            ]),
-                            maxLines: 1,
-                            style: AppTheme.f(11, weight: FontWeight.w600, color: gc.textSecondary)),
-                        ),
-                      ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.hasBoundedWidth && constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : 320.0;
+            final tabRect = exposedTabRect(width, textDirection: direction);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  top: backTopOffset,
+                  child: CustomPaint(
+                    painter: _BackPainter(
+                      Color.lerp(gc.bgRaised, gc.bg, dark ? 0.45 : 0.6)!,
+                      tabLeft: direction == TextDirection.rtl,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+                Positioned.fromRect(
+                  rect: tabRect,
+                  child: Center(
+                    child: IconTheme.merge(
+                      data: IconThemeData(size: 22, color: gc.accent),
+                      child: peek,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: frontTopOffset),
+                  child: CustomPaint(
+                    painter: _FrontPainter(
+                      top: Color.lerp(gc.bgRaised, dark ? Colors.white : gc.bgRaised, dark ? 0.1 : 0)!,
+                      bottom: Color.lerp(gc.bgRaised, dark ? Colors.white : gc.bg, dark ? 0.02 : 0.35)!,
+                      edge: dark ? Colors.white.withValues(alpha: 0.08) : gc.border,
+                      shadow: Colors.black.withValues(alpha: dark ? 0.5 : 0.12),
+                      tabLeft: direction != TextDirection.rtl,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 80),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(16, 22, 16, 14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.f(15.5, weight: FontWeight.w800, color: gc.text, height: 1.18),
+                                  ),
+                                ),
+                                if (badge != null) ...[const SizedBox(width: 7), badge!],
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  for (final (i, part) in detail.split('☆').indexed) ...[
+                                    if (i > 0)
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Icon(PhosphorIconsRegular.star, size: 12, color: gc.textSecondary),
+                                      ),
+                                    TextSpan(text: part),
+                                  ],
+                                ],
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.body(
+                                12,
+                                weight: FontWeight.w600,
+                                color: gc.textSecondary,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-Path _folderPath(Size s, {required bool tabLeft, double tab = 12}) {
-  const r = 16.0;
+Path _folderPath(Size s, {required bool tabLeft, double tab = HomeFolder._frontDip}) {
+  const r = HomeFolder._cornerRadius;
   final w = s.width, h = s.height;
-  final split = w * 0.48;
+  final split = w * HomeFolder.tabSplitFraction;
   final p = Path();
   if (tabLeft) {
     p
@@ -138,28 +184,36 @@ Path _folderPath(Size s, {required bool tabLeft, double tab = 12}) {
 }
 
 class _BackPainter extends CustomPainter {
-  _BackPainter(this.color);
+  _BackPainter(this.color, {this.tabLeft = false});
   final Color color;
+  final bool tabLeft;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_folderPath(size, tabLeft: false, tab: 10), Paint()..color = color);
+    canvas.drawPath(_folderPath(size, tabLeft: tabLeft, tab: 10), Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_BackPainter o) => o.color != color;
+  bool shouldRepaint(_BackPainter o) => o.color != color || o.tabLeft != tabLeft;
 }
 
 class _FrontPainter extends CustomPainter {
-  _FrontPainter({required this.top, required this.bottom, required this.edge, required this.shadow});
+  _FrontPainter({
+    required this.top,
+    required this.bottom,
+    required this.edge,
+    required this.shadow,
+    this.tabLeft = true,
+  });
   final Color top;
   final Color bottom;
   final Color edge;
   final Color shadow;
+  final bool tabLeft;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = _folderPath(size, tabLeft: true);
+    final path = _folderPath(size, tabLeft: tabLeft);
     canvas.drawShadow(path.shift(const Offset(0, -6)), shadow, 10, true);
     canvas.drawPath(
       path,

@@ -4,6 +4,8 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/food_contracts.dart';
+import '../services/food_scan_service.dart';
+import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -23,13 +25,78 @@ class FoodResultScreen extends StatefulWidget {
 
 class _FoodResultScreenState extends State<FoodResultScreen> {
   late final String _ownerUid = FoodRepository.instance.account.uid;
+  bool _catalogReady = false;
+  bool _showRawIngredients = false;
 
   FoodScanResult get result => widget.result;
   VoidCallback? get onRetake => widget.onRetake;
 
   @override
+  void initState() {
+    super.initState();
+    FoodScanService.ensureAdditiveCatalogLoaded().then((_) {
+      if (mounted) setState(() => _catalogReady = true);
+    });
+  }
+
+  /// Splits comma-separated ingredient statements outside parentheses/brackets (UI-038).
+  List<String> _structuredIngredients(List<String> raw) {
+    final out = <String>[];
+    for (final entry in raw) {
+      final buf = StringBuffer();
+      var depth = 0;
+      for (final rune in entry.runes) {
+        final ch = String.fromCharCode(rune);
+        if (ch == '(' || ch == '[') depth++;
+        if (ch == ')' || ch == ']') depth = (depth - 1).clamp(0, 99);
+        if ((ch == ',' || ch == ';') && depth == 0) {
+          final item = buf.toString().trim();
+          if (item.isNotEmpty) out.add(item);
+          buf.clear();
+        } else {
+          buf.write(ch);
+        }
+      }
+      final tail = buf.toString().trim();
+      if (tail.isNotEmpty) out.add(tail);
+    }
+    return out;
+  }
+
+  List<String> _distinctNotes(List<String> raw) {
+    final seen = <String>{};
+    final notes = <String>[];
+    const genericTrailing =
+        'automated label analysis can miss text and does not establish safety. check the physical packaging.';
+    for (final item in raw) {
+      final cleaned = item
+          .replaceAll(RegExp(r'\s*automated[^.]*check the physical packaging\.?', caseSensitive: false), '')
+          .replaceAll(RegExp(r'\s*check (the )?(original|physical) packaging\.?$', caseSensitive: false), '')
+          .trim();
+      if (cleaned.isEmpty) continue;
+      final key = cleaned.toLowerCase();
+      if (key == genericTrailing || !seen.add(key)) continue;
+      notes.add(cleaned);
+    }
+    return notes;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final gc = context.gc;
+    // Reference _catalogReady so catalog load triggers rebuild of additive chips.
+    final _ = _catalogReady;
+    final inspection = FoodScanService.inspectAdditives(result.ingredients, serverAdditives: result.additives);
+    final matchedNames = {for (final e in inspection.matchedEntries) e.name};
+    final extraServerAdditives = [
+      for (final a in result.additives)
+        if (!matchedNames.contains(a) && !inspection.unrecognizedCodes.contains(a)) a,
+    ];
+    final totalDetectedAdditives =
+        inspection.matchedEntries.length + inspection.unrecognizedCodes.length + extraServerAdditives.length;
+    final notes = _distinctNotes(result.warnings);
+    final structuredIngredients = _structuredIngredients(result.ingredients);
+    final hasAnyStatements = result.containsStatements.isNotEmpty || result.mayContainStatements.isNotEmpty;
 
     return Scaffold(
       backgroundColor: gc.bg,
@@ -40,197 +107,262 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
           eyebrow: 'EATINFORMED',
           onBack: () => Navigator.of(context).pop(),
           children: [
-            // Header Card
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: gc.bgRaised,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: gc.border, width: 1.2),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (result.normalizedBrand != null) ...[
-                              Text(
-                                result.normalizedBrand!.toUpperCase(),
-                                style: AppTheme.f(
-                                  11,
-                                  weight: FontWeight.w700,
-                                  color: gc.textTertiary,
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                            ],
-                            Text(
-                              result.productName,
-                              style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text),
-                            ),
-                          ],
+            // Product Header Card (responsive badges for 320 dp / 2x text scale - UI-041)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stackBadges = constraints.maxWidth < 330 || MediaQuery.textScalerOf(context).scale(14) > 20;
+                final badges = Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: stackBadges ? WrapAlignment.start : WrapAlignment.end,
+                  children: [
+                    if (result.novaGroup != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: gc.bgRaised2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: gc.border, width: 1.2),
+                        ),
+                        child: Text(
+                          'NOVA ${result.novaGroup}',
+                          style: AppTheme.f(12, weight: FontWeight.w800, color: gc.textSecondary),
                         ),
                       ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        alignment: WrapAlignment.end,
-                        children: [
-                          if (result.novaGroup != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: gc.bgRaised2,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: gc.border, width: 1.2),
-                              ),
-                              child: Text(
-                                'NOVA ${result.novaGroup}',
-                                style: AppTheme.f(12, weight: FontWeight.w800, color: gc.textSecondary),
-                              ),
-                            ),
-                          if (result.healthRating != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: gc.accent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: gc.accent, width: 1.2),
-                              ),
-                              child: Text(
-                                'Rating ${result.healthRating}',
-                                style: AppTheme.f(12.5, weight: FontWeight.w800, color: gc.accent),
-                              ),
-                            ),
-                        ],
+                    if (result.healthRating != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: gc.accentSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: gc.accent, width: 1.2),
+                        ),
+                        child: Text(
+                          'Rating ${result.healthRating}',
+                          style: AppTheme.f(12.5, weight: FontWeight.w800, color: gc.accent),
+                        ),
                       ),
+                  ],
+                );
+                final titleBlock = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (result.normalizedBrand != null) ...[
+                      Text(
+                        result.normalizedBrand!.toUpperCase(),
+                        style: AppTheme.label(11, color: gc.textSecondary, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 4),
                     ],
-                  ),
-                  if (result.isFixture) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(8)),
-                      child: Text(
-                        'SAMPLE PREVIEW · DEMO DATA (NOT FROM PHOTO)',
-                        style: AppTheme.f(
-                          10,
-                          weight: FontWeight.w700,
-                          color: gc.textTertiary,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
+                    Text(
+                      result.productName,
+                      style: AppTheme.title(22, color: gc.text, height: 1.18),
                     ),
                   ],
-                ],
-              ),
+                );
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: gc.bgRaised,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: gc.border, width: 1.2),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (stackBadges) ...[
+                        titleBlock,
+                        if (result.novaGroup != null || result.healthRating != null) ...[
+                          const SizedBox(height: 12),
+                          badges,
+                        ],
+                      ] else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: titleBlock),
+                            if (result.novaGroup != null || result.healthRating != null) ...[
+                              const SizedBox(width: 12),
+                              badges,
+                            ],
+                          ],
+                        ),
+                      if (result.isFixture) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: gc.bgRaised2,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: gc.border),
+                          ),
+                          child: Text(
+                            'SAMPLE PREVIEW · DEMO DATA (NOT FROM PHOTO)',
+                            style: AppTheme.label(10.5, color: gc.textSecondary, letterSpacing: 0.7),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.cardGap),
 
+            // Declared Allergens & Cross-Contact Declarations (UI-037, UI-043)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: gc.bgRaised,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: gc.border),
+                border: Border.all(color: hasAnyStatements ? gc.warn.withValues(alpha: 0.45) : gc.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Label allergen statements',
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text),
+                  Row(
+                    children: [
+                      Icon(
+                        hasAnyStatements ? PhosphorIconsBold.warningCircle : PhosphorIconsRegular.shieldCheck,
+                        size: 18,
+                        color: hasAnyStatements ? gc.warn : gc.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Declared allergens & cross-contact',
+                          style: AppTheme.label(14.5, color: gc.text),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  if (result.containsStatements.isEmpty && result.mayContainStatements.isEmpty)
+                  const SizedBox(height: 12),
+                  if (!hasAnyStatements)
                     Text(
                       result.allergenEvidenceStatus == 'not_seen'
-                          ? 'No contains or may-contain statement was visible in the label area assessed. Check the full package.'
-                          : 'The allergen-statement area was not assessed or could not be read. This does not mean the label has none.',
-                      style: AppTheme.f(13, color: gc.textSecondary, height: 1.45),
+                          ? 'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.'
+                          : 'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.',
+                      style: AppTheme.body(13.5, color: gc.textSecondary),
                     )
                   else ...[
-                    for (final statement in result.containsStatements)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Text(
-                          'Contains: $statement',
-                          style: AppTheme.f(13, color: gc.text, height: 1.4),
-                        ),
+                    if (result.containsStatements.isNotEmpty) ...[
+                      Text(
+                        'DECLARED ALLERGENS (CONTAINS)',
+                        style: AppTheme.label(11, color: gc.warn, letterSpacing: 0.9),
                       ),
-                    for (final statement in result.mayContainStatements)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Text(
-                          'May contain / shared equipment: $statement',
-                          style: AppTheme.f(13, color: gc.text, height: 1.4),
+                      const SizedBox(height: 8),
+                      for (final statement in result.containsStatements)
+                        _EvidenceStatementRow(
+                          icon: PhosphorIconsBold.warningOctagon,
+                          iconColor: gc.warn,
+                          title: statement,
+                          tag: 'Contains statement',
+                          gc: gc,
                         ),
+                      if (result.mayContainStatements.isNotEmpty) const SizedBox(height: 12),
+                    ],
+                    if (result.mayContainStatements.isNotEmpty) ...[
+                      Text(
+                        'CROSS-CONTACT DECLARATION (MAY CONTAIN)',
+                        style: AppTheme.label(11, color: gc.info, letterSpacing: 0.9),
                       ),
+                      const SizedBox(height: 8),
+                      for (final statement in result.mayContainStatements)
+                        _EvidenceStatementRow(
+                          icon: PhosphorIconsRegular.info,
+                          iconColor: gc.info,
+                          title: statement,
+                          tag: 'May contain / shared line',
+                          gc: gc,
+                        ),
+                    ],
                   ],
                   if (result.allergenEvidenceStatus == 'partial' ||
                       result.allergenEvidenceStatus == 'unreadable') ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      'The statement area was not fully readable. Check the package.',
-                      style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.ember),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: gc.warn.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: gc.warn.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(PhosphorIconsBold.warning, size: 16, color: gc.warn),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'The allergen statement area was ${result.allergenEvidenceStatus}. Check the original packaging.',
+                              style: AppTheme.body(13, weight: FontWeight.w600, color: gc.text, height: 1.35),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.cardGap),
 
-            // Warnings / Allergen Card
-            if (result.warnings.isNotEmpty)
+            // Analysis Notes (UI-037, UI-043, UI-051)
+            if (notes.isNotEmpty)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: gc.ember.withValues(alpha: 0.08),
+                  color: gc.warn.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: gc.ember.withValues(alpha: 0.35), width: 1.2),
+                  border: Border.all(color: gc.warn.withValues(alpha: 0.45), width: 1.2),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(PhosphorIconsBold.warningOctagon, size: 18, color: gc.ember),
+                        Icon(PhosphorIconsBold.warningOctagon, size: 18, color: gc.warn),
                         const SizedBox(width: 8),
-                        Text(
-                          'Analysis notes',
-                          style: AppTheme.f(14, weight: FontWeight.w700, color: gc.ember),
+                        Expanded(
+                          child: Text(
+                            'Analysis notes',
+                            style: AppTheme.label(14.5, color: gc.warn),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    for (final w in result.warnings)
+                    for (final note in notes)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2.5),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '• ',
-                              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.ember),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(color: gc.warn, shape: BoxShape.circle),
+                              ),
                             ),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                w,
-                                style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
+                                note,
+                                style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.text),
                               ),
                             ),
                           ],
                         ),
                       ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Automated extraction can be incomplete. Always verify the original packaging.',
+                      style: AppTheme.caption(12, color: gc.textSecondary),
+                    ),
                   ],
                 ),
               )
@@ -249,8 +381,8 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Ingredients not declared or readable. Check physical packaging for allergens.',
-                        style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.textSecondary),
+                        'Ingredients were not readable in this photo. Check physical packaging for allergens.',
+                        style: AppTheme.body(13.5, weight: FontWeight.w600, color: gc.textSecondary),
                       ),
                     ),
                   ],
@@ -261,26 +393,122 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: gc.accent.withValues(alpha: 0.08),
+                  color: gc.accentSoft,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: gc.accent.withValues(alpha: 0.3), width: 1.2),
+                  border: Border.all(color: gc.accent.withValues(alpha: 0.4), width: 1.2),
                 ),
                 child: Row(
                   children: [
-                    Icon(PhosphorIconsRegular.info, size: 20, color: gc.textSecondary),
+                    Icon(PhosphorIconsRegular.info, size: 20, color: gc.text),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.',
-                        style: AppTheme.f(13.5, weight: FontWeight.w600, color: gc.text),
+                        style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.text),
                       ),
                     ),
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.cardGap),
 
-            // Additives Section
+            // Additives & INS / E-Numbers Section (UI-036, UI-039, UI-041)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: gc.bgRaised,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: gc.border, width: 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, bounds) => SizedBox(
+                      width: bounds.maxWidth,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Additives & INS / E-Numbers',
+                            style: AppTheme.label(14.5, color: gc.text),
+                          ),
+                          Text(
+                            totalDetectedAdditives == 1
+                                ? '1 detected'
+                                : '$totalDetectedAdditives detected',
+                            style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (!inspection.hasAny && extraServerAdditives.isEmpty)
+                    Text(
+                      result.ingredients.isEmpty
+                          ? 'Additive data is not available because no ingredients were extracted.'
+                          : 'No recognized additive names or INS/E codes were found in the extracted ingredients. Automated extraction may be incomplete.',
+                      style: AppTheme.body(13.5, color: gc.textSecondary),
+                    )
+                  else ...[
+                    LayoutBuilder(
+                      builder: (context, chipBounds) => Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final entry in inspection.matchedEntries)
+                            _AdditiveChip(
+                              maxWidth: chipBounds.maxWidth,
+                              title: entry.name,
+                              subtitle: [entry.code, entry.category].where((s) => s.isNotEmpty).join(' · '),
+                              isUnknownCode: false,
+                              gc: gc,
+                              onTap: () => showAdditiveDetail(
+                                context,
+                                name: entry.name,
+                                code: entry.code,
+                                category: entry.category,
+                                identifiedOnLabel: true,
+                              ),
+                            ),
+                          for (final code in inspection.unrecognizedCodes)
+                            _AdditiveChip(
+                              maxWidth: chipBounds.maxWidth,
+                              title: code,
+                              subtitle: 'Code visible on label · Not in offline catalog',
+                              isUnknownCode: true,
+                              gc: gc,
+                              onTap: () => showAdditiveDetail(
+                                context,
+                                name: code,
+                                category: 'Extracted label code (not in offline catalog)',
+                                identifiedOnLabel: true,
+                              ),
+                            ),
+                          for (final extra in extraServerAdditives)
+                            _AdditiveChip(
+                              maxWidth: chipBounds.maxWidth,
+                              title: extra,
+                              subtitle: 'Reported in scan analysis',
+                              isUnknownCode: false,
+                              gc: gc,
+                              onTap: () => showAdditiveDetail(context, name: extra, identifiedOnLabel: true),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.cardGap),
+
+            // Declared Ingredients Section (UI-038)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
@@ -293,56 +521,68 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
                         child: Text(
-                          'Additives & E-Numbers',
-                          style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
+                          'Declared Ingredients',
+                          style: AppTheme.label(14.5, color: gc.text),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${result.additives.length} detected',
-                        style: AppTheme.f(12, weight: FontWeight.w600, color: gc.textTertiary),
-                      ),
+                      if (result.ingredients.isNotEmpty)
+                        Semantics(
+                          button: true,
+                          label: _showRawIngredients ? 'Show formatted ingredients' : 'View raw extracted text',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => setState(() => _showRawIngredients = !_showRawIngredients),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                              child: Text(
+                                _showRawIngredients ? 'Structured view' : 'Raw text',
+                                style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.accent),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  if (result.additives.isEmpty)
+                  const SizedBox(height: 10),
+                  if (result.ingredients.isEmpty)
                     Text(
-                      result.ingredients.isEmpty
-                          ? 'Additive data not available.'
-                          : 'No targeted additives were identified in the extracted ingredients. This may be incomplete.',
-                      style: AppTheme.f(13.5, color: gc.textTertiary),
+                      'No ingredient text was extracted from this photo.',
+                      style: AppTheme.body(13.5, color: gc.textSecondary),
+                    )
+                  else if (_showRawIngredients)
+                    SelectableText(
+                      result.ingredients.join(', '),
+                      style: AppTheme.body(13.5, color: gc.text, height: 1.5),
                     )
                   else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final a in result.additives)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _showAdditiveDetail(context, a),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: gc.bgRaised2,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: gc.border, width: 1),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    a,
-                                    style: AppTheme.f(13, weight: FontWeight.w600, color: gc.text),
+                        for (var i = 0; i < structuredIngredients.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: i < structuredIngredients.length - 1 ? 6 : 0),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 7),
+                                  child: Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(color: gc.textSecondary, shape: BoxShape.circle),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Icon(PhosphorIconsRegular.arrowUpRight, size: 12, color: gc.textTertiary),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    structuredIngredients[i],
+                                    style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.text),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],
@@ -350,9 +590,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.cardGap),
 
-            // Declared Ingredients Section
+            // Nutrition Facts Card (always explains availability - UI-042)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
@@ -365,87 +605,106 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Declared Ingredients',
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
+                    'Nutrition Facts',
+                    style: AppTheme.label(14.5, color: gc.text),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    result.ingredients.isEmpty
-                        ? 'No ingredient text extracted.'
-                        : result.ingredients.join(', '),
-                    style: AppTheme.f(13.5, weight: FontWeight.w500, color: gc.text, height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Nutrition Facts Table (if available)
-            if (result.nutrition.isNotEmpty) ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: gc.bgRaised,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: gc.border, width: 1),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                  if (result.nutrition.isEmpty)
                     Text(
-                      'Nutrition Facts',
-                      style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
-                    ),
-                    const SizedBox(height: 12),
+                      'Nutrition information was not extracted or visible in this label photo.',
+                      style: AppTheme.body(13.5, color: gc.textSecondary),
+                    )
+                  else
                     for (final entry in result.nutrition.entries)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: Text(entry.key, style: AppTheme.f(13.5, color: gc.textSecondary)),
+                              flex: 3,
+                              child: Text(entry.key, style: AppTheme.body(13.5, color: gc.textSecondary)),
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              entry.value,
-                              style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              flex: 2,
+                              child: Text(
+                                entry.value,
+                                textAlign: TextAlign.end,
+                                style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text, height: 1.3),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(height: 16),
-            ],
+            ),
+            const SizedBox(height: AppSpacing.cardGap),
 
-            // Caution Note
+            // Caution Note (high contrast - UI-039)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
                 'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.',
-                style: AppTheme.f(12, color: gc.textTertiary, height: 1.4),
+                style: AppTheme.caption(12.5, color: gc.textSecondary, height: 1.45),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // CTAs
+            // Saved Status & Actions (clear distinction between saved and unsaved - UI-040)
             Builder(
               builder: (context) {
                 final sameAccount = FoodRepository.instance.account.uid == _ownerUid;
                 final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
+                if (isAlreadySaved) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: gc.primaryActionSoft,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: gc.primaryAction.withValues(alpha: 0.45)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(PhosphorIconsFill.checkCircle, size: 18, color: gc.primaryAction),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Saved on this device',
+                                style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                fit.goScanHistory();
+                              },
+                              child: Text(
+                                'View history',
+                                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.primaryAction),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      PrimaryButton(
+                        label: t.done,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  );
+                }
                 return PrimaryButton(
                   label: result.isFixture
                       ? 'Demo result · cannot save'
-                      : (!sameAccount
-                            ? 'Account changed · cannot save'
-                            : (isAlreadySaved ? 'Saved to this device' : 'Save offline copy')),
-                  iconData: isAlreadySaved
-                      ? PhosphorIconsFill.bookmarkSimple
-                      : PhosphorIconsRegular.bookmarkSimple,
-                  onTap: !sameAccount || isAlreadySaved || result.isFixture
+                      : (!sameAccount ? 'Account changed · cannot save' : 'Save offline copy'),
+                  iconData: PhosphorIconsRegular.bookmarkSimple,
+                  onTap: !sameAccount || result.isFixture
                       ? null
                       : () {
                           final saved = FoodRepository.instance.addScan(result);
@@ -473,42 +732,53 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                   Navigator.of(context).pop();
                   cb();
                 },
-                child: Container(
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: gc.border, width: 1.2),
-                  ),
-                  child: Text(
-                    'Retake Photo',
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.textSecondary),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: gc.border, width: 1.2),
+                    ),
+                    child: Text(
+                      'Retake Photo',
+                      style: AppTheme.f(14, weight: FontWeight.w700, color: gc.text),
+                    ),
                   ),
                 ),
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Center(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _reportIssue(context, gc),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                  child: Text(
-                    'Report an issue with this label',
-                    style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textTertiary),
+              child: Semantics(
+                button: true,
+                label: 'Report an issue with this label',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _reportIssue(context, gc),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                      child: Text(
+                        'Report an issue with this label',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.f(
+                          13,
+                          weight: FontWeight.w700,
+                          color: gc.textSecondary,
+                        ).copyWith(decoration: TextDecoration.underline),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 70),
+            const SizedBox(height: 56),
           ],
         ),
       ),
     );
-  }
-
-  void _showAdditiveDetail(BuildContext context, String additive) {
-    showAdditiveDetail(context, name: additive, identifiedOnLabel: true);
   }
 
   void _reportIssue(BuildContext context, AppColors gc) {
@@ -533,7 +803,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
             const SizedBox(height: 8),
             Text(
               'Choose an issue to prepare a message for EatInformed Support. The scan photo is not attached.',
-              style: AppTheme.f(13, color: gc.textSecondary),
+              style: AppTheme.body(13, color: gc.textSecondary),
             ),
             const SizedBox(height: 16),
             for (final reason in [
@@ -546,7 +816,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: Text(reason, style: AppTheme.f(14, color: gc.text)),
-                trailing: Icon(PhosphorIconsRegular.caretRight, size: 16, color: gc.textTertiary),
+                trailing: Icon(PhosphorIconsRegular.caretRight, size: 16, color: gc.textSecondary),
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   final uri = Uri(
@@ -558,12 +828,12 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     },
                   );
                   final opened = await launchUrl(uri);
-                  if (context.mounted && !opened) {
+                  if (!opened && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         backgroundColor: gc.bgRaised,
                         content: Text(
-                          'No email app is available. Contact support@eatinformed.com.',
+                          'Support email: support@eatinformed.com (Ref: ${result.scanId})',
                           style: AppTheme.f(13, color: gc.text),
                         ),
                       ),
@@ -572,6 +842,130 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 },
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EvidenceStatementRow extends StatelessWidget {
+  const _EvidenceStatementRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.tag,
+    required this.gc,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String tag;
+  final AppColors gc;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: gc.bgRaised2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: gc.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text, height: 1.3),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tag,
+                  style: AppTheme.caption(12, color: gc.textSecondary, height: 1.25),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdditiveChip extends StatelessWidget {
+  const _AdditiveChip({
+    required this.maxWidth,
+    required this.title,
+    required this.subtitle,
+    required this.isUnknownCode,
+    required this.gc,
+    required this.onTap,
+  });
+
+  final double maxWidth;
+  final String title;
+  final String subtitle;
+  final bool isUnknownCode;
+  final AppColors gc;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$title, $subtitle',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth, minHeight: AppSpacing.minTarget),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isUnknownCode ? gc.warn.withValues(alpha: 0.12) : gc.bgRaised2,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: isUnknownCode ? gc.warn.withValues(alpha: 0.45) : gc.border, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        softWrap: true,
+                        style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text, height: 1.25),
+                      ),
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          softWrap: true,
+                          style: AppTheme.caption(11.5, color: gc.textSecondary, height: 1.25),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(PhosphorIconsRegular.arrowUpRight, size: 14, color: gc.textSecondary),
+              ],
+            ),
+          ),
         ),
       ),
     );

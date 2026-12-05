@@ -32,6 +32,23 @@ class AppTheme {
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
       dividerColor: gc.border,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: gc.bgRaised,
+        hintStyle: TextStyle(fontFamily: sans, fontSize: 14, color: gc.textSecondary),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: gc.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: gc.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: gc.accent, width: 1.5),
+        ),
+      ),
       timePickerTheme: TimePickerThemeData(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
@@ -102,4 +119,40 @@ class AppTheme {
         letterSpacing: letterSpacing,
         height: height,
       );
+
+  static TextStyle body(
+    double size, {
+    FontWeight weight = FontWeight.w400,
+    Color? color,
+    double? letterSpacing,
+    double height = 1.45,
+  }) =>
+      s(size, weight: weight, color: color, letterSpacing: letterSpacing, height: height);
+
+  static TextStyle caption(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color? color,
+    double? letterSpacing,
+    double height = 1.4,
+  }) =>
+      s(size, weight: weight, color: color, letterSpacing: letterSpacing, height: height);
+
+  static TextStyle label(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color? color,
+    double? letterSpacing,
+    double height = 1.25,
+  }) =>
+      f(size, weight: weight, color: color, letterSpacing: letterSpacing, height: height);
+
+  static TextStyle title(
+    double size, {
+    FontWeight weight = FontWeight.w800,
+    Color? color,
+    double? letterSpacing,
+    double height = 1.15,
+  }) =>
+      f(size, weight: weight, color: color, letterSpacing: letterSpacing, height: height);
 }

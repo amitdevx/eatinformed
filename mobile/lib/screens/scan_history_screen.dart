@@ -1,5 +1,7 @@
+import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
@@ -21,6 +23,7 @@ class ScanHistoryScreen extends StatefulWidget {
 }
 
 class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   String? _nextCursor;
   String? _historyError;
@@ -34,6 +37,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   void initState() {
     super.initState();
     _loadHistory(replace: true);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _openScanDetail(BuildContext context, FoodScanResult scan) async {
@@ -211,6 +220,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
+    final intlLocale = Localizations.localeOf(context).toLanguageTag();
     return ListenableBuilder(
       listenable: FoodRepository.instance,
       builder: (context, _) {
@@ -229,44 +239,60 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             title: t.foodScanHistory,
             eyebrow: 'EATINFORMED',
             onBack: fit.goHome,
-            children: [
+            actions: [
+              if (allScans.isNotEmpty)
+                RoundAction(
+                  label: t.foodClearCache,
+                  onTap: () => _confirmClearCache(context),
+                  child: Icon(PhosphorIconsRegular.broom, size: 17, color: gc.danger),
+                ),
+            ],
+            slivers: [
               if (FoodRepository.instance.storagePersistenceError != null)
-                SoftCard(
-                  radius: 16,
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      FoodRepository.instance.storagePersistenceError!,
-                      style: AppTheme.f(12.5, color: gc.warn),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SoftCard(
+                      radius: 16,
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        FoodRepository.instance.storagePersistenceError!,
+                        style: AppTheme.body(12.5, color: gc.warn),
+                      ),
                     ),
                   ),
                 ),
               if (_historyError != null)
-                SoftCard(
-                  radius: 16,
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'History could not refresh. $_historyError',
-                            style: AppTheme.f(13, color: gc.textSecondary),
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SoftCard(
+                      radius: 16,
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'History could not refresh. $_historyError',
+                              style: AppTheme.body(13, color: gc.textSecondary),
+                            ),
                           ),
-                        ),
-                        TextButton(onPressed: () => _loadHistory(replace: true), child: const Text('Retry')),
-                      ],
+                          TextButton(onPressed: () => _loadHistory(replace: true), child: const Text('Retry')),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               if (_loadingHistory && allScans.isEmpty)
-                const Center(
-                  child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+                const SliverToBoxAdapter(
+                  child: Center(
+                    child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+                  ),
                 )
               else if (allScans.isEmpty && _historyError == null)
-                SoftCard(
-                  radius: 22,
-                  child: Padding(
+                SliverToBoxAdapter(
+                  child: SoftCard(
+                    radius: 22,
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,7 +308,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                         Text(
                           t.foodHistoryEmptyBody,
                           textAlign: TextAlign.center,
-                          style: AppTheme.f(14, color: gc.textSecondary, height: 1.5),
+                          style: AppTheme.body(14, color: gc.textSecondary, height: 1.5),
                         ),
                         const SizedBox(height: 24),
                         PrimaryButton(
@@ -295,184 +321,187 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                   ),
                 )
               else if (allScans.isNotEmpty) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: gc.bgRaised,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: gc.border, width: 1),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Row(
-                          children: [
-                            Icon(PhosphorIconsRegular.magnifyingGlass, size: 16, color: gc.textTertiary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                                style: AppTheme.f(14, color: gc.text),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: InputBorder.none,
-                                  hintText: t.foodSearchSavedScans,
-                                  hintStyle: AppTheme.f(14, color: gc.textTertiary),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      onTap: () => _confirmClearCache(context),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: gc.bgRaised,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: gc.border, width: 1),
-                        ),
-                        alignment: Alignment.center,
-                        child: Tooltip(
-                          message: 'Clear local cache only',
-                          child: Text(
-                            t.foodClearCache,
-                            style: AppTheme.f(13, weight: FontWeight.w600, color: gc.danger),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                SliverToBoxAdapter(
+                  child: SearchField(
+                    controller: _searchController,
+                    hint: t.foodSearchSavedScans,
+                    semanticsLabel: t.foodSearchSavedScans,
+                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
                 if (_searchQuery.isNotEmpty && _nextCursor != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      'Searching ${allScans.length} loaded scans. Load more below to include older history.',
-                      style: AppTheme.f(11.5, color: gc.textTertiary),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Searching ${allScans.length} loaded scans. Load more below to include older history.',
+                        style: AppTheme.caption(12, color: gc.textSecondary),
+                      ),
                     ),
                   ),
                 if (filtered.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(
-                      child: Text(t.foodNoMatchingScans, style: AppTheme.f(14, color: gc.textSecondary)),
+                  SliverToBoxAdapter(
+                    child: SoftCard(
+                      radius: 20,
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            t.foodNoMatchingScans,
+                            textAlign: TextAlign.center,
+                            style: AppTheme.body(14, color: gc.textSecondary),
+                          ),
+                          if (_searchQuery.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            GhostButton(
+                              label: 'Clear search',
+                              icon: PhosphorIconsRegular.x,
+                              onTap: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   )
                 else
-                  for (final scan in filtered)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Pressable(
-                        onTap: () => _openScanDetail(context, scan),
-                        scale: 0.98,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: gc.bgRaised,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: gc.border, width: 1),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: scan.effectiveWarningCount > 0
-                                      ? gc.warn.withValues(alpha: 0.14)
-                                      : gc.primaryActionSoft,
-                                  borderRadius: BorderRadius.circular(12),
+                  SliverList.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final scan = filtered[index];
+                      final dateLabel = DateFormat.yMMMd(intlLocale).format(scan.scannedAt);
+                      final sourceLabel = scan.isSummary ? 'Synced' : 'Cached detail';
+                      final summaryLine = scan.effectiveWarningCount > 0
+                          ? '${t.foodHistoryWarningsCount(scan.effectiveWarningCount)} · ${t.foodHistoryIngredientsCount(scan.effectiveIngredientCount)}'
+                          : t.foodHistoryIngredientsCount(scan.effectiveIngredientCount);
+                      return Padding(
+                        key: ValueKey(scan.scanId),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Pressable(
+                          onTap: () => _openScanDetail(context, scan),
+                          scale: 0.98,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: gc.bgRaised,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: gc.border, width: 1),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: scan.effectiveWarningCount > 0
+                                        ? gc.warn.withValues(alpha: 0.14)
+                                        : gc.primaryActionSoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: _openingScanId == scan.scanId
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(12),
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: gc.primaryAction),
+                                        )
+                                      : Icon(
+                                          scan.effectiveWarningCount > 0
+                                              ? PhosphorIconsRegular.warningOctagon
+                                              : PhosphorIconsRegular.checkCircle,
+                                          color: scan.effectiveWarningCount > 0 ? gc.warn : gc.primaryAction,
+                                          size: 22,
+                                        ),
                                 ),
-                                child: _openingScanId == scan.scanId
-                                    ? Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: gc.primaryAction),
-                                      )
-                                    : Icon(
-                                        scan.effectiveWarningCount > 0
-                                            ? PhosphorIconsRegular.warningOctagon
-                                            : PhosphorIconsRegular.checkCircle,
-                                        color: scan.effectiveWarningCount > 0 ? gc.warn : gc.primaryAction,
-                                        size: 22,
-                                      ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (scan.normalizedBrand != null)
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (scan.normalizedBrand != null)
+                                        Text(
+                                          scan.normalizedBrand!.toUpperCase(),
+                                          style: AppTheme.label(
+                                            10.5,
+                                            color: gc.textSecondary,
+                                            letterSpacing: 1,
+                                          ),
+                                        ),
                                       Text(
-                                        scan.normalizedBrand!.toUpperCase(),
-                                        style: AppTheme.f(
-                                          10,
-                                          weight: FontWeight.w700,
-                                          color: gc.textTertiary,
-                                          letterSpacing: 1,
+                                        scan.productName,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text, height: 1.2),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        summaryLine,
+                                        style: AppTheme.body(
+                                          12.5,
+                                          weight: FontWeight.w600,
+                                          color: scan.effectiveWarningCount > 0 ? gc.warn : gc.textSecondary,
+                                          height: 1.35,
                                         ),
                                       ),
-                                    Text(
-                                      scan.productName,
-                                      style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      scan.effectiveWarningCount > 0
-                                          ? '${t.foodHistoryWarningsCount(scan.effectiveWarningCount)} · ${t.foodHistoryIngredientsCount(scan.effectiveIngredientCount)}'
-                                          : t.foodHistoryIngredientsCount(scan.effectiveIngredientCount),
-                                      style: AppTheme.f(
-                                        12.5,
-                                        color: scan.effectiveWarningCount > 0 ? gc.warn : gc.textSecondary,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '$dateLabel · $sourceLabel',
+                                        style: AppTheme.caption(11.5, color: gc.textSecondary),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                icon: _deletingScanIds.contains(scan.scanId)
-                                    ? const SizedBox.square(
-                                        dimension: 16,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                    : Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textTertiary),
-                                tooltip: 'Delete scan from history',
-                                onPressed: _deletingScanIds.contains(scan.scanId)
-                                    ? null
-                                    : () => _confirmDelete(context, scan.scanId, scan.productName),
-                              ),
-                            ],
+                                Semantics(
+                                  button: true,
+                                  label: 'Delete ${scan.productName} from server history',
+                                  child: IconButton(
+                                    constraints: const BoxConstraints(
+                                      minWidth: AppSpacing.minTarget,
+                                      minHeight: AppSpacing.minTarget,
+                                    ),
+                                    icon: _deletingScanIds.contains(scan.scanId)
+                                        ? const SizedBox.square(
+                                            dimension: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textSecondary),
+                                    tooltip: 'Delete scan from server history',
+                                    onPressed: _deletingScanIds.contains(scan.scanId)
+                                        ? null
+                                        : () => _confirmDelete(context, scan.scanId, scan.productName),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                  ),
               ],
               if (_nextCursor != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: TextButton.icon(
-                      onPressed: _loadingMore ? null : () => _loadHistory(replace: false),
-                      icon: _loadingMore
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.expand_more),
-                      label: Text(_loadingMore ? t.foodLoadingMore : t.foodLoadMoreScans),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: _loadingMore ? null : () => _loadHistory(replace: false),
+                        icon: _loadingMore
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.expand_more),
+                        label: Text(_loadingMore ? t.foodLoadingMore : t.foodLoadMoreScans),
+                      ),
                     ),
                   ),
                 ),
-              const SizedBox(height: 100),
+              SliverToBoxAdapter(child: SizedBox(height: AppShell.contentBottomInset(context))),
             ],
           ),
         );

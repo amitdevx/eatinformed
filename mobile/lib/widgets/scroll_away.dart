@@ -73,19 +73,21 @@ class ScrollAwayState extends State<ScrollAway> {
       child: card,
       builder: (context, p, child) {
         final scale = 1 - widget.depth * p;
+        // Limit fade/dim to nearly-exited region so visible cards remain legible and tappable (UI-007).
+        final exitFade = _smooth(0.55, 0.98, p);
         return Transform(
           alignment: const Alignment(0, -0.3),
           transform: Matrix4.identity()
             ..translateByDouble(0, p * widget.follow * _height, 0, 1)
             ..scaleByDouble(scale, scale, 1, 1),
           child: Opacity(
-            opacity: 1 - _smooth(0.2, 0.95, p),
+            opacity: 1 - exitFade,
             child: widget.dim <= 0
                 ? child
                 : DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: widget.dim * p),
+                      color: Colors.black.withValues(alpha: widget.dim * exitFade),
                       borderRadius: BorderRadius.circular(widget.radius),
                     ),
                     child: child,

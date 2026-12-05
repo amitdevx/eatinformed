@@ -104,6 +104,41 @@
     "category": "Fermented Polysaccharide"
   },
   {
+    "name": "Sodium Hydrogen Carbonate (Baking Soda)",
+    "code": "E500(ii) / INS 500ii",
+    "category": "Raising Agent"
+  },
+  {
+    "name": "Sodium Carbonates",
+    "code": "E500 / INS 500",
+    "category": "Raising Agent & Acidity Regulator"
+  },
+  {
+    "name": "Ammonium Carbonates",
+    "code": "E503 / INS 503",
+    "category": "Raising Agent"
+  },
+  {
+    "name": "Ascorbic Acid (Vitamin C)",
+    "code": "E300 / INS 300",
+    "category": "Antioxidant"
+  },
+  {
+    "name": "Citric Acid",
+    "code": "E330 / INS 330",
+    "category": "Acidity Regulator"
+  },
+  {
+    "name": "Mono- and Diglycerides of Fatty Acids",
+    "code": "E471 / INS 471",
+    "category": "Emulsifier"
+  },
+  {
+    "name": "Diphosphates",
+    "code": "E450 / INS 450",
+    "category": "Stabilizer & Raising Agent"
+  },
+  {
     "name": "Soy / Sunflower Lecithin",
     "code": "E322",
     "category": "Phospholipid Emulsifier"

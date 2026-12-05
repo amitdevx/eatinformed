@@ -76,12 +76,14 @@ class LiquidNotch extends StatefulWidget {
     this.onTap,
     this.onDismissed,
     this.extraHeight = 0,
+    this.targetWidth,
   });
 
   final bool visible;
   final Widget child;
   final Rect sourceRect;
   final double extraHeight;
+  final double? targetWidth;
   final Color sourceColor, pillColor;
   final Duration enterDuration, exitDuration;
   final VoidCallback? onTap, onDismissed;
@@ -154,22 +156,24 @@ class _LiquidNotchState extends State<LiquidNotch> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, bounds) {
-          final scale = (bounds.maxWidth / 390).clamp(.5, 1.2);
+          final settledWidth = widget.targetWidth ?? (bounds.maxWidth - 24).clamp(240.0, 340.0).toDouble();
+          final settledHeight = 53.0 + widget.extraHeight;
           final source = widget.sourceRect;
-          final origin = Offset(source.center.dx, source.bottom - 49 * scale);
+          final origin = Offset(source.center.dx, source.bottom - 49);
           return AnimatedBuilder(
             animation: _controller,
             builder: (context, _) {
               final frame = _frame;
-              final extra = widget.extraHeight * (frame.width / 307).clamp(0.0, 1.0);
-              final w = frame.width * scale;
+              final progressW = (frame.width / 307.0).clamp(0.0, 1.0);
+              final w = settledWidth * progressW;
+              final h = frame.height + widget.extraHeight * progressW;
               final dx = w + 16 >= bounds.maxWidth
                   ? bounds.maxWidth / 2
                   : origin.dx.clamp(w / 2 + 8, bounds.maxWidth - w / 2 - 8).toDouble();
               final target = Rect.fromCenter(
-                center: Offset(dx, origin.dy + (frame.y + extra / 2) * scale),
+                center: Offset(dx, origin.dy + frame.y + (widget.extraHeight * progressW) / 2),
                 width: w,
-                height: (frame.height + extra) * scale,
+                height: h,
               );
               return Stack(
                 clipBehavior: Clip.none,
@@ -180,11 +184,11 @@ class _LiquidNotchState extends State<LiquidNotch> with SingleTickerProviderStat
                         painter: _LiquidPainter(
                           source: source,
                           target: target,
-                          neck: frame.neck * scale,
-                          shoulder: frame.shoulder * scale,
+                          neck: frame.neck,
+                          shoulder: frame.shoulder,
                           sourceColor: widget.sourceColor,
                           pillColor: widget.pillColor,
-                          cap: 36 * scale,
+                          cap: 36,
                         ),
                       ),
                     ),
@@ -202,22 +206,19 @@ class _LiquidNotchState extends State<LiquidNotch> with SingleTickerProviderStat
                               onTap: widget.onTap,
                               behavior: HitTestBehavior.opaque,
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(math.min(target.height / 2, 36 * scale)),
+                                borderRadius: BorderRadius.circular(math.min(target.height / 2, 36)),
                                 child: Opacity(
                                   opacity: frame.opacity,
-                                  child: ImageFiltered(
-                                    enabled: frame.opacity < 1 && !_reduced,
-                                    imageFilter: ui.ImageFilter.blur(
-                                      sigmaX: (1 - frame.opacity) * 3,
-                                      sigmaY: (1 - frame.opacity) * 3,
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.contain,
-                                      child: SizedBox(
-                                        width: 307,
-                                        height: 53 + widget.extraHeight,
-                                        child: widget.child,
-                                      ),
+                                  child: OverflowBox(
+                                    alignment: Alignment.center,
+                                    minWidth: settledWidth,
+                                    maxWidth: settledWidth,
+                                    minHeight: settledHeight,
+                                    maxHeight: settledHeight,
+                                    child: SizedBox(
+                                      width: settledWidth,
+                                      height: settledHeight,
+                                      child: widget.child,
                                     ),
                                   ),
                                 ),
@@ -462,23 +463,28 @@ class _ToastHostState extends State<_ToastHost> {
     super.dispose();
   }
 
-  static double _extraFor(_ToastRequest r, TextScaler scaler) {
-    final room = 307 - 26 - (r.icon == null ? 0 : 46) - (r.action == null ? 0 : 60);
+  static double _extraFor(
+    _ToastRequest r,
+    TextScaler scaler, {
+    required double targetWidth,
+    required TextDirection direction,
+  }) {
+    final room = math.max(80.0, targetWidth - 26 - (r.icon == null ? 0 : 46) - (r.action == null ? 0 : 60));
     final title = TextPainter(
       text: TextSpan(text: r.title, style: _ToastContent.titleStyle),
-      textDirection: TextDirection.ltr,
+      textDirection: direction,
       textScaler: scaler,
       maxLines: 5,
-    )..layout(maxWidth: room.toDouble());
+    )..layout(maxWidth: room);
     final sub = r.subtitle;
     final subtitle = sub == null || sub.isEmpty
         ? null
         : (TextPainter(
             text: TextSpan(text: sub, style: _ToastContent.subStyle),
-            textDirection: TextDirection.ltr,
+            textDirection: direction,
             textScaler: scaler,
             maxLines: 3,
-          )..layout(maxWidth: room.toDouble()));
+          )..layout(maxWidth: room));
     final contentHeight = title.height + (subtitle == null ? 0 : 3 + subtitle.height) + 18;
     title.dispose();
     subtitle?.dispose();
@@ -515,8 +521,15 @@ class _ToastHostState extends State<_ToastHost> {
           data: media,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final targetWidth = (constraints.maxWidth - 24).clamp(240.0, 340.0).toDouble();
+              final direction = Directionality.of(context);
               final source = sourceFor(media, constraints.maxWidth);
-              final extra = _extraFor(widget.request, media.textScaler);
+              final extra = _extraFor(
+                widget.request,
+                media.textScaler,
+                targetWidth: targetWidth,
+                direction: direction,
+              );
               return Align(
                 alignment: Alignment.topCenter,
                 child: SizedBox(
@@ -524,6 +537,7 @@ class _ToastHostState extends State<_ToastHost> {
                   child: LiquidNotch(
                     visible: _visible,
                     extraHeight: extra,
+                    targetWidth: targetWidth,
                     sourceRect: source,
                     sourceColor: Colors.black,
                     pillColor: const Color(0xFF0B0B0B),
@@ -549,8 +563,8 @@ class _ToastContent extends StatelessWidget {
   final _ToastRequest request;
 
   static final subStyle = AppTheme.f(11.5,
-      weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.6), height: 1.2);
-  static final titleStyle = AppTheme.f(14, weight: FontWeight.w800, color: Colors.white, height: 1.1);
+      weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.78), height: 1.25);
+  static final titleStyle = AppTheme.f(14, weight: FontWeight.w800, color: Colors.white, height: 1.15);
 
   @override
   Widget build(BuildContext context) {
