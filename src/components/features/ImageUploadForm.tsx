@@ -37,7 +37,6 @@ export function CheckPageClient() {
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const [openAuthModal, setOpenAuthModal] = useState(false);
 
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -64,6 +63,9 @@ export function CheckPageClient() {
   const detailController = useRef<AbortController | null>(null);
   const scanGeneration = useRef(0);
   const pendingScanAfterAuth = useRef<string | null>(null);
+  const awaitAuthForPendingScan = useRef(false);
+  const [authResumeTick, setAuthResumeTick] = useState(0);
+  const [openAuthModal, setOpenAuthModal] = useState(false);
   const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
   const fileReadGeneration = useRef(0);
   const enrichInputRef = useRef<HTMLInputElement>(null);
@@ -474,6 +476,7 @@ export function CheckPageClient() {
     // Restrict scanning to authenticated or guest sessions
     if (!user) {
       pendingScanAfterAuth.current = photoDataUri;
+      awaitAuthForPendingScan.current = false;
       setOpenAuthModal(true);
       toast({
         title: 'Authentication Required',
@@ -672,6 +675,17 @@ export function CheckPageClient() {
     }
     setIsLoading(false);
   }, [user, toast, saveToHistory, stopCameraStream]);
+
+  // ponytail: resume a pending scan only after React commits the authenticated user state
+  useEffect(() => {
+    if (!user || !awaitAuthForPendingScan.current) return;
+    const pending = pendingScanAfterAuth.current;
+    awaitAuthForPendingScan.current = false;
+    pendingScanAfterAuth.current = null;
+    if (pending) {
+      void handleScan(pending);
+    }
+  }, [user, authResumeTick, handleScan]);
   
   const handleReset = () => {
     stopCameraStream();
@@ -1159,7 +1173,15 @@ export function CheckPageClient() {
       )}
 
       {/* Auth Gate Dialog for unauthenticated scans */}
-      <Dialog open={openAuthModal} onOpenChange={setOpenAuthModal}>
+      <Dialog
+        open={openAuthModal}
+        onOpenChange={(open) => {
+          setOpenAuthModal(open);
+          if (!open && !awaitAuthForPendingScan.current) {
+            pendingScanAfterAuth.current = null;
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md p-6">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold tracking-tight">Authentication Required</DialogTitle>
@@ -1170,12 +1192,9 @@ export function CheckPageClient() {
           <AuthForm
             initialTab="login"
             onAuthSuccess={() => {
+              awaitAuthForPendingScan.current = true;
               setOpenAuthModal(false);
-              const pending = pendingScanAfterAuth.current;
-              pendingScanAfterAuth.current = null;
-              if (pending) {
-                handleScan(pending);
-              }
+              setAuthResumeTick((t) => t + 1);
             }}
           />
         </DialogContent>
