@@ -115,7 +115,7 @@ class AboutScreen extends StatelessWidget {
               right: 12,
               top: 18,
               bottom: 18,
-              child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.fitHeight),
+              child: Image.asset('assets/img/eatinformed_logo.png', color: gc.text, fit: BoxFit.fitHeight),
             ),
           Padding(
             padding: const EdgeInsets.all(22),

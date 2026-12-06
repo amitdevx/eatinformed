@@ -45,7 +45,7 @@ class AppIcon {
   }
 
   static Future<bool> set(String id) async {
-    if (!available || id == current.value) return false;
+    if (!available || id == current.value || !styles.any((s) => s.id == id)) return false;
     final before = current.value;
     current.value = id;
     try {

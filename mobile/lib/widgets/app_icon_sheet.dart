@@ -16,9 +16,7 @@ String appIconName(String id) => switch (id) {
       'sage' => t.appIconSage,
       'night' => t.appIconNight,
       'material' => t.appIconMaterial,
-      'medal' => t.appIconMedal,
       'glass' => t.appIconGlass,
-      'stopwatch' => t.appIconStopwatch,
       'marble' => t.appIconMarble,
       _ => t.appIconDefault,
     };

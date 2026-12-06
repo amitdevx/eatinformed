@@ -1,0 +1,4 @@
+EatInformed 2.3.1
+
+• E/Leaf brand identity, themed adaptive app icons, and updated food achievement medals.
+• Evidence-first label intelligence: column-aware nutrition facts, offline serving calculator, structured ingredients, canonical E/INS additives, declared & cross-contact allergen separation, saved scan comparison, and sequential multi-panel enrichment.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/food_medal_art.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../app/app_shell.dart';
@@ -197,11 +198,7 @@ class _MilestoneCard extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: milestone.isEarned ? gc.accent : gc.border, width: 1.5),
                 ),
-                child: Icon(
-                  milestone.icon,
-                  size: 22,
-                  color: milestone.isEarned ? gc.accent : gc.textSecondary,
-                ),
+                child: Center(child: FoodMedalArt(milestone, size: 39, fallbackColor: milestone.isEarned ? gc.accent : gc.textSecondary)),
               ),
               const SizedBox(width: 14),
               Expanded(

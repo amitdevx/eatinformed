@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'food_medal_art.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -44,11 +45,7 @@ void showFoodMedalSheet(BuildContext context, FoodMilestone milestone) {
                     shape: BoxShape.circle,
                     border: Border.all(color: milestone.isEarned ? gc.accent : gc.border, width: 2),
                   ),
-                  child: Icon(
-                    milestone.icon,
-                    size: 32,
-                    color: milestone.isEarned ? gc.accent : gc.textSecondary,
-                  ),
+                  child: Center(child: FoodMedalArt(milestone, size: 58, fallbackColor: milestone.isEarned ? gc.accent : gc.textSecondary)),
                 ),
               ),
               const SizedBox(height: 16),
@@ -161,11 +158,7 @@ class FoodMedalShelf extends StatelessWidget {
                                   width: m.isEarned ? 2 : 1.2,
                                 ),
                               ),
-                              child: Icon(
-                                m.icon,
-                                size: size * 0.44,
-                                color: m.isEarned ? gc.accent : gc.textSecondary,
-                              ),
+                              child: Center(child: FoodMedalArt(m, size: size * 0.82, fallbackColor: m.isEarned ? gc.accent : gc.textSecondary)),
                             ),
                             if (!m.isEarned)
                               PositionedDirectional(

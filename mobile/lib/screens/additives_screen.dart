@@ -83,6 +83,12 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Center(
+                          child: ExcludeSemantics(
+                            child: Image.asset('assets/img/ux-network-retry.webp', width: 56, height: 56),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Icon(PhosphorIconsRegular.warningCircle, size: 20, color: gc.warn),
@@ -135,6 +141,12 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Center(
+                          child: ExcludeSemantics(
+                            child: Image.asset('assets/img/ux-ingredient-search.webp', width: 56, height: 56),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           t.foodNoMatchingAdditives,
                           textAlign: TextAlign.center,

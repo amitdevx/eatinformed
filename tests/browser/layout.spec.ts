@@ -13,3 +13,16 @@ for (const width of [360, 768, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('favicon.ico and E/Leaf SVG brand assets serve with expected content types', async ({ request }) => {
+  const ico = await request.get('/favicon.ico');
+  expect(ico.status()).toBe(200);
+  expect(ico.headers()['content-type']).toMatch(/icon/i);
+  const icoBytes = await ico.body();
+  expect(icoBytes.readUInt16LE(2)).toBe(1);
+
+  const svg = await request.get('/favicon.svg');
+  expect(svg.status()).toBe(200);
+  expect(svg.headers()['content-type']).toMatch(/svg/i);
+  expect(await svg.text()).toContain('M47 22H55');
+});

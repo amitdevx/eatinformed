@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { EatInformedLogo } from '@/components/icons/NutriScanLogo';
+import { EatInformedLogo } from '@/components/icons/EatInformedLogo';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
 import { Menu, User as UserIcon, LogOut, Sun, Moon } from 'lucide-react';

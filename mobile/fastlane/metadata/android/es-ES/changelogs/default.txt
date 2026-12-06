@@ -1,0 +1,4 @@
+EatInformed 2.3.1
+
+• Nueva identidad visual E/Leaf, iconos adaptativos y medallas de logros alimentarios.
+• Análisis de etiquetas basado en evidencia: tabla nutricional por columnas, calculadora sin conexión, ingredientes anidados, aditivos E/INS, alérgenos separados, comparación de análisis y captura adicional por panel.

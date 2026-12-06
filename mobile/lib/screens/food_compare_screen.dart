@@ -102,9 +102,18 @@ class _FoodCompareScreenState extends State<FoodCompareScreen> {
             SoftCard(
               radius: 20,
               padding: const EdgeInsets.all(20),
-              child: Text(
-                'Scan or save another full product record to compare nutrition facts and ingredient profiles.',
-                style: AppTheme.body(14, color: gc.textSecondary),
+              child: Column(
+                children: [
+                  ExcludeSemantics(
+                    child: Image.asset('assets/img/ux-compare-labels.webp', width: 60, height: 60),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Scan or save another full product record to compare nutrition facts and ingredient profiles.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.body(14, color: gc.textSecondary),
+                  ),
+                ],
               ),
             )
           else ...[

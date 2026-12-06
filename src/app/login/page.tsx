@@ -6,7 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { EatInformedLogo } from '@/components/icons/NutriScanLogo';
+import { EatInformedLogo } from '@/components/icons/EatInformedLogo';
 import Link from 'next/link';
 
 export default function LoginPage() {

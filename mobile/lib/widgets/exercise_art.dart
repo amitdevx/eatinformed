@@ -49,15 +49,24 @@ Future<ExerciseArtData> loadExerciseArt(String slug, {bool still = false}) {
   }
   return _pending.putIfAbsent(key, () async {
     try {
-      final raw = await rootBundle.loadString('assets/art/$slug.txt');
+      final raw = await rootBundle.loadString('assets/art/$slug.txt').catchError((_) => '');
       final lines = [
         for (final d in raw.split('\n'))
           if (d.trim().isNotEmpty) d.trim(),
       ];
+      if (lines.isEmpty) {
+        const empty = ExerciseArtData([], Rect.zero);
+        _cache[key] = empty;
+        return empty;
+      }
       final frames = [
         for (final d in still ? lines.take(1) : lines) parseSvgPathData(d)..fillType = PathFillType.evenOdd,
       ];
-      if (frames.isEmpty) throw StateError('sin frames');
+      if (frames.isEmpty) {
+        const empty = ExerciseArtData([], Rect.zero);
+        _cache[key] = empty;
+        return empty;
+      }
       var bounds = frames.first.getBounds();
       for (final f in frames.skip(1)) {
         bounds = bounds.expandToInclude(f.getBounds());

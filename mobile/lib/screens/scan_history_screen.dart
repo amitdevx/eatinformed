@@ -271,6 +271,10 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
+                          ExcludeSemantics(
+                            child: Image.asset('assets/img/ux-network-retry.webp', width: 40, height: 40),
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               'History could not refresh. $_historyError',
@@ -297,7 +301,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(PhosphorIconsRegular.clockCounterClockwise, size: 36, color: gc.textSecondary),
+                        Center(child: Image.asset('assets/img/ux-empty-history.webp', width: 76, height: 76, excludeFromSemantics: true)),
                         const SizedBox(height: 18),
                         Text(
                           t.foodNoAnalyzedProducts,
@@ -401,9 +405,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: scan.effectiveWarningCount > 0
+                                    color: (scan.effectiveWarningCount > 0 ||
+                                            scan.containsStatements.isNotEmpty ||
+                                            scan.allergenEvidenceStatus == 'unreadable' ||
+                                            scan.allergenEvidenceStatus == 'partial')
                                         ? gc.warn.withValues(alpha: 0.14)
-                                        : gc.primaryActionSoft,
+                                        : scan.mayContainStatements.isNotEmpty
+                                            ? gc.info.withValues(alpha: 0.14)
+                                            : gc.bgRaised2,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: _openingScanId == scan.scanId
@@ -412,10 +421,22 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                           child: CircularProgressIndicator(strokeWidth: 2, color: gc.primaryAction),
                                         )
                                       : Icon(
-                                          scan.effectiveWarningCount > 0
+                                          scan.effectiveWarningCount > 0 || scan.containsStatements.isNotEmpty
                                               ? PhosphorIconsRegular.warningOctagon
-                                              : PhosphorIconsRegular.checkCircle,
-                                          color: scan.effectiveWarningCount > 0 ? gc.warn : gc.primaryAction,
+                                              : scan.mayContainStatements.isNotEmpty
+                                                  ? PhosphorIconsRegular.info
+                                                  : (scan.allergenEvidenceStatus == 'unreadable' ||
+                                                          scan.allergenEvidenceStatus == 'partial')
+                                                      ? PhosphorIconsRegular.warning
+                                                      : PhosphorIconsRegular.fileText,
+                                          color: (scan.effectiveWarningCount > 0 ||
+                                                  scan.containsStatements.isNotEmpty ||
+                                                  scan.allergenEvidenceStatus == 'unreadable' ||
+                                                  scan.allergenEvidenceStatus == 'partial')
+                                              ? gc.warn
+                                              : scan.mayContainStatements.isNotEmpty
+                                                  ? gc.info
+                                                  : gc.textSecondary,
                                           size: 22,
                                         ),
                                 ),

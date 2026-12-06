@@ -13,6 +13,8 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 export const metadata: Metadata = {
   title: `${SITE_NAME} | Food Product Analysis & Nutrition Intelligence`,
   description: 'Instant food product analysis. Snap or upload any food label to decode ingredients, nutrition facts, and NOVA processing levels.',
+  openGraph: { images: [{ url: `${SITE_URL}/og-brand.png`, width: 1200, height: 630, alt: 'EatInformed' }] },
+  twitter: { card: 'summary_large_image', images: [`${SITE_URL}/og-brand.png`] },
 };
 
 const jsonLd = {
@@ -31,8 +33,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={inter.variable}>
       <head>
-        <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" type="image/png" href="/favicon.png" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

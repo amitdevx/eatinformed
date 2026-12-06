@@ -51,7 +51,8 @@ flutter_launcher_icons:
   ios: false
   remove_alpha_ios: true
   image_path: "assets/icon/ic_1024.png"
-  adaptive_icon_background: "#0C0B0A"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground_inset: 0
   adaptive_icon_foreground: "assets/icon/ic_fg_1024.png"
   min_sdk_android: 21
 
@@ -61,9 +62,7 @@ flutter:
 
   assets:
     - assets/img/
-    - assets/art/
     - assets/audio/
-    - assets/badges/
     - assets/data/
     - assets/food/
     - assets/icon/variants/

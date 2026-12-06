@@ -1,4 +1,5 @@
 test/additives_screen_test.dart
+test/eleaf_branding_test.dart
 test/food_account_isolation_test.dart
 test/food_backup_test.dart
 test/food_full_journey_test.dart
