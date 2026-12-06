@@ -342,6 +342,72 @@ export function parseCellQuantity(rawInput: string | null | undefined, fallbackU
   };
 }
 
+/**
+ * Parses prefixed pack/serving phrases (e.g. "Net quantity 200 g", "Servings per pack 5")
+ * while keeping exact raw text intact.
+ */
+export function parsePackOrServingQuantity(
+  rawInput: string | null | undefined,
+  fallbackUnitRaw?: string | null,
+): ParsedQuantity {
+  const direct = parseCellQuantity(rawInput, fallbackUnitRaw);
+  if (direct.qualifier !== 'unknown' || !rawInput) return direct;
+  const trimmed = rawInput.trim();
+  const stripped = trimmed
+    .replace(
+      /^(?:net\s*(?:qty|quantity|weight|wt\.?|vol(?:ume)?|contents?)|servings?\s*(?:per\s*(?:pack(?:age)?|container|box|bottle|bag))?|serving\s*size|portion\s*size|drained\s*(?:wt\.?|weight)|pack(?:age)?\s*size)\s*[:=-]?\s*/i,
+      '',
+    )
+    .replace(/\s*(?:servings?|portions?|packs?)\s*$/i, '')
+    .trim();
+  if (!stripped || stripped === trimmed) return direct;
+  const reparsed = parseCellQuantity(stripped, fallbackUnitRaw);
+  if (reparsed.qualifier === 'unknown') return direct;
+  return {
+    ...reparsed,
+    raw: trimmed,
+  };
+}
+
+/**
+ * Drops purely non-numeric row-label header columns (e.g. VLM-emitted "Nutrient" label column)
+ * without ever discarding genuine measurement or reference columns.
+ */
+export function filterMeasurementColumns<
+  TCol extends z.infer<typeof RawNutritionTableSchema>['columns'][number],
+  TRow extends z.infer<typeof RawNutritionTableSchema>['rows'][number],
+>(columns: TCol[], rows: TRow[]): TCol[] {
+  const filtered = columns.filter(col => {
+    const isLabelHeader =
+      col.basis === 'other' &&
+      col.kind === 'amount' &&
+      /^(?:nutrients?|nutrition(?:\s+facts|\s+information)?|components?|items?)$/i.test(col.rawHeader.trim());
+    if (!isLabelHeader) return true;
+    // Keep if any cell contains a genuine parsed numeric/trace measurement
+    return rows.some(row => {
+      const cell = row.cells[col.id];
+      if (!cell) return false;
+      return parseCellQuantity(cell).qualifier !== 'unknown';
+    });
+  });
+  return filtered.length > 0 ? filtered : columns;
+}
+
+/** Strips dropped column IDs from row cells so table column/cell invariants stay strict. */
+export function pruneTableRowsToColumns<
+  TCol extends { id: string },
+  TRow extends z.infer<typeof RawNutritionTableSchema>['rows'][number],
+>(columns: TCol[], rows: TRow[]): TRow[] {
+  const allowedIds = new Set(columns.map(c => c.id));
+  return rows.map(row => {
+    const nextCells: Record<string, string | null> = {};
+    for (const [k, v] of Object.entries(row.cells)) {
+      if (allowedIds.has(k)) nextCells[k] = v;
+    }
+    return { ...row, cells: nextCells };
+  });
+}
+
 export interface ScaleResult {
   allowed: boolean;
   reason?: string;
@@ -693,56 +759,63 @@ export function normalizeNutritionBundle(input: {
   servings: Array<z.infer<typeof RawServingDefinitionSchema>>;
 }): NormalizedNutritionBundle {
   const packInfo: NormalizedPackInfo = {
-    netQuantity: input.pack.netQuantityRaw ? parseCellQuantity(input.pack.netQuantityRaw) : null,
-    drainedQuantity: input.pack.drainedQuantityRaw ? parseCellQuantity(input.pack.drainedQuantityRaw) : null,
-    unitCount: input.pack.unitCountRaw ? parseCellQuantity(input.pack.unitCountRaw) : null,
-    multipackUnitQuantity: input.pack.multipackUnitQuantityRaw ? parseCellQuantity(input.pack.multipackUnitQuantityRaw) : null,
-    servingsPerContainer: input.pack.servingsPerContainerRaw ? parseCellQuantity(input.pack.servingsPerContainerRaw) : null,
+    netQuantity: input.pack.netQuantityRaw ? parsePackOrServingQuantity(input.pack.netQuantityRaw) : null,
+    drainedQuantity: input.pack.drainedQuantityRaw ? parsePackOrServingQuantity(input.pack.drainedQuantityRaw) : null,
+    unitCount: input.pack.unitCountRaw ? parsePackOrServingQuantity(input.pack.unitCountRaw) : null,
+    multipackUnitQuantity: input.pack.multipackUnitQuantityRaw
+      ? parsePackOrServingQuantity(input.pack.multipackUnitQuantityRaw)
+      : null,
+    servingsPerContainer: input.pack.servingsPerContainerRaw
+      ? parsePackOrServingQuantity(input.pack.servingsPerContainerRaw)
+      : null,
   };
 
   const servings: NormalizedServingDef[] = input.servings.map(s => ({
     id: s.id,
     raw: s.raw,
     householdMeasureRaw: s.householdMeasureRaw,
-    metricQuantity: s.metricRaw ? parseCellQuantity(s.metricRaw) : null,
-    countQuantity: s.countRaw ? parseCellQuantity(s.countRaw) : null,
-    servingsPerContainer: s.servingsPerContainerRaw ? parseCellQuantity(s.servingsPerContainerRaw) : null,
+    metricQuantity: s.metricRaw ? parsePackOrServingQuantity(s.metricRaw) : null,
+    countQuantity: s.countRaw ? parsePackOrServingQuantity(s.countRaw) : null,
+    servingsPerContainer: s.servingsPerContainerRaw ? parsePackOrServingQuantity(s.servingsPerContainerRaw) : null,
     prepState: s.prepState,
   }));
 
-  const tables: NormalizedNutritionTable[] = input.tables.map(t => ({
-    id: t.id,
-    panelId: t.panelId ?? null,
-    rawHeader: t.rawHeader ?? null,
-    state: t.state,
-    columns: t.columns,
-    footnotes: t.footnotes,
-    rows: t.rows.map(r => {
-      const cells: Record<string, NormalizedNutritionCell> = {};
-      for (const col of t.columns) {
-        const rawCell = Object.prototype.hasOwnProperty.call(r.cells, col.id) ? r.cells[col.id] : null;
-        const parsed = parseCellQuantity(rawCell, col.kind === 'reference_percent' ? '%' : r.unitRaw);
-        cells[col.id] = {
-          ...parsed,
-          columnId: col.id,
-          basis: col.basis,
-          kind: col.kind,
-          reference: col.reference,
-          prepState: t.state,
-          derived: false,
-          provenance: parsed.qualifier === 'unknown' ? 'unavailable' : 'printed',
+  const tables: NormalizedNutritionTable[] = input.tables.map(t => {
+    const cols = filterMeasurementColumns(t.columns, t.rows);
+    return {
+      id: t.id,
+      panelId: t.panelId ?? null,
+      rawHeader: t.rawHeader ?? null,
+      state: t.state,
+      columns: cols,
+      footnotes: t.footnotes,
+      rows: t.rows.map(r => {
+        const cells: Record<string, NormalizedNutritionCell> = {};
+        for (const col of cols) {
+          const rawCell = Object.prototype.hasOwnProperty.call(r.cells, col.id) ? r.cells[col.id] : null;
+          const parsed = parseCellQuantity(rawCell, col.kind === 'reference_percent' ? '%' : r.unitRaw);
+          cells[col.id] = {
+            ...parsed,
+            columnId: col.id,
+            basis: col.basis,
+            kind: col.kind,
+            reference: col.reference,
+            prepState: t.state,
+            derived: false,
+            provenance: parsed.qualifier === 'unknown' ? 'unavailable' : 'printed',
+          };
+        }
+        return {
+          id: r.id,
+          rawName: r.name,
+          canonicalId: canonicalNutrientId(r.name),
+          parentRowId: r.parentRowId ?? null,
+          unitRaw: r.unitRaw ?? null,
+          cells,
         };
-      }
-      return {
-        id: r.id,
-        rawName: r.name,
-        canonicalId: canonicalNutrientId(r.name),
-        parentRowId: r.parentRowId ?? null,
-        unitRaw: r.unitRaw ?? null,
-        cells,
-      };
-    }),
-  }));
+      }),
+    };
+  });
 
   const conflicts = detectNutritionConflicts(tables, packInfo, servings);
   return { tables, conflicts, packInfo, servings };

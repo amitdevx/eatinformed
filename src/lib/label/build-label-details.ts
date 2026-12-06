@@ -10,7 +10,7 @@ import {
 import { inspectAdditives } from '@/lib/additives';
 import { structuredPreferenceMatches, preferenceWarnings } from '@/lib/allergens';
 import { buildIngredientTree, splitBalancedList } from './ingredient-parser';
-import { normalizeNutritionBundle } from './nutrition-parser';
+import { filterMeasurementColumns, normalizeNutritionBundle, pruneTableRowsToColumns } from './nutrition-parser';
 
 /** Strips test-harness metadata keys (synthetic, description) before strict model validation. */
 export function stripFixtureMetadata<T extends Record<string, unknown>>(raw: T): Record<string, unknown> {
@@ -277,10 +277,15 @@ export function enrichAnalysisWithLabelDetails(
     footnotes: raw.ingredientsFootnotes,
   });
 
-  const nutritionTablesWithPanel = raw.nutritionTables.map(t => ({
-    ...t,
-    panelId: t.panelId ?? options.panelId ?? 'panel_1',
-  }));
+  const nutritionTablesWithPanel = raw.nutritionTables.map(t => {
+    const columns = filterMeasurementColumns(t.columns, t.rows);
+    return {
+      ...t,
+      columns,
+      rows: pruneTableRowsToColumns(columns, t.rows),
+      panelId: t.panelId ?? options.panelId ?? 'panel_1',
+    };
+  });
 
   const nutritionNormalized = normalizeNutritionBundle({
     tables: nutritionTablesWithPanel,

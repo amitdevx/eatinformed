@@ -385,5 +385,38 @@ void main() {
       FoodScanService.instance.enrichScanPanel(photo, baseScanId: base.scanId, panelType: 'nutrition'),
       throwsException,
     );
+
+    // Prefixed pack phrases & VLM dummy "Nutrient" column stripping in Dart
+    final netQty = LabelIntelligenceEngine.parsePackOrServingQuantity('Net quantity 200 g');
+    expect(netQty.value, 200);
+    expect(netQty.unit, 'g');
+    expect(LabelIntelligenceEngine.parsePackOrServingQuantity('Servings per pack 5').value, 5);
+
+    final withDummyHeader = FoodScanResult(
+      scanId: 'f' * 64,
+      productName: 'Merged Oat Cereal',
+      ingredients: const ['Rolled oats (40%)'],
+      allergenEvidenceStatus: 'readable',
+      scannedAt: DateTime(2026, 12, 6),
+      labelDetails: {
+        'version': 2,
+        'pack': {'netQuantityRaw': 'Net quantity 200 g', 'servingsPerContainerRaw': 'Servings per pack 5'},
+        'nutritionTables': [
+          {
+            'id': 't1',
+            'state': 'as_sold',
+            'columns': [
+              {'id': 'c1', 'rawHeader': 'Nutrient', 'basis': 'other', 'kind': 'amount'},
+              {'id': 'c2', 'rawHeader': 'Per 100 g', 'basis': 'per100g', 'kind': 'amount'},
+            ],
+            'rows': [
+              {'id': 'r1', 'name': 'Energy', 'unitRaw': 'kcal', 'cells': {'c1': null, 'c2': '420 kcal'}},
+            ],
+          },
+        ],
+      },
+    );
+    final parsedDummy = ParsedLabelDetails.fromResult(withDummyHeader);
+    expect(parsedDummy.nutritionTables.first.columns.map((c) => c.rawHeader).toList(), ['Per 100 g']);
   });
 }

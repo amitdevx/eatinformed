@@ -101,13 +101,30 @@ export default function NutritionChart({ data, servingSizeLabel, analysis }: Nut
   const tables = normalizedBundle.tables;
   const activeTable = tables[Math.min(tableIdx, Math.max(0, tables.length - 1))];
 
+  const visibleColumns = useMemo(() => {
+    if (!activeTable?.columns?.length) return [];
+    const filtered = activeTable.columns.filter(col => {
+      const isLabelHeader =
+        col.basis === 'other' &&
+        col.kind === 'amount' &&
+        /^(?:nutrients?|nutrition(?:\s+facts|\s+information)?|components?|items?)$/i.test(col.rawHeader.trim());
+      if (!isLabelHeader) return true;
+      return activeTable.rows.some(row => row.cells[col.id] && row.cells[col.id].qualifier !== 'unknown');
+    });
+    return filtered.length > 0 ? filtered : activeTable.columns;
+  }, [activeTable]);
+
   const activeColumn = (() => {
-    if (!activeTable?.columns?.length) return null;
+    if (!visibleColumns.length) return null;
     if (selectedColId) {
-      const found = activeTable.columns.find(c => c.id === selectedColId);
+      const found = visibleColumns.find(c => c.id === selectedColId);
       if (found) return found;
     }
-    return activeTable.columns.find(c => c.kind === 'amount') ?? activeTable.columns[0];
+    return (
+      visibleColumns.find(c => c.kind === 'amount' && (c.basis === 'per100g' || c.basis === 'per100mL' || c.basis === 'serving' || c.basis === 'pack')) ??
+      visibleColumns.find(c => c.kind === 'amount') ??
+      visibleColumns[0]
+    );
   })();
 
   const compatibleSource = (() => {
@@ -252,7 +269,7 @@ export default function NutritionChart({ data, servingSizeLabel, analysis }: Nut
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
-              {activeTable.columns.map(col => (
+              {visibleColumns.map(col => (
                 <Button
                   key={col.id}
                   type="button"

@@ -516,6 +516,38 @@ class LabelIntelligenceEngine {
     );
   }
 
+  /// Parses prefixed pack/serving phrases (e.g. "Net quantity 200 g", "Servings per pack 5")
+  /// while preserving exact raw label text.
+  static ParsedLabelQuantity parsePackOrServingQuantity(String? rawInput, {String? fallbackUnitRaw}) {
+    final direct = parseCellQuantity(rawInput, fallbackUnitRaw: fallbackUnitRaw);
+    if (direct.qualifier != LabelValueQualifier.unknown || rawInput == null) return direct;
+    final trimmed = rawInput.trim();
+    final stripped = trimmed
+        .replaceFirst(
+          RegExp(
+            r'^(?:net\s*(?:qty|quantity|weight|wt\.?|vol(?:ume)?|contents?)|servings?\s*(?:per\s*(?:pack(?:age)?|container|box|bottle|bag))?|serving\s*size|portion\s*size|drained\s*(?:wt\.?|weight)|pack(?:age)?\s*size)\s*[:=-]?\s*',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceFirst(RegExp(r'\s*(?:servings?|portions?|packs?)\s*$', caseSensitive: false), '')
+        .trim();
+    if (stripped.isEmpty || stripped == trimmed) return direct;
+    final reparsed = parseCellQuantity(stripped, fallbackUnitRaw: fallbackUnitRaw);
+    if (reparsed.qualifier == LabelValueQualifier.unknown) return direct;
+    return ParsedLabelQuantity(
+      raw: trimmed,
+      qualifier: reparsed.qualifier,
+      value: reparsed.value,
+      minValue: reparsed.minValue,
+      maxValue: reparsed.maxValue,
+      unit: reparsed.unit,
+      unitRaw: reparsed.unitRaw,
+      ambiguousNumber: reparsed.ambiguousNumber,
+      caveat: reparsed.caveat,
+    );
+  }
+
   static LabelScaleResult scaleQuantity(
     ParsedLabelQuantity parsed,
     double sourceBasisAmount,
@@ -1044,13 +1076,13 @@ class ParsedLabelDetails {
             raw: s['raw']?.toString() ?? '',
             householdMeasureRaw: s['householdMeasureRaw']?.toString(),
             metricQuantity: metricRaw != null && metricRaw.isNotEmpty
-                ? LabelIntelligenceEngine.parseCellQuantity(metricRaw)
+                ? LabelIntelligenceEngine.parsePackOrServingQuantity(metricRaw)
                 : null,
             countQuantity: countRaw != null && countRaw.isNotEmpty
-                ? LabelIntelligenceEngine.parseCellQuantity(countRaw)
+                ? LabelIntelligenceEngine.parsePackOrServingQuantity(countRaw)
                 : null,
             servingsPerContainer: spcRaw != null && spcRaw.isNotEmpty
-                ? LabelIntelligenceEngine.parseCellQuantity(spcRaw)
+                ? LabelIntelligenceEngine.parsePackOrServingQuantity(spcRaw)
                 : null,
             prepState: LabelIntelligenceEngine.parsePrepState(s['prepState']?.toString()),
           ),
@@ -1107,13 +1139,26 @@ class ParsedLabelDetails {
             );
           }
         }
+        final filteredCols = cols.where((col) {
+          final isLabelHeader =
+              col.basis == LabelColumnBasis.other &&
+              col.kind == LabelColumnKind.amount &&
+              RegExp(r'^(?:nutrients?|nutrition(?:\s+facts|\s+information)?|components?|items?)$', caseSensitive: false)
+                  .hasMatch(col.rawHeader.trim());
+          if (!isLabelHeader) return true;
+          return rows.any((row) {
+            final c = row.cells[col.id];
+            return c != null && c.qualifier != LabelValueQualifier.unknown;
+          });
+        }).toList();
+        final finalCols = filteredCols.isNotEmpty ? filteredCols : cols;
         tables.add(
           LabelNutritionTableV2(
             id: t['id']?.toString() ?? 't1',
             panelId: t['panelId']?.toString(),
             rawHeader: t['rawHeader']?.toString(),
             state: LabelIntelligenceEngine.parsePrepState(t['state']?.toString()),
-            columns: cols,
+            columns: finalCols,
             rows: rows,
             footnotes: (t['footnotes'] as List?)?.map((e) => e.toString()).toList() ?? const [],
           ),
