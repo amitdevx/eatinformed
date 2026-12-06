@@ -8,6 +8,7 @@ import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/app/startup_coordinator.dart';
 import 'package:eatinformed/app/startup_gate.dart';
 import 'package:eatinformed/l10n/l10n.dart';
+import 'package:eatinformed/main.dart' show initializeAppStateForTest;
 import 'package:eatinformed/models/food_contracts.dart';
 import 'package:eatinformed/services/food_auth_service.dart';
 import 'package:eatinformed/services/local_store.dart';
@@ -625,6 +626,132 @@ void main() {
         }
       },
     );
+  });
+
+  group('End-to-end main.dart _initializeAppState integration', () {
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    late Directory tempDocs;
+
+    setUp(() async {
+      tempDocs = await Directory.systemTemp.createTemp('eatinformed-launch-v3-');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        pathProvider,
+        (_) async => tempDocs.path,
+      );
+      Store.instance.resetForTest();
+    });
+
+    tearDown(() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        pathProvider,
+        null,
+      );
+      Store.instance.resetForTest();
+      if (await tempDocs.exists()) {
+        await tempDocs.delete(recursive: true);
+      }
+    });
+
+    Future<void> waitForCoordinatorSettled(WidgetTester tester, StartupCoordinator coord) async {
+      for (var i = 0; i < 100 && coord.attemptActive; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+    }
+
+    testWidgets(
+      'G07/G10: Real main initializer restores offline member with allergies and enters AppShell without deleting credentials',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'eatinformed_v1': jsonEncode({'onboarded': true, 'calm': false, 'theme': 'dark'}),
+          'auth_user': jsonEncode(
+            const FoodAccount(
+              uid: 'real-offline-member',
+              isGuest: false,
+              name: 'Sam',
+              handle: 'sam',
+              isVerified: true,
+              state: AccountState.signedIn,
+            ).toJson(),
+          ),
+          'food_account_state_real-offline-member': jsonEncode({
+            'allergies': {
+              'items': ['Peanut'],
+            },
+            'allergiesEdited': false,
+            'onboarded': true,
+            'milestones': {'welcome': '2026-01-01T00:00:00.000Z'},
+          }),
+        });
+        FlutterSecureStorage.setMockInitialValues({
+          'auth_session': jsonEncode({
+            'v': 1,
+            'token': 'expired',
+            'refreshToken': 'refresh',
+            'expiresAt': 1000,
+            'uid': 'real-offline-member',
+            'isGuest': false,
+          }),
+        });
+        FoodAuthService.instance.testHandler = (_, {guestToken}) async {
+          throw const MobileAuthHttpException(503, 'Offline / Upstream 503');
+        };
+
+        final coord = StartupCoordinator(initialize: initializeAppStateForTest);
+        addTearDown(coord.dispose);
+        await tester.pumpWidget(EatInformedApp(coordinator: coord));
+        await waitForCoordinatorSettled(tester, coord);
+        await tester.pumpAndSettle();
+
+        expect(FoodRepository.instance.account.uid, 'real-offline-member');
+        expect(FoodRepository.instance.account.state, AccountState.offline);
+        expect(FoodRepository.instance.allergies.items, ['Peanut']);
+        expect(find.byType(AppShell), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 500));
+      },
+    );
+
+    testWidgets(
+      'G10: Real main initializer surfaces storageFailure recovery on keystore error instead of logging in guest',
+      (tester) async {
+        FoodAuthService.instance.testSecureRead = (_) async =>
+            throw PlatformException(code: 'keystore_error', message: 'Cannot unlock storage');
+
+        final coord = StartupCoordinator(initialize: initializeAppStateForTest);
+        addTearDown(coord.dispose);
+        await tester.pumpWidget(EatInformedApp(coordinator: coord));
+        await waitForCoordinatorSettled(tester, coord);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppShell), findsNothing);
+        expect(find.text('EatInformed could not finish starting.'), findsOneWidget);
+        expect(
+          find.text('Saved account data could not be read. Your local data was kept intact.'),
+          findsOneWidget,
+        );
+        expect(find.byType(ElevatedButton), findsOneWidget);
+      },
+    );
+
+    testWidgets('G12: Real main initializer restores explicit signedOut and stored Calm Motion cleanly', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'eatinformed_v1': jsonEncode({'onboarded': true, 'calm': true}),
+        'explicit_signed_out': true,
+      });
+
+      final coord = StartupCoordinator(initialize: initializeAppStateForTest);
+      addTearDown(coord.dispose);
+      await tester.pumpWidget(EatInformedApp(coordinator: coord));
+      await waitForCoordinatorSettled(tester, coord);
+      await tester.pumpAndSettle();
+
+      expect(FoodRepository.instance.account.state, AccountState.signedOut);
+      expect(fit.calmMotion, isTrue);
+      expect(find.byType(AppShell), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+    });
   });
 }
 
