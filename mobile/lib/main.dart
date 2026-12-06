@@ -32,6 +32,10 @@ Future<void> main() async {
   runApp(const EatInformedApp(initializeTyped: _initializeAppState));
 }
 
+@visibleForTesting
+Future<StartupReadinessOutcome> initializeAppStateForTest(StartupAttemptContext attempt) =>
+    _initializeAppState(attempt);
+
 Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attempt) async {
   try {
     await Store.instance.init();
