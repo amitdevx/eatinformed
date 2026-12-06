@@ -1,28 +1,31 @@
 'use client';
 
-import { useRef, useCallback, useMemo } from 'react';
+import { useRef, useCallback, useMemo, useState } from 'react';
 import html2canvas from 'html2canvas';
 import { useToast } from '@/hooks/use-toast';
 import { type ProductAnalysisOutput } from '@/ai/flows/product-analysis-types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Star, AlertTriangle, ListChecks, FileText, CheckCircle, XCircle, Share2, Download, Copy, Twitter, FlaskConical } from 'lucide-react';
 import { Button } from '../ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import NutritionChart from './NutritionChart';
+import LabelCompositionChart from './LabelCompositionChart';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { SITE_URL } from '@/lib/constants';
 import { inspectAdditives } from '@/lib/additives';
+import { enrichAnalysisWithLabelDetails } from '@/lib/label/build-label-details';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 interface ResultsDisplayProps {
   data?: ProductAnalysisOutput | null;
   ingredientsData?: ProductAnalysisOutput | null;
   assessmentData?: ProductAnalysisOutput | null;
   imagePreviewUrl?: string | null;
+  comparableScans?: Array<{ id: string; productName: string; data: ProductAnalysisOutput }>;
+  onEnrichPanel?: (panelType: 'nutrition' | 'ingredients') => void;
 }
 
 const containerVariants = {
@@ -122,10 +125,17 @@ const novaLabels: Record<number, string> = {
 };
 
 export default function ResultsDisplay(props: ResultsDisplayProps) {
-  const analysisData = props.data || props.assessmentData || props.ingredientsData;
+  const rawAnalysis = props.data || props.assessmentData || props.ingredientsData;
+  const analysisData = useMemo(() => {
+    if (!rawAnalysis) return null;
+    if (rawAnalysis.labelDetails?.version === 2) return rawAnalysis;
+    return enrichAnalysisWithLabelDetails(rawAnalysis);
+  }, [rawAnalysis]);
   const { imagePreviewUrl } = props;
   const resultsCardRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
+  const [compareId, setCompareId] = useState<string>('');
 
   const additiveInspection = useMemo(() => {
     if (!analysisData) return { matchedEntries: [], unrecognizedCodes: [], additives: [], hasAdditives: false, catalogVersion: 1 };
@@ -280,6 +290,32 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
     });
   }, [analysisData, toast]);
 
+  const handleCopyRedactedJson = useCallback(() => {
+    if (!analysisData) return;
+    const redacted = {
+      productName: analysisData.productName,
+      brand: analysisData.brand,
+      novaGroup: analysisData.novaGroup,
+      ingredients: analysisData.ingredients,
+      nutrition: analysisData.nutrition,
+      allergenEvidence: analysisData.allergenEvidence,
+      additives: analysisData.additives,
+      labelDetails: analysisData.labelDetails
+        ? {
+            version: analysisData.labelDetails.version,
+            revision: analysisData.labelDetails.revision,
+            coverage: analysisData.labelDetails.coverage,
+            pack: analysisData.labelDetails.pack,
+            nutritionTables: analysisData.labelDetails.nutritionTables,
+            metadataNormalized: analysisData.labelDetails.metadataNormalized,
+          }
+        : undefined,
+    };
+    navigator.clipboard.writeText(JSON.stringify(redacted, null, 2)).then(() => {
+      toast({ title: 'Copied', description: 'Redacted JSON report copied (no photo/account data).' });
+    });
+  }, [analysisData, toast]);
+
   const handleShare = useCallback(
     async (platform: 'twitter' | 'whatsapp') => {
       const summaryText = generateSummaryText();
@@ -336,7 +372,11 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
   };
 
   return (
-    <motion.div variants={containerVariants} initial="hidden" animate="show">
+    <motion.div
+      variants={prefersReducedMotion ? undefined : containerVariants}
+      initial={prefersReducedMotion ? false : 'hidden'}
+      animate="show"
+    >
       <Card ref={resultsCardRef} className="w-full max-w-3xl mx-auto bg-card border-border shadow-sm rounded-3xl mt-6">
         <CardHeader className="text-center p-6 sm:p-8 border-b border-border">
           {imagePreviewUrl && (
@@ -555,46 +595,162 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
           </ResultSection>
 
           <ResultSection
-            title="Nutritional Panel"
+            title="Nutritional Panel & Serving Calculator"
             icon={<FileText className="h-4 w-4" />}
-            hidden={!nutrition || (!hasStructuredNutrition && !nutrition.rawText)}
+            hidden={!nutrition || (!hasStructuredNutrition && !nutrition.rawText && !(analysisData.labelDetails?.nutritionTables?.length))}
           >
-            {hasStructuredNutrition ? (
-              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-                <Table>
-                  <TableHeader className="bg-muted/50 border-b border-border">
-                    <TableRow className="border-b-border">
-                      <TableHead className="font-semibold text-xs text-foreground uppercase tracking-wider">Nutrient</TableHead>
-                      <TableHead className="text-right font-semibold text-xs text-foreground uppercase tracking-wider">
-                        {nutrition.servingSizeLabel
-                          ? `Per ${nutrition.servingSizeLabel.replace(/Serving size: /i, '') || 'Serving'}`
-                          : 'Per Serving'}
-                      </TableHead>
-                      <TableHead className="text-right font-semibold text-xs text-foreground uppercase tracking-wider">Per 100g/mL</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {nutrition.nutrients?.map((item, index) => (
-                      <TableRow key={index} className="border-b-border hover:bg-muted/30 transition-colors">
-                        <TableCell className="font-medium text-xs sm:text-sm text-foreground">{item.nutrient}</TableCell>
-                        <TableCell className="text-right text-xs sm:text-sm text-muted-foreground">{item.perServing ?? '-'}</TableCell>
-                        <TableCell className="text-right text-xs sm:text-sm text-muted-foreground">{item.per100g ? `${item.per100g} /100 g` : item.per100mL ? `${item.per100mL} /100 mL` : '—'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+            {hasStructuredNutrition || (analysisData.labelDetails?.nutritionTables?.length ?? 0) > 0 ? (
+              <NutritionChart
+                data={nutrition?.nutrients ?? []}
+                servingSizeLabel={nutrition?.servingSizeLabel}
+                analysis={analysisData}
+              />
             ) : (
               <div className="bg-muted/30 p-4 rounded-2xl border border-border">
                 <p className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed">{nutrition?.rawText}</p>
               </div>
             )}
-            {hasStructuredNutrition && (
-              <div className="mt-6">
-                <NutritionChart data={nutrition.nutrients!} servingSizeLabel={nutrition.servingSizeLabel} />
-              </div>
-            )}
           </ResultSection>
+
+          {(analysisData.ingredients?.length > 0 || Boolean(analysisData.labelDetails?.ingredientsRaw)) && (
+            <ResultSection title="Composition & Ingredient Mix" icon={<ListChecks className="h-4 w-4" />}>
+              <LabelCompositionChart
+                ingredients={analysisData.ingredients ?? []}
+                ingredientsRaw={analysisData.labelDetails?.ingredientsRaw}
+                precomputedTree={analysisData.labelDetails?.ingredientTree}
+              />
+            </ResultSection>
+          )}
+
+          {analysisData.labelDetails && (
+            <ResultSection title="Label Evidence, Pack & Coverage" icon={<FileText className="h-4 w-4" />}>
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.entries(analysisData.labelDetails.coverage).map(([section, status]) => (
+                    <Badge key={section} variant="outline" className="text-[11px] capitalize">
+                      {section}: {String(status).replace(/_/g, ' ')}
+                    </Badge>
+                  ))}
+                  <Badge variant="outline" className="text-[11px]">
+                    Rev {analysisData.labelDetails.revision ?? 1} · {analysisData.labelDetails.sourcePanels?.length ?? 1} panel(s)
+                  </Badge>
+                </div>
+                {analysisData.labelDetails.ingredientsRaw && (
+                  <div className="rounded-xl border border-border bg-muted/30 p-3">
+                    <div className="font-semibold text-foreground mb-1">Exact Extracted Ingredient Text</div>
+                    <p className="text-muted-foreground leading-relaxed">{analysisData.labelDetails.ingredientsRaw}</p>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-muted-foreground">
+                  {analysisData.labelDetails.pack?.netQuantityRaw && (
+                    <div><strong className="text-foreground">Net quantity:</strong> {analysisData.labelDetails.pack.netQuantityRaw}</div>
+                  )}
+                  {analysisData.labelDetails.pack?.servingsPerContainerRaw && (
+                    <div><strong className="text-foreground">Servings/pack:</strong> {analysisData.labelDetails.pack.servingsPerContainerRaw}</div>
+                  )}
+                  {analysisData.labelDetails.metadataNormalized?.storage && (
+                    <div><strong className="text-foreground">Storage:</strong> {analysisData.labelDetails.metadataNormalized.storage}</div>
+                  )}
+                  {analysisData.labelDetails.metadataNormalized?.dateRaw && (
+                    <div>
+                      <strong className="text-foreground">Date:</strong> {analysisData.labelDetails.metadataNormalized.dateRaw}
+                      {analysisData.labelDetails.metadataNormalized.parsedIsoDate
+                        ? ` (${analysisData.labelDetails.metadataNormalized.parsedIsoDate})`
+                        : ''}
+                    </div>
+                  )}
+                  {analysisData.labelDetails.metadataNormalized?.batch && (
+                    <div><strong className="text-foreground">Batch:</strong> {analysisData.labelDetails.metadataNormalized.batch}</div>
+                  )}
+                  {analysisData.labelDetails.metadataNormalized?.manufacturer && (
+                    <div><strong className="text-foreground">Manufacturer:</strong> {analysisData.labelDetails.metadataNormalized.manufacturer}</div>
+                  )}
+                </div>
+                {!imagePreviewUrl && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Source photo is stored only on the device session that captured it; history records retain extracted label text for privacy.
+                  </p>
+                )}
+                {props.onEnrichPanel && analysisData.labelDetails.completeness?.missingNutritionPanel && (
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl text-xs"
+                      onClick={() => props.onEnrichPanel?.('nutrition')}
+                    >
+                      Add nutrition panel photo (uses 1 scan credit)
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </ResultSection>
+          )}
+
+          {props.comparableScans && props.comparableScans.length > 0 && (
+            <ResultSection title="Compare With Saved Scan" icon={<ListChecks className="h-4 w-4" />}>
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  {props.comparableScans.slice(0, 6).map(item => (
+                    <Button
+                      key={item.id}
+                      type="button"
+                      size="sm"
+                      variant={compareId === item.id ? 'default' : 'outline'}
+                      className="rounded-xl text-xs h-7"
+                      onClick={() => setCompareId(prev => (prev === item.id ? '' : item.id))}
+                    >
+                      {item.productName}
+                    </Button>
+                  ))}
+                </div>
+                {compareId && (() => {
+                  const chosen = props.comparableScans?.find(c => c.id === compareId);
+                  if (!chosen) return null;
+                  const b = chosen.data.labelDetails?.version === 2 ? chosen.data : enrichAnalysisWithLabelDetails(chosen.data);
+                  const tA = analysisData.labelDetails?.nutritionTables?.[0];
+                  const tB = b.labelDetails?.nutritionTables?.[0];
+                  if (!tA || !tB) {
+                    return <p className="text-muted-foreground">Selected scan has no structured nutrition table.</p>;
+                  }
+                  if (tA.state !== 'unknown' && tB.state !== 'unknown' && tA.state !== tB.state) {
+                    return <p className="text-amber-600 dark:text-amber-400">Cannot compare as-sold against as-prepared nutrition tables.</p>;
+                  }
+                  const cA = tA.columns.find(c => (c.basis === 'per100g' || c.basis === 'per100mL') && c.kind === 'amount');
+                  const cB = tB.columns.find(c => c.basis === cA?.basis && c.kind === 'amount');
+                  if (!cA || !cB) {
+                    return <p className="text-muted-foreground">No shared per 100 g or per 100 mL basis between these two scans.</p>;
+                  }
+                  return (
+                    <div className="rounded-xl border border-border overflow-hidden">
+                      <table className="w-full text-xs">
+                        <thead className="bg-muted/50 border-b border-border">
+                          <tr>
+                            <th className="p-2 text-left">Nutrient ({cA.rawHeader})</th>
+                            <th className="p-2 text-right">{analysisData.productName || 'Current'}</th>
+                            <th className="p-2 text-right">{chosen.productName}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {tA.rows.map(rA => {
+                            const rB = tB.rows.find(r => r.name.toLowerCase() === rA.name.toLowerCase());
+                            return (
+                              <tr key={rA.id} className="border-b border-border last:border-0">
+                                <td className="p-2 font-medium">{rA.name}</td>
+                                <td className="p-2 text-right">{rA.cells[cA.id] ?? '—'}</td>
+                                <td className="p-2 text-right">{rB?.cells[cB.id] ?? '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+              </div>
+            </ResultSection>
+          )}
         </CardContent>
         <CardFooter className="flex flex-col items-center space-y-4 p-6 sm:p-8 bg-muted/20 rounded-b-3xl border-t border-border">
           <motion.div variants={itemVariants} className="flex flex-wrap gap-2.5 justify-center">
@@ -620,6 +776,10 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
                 <DropdownMenuItem onClick={handleCopyIngredients} className="cursor-pointer hover:bg-muted rounded-xl text-xs">
                   <ListChecks className="mr-2 h-3.5 w-3.5 shrink-0" />
                   <span>Copy Ingredients</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleCopyRedactedJson} className="cursor-pointer hover:bg-muted rounded-xl text-xs">
+                  <Copy className="mr-2 h-3.5 w-3.5 shrink-0" />
+                  <span>Copy JSON (Redacted)</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="bg-border" />
                 <DropdownMenuItem onClick={() => handleShare('twitter')} className="cursor-pointer hover:bg-muted rounded-xl text-xs">

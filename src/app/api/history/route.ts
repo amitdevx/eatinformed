@@ -90,6 +90,14 @@ export async function GET(request: NextRequest) {
           : ingredientsList.length > 0
           ? inspectAdditives(ingredientsList).hasAdditives
           : (Array.isArray(nested.additives) && nested.additives.length > 0 ? true : null);
+      const nestedDetails =
+        nested.labelDetails && typeof nested.labelDetails === 'object'
+          ? (nested.labelDetails as Record<string, unknown>)
+          : null;
+      const nestedCompleteness =
+        nestedDetails?.completeness && typeof nestedDetails.completeness === 'object'
+          ? (nestedDetails.completeness as Record<string, unknown>)
+          : null;
       return {
         id: row.id ?? d.id,
         timestamp: row.timestamp,
@@ -103,6 +111,14 @@ export async function GET(request: NextRequest) {
         warningCount: Array.isArray(nested.warnings) ? nested.warnings.length : 0,
         allergenEvidenceStatus: typeof evidence?.status === 'string' ? evidence.status : 'not_assessed',
         hasAdditives,
+        ...(nestedDetails ? {
+          labelDetailsSummary: {
+            version: nestedDetails.version ?? 2,
+            revision: nestedDetails.revision ?? 1,
+            missingNutritionPanel: nestedCompleteness?.missingNutritionPanel ?? false,
+            panelCount: Array.isArray(nestedDetails.sourcePanels) ? nestedDetails.sourcePanels.length : 1,
+          },
+        } : {}),
         isSummary: true,
       };
     });

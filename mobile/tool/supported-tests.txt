@@ -6,6 +6,7 @@ test/food_localization_test.dart
 test/food_navigation_test.dart
 test/food_onboarding_test.dart
 test/food_result_evidence_test.dart
+test/food_result_intelligence_v2_test.dart
 test/food_scan_service_test.dart
 test/food_ui_audit_geometry_test.dart
 test/legacy_session_startup_test.dart

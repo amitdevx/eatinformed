@@ -9,6 +9,7 @@ import { adminAuth, adminDb } from '../src/lib/firebase-admin';
 import { authenticate } from '../src/lib/request';
 import { ScanStore } from '../src/lib/quota';
 import { createScanHandler } from '../src/lib/scan-service';
+import { createEnrichHandler } from '../src/lib/scan-enrich-service';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { POST as authPost, GET as authGet } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
@@ -776,4 +777,87 @@ test('R3-003/007/009/015: milestones returned on scan+replay, corrupt image refu
   const legacyItem = summaryItems.find(i => i.productName === 'Legacy Minimal');
   assert.equal(insItem?.hasAdditives, true);
   assert.equal(legacyItem?.hasAdditives, null);
+});
+
+test('LI-11: multi-panel enrichment merges atomically, preserves conflicts, replays cleanly, and isolates owners', async () => {
+  const owner = await login(true);
+  const attacker = await login(true);
+  const jpeg = await sharp({ create: { width: 24, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validImage = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+
+  const scanHandler = createScanHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'partial',
+      productName: 'Oat Cereal',
+      ingredients: ['Rolled oats (100%)'],
+      allergenEvidence: { containsStatements: ['Contains: Oats'], mayContainStatements: [], status: 'readable' },
+      rawExtraction: {
+        coverage: { ingredients: 'readable', nutrition: 'not_seen', allergens: 'readable', identity: 'readable', pack: 'not_seen', metadata: 'not_seen' },
+        ingredientsRaw: 'Rolled oats (100%)',
+        ingredientsBasisRaw: 'product',
+        ingredientsBasisText: 'by final product mass',
+      },
+    }),
+  );
+
+  const initKey = `enrich-init-${randomUUID()}`;
+  const initResp = await scanHandler(req('/api/scan', owner.token, { image: validImage }, 'POST', { 'idempotency-key': initKey }));
+  assert.equal(initResp.status, 200);
+  const initJson = await initResp.json();
+  const baseScanId = String(initJson.scanId);
+  assert.equal(initJson.labelDetails?.completeness?.missingNutritionPanel, true);
+  assert.equal(initJson.totalScans, 1);
+
+  const enrichHandler = createEnrichHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'partial',
+      productName: 'Oat Cereal Variant',
+      rawExtraction: {
+        coverage: { ingredients: 'not_seen', nutrition: 'readable', allergens: 'not_seen', identity: 'readable', pack: 'readable', metadata: 'not_seen' },
+        pack: { netQuantityRaw: '200 g', drainedQuantityRaw: null, unitCountRaw: null, multipackUnitQuantityRaw: null, servingsPerContainerRaw: '5' },
+        servingDefinitions: [{ id: 's1', raw: '40 g', householdMeasureRaw: null, countRaw: null, unitRaw: null, metricRaw: '40 g', servingsPerContainerRaw: '5', prepState: 'as_sold', source: null }],
+        nutritionTables: [
+          {
+            id: 't1',
+            state: 'as_sold',
+            columns: [{ id: 'c1', rawHeader: 'Per 100 g', basis: 'per100g', kind: 'amount' }],
+            rows: [{ id: 'r1', name: 'Energy', unitRaw: 'kcal', cells: { c1: '420 kcal' } }],
+          },
+        ],
+      },
+    }),
+  );
+
+  // Cross-account enrichment attempt fails 404 and refunds attacker credit.
+  const attackResp = await enrichHandler(
+    req('/api/scan/enrich', attacker.token, { baseScanId, panelType: 'nutrition', image: validImage }, 'POST', { 'idempotency-key': `atk-${randomUUID()}` }),
+  );
+  assert.equal(attackResp.status, 404);
+  const attackerQuota = await (await scanGet(req('/api/scan?quota=true', attacker.token, undefined, 'GET'))).json();
+  assert.equal(attackerQuota.quota.remaining, 50);
+
+  // Owner enrichment consumes 1 credit, bumps revision to 2, records name conflict, preserves single history record.
+  const enrichKey = `enrich-nut-${randomUUID()}`;
+  const enrichResp = await enrichHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage }, 'POST', { 'idempotency-key': enrichKey }),
+  );
+  assert.equal(enrichResp.status, 200);
+  const enrichJson = await enrichResp.json();
+  assert.equal(enrichJson.scanId, baseScanId);
+  assert.equal(enrichJson.revision, 2);
+  assert.equal(enrichJson.labelDetails?.sourcePanels?.length, 2);
+  assert.equal(enrichJson.labelDetails?.completeness?.missingNutritionPanel, false);
+  assert.ok(enrichJson.labelDetails?.multiPanelConflicts?.some((c: { field: string }) => c.field === 'productName'));
+  assert.equal(enrichJson.totalScans, 1);
+
+  // Same-key replay returns exact revision without double charging
+  const replayResp = await enrichHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage }, 'POST', { 'idempotency-key': enrichKey }),
+  );
+  assert.equal(replayResp.status, 200);
+  const ownerQuota = await (await scanGet(req('/api/scan?quota=true', owner.token, undefined, 'GET'))).json();
+  assert.equal(ownerQuota.quota.remaining, 48);
+
+  const histDocs = await adminDb!.collection('scanAccounts').doc(owner.user.uid).collection('history').get();
+  assert.equal(histDocs.size, 1);
 });

@@ -3,6 +3,8 @@ import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
 import { ApiError } from './api-error';
 import { inspectAdditives } from './additives';
+import { mergeMultiPanelAnalysis } from './label/build-label-details';
+import { ProductAnalysisOutputSchema } from '@/ai/flows/product-analysis-types';
 import type { Identity } from './request';
 export const GUEST_QUOTA_LIMIT = 4;
 export const GUEST_WINDOW_MS = 7_200_000;
@@ -359,6 +361,141 @@ export class ScanStore {
         });
       }
       return completed;
+    });
+  }
+  /** Atomically merges a multi-panel extraction into an existing owner-scoped history record (R21). */
+  async finishEnrichment(
+    identity: Identity,
+    key: string,
+    options: {
+      baseScanId: string;
+      panelType: 'nutrition' | 'ingredients' | 'pack' | 'other';
+      response: Record<string, unknown>;
+      status: number;
+      refundCredit?: boolean;
+      allergens?: string[];
+    },
+  ) {
+    const user = this.user(identity.uid), op = this.operation(identity.uid, key);
+    const profileRef = this.db.collection('profiles').doc(identity.uid);
+    const deletedRef = this.db.collection('deletedAccounts').doc(identity.uid);
+    const baseHistoryRef = user.collection('history').doc(options.baseScanId);
+    return this.db.runTransaction(async tx => {
+      const [account, operation, profile, deletedSnap, baseHistorySnap] = await tx.getAll(
+        user,
+        op,
+        profileRef,
+        deletedRef,
+        baseHistoryRef,
+      );
+      if (deletedSnap.exists || account.data()?.deletingAt || profile.data()?.deletingAt) {
+        throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      }
+      if (operation.data()?.state !== 'pending') {
+        throw new ApiError(409, 'operation_completed', 'This enrichment has already completed.');
+      }
+      const now = this.clock();
+      const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
+      const operationData = operation.data()!;
+      const expiresAt = typeof operationData.createdAt === 'number'
+        ? operationData.createdAt + OPERATION_REPLAY_TTL_MS
+        : now + OPERATION_REPLAY_TTL_MS;
+
+      if (!baseHistorySnap.exists) {
+        const refundedEvents = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs && e.id !== op.id);
+        tx.set(user, { events: refundedEvents }, { merge: true });
+        const quota = quotaStatus(refundedEvents, identity.isGuest, now);
+        const notFoundPayload = {
+          status: 'error',
+          schemaVersion: 1,
+          code: 'not_found',
+          error: 'Original scan record no longer exists.',
+          retryDisposition: 'new_attempt',
+          operationState: 'complete',
+          quota,
+          customerQuota: quota,
+        };
+        tx.update(op, {
+          state: 'complete',
+          response: notFoundPayload,
+          status: 404,
+          expiresAt: Timestamp.fromMillis(expiresAt),
+        });
+        return { status: 404, payload: notFoundPayload };
+      }
+
+      const refundCredit = options.refundCredit === true || isServiceFailureRefundable(options.status);
+      let nextEvents: Event[] = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
+      if (refundCredit) {
+        nextEvents = nextEvents.filter(e => e.id !== op.id);
+        tx.set(user, { events: nextEvents }, { merge: true });
+      }
+      const quota = quotaStatus(nextEvents, identity.isGuest, now);
+
+      if (options.status !== 200) {
+        const failed = JSON.parse(JSON.stringify({
+          ...options.response,
+          operationState: 'complete',
+          retryDisposition: options.response.retryDisposition ?? 'new_attempt',
+          quota,
+          customerQuota: quota,
+        }));
+        tx.update(op, {
+          state: 'complete',
+          response: failed,
+          status: options.status,
+          expiresAt: Timestamp.fromMillis(expiresAt),
+        });
+        return { status: options.status, payload: failed };
+      }
+
+      const existingRow = baseHistorySnap.data()!;
+      const existingData = (existingRow.data && typeof existingRow.data === 'object' ? existingRow.data : existingRow) as Record<string, unknown>;
+      const parsedBase = ProductAnalysisOutputSchema.parse(existingData);
+      const parsedIncoming = ProductAnalysisOutputSchema.parse(options.response);
+      const merged = mergeMultiPanelAnalysis(parsedBase, parsedIncoming, {
+        panelId: op.id,
+        panelType: options.panelType,
+        capturedAt: new Date(operationData.createdAt || now).toISOString(),
+        allergens: options.allergens,
+      });
+
+      const nextMilestones = { ...((profile.data()?.milestones as Record<string, string> | undefined) || {}) };
+      if (!nextMilestones.additive_detective && merged.hasAdditives) {
+        nextMilestones.additive_detective = new Date(now).toISOString();
+        tx.set(profileRef, { milestones: nextMilestones }, { merge: true });
+      }
+
+      const completed = JSON.parse(JSON.stringify({
+        ...existingData,
+        ...merged,
+        schemaVersion: 1,
+        scanId: options.baseScanId,
+        revision: merged.labelDetails?.revision ?? 2,
+        milestones: nextMilestones,
+        operationState: 'complete',
+        quota,
+        customerQuota: quota,
+        totalScans: account.data()?.totalScans || 0,
+        lifetimeScans: account.data()?.lifetimeScans ?? account.data()?.totalScans ?? 0,
+        scannedAt: existingData.scannedAt ?? new Date(existingRow.timestamp || now).toISOString(),
+      }));
+
+      tx.update(baseHistoryRef, {
+        productName: merged.productName,
+        brand: merged.brand,
+        rating: merged.rating,
+        novaGroup: merged.novaGroup,
+        hasAdditives: merged.hasAdditives ?? false,
+        data: completed,
+      });
+      tx.update(op, {
+        state: 'complete',
+        historyId: options.baseScanId,
+        status: 200,
+        expiresAt: Timestamp.fromMillis(expiresAt),
+      });
+      return { status: 200, payload: completed };
     });
   }
   // Settle abandoned pending scan leases without requiring a same-key client replay (EI-117).

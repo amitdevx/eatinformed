@@ -66,6 +66,9 @@ export function CheckPageClient() {
   const pendingScanAfterAuth = useRef<string | null>(null);
   const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
   const fileReadGeneration = useRef(0);
+  const enrichInputRef = useRef<HTMLInputElement>(null);
+  const pendingEnrichType = useRef<'nutrition' | 'ingredients' | null>(null);
+  const [selectedScanId, setSelectedScanId] = useState<string | null>(null);
 
   // Automatically load sample product if requested via query param
   useEffect(() => {
@@ -581,6 +584,7 @@ export function CheckPageClient() {
           if (typeof data.scanId !== 'string' || !/^[a-f0-9]{64}$/.test(data.scanId)) {
             throw new Error('The server did not return a valid saved scan record. Please retry.');
           }
+          setSelectedScanId(data.scanId);
           setAnalysisData(data);
           saveToHistory(data, photoDataUri);
           scanKey.current = null;
@@ -675,6 +679,7 @@ export function CheckPageClient() {
     detailGeneration.current++;
     fileReadGeneration.current++;
     scanKey.current = null;
+    setSelectedScanId(null);
     setImagePreviewUrl(null);
     setAnalysisData(null);
     setError(null);
@@ -701,6 +706,7 @@ export function CheckPageClient() {
     const myHistoryGen = historyGeneration.current;
     const myScanGen = scanGeneration.current;
     setError(null);
+    setSelectedScanId(item.id);
     setImagePreviewUrl(item.imagePreviewUrl || null);
     if (item.data) {
       setIsLoading(false);
@@ -778,14 +784,87 @@ export function CheckPageClient() {
     }
   };
 
+  const handleEnrichPanel = useCallback((panelType: 'nutrition' | 'ingredients') => {
+    if (!user || !selectedScanId) {
+      toast({ variant: 'destructive', title: 'Unavailable', description: 'Open a saved scan under your account to attach another panel.' });
+      return;
+    }
+    pendingEnrichType.current = panelType;
+    enrichInputRef.current?.click();
+  }, [user, selectedScanId, toast]);
+
+  const handleEnrichFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const panelType = pendingEnrichType.current;
+    pendingEnrichType.current = null;
+    if (!file || !panelType || !user || !selectedScanId) return;
+    const ownerUid = user.uid;
+    const myGen = ++scanGeneration.current;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Could not read selected panel photo.'));
+        reader.readAsDataURL(file);
+      });
+      const token = await user.getIdToken();
+      if (activeHistoryUid.current !== ownerUid || scanGeneration.current !== myGen) return;
+      const resp = await fetch('/api/scan/enrich', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ baseScanId: selectedScanId, panelType, image: dataUrl }),
+      });
+      const data = await resp.json();
+      if (activeHistoryUid.current !== ownerUid || scanGeneration.current !== myGen) return;
+      if (!resp.ok || data.status !== 'success') {
+        throw new Error(data.error || 'Could not enrich scan with extra panel.');
+      }
+      setAnalysisData(data);
+      setRecentScans(prev =>
+        prev.map(item => (item.id === selectedScanId ? { ...item, productName: data.productName || item.productName, data } : item)),
+      );
+      toast({ title: 'Panel Added', description: `Merged ${panelType} panel (Revision ${data.revision ?? 2}).` });
+    } catch (err) {
+      if (activeHistoryUid.current === ownerUid && scanGeneration.current === myGen) {
+        toast({ variant: 'destructive', title: 'Enrichment Failed', description: err instanceof Error ? err.message : 'Retry with a clearer photo.' });
+      }
+    } finally {
+      if (activeHistoryUid.current === ownerUid && scanGeneration.current === myGen) {
+        setIsLoading(false);
+      }
+    }
+  };
+
   if (analysisData) {
+    const comparable = recentScans
+      .filter(s => s.id !== selectedScanId && Boolean(s.data))
+      .map(s => ({ id: s.id, productName: s.productName || 'Saved scan', data: s.data }));
     return (
       <motion.div 
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
       >
-        <ResultsDisplay data={analysisData} imagePreviewUrl={imagePreviewUrl} />
+        <input
+          ref={enrichInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={handleEnrichFileSelected}
+        />
+        <ResultsDisplay
+          data={analysisData}
+          imagePreviewUrl={imagePreviewUrl}
+          comparableScans={comparable}
+          onEnrichPanel={selectedScanId && user ? handleEnrichPanel : undefined}
+        />
         <div className="text-center mt-10 mb-8">
           <Button onClick={handleReset} size="lg" className="rounded-full bg-foreground hover:bg-foreground/90 text-background text-xs sm:text-sm font-semibold px-7 py-3 transition-all active:scale-[0.98]">
             <RefreshCw className="mr-2 h-4 w-4" />

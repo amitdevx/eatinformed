@@ -177,7 +177,7 @@ void main() {
 
       final scrollable = find.byType(Scrollable).first;
       final state = tester.state<ScrollableState>(scrollable);
-      for (final offset in [0.0, 44.0, 100.0, 200.0]) {
+      for (final offset in [0.0, 44.0, 140.0, 200.0]) {
         state.position.jumpTo(offset);
         await tester.pumpAndSettle();
         // Exactly one SheetPage owns header & back button; back target >= 48dp and visible.
