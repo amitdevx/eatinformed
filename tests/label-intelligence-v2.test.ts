@@ -13,7 +13,7 @@ import { buildIngredientTree } from '@/lib/label/ingredient-parser';
 import { enrichAnalysisWithLabelDetails, stripFixtureMetadata } from '@/lib/label/build-label-details';
 import { convertEnergy, parseCellQuantity, scaleQuantity } from '@/lib/label/nutrition-parser';
 
-const FIXTURES_DIR = path.resolve(process.cwd(), '..', 'EatInformed-Result-Implementation-V2', 'fixtures');
+const FIXTURES_DIR = path.resolve(process.cwd(), 'tests', 'fixtures', 'label-v2');
 
 function readFixture<T = unknown>(name: string): T {
   return JSON.parse(fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8')) as T;

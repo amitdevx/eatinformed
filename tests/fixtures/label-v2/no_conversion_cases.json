@@ -1,0 +1,38 @@
+[
+  {
+    "case": "trace",
+    "expected": "trace, no numeric point"
+  },
+  {
+    "case": "mass to volume without density",
+    "expected": "unavailable"
+  },
+  {
+    "case": "1 cup, no metric weight",
+    "expected": "serving multiples only"
+  },
+  {
+    "case": "per prepared vs per dry",
+    "expected": "not comparable"
+  },
+  {
+    "case": "about 5 servings",
+    "expected": "approximate pack total only if appropriate"
+  },
+  {
+    "case": "E500(ii) vs E500",
+    "expected": "distinct codes"
+  },
+  {
+    "case": "24%^ unresolved basis",
+    "expected": "no definitive donut"
+  },
+  {
+    "case": "%DV without amount",
+    "expected": "reference percentage only"
+  },
+  {
+    "case": "conflicting declared vs calculated value",
+    "expected": "preserve both, review"
+  }
+]
