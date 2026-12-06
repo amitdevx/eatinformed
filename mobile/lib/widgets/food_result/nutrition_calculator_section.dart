@@ -61,7 +61,16 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
     _selectedTableIdx = _selectedTableIdx.clamp(0, tables.length - 1);
     final cols = tables[_selectedTableIdx].columns;
     if (cols.isNotEmpty) {
-      final preferred = cols.where((c) => c.kind == LabelColumnKind.amount).firstOrNull ?? cols.first;
+      final preferred = cols
+              .where((c) =>
+                  c.kind == LabelColumnKind.amount &&
+                  (c.basis == LabelColumnBasis.per100g ||
+                      c.basis == LabelColumnBasis.per100mL ||
+                      c.basis == LabelColumnBasis.serving ||
+                      c.basis == LabelColumnBasis.pack))
+              .firstOrNull ??
+          cols.where((c) => c.kind == LabelColumnKind.amount).firstOrNull ??
+          cols.first;
       _selectedColId = cols.any((c) => c.id == _selectedColId) ? _selectedColId : preferred.id;
     }
     final servMetric = widget.details.servingDefinitions.firstOrNull?.metricQuantity;
@@ -247,7 +256,7 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
     final servingCol = table.columns.where((c) => c.basis == LabelColumnBasis.serving && c.kind == LabelColumnKind.amount).firstOrNull;
     final packCol = table.columns.where((c) => c.basis == LabelColumnBasis.pack && c.kind == LabelColumnKind.amount).firstOrNull;
     final netQty = widget.details.metadata.netQuantityRaw != null
-        ? LabelIntelligenceEngine.parseCellQuantity(widget.details.metadata.netQuantityRaw)
+        ? LabelIntelligenceEngine.parsePackOrServingQuantity(widget.details.metadata.netQuantityRaw)
         : null;
     final packMass = netQty != null && netQty.value != null && compatSource != null &&
             ((LabelIntelligenceEngine.isMassUnit(netQty.unit) && compatSource.unit == 'g') ||
@@ -274,7 +283,15 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
     final macroPreview = <({String label, double grams, Color color})>[];
     final amountColForArc = selectedCol.kind == LabelColumnKind.amount
         ? selectedCol
-        : table.columns.where((c) => c.kind == LabelColumnKind.amount).firstOrNull;
+        : (table.columns
+                .where((c) =>
+                    c.kind == LabelColumnKind.amount &&
+                    (c.basis == LabelColumnBasis.per100g ||
+                        c.basis == LabelColumnBasis.per100mL ||
+                        c.basis == LabelColumnBasis.serving ||
+                        c.basis == LabelColumnBasis.pack))
+                .firstOrNull ??
+            table.columns.where((c) => c.kind == LabelColumnKind.amount).firstOrNull);
     if (amountColForArc != null) {
       var colorIdx = 0;
       for (final r in table.rows) {

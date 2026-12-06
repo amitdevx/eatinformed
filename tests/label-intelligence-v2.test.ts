@@ -10,8 +10,8 @@ import {
 import { EXTRACTION_SYSTEM_PROMPT_V2, analyzeProduct, hasUsableLabelEvidence } from '@/ai/flows/product-analysis';
 import { inspectAdditives } from '@/lib/additives';
 import { buildIngredientTree } from '@/lib/label/ingredient-parser';
-import { enrichAnalysisWithLabelDetails, stripFixtureMetadata } from '@/lib/label/build-label-details';
-import { convertEnergy, parseCellQuantity, scaleQuantity } from '@/lib/label/nutrition-parser';
+import { enrichAnalysisWithLabelDetails, mergeMultiPanelAnalysis, stripFixtureMetadata } from '@/lib/label/build-label-details';
+import { convertEnergy, parseCellQuantity, parsePackOrServingQuantity, scaleQuantity } from '@/lib/label/nutrition-parser';
 
 const FIXTURES_DIR = path.resolve(process.cwd(), 'tests', 'fixtures', 'label-v2');
 
@@ -256,4 +256,53 @@ test('LI-07/LI-12: V2 prompt excludes personal preferences and v1 records backfi
   assert.deepEqual(analyzed.ingredients, ['Rolled oats (100%)']);
   assert.equal(analyzed.labelDetails?.ingredientTree?.donutEligible, true);
   assert.equal(hasUsableLabelEvidence(analyzed), true);
+
+  // Prefixed pack phrases & dummy "Nutrient" column stripping survive multi-panel merge
+  assert.equal(parsePackOrServingQuantity('Net quantity 200 g').value, 200);
+  assert.equal(parsePackOrServingQuantity('Net quantity 200 g').unit, 'g');
+  assert.equal(parsePackOrServingQuantity('Servings per pack 5').value, 5);
+  const baseCrop = enrichAnalysisWithLabelDetails(
+    ProductAnalysisOutputSchema.parse({
+      status: 'partial',
+      rawExtraction: {
+        coverage: { ingredients: 'readable', nutrition: 'not_seen', allergens: 'readable' },
+        ingredientsRaw: 'Rolled oats (25.1%), Candied fruit and nut (24%^)',
+      },
+    }),
+  );
+  const incomingNut = enrichAnalysisWithLabelDetails(
+    ProductAnalysisOutputSchema.parse({
+      status: 'success',
+      productName: 'Oat & fruit cereal (demo)',
+      rawExtraction: {
+        coverage: { nutrition: 'readable', pack: 'readable' },
+        pack: { netQuantityRaw: 'Net quantity 200 g', servingsPerContainerRaw: 'Servings per pack 5' },
+        nutritionTables: [
+          {
+            id: 't1',
+            state: 'as_sold',
+            columns: [
+              { id: 'c1', rawHeader: 'Nutrient', basis: 'other', kind: 'amount' },
+              { id: 'c2', rawHeader: 'Per 100 g', basis: 'per100g', kind: 'amount' },
+            ],
+            rows: [{ id: 'r1', name: 'Energy', cells: { c1: null, c2: '420 kcal' } }],
+          },
+        ],
+      },
+    }),
+  );
+  const merged = mergeMultiPanelAnalysis(baseCrop, incomingNut, { panelId: 'p2', panelType: 'nutrition' });
+  assert.equal(merged.labelDetails?.nutritionNormalized?.packInfo.netQuantity?.value, 200);
+  assert.equal(merged.labelDetails?.nutritionNormalized?.packInfo.servingsPerContainer?.value, 5);
+  assert.deepEqual(
+    merged.labelDetails?.nutritionTables[0]?.columns.map(c => c.rawHeader),
+    ['Per 100 g'],
+  );
+  const normTables = (merged.labelDetails?.nutritionNormalized as {
+    tables?: Array<{ columns: Array<{ rawHeader: string }> }>;
+  })?.tables;
+  assert.deepEqual(
+    normTables?.[0]?.columns.map(c => c.rawHeader),
+    ['Per 100 g'],
+  );
 });
