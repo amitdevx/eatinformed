@@ -197,6 +197,9 @@ class FoodScanResult {
     this.novaGroup,
     this.healthRating,
     this.ratingValue,
+    this.labelDetails,
+    this.labelDetailsSummary,
+    this.revision = 1,
     this.isFixture = false,
     this.isLocalImport = false,
     this.isSummary = false,
@@ -222,6 +225,9 @@ class FoodScanResult {
   final int? novaGroup; // 1 to 4
   final String? healthRating; // e.g. '4.2/5'
   final double? ratingValue;
+  final Map<String, dynamic>? labelDetails;
+  final Map<String, dynamic>? labelDetailsSummary;
+  final int revision;
   final bool isFixture;
   final bool isLocalImport;
   final bool isSummary;
@@ -256,6 +262,9 @@ class FoodScanResult {
     int? novaGroup,
     String? healthRating,
     double? ratingValue,
+    Map<String, dynamic>? labelDetails,
+    Map<String, dynamic>? labelDetailsSummary,
+    int? revision,
     bool? isFixture,
     bool? isLocalImport,
     bool? isSummary,
@@ -280,6 +289,9 @@ class FoodScanResult {
     novaGroup: novaGroup ?? this.novaGroup,
     healthRating: healthRating ?? this.healthRating,
     ratingValue: ratingValue ?? this.ratingValue,
+    labelDetails: labelDetails ?? this.labelDetails,
+    labelDetailsSummary: labelDetailsSummary ?? this.labelDetailsSummary,
+    revision: revision ?? this.revision,
     isFixture: isFixture ?? this.isFixture,
     isLocalImport: isLocalImport ?? this.isLocalImport,
     isSummary: isSummary ?? this.isSummary,
@@ -309,6 +321,9 @@ class FoodScanResult {
     if (novaGroup != null) 'novaGroup': novaGroup,
     if (healthRating != null) 'healthRating': healthRating,
     if (ratingValue != null) 'ratingValue': ratingValue,
+    if (labelDetails != null) 'labelDetails': labelDetails,
+    if (labelDetailsSummary != null) 'labelDetailsSummary': labelDetailsSummary,
+    if (revision != 1) 'revision': revision,
     'isFixture': isFixture,
     if (isLocalImport) 'isLocalImport': true,
     if (isSummary) 'isSummary': true,
@@ -355,6 +370,10 @@ class FoodScanResult {
       ratingValue:
           parsedRating ??
           (healthRating == null ? null : double.tryParse(healthRating.split('/').first.trim())),
+      labelDetails: j['labelDetails'] is Map ? Map<String, dynamic>.from(j['labelDetails'] as Map) : null,
+      labelDetailsSummary:
+          j['labelDetailsSummary'] is Map ? Map<String, dynamic>.from(j['labelDetailsSummary'] as Map) : null,
+      revision: (j['revision'] as num?)?.toInt() ?? 1,
       isFixture: j['isFixture'] as bool? ?? false,
       isLocalImport: j['isLocalImport'] as bool? ?? false,
       isSummary: j['isSummary'] as bool? ?? false,
@@ -440,12 +459,96 @@ class FoodMilestone {
   ];
 }
 
+/// Account-scoped user annotations and non-destructive label corrections (R15, R16).
+class FoodScanAnnotation {
+  const FoodScanAnnotation({
+    required this.scanId,
+    this.isFavorite = false,
+    this.userNote = '',
+    this.correctedProductName,
+    this.correctedBrand,
+    this.correctedIngredientsRaw,
+    this.correctedServingSize,
+    this.correctionHistory = const [],
+    this.updatedAt,
+  });
+
+  final String scanId;
+  final bool isFavorite;
+  final String userNote;
+  final String? correctedProductName;
+  final String? correctedBrand;
+  final String? correctedIngredientsRaw;
+  final String? correctedServingSize;
+  final List<Map<String, dynamic>> correctionHistory;
+  final DateTime? updatedAt;
+
+  bool get hasCorrections =>
+      (correctedProductName?.isNotEmpty ?? false) ||
+      (correctedBrand?.isNotEmpty ?? false) ||
+      (correctedIngredientsRaw?.isNotEmpty ?? false) ||
+      (correctedServingSize?.isNotEmpty ?? false);
+
+  FoodScanAnnotation copyWith({
+    bool? isFavorite,
+    String? userNote,
+    String? correctedProductName,
+    bool clearProductName = false,
+    String? correctedBrand,
+    bool clearBrand = false,
+    String? correctedIngredientsRaw,
+    bool clearIngredients = false,
+    String? correctedServingSize,
+    bool clearServingSize = false,
+    List<Map<String, dynamic>>? correctionHistory,
+    DateTime? updatedAt,
+  }) => FoodScanAnnotation(
+    scanId: scanId,
+    isFavorite: isFavorite ?? this.isFavorite,
+    userNote: userNote ?? this.userNote,
+    correctedProductName: clearProductName ? null : (correctedProductName ?? this.correctedProductName),
+    correctedBrand: clearBrand ? null : (correctedBrand ?? this.correctedBrand),
+    correctedIngredientsRaw: clearIngredients ? null : (correctedIngredientsRaw ?? this.correctedIngredientsRaw),
+    correctedServingSize: clearServingSize ? null : (correctedServingSize ?? this.correctedServingSize),
+    correctionHistory: correctionHistory ?? this.correctionHistory,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'scanId': scanId,
+    'isFavorite': isFavorite,
+    if (userNote.isNotEmpty) 'userNote': userNote,
+    if (correctedProductName != null) 'correctedProductName': correctedProductName,
+    if (correctedBrand != null) 'correctedBrand': correctedBrand,
+    if (correctedIngredientsRaw != null) 'correctedIngredientsRaw': correctedIngredientsRaw,
+    if (correctedServingSize != null) 'correctedServingSize': correctedServingSize,
+    if (correctionHistory.isNotEmpty) 'correctionHistory': correctionHistory,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+  };
+
+  factory FoodScanAnnotation.fromJson(Map<String, dynamic> j) => FoodScanAnnotation(
+    scanId: j['scanId']?.toString() ?? '',
+    isFavorite: j['isFavorite'] == true,
+    userNote: j['userNote']?.toString() ?? '',
+    correctedProductName: j['correctedProductName']?.toString(),
+    correctedBrand: j['correctedBrand']?.toString(),
+    correctedIngredientsRaw: j['correctedIngredientsRaw']?.toString(),
+    correctedServingSize: j['correctedServingSize']?.toString(),
+    correctionHistory: [
+      for (final item in (j['correctionHistory'] as List?) ?? const [])
+        if (item is Map) Map<String, dynamic>.from(item),
+    ],
+    updatedAt: j['updatedAt'] is String ? DateTime.tryParse(j['updatedAt'] as String) : null,
+  );
+}
+
 /// Account-scoped repository providing unified projections across History, Home, and Passport.
 class FoodRepository extends ChangeNotifier {
   FoodRepository._();
   static final FoodRepository instance = FoodRepository._();
 
   final List<FoodScanResult> _scans = [];
+  final Map<String, FoodScanAnnotation> _annotations = {};
   final Map<String, DateTime> _earnedMilestones = {};
   FoodAllergies _allergies = const FoodAllergies();
   bool _allergiesEdited = false;
@@ -472,6 +575,10 @@ class FoodRepository extends ChangeNotifier {
   }
 
   List<FoodScanResult> get scans => List.unmodifiable(_scans);
+  FoodScanAnnotation annotationFor(String scanId) =>
+      _annotations[scanId] ?? FoodScanAnnotation(scanId: scanId);
+  List<FoodScanResult> get favoriteScans =>
+      List.unmodifiable(_scans.where((s) => _annotations[s.scanId]?.isFavorite == true));
   FoodAllergies get allergies => _allergies;
   bool get allergiesEdited => _allergiesEdited;
   FoodAccount get account => _account;
@@ -627,6 +734,18 @@ class FoodRepository extends ChangeNotifier {
         }
         _trimInMemoryScans();
       }
+      final annRaw = prefs.getString(_key('food_annotations', _account.uid));
+      if (annRaw != null && annRaw.isNotEmpty) {
+        final decoded = jsonDecode(annRaw);
+        if (decoded is Map<String, dynamic>) {
+          _annotations.clear();
+          decoded.forEach((k, v) {
+            if (v is Map<String, dynamic>) {
+              _annotations[k] = FoodScanAnnotation.fromJson(v);
+            }
+          });
+        }
+      }
       _evaluateMilestones();
       notifyListeners();
     } catch (e) {
@@ -695,6 +814,7 @@ class FoodRepository extends ChangeNotifier {
     final generation = ++_accountGeneration;
     if (changed) {
       _scans.clear();
+      _annotations.clear();
       _serverTotalScans = null;
       _serverLifetimeScans = null;
       _earnedMilestones.clear();
@@ -716,10 +836,19 @@ class FoodRepository extends ChangeNotifier {
       await prefs.remove('auth_user');
     }
     if (!changed) return;
-    final scansRaw = prefs.getString(_key('food_scans', acc.uid));
-    final stateRaw = prefs.getString(_key('food_account_state', acc.uid));
-    if (generation != _accountGeneration) return;
-    try {
+      final scansRaw = prefs.getString(_key('food_scans', acc.uid));
+      final stateRaw = prefs.getString(_key('food_account_state', acc.uid));
+      final annRaw = prefs.getString(_key('food_annotations', acc.uid));
+      if (generation != _accountGeneration) return;
+      try {
+        if (annRaw != null && annRaw.isNotEmpty) {
+          final decoded = jsonDecode(annRaw);
+          if (decoded is Map<String, dynamic>) {
+            decoded.forEach((k, v) {
+              if (v is Map<String, dynamic>) _annotations[k] = FoodScanAnnotation.fromJson(v);
+            });
+          }
+        }
       if (scansRaw != null) {
         for (final item in jsonDecode(scansRaw) as List<dynamic>) {
           if (item is Map<String, dynamic>) {
@@ -870,9 +999,105 @@ class FoodRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _persistAnnotations() {
+    final uid = _account.uid;
+    final generation = _accountGeneration;
+    final encoded = jsonEncode(_annotations.map((k, v) => MapEntry(k, v.toJson())));
+    _queueStorage(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_key('food_annotations', uid), encoded)) {
+        throw StateError('Local device storage declined the save.');
+      }
+      if (generation == _accountGeneration && _storagePersistenceError != null) {
+        _storagePersistenceError = null;
+        notifyListeners();
+      }
+    }).catchError((Object _) {
+      if (generation == _accountGeneration && _storagePersistenceError == null) {
+        _storagePersistenceError = 'Could not save annotations locally on this device.';
+        notifyListeners();
+      }
+    });
+  }
+
+  void toggleFavorite(String scanId) {
+    final current = annotationFor(scanId);
+    _annotations[scanId] = current.copyWith(isFavorite: !current.isFavorite, updatedAt: DateTime.now());
+    _persistAnnotations();
+    notifyListeners();
+  }
+
+  void saveUserNote(String scanId, String note) {
+    final current = annotationFor(scanId);
+    _annotations[scanId] = current.copyWith(userNote: note.trim(), updatedAt: DateTime.now());
+    _persistAnnotations();
+    notifyListeners();
+  }
+
+  void saveManualCorrection(
+    FoodScanResult original, {
+    String? productName,
+    String? brand,
+    String? ingredientsRaw,
+    String? servingSize,
+  }) {
+    final current = annotationFor(original.scanId);
+    final nextHistory = List<Map<String, dynamic>>.of(current.correctionHistory);
+    final now = DateTime.now().toIso8601String();
+    void record(String field, String? prev, String? next) {
+      if ((prev ?? '') != (next ?? '')) {
+        nextHistory.insert(0, {'field': field, 'from': prev ?? '', 'to': next ?? '', 'at': now});
+      }
+    }
+    final cleanName = productName?.trim();
+    final cleanBrand = brand?.trim();
+    final cleanIng = ingredientsRaw?.trim();
+    final cleanServing = servingSize?.trim();
+    record('productName', current.correctedProductName ?? original.productName, cleanName);
+    record('brand', current.correctedBrand ?? original.normalizedBrand, cleanBrand);
+    record('ingredients', current.correctedIngredientsRaw ?? original.ingredients.join(', '), cleanIng);
+    record('servingSize', current.correctedServingSize ?? original.servingSizeLabel, cleanServing);
+
+    _annotations[original.scanId] = current.copyWith(
+      correctedProductName: (cleanName == null || cleanName.isEmpty || cleanName == original.productName) ? null : cleanName,
+      clearProductName: cleanName == null || cleanName.isEmpty || cleanName == original.productName,
+      correctedBrand: (cleanBrand == null || cleanBrand.isEmpty || cleanBrand == original.normalizedBrand) ? null : cleanBrand,
+      clearBrand: cleanBrand == null || cleanBrand.isEmpty || cleanBrand == original.normalizedBrand,
+      correctedIngredientsRaw: (cleanIng == null || cleanIng.isEmpty || cleanIng == original.ingredients.join(', ')) ? null : cleanIng,
+      clearIngredients: cleanIng == null || cleanIng.isEmpty || cleanIng == original.ingredients.join(', '),
+      correctedServingSize: (cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel) ? null : cleanServing,
+      clearServingSize: cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel,
+      correctionHistory: nextHistory.take(30).toList(),
+      updatedAt: DateTime.now(),
+    );
+    _persistAnnotations();
+    notifyListeners();
+  }
+
+  void revertManualCorrections(String scanId) {
+    final current = annotationFor(scanId);
+    if (!current.hasCorrections) return;
+    final nextHistory = [
+      {'field': 'all', 'from': 'edited', 'to': 'original', 'at': DateTime.now().toIso8601String()},
+      ...current.correctionHistory,
+    ];
+    _annotations[scanId] = current.copyWith(
+      clearProductName: true,
+      clearBrand: true,
+      clearIngredients: true,
+      clearServingSize: true,
+      correctionHistory: nextHistory.take(30).toList(),
+      updatedAt: DateTime.now(),
+    );
+    _persistAnnotations();
+    notifyListeners();
+  }
+
   void clearLocalCache() {
     _scans.clear();
+    _annotations.clear();
     _persistScans();
+    _persistAnnotations();
     notifyListeners();
   }
 
@@ -880,6 +1105,7 @@ class FoodRepository extends ChangeNotifier {
     final uid = _account.uid;
     _accountGeneration++;
     _scans.clear();
+    _annotations.clear();
     _earnedMilestones.clear();
     _allergies = const FoodAllergies();
     _allergiesEdited = false;
@@ -892,6 +1118,7 @@ class FoodRepository extends ChangeNotifier {
       for (final key in [
         _key('food_account_state', uid),
         _key('food_scans', uid),
+        _key('food_annotations', uid),
         _key('food_milestones', uid),
         _key('food_allergies', uid),
         _key('food_allergies_edited', uid),

@@ -7,7 +7,7 @@ import { getScanStore } from './quota';
 import { inspectAdditives } from './additives';
 import { prevalidateImageUri, validateImagePayload } from './image-validation';
 import { adminDb } from './firebase-admin';
-import { preferenceWarnings } from './allergens';
+import { enrichAnalysisWithLabelDetails } from './label/build-label-details';
 import { isNimConfigured } from '@/ai/nim';
 import { ProductAnalysisOutputSchema } from '@/ai/flows/product-analysis-types';
 import { analyzeProduct } from '@/ai/flows/product-analysis';
@@ -141,15 +141,16 @@ export function createScanHandler(analyze = analyzeProduct) {
         // Reserve ~8s of the 60s route budget for pre-work and final Firestore persistence (EI-124, RE-004).
         const validated = ProductAnalysisOutputSchema.safeParse(await analyze(image.normalized!, { requestId, deadline: started + 52_000 }));
         if (!validated.success) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was invalid.');
-        const analysis = validated.data;
-        if (analysis.status !== 'success') throw new ApiError(422, analysis.status === 'unreadable' ? 'label_unreadable' : 'no_food_data', 'No readable ingredients or nutrition panel were found. Try a clearer label photo.');
-        analysis.warnings = [...analysis.warnings, ...preferenceWarnings(
-          analysis.ingredients,
+        const baseAnalysis = validated.data;
+        if (baseAnalysis.status !== 'success') throw new ApiError(422, baseAnalysis.status === 'unreadable' ? 'label_unreadable' : 'no_food_data', 'No readable ingredients or nutrition panel were found. Try a clearer label photo.');
+        const analysis = enrichAnalysisWithLabelDetails(baseAnalysis, {
           allergens,
-          analysis.allergenEvidence.containsStatements,
-          analysis.allergenEvidence.mayContainStatements,
-        )];
-        const additiveInspection = inspectAdditives(analysis.ingredients);
+          panelId: reservation.id,
+          panelType: 'primary',
+          imageStorage: 'local_only',
+          capturedAt: new Date(started).toISOString(),
+        });
+        const additiveInspection = inspectAdditives(analysis.ingredients, analysis.additives ?? []);
         result = {
           ...analysis,
           additives: additiveInspection.additives,

@@ -13,6 +13,8 @@ import 'food_http_client.dart';
 import 'food_library.dart';
 
 typedef ScanRequestHandler = Future<Map<String, dynamic>> Function(String imageBase64, String idempotencyKey);
+typedef EnrichPanelHandler =
+    Future<Map<String, dynamic>> Function(String baseScanId, String panelType, String imageBase64, String idempotencyKey);
 typedef HistoryRequestHandler =
     Future<Map<String, dynamic>> Function(String method, {String? cursor, String? id});
 typedef QuotaRequestHandler = Future<Map<String, dynamic>> Function();
@@ -277,6 +279,7 @@ class FoodScanService {
   static Future<void> ensureAdditiveCatalogLoaded() => _AdditiveCatalog.load();
 
   ScanRequestHandler? testHandler;
+  EnrichPanelHandler? testEnrichHandler;
   HistoryRequestHandler? testHistoryHandler;
   QuotaRequestHandler? testQuotaHandler;
   String? _cachedImagePath;
@@ -366,6 +369,9 @@ class FoodScanService {
     }
     final rawBrand = data['brand']?.toString().trim();
     final isSummary = data['isSummary'] == true;
+    final rawLabelDetails = data['labelDetails'] is Map ? Map<String, dynamic>.from(data['labelDetails'] as Map) : null;
+    final rawLabelSummary = data['labelDetailsSummary'] is Map ? Map<String, dynamic>.from(data['labelDetailsSummary'] as Map) : null;
+    final rev = (data['revision'] as num?)?.toInt() ?? (rawLabelDetails?['revision'] as num?)?.toInt() ?? 1;
     return FoodScanResult(
       scanId: scanId,
       productName: (data['productName'] as String?)?.trim().isNotEmpty == true
@@ -389,6 +395,9 @@ class FoodScanService {
       novaGroup: (data['novaGroup'] as num?)?.toInt(),
       healthRating: rating is String ? rating : null,
       ratingValue: ratingValue,
+      labelDetails: rawLabelDetails,
+      labelDetailsSummary: rawLabelSummary,
+      revision: rev,
       isFixture: false,
       isSummary: isSummary,
       summaryIngredientCount: isSummary ? (data['ingredientCount'] as num?)?.toInt() : null,
@@ -426,12 +435,17 @@ class FoodScanService {
     final hasNutrition = nutrition is Map &&
         ((nutrition['nutrients'] is List && (nutrition['nutrients'] as List).isNotEmpty) ||
             (nutrition['rawText'] is String && (nutrition['rawText'] as String).trim().isNotEmpty));
+    final ld = result['labelDetails'];
+    final hasV2Details = ld is Map &&
+        ((ld['nutritionTables'] is List && (ld['nutritionTables'] as List).isNotEmpty) ||
+            (ld['ingredientsRaw'] is String && (ld['ingredientsRaw'] as String).trim().isNotEmpty));
     return nonGenericName ||
         brand.isNotEmpty ||
         (ingredients is List && ingredients.isNotEmpty) ||
         (warnings is List && warnings.isNotEmpty) ||
         hasContains ||
-        hasNutrition;
+        hasNutrition ||
+        hasV2Details;
   }
 
   static FoodHistoryPage parseHistoryPage(Map<String, dynamic> response) {
@@ -698,6 +712,83 @@ class FoodScanService {
       quota: rawQuota is Map ? Map<String, dynamic>.from(rawQuota) : null,
       attemptThrottle: rawThrottle is Map ? Map<String, dynamic>.from(rawThrottle) : null,
       serverMilestones: serverMilestones,
+    );
+  }
+
+  /// Sends an additional panel photo for sequential same-product enrichment via POST /api/scan/enrich (R21).
+  Future<FoodScanSubmission> enrichScanPanel(
+    File imageFile, {
+    required String baseScanId,
+    required String panelType,
+    String? idempotencyKey,
+  }) async {
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGeneration = FoodRepository.instance.accountGeneration;
+    final source = await imageFile.readAsBytes();
+    if (source.isEmpty) throw Exception('Selected image file is empty');
+    if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
+    final bytes = await compute(_normalizeLabelPhoto, source);
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Enrichment cancelled.');
+    }
+    final base64Data = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    final key = idempotencyKey ?? _generateKey();
+    final Map<String, dynamic> data;
+    if (testEnrichHandler != null) {
+      data = await testEnrichHandler!(baseScanId, panelType, base64Data, key);
+    } else {
+      final token = await FoodAuthService.instance.ensureAuthenticatedSession(
+        allowGuestCreation: FoodRepository.instance.account.isGuest,
+      );
+      if (FoodRepository.instance.account.uid != ownerUid ||
+          await FoodAuthService.instance.getSessionToken() != token) {
+        throw Exception('Account changed. Enrichment cancelled.');
+      }
+      final resp = await FoodHttpClient.requestJson(
+        'POST',
+        Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan/enrich'),
+        headers: {
+          'Idempotency-Key': key,
+          'Authorization': 'Bearer $token',
+        },
+        jsonBody: {
+          'baseScanId': baseScanId,
+          'panelType': panelType,
+          'image': base64Data,
+        },
+        connectionTimeout: const Duration(seconds: 15),
+        requestTimeout: const Duration(seconds: 65),
+      );
+      data = resp.body;
+      if (resp.statusCode != 200) {
+        throw FoodScanFailure(
+          data['error'] as String? ?? 'Could not enrich scan (${resp.statusCode})',
+          terminal: resp.statusCode < 500 && !_isRetryableWithoutNewAttempt(data['code'] as String?),
+          code: data['code'] as String?,
+          requestId: data['requestId'] as String?,
+          retryDisposition: data['retryDisposition'] as String?,
+        );
+      }
+    }
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGeneration) {
+      throw Exception('Account changed. Enrichment not applied.');
+    }
+    try {
+      await _AdditiveCatalog.load();
+    } catch (_) {}
+    final result = decodeScanResult(data, imagePath: imageFile.path);
+    final rawQuota = data['customerQuota'] ?? data['quota'];
+    final rawThrottle = data['attemptThrottle'];
+    return FoodScanSubmission(
+      result: result,
+      ownerUid: ownerUid,
+      accountGeneration: ownerGeneration,
+      totalScans: data['totalScans'] is int ? data['totalScans'] as int : null,
+      lifetimeScans: data['lifetimeScans'] is int ? data['lifetimeScans'] as int : null,
+      quota: rawQuota is Map ? Map<String, dynamic>.from(rawQuota) : null,
+      attemptThrottle: rawThrottle is Map ? Map<String, dynamic>.from(rawThrottle) : null,
     );
   }
 
