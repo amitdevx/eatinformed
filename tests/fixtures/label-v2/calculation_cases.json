@@ -1,0 +1,59 @@
+[
+  {
+    "id": "mass40",
+    "source": "420",
+    "basis": "100",
+    "target": "40",
+    "unit": "kcal",
+    "expected": "168"
+  },
+  {
+    "id": "mass200",
+    "source": "420",
+    "basis": "100",
+    "target": "200",
+    "unit": "kcal",
+    "expected": "840"
+  },
+  {
+    "id": "sodium40",
+    "source": "320",
+    "basis": "100",
+    "target": "40",
+    "unit": "mg",
+    "expected": "128"
+  },
+  {
+    "id": "liquid250",
+    "source": "11",
+    "basis": "100",
+    "target": "250",
+    "unit": "g",
+    "expected": "27.5"
+  },
+  {
+    "id": "servings2",
+    "source": "7",
+    "basis": "1",
+    "target": "2",
+    "unit": "g",
+    "expected": "14"
+  },
+  {
+    "id": "inequality",
+    "source": "0.1",
+    "basis": "100",
+    "target": "40",
+    "unit": "g",
+    "qualifier": "less_than",
+    "expected": "0.04"
+  },
+  {
+    "id": "explicitzero",
+    "source": "0",
+    "basis": "100",
+    "target": "40",
+    "unit": "g",
+    "expected": "0"
+  }
+]

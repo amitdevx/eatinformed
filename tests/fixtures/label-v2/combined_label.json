@@ -1,0 +1,178 @@
+{
+  "synthetic": true,
+  "status": "partial",
+  "coverage": {
+    "ingredients": "readable",
+    "nutrition": "readable",
+    "allergens": "readable",
+    "identity": "readable",
+    "pack": "readable",
+    "metadata": "readable"
+  },
+  "pack": {
+    "netQuantityRaw": "200 g",
+    "servingsPerContainerRaw": "5"
+  },
+  "ingredientsRaw": "Rolled oats (40%), candied fruit and nut (20%) {cranberry (12% of product), almonds (8% of product)}, wheat (15%), sugar (10%), vegetable oil, raising agent (INS 500ii), antioxidant (INS 320). Percentages are by final product mass.",
+  "containsStatements": [
+    "Contains wheat and almonds."
+  ],
+  "mayContainStatements": [
+    "May contain milk and soy."
+  ],
+  "nutritionTables": [
+    {
+      "id": "t1",
+      "state": "as_sold",
+      "columns": [
+        {
+          "id": "c1",
+          "rawHeader": "Per 100 g",
+          "basis": "per100g",
+          "kind": "amount"
+        },
+        {
+          "id": "c2",
+          "rawHeader": "Per serving",
+          "basis": "serving",
+          "kind": "amount"
+        },
+        {
+          "id": "c3",
+          "rawHeader": "% RDA per serving",
+          "basis": "serving",
+          "kind": "reference_percent",
+          "reference": "RDA"
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "name": "Energy",
+          "parentRowId": null,
+          "unitRaw": "kcal",
+          "cells": {
+            "c1": "420 kcal",
+            "c2": "168 kcal",
+            "c3": "8.4%"
+          }
+        },
+        {
+          "id": "r2",
+          "name": "Carbohydrates",
+          "parentRowId": null,
+          "unitRaw": "g",
+          "cells": {
+            "c1": "68 g",
+            "c2": "27.2 g",
+            "c3": null
+          }
+        },
+        {
+          "id": "r3",
+          "name": "Protein",
+          "parentRowId": null,
+          "unitRaw": "g",
+          "cells": {
+            "c1": "10 g",
+            "c2": "4 g",
+            "c3": null
+          }
+        },
+        {
+          "id": "r4",
+          "name": "Total fat",
+          "parentRowId": null,
+          "unitRaw": "g",
+          "cells": {
+            "c1": "12 g",
+            "c2": "4.8 g",
+            "c3": "7.2%"
+          }
+        },
+        {
+          "id": "r5",
+          "name": "Total sugar",
+          "parentRowId": "r2",
+          "unitRaw": "g",
+          "cells": {
+            "c1": "20 g",
+            "c2": "8 g",
+            "c3": null
+          }
+        },
+        {
+          "id": "r6",
+          "name": "Added sugar",
+          "parentRowId": "r5",
+          "unitRaw": "g",
+          "cells": {
+            "c1": "15 g",
+            "c2": "6 g",
+            "c3": "12%"
+          }
+        },
+        {
+          "id": "r7",
+          "name": "Dietary fibre",
+          "parentRowId": null,
+          "unitRaw": "g",
+          "cells": {
+            "c1": "7 g",
+            "c2": "2.8 g",
+            "c3": null
+          }
+        },
+        {
+          "id": "r8",
+          "name": "Saturated fat",
+          "parentRowId": "r4",
+          "unitRaw": "g",
+          "cells": {
+            "c1": "3 g",
+            "c2": "1.2 g",
+            "c3": "5.5%"
+          }
+        },
+        {
+          "id": "r9",
+          "name": "Sodium",
+          "parentRowId": null,
+          "unitRaw": "mg",
+          "cells": {
+            "c1": "320 mg",
+            "c2": "128 mg",
+            "c3": "6.4%"
+          }
+        }
+      ],
+      "footnotes": [
+        "Illustrative printed adult reference percentages per serving; no personalized target."
+      ]
+    }
+  ],
+  "description": "Fictional combined label for all full-dashboard references; not the real cereal screenshot.",
+  "identity": {
+    "productName": "Oat & fruit cereal (demo)",
+    "brand": null,
+    "variant": null
+  },
+  "servingDefinitions": [
+    {
+      "id": "s1",
+      "raw": "Serving size 40 g",
+      "metricRaw": "40 g",
+      "servingsPerContainerRaw": "5"
+    }
+  ],
+  "additiveTokens": [
+    "INS 500ii",
+    "INS 320"
+  ],
+  "metadata": {
+    "storageRaw": "Store in a cool, dry place.",
+    "dateRaw": null,
+    "batchRaw": "DEMO-01",
+    "claimsRaw": []
+  }
+}

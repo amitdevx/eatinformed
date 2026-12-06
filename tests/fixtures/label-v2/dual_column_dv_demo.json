@@ -1,0 +1,48 @@
+{
+  "synthetic": true,
+  "servingsPerContainer": 2,
+  "columns": [
+    {
+      "id": "s",
+      "basis": "serving",
+      "kind": "amount"
+    },
+    {
+      "id": "p",
+      "basis": "pack",
+      "kind": "amount"
+    },
+    {
+      "id": "sdv",
+      "basis": "serving",
+      "kind": "reference_percent",
+      "reference": "DV"
+    },
+    {
+      "id": "pdv",
+      "basis": "pack",
+      "kind": "reference_percent",
+      "reference": "DV"
+    }
+  ],
+  "rows": [
+    {
+      "name": "Energy",
+      "cells": {
+        "s": "150 kcal",
+        "p": "300 kcal",
+        "sdv": null,
+        "pdv": null
+      }
+    },
+    {
+      "name": "Sodium",
+      "cells": {
+        "s": "230 mg",
+        "p": "460 mg",
+        "sdv": "10%",
+        "pdv": "20%"
+      }
+    }
+  ]
+}

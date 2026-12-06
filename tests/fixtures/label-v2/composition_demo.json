@@ -1,0 +1,36 @@
+{
+  "synthetic": true,
+  "basis": "final_product_mass",
+  "footnotesResolved": true,
+  "items": [
+    {
+      "name": "Rolled oats",
+      "percent": 40
+    },
+    {
+      "name": "Fruit & nut",
+      "percent": 20,
+      "children": [
+        {
+          "name": "Cranberry",
+          "percent": 12,
+          "basis": "product"
+        },
+        {
+          "name": "Almonds",
+          "percent": 8,
+          "basis": "product"
+        }
+      ]
+    },
+    {
+      "name": "Wheat",
+      "percent": 15
+    },
+    {
+      "name": "Sugar",
+      "percent": 10
+    }
+  ],
+  "unspecified": 15
+}

@@ -1,0 +1,122 @@
+{
+  "kind": "reference_transcription_not_live_scan",
+  "source": "User-provided cereal ingredient label screenshot; no nutrition panel, name, identity or footnote verified",
+  "productName": null,
+  "ingredients": [
+    {
+      "name": "Rolled oats",
+      "rawPercent": "25.1%"
+    },
+    {
+      "name": "Candied fruit and nut",
+      "rawPercent": "24%^"
+    },
+    {
+      "name": "Sugar",
+      "rawPercent": null
+    },
+    {
+      "name": "Oat flour",
+      "rawPercent": "10.7%"
+    },
+    {
+      "name": "Edible vegetable oil (palmolein)",
+      "rawPercent": null
+    },
+    {
+      "name": "Rice",
+      "rawPercent": "4.2%"
+    },
+    {
+      "name": "Whole wheat",
+      "rawPercent": "3.9%"
+    },
+    {
+      "name": "Rice flour",
+      "rawPercent": "2.7%"
+    },
+    {
+      "name": "Liquid glucose",
+      "rawPercent": null
+    },
+    {
+      "name": "Corn meal",
+      "rawPercent": "1.8%"
+    },
+    {
+      "name": "Honey",
+      "rawPercent": null
+    },
+    {
+      "name": "Cereal extract",
+      "rawPercent": null
+    },
+    {
+      "name": "Wheat bran",
+      "rawPercent": "0.6%"
+    },
+    {
+      "name": "Refined wheat flour (maida)",
+      "rawPercent": "0.5%"
+    },
+    {
+      "name": "Iodized salt",
+      "rawPercent": null
+    },
+    {
+      "name": "Dextrose",
+      "rawPercent": null
+    },
+    {
+      "name": "Flavours (nature identical and artificial (cream))",
+      "rawPercent": null
+    },
+    {
+      "name": "Barley flour",
+      "rawPercent": "0.1%"
+    },
+    {
+      "name": "Vitamins",
+      "rawPercent": null
+    },
+    {
+      "name": "Raising agent (INS 500ii)",
+      "rawPercent": null
+    },
+    {
+      "name": "Minerals",
+      "rawPercent": null
+    },
+    {
+      "name": "Antioxidant (INS 320)",
+      "rawPercent": null
+    }
+  ],
+  "nested": {
+    "parent": "Candied fruit and nut",
+    "children": [
+      {
+        "name": "Candied cranberry",
+        "rawPercent": "15%"
+      },
+      {
+        "name": "Almonds",
+        "rawPercent": "9%"
+      }
+    ],
+    "basis": "unknown"
+  },
+  "contains": "CONTAINS WHEAT, BARLEY, OATS AND NUT (ALMONDS).",
+  "mayContain": "MAY CONTAIN SOY AND MILK.",
+  "codes": [
+    "INS 500ii",
+    "INS 320"
+  ],
+  "nutrition": null,
+  "composition": {
+    "donutEligible": false,
+    "reason": "Unresolved footnote and percentage basis",
+    "conditionalTopLevelSum": 73.6,
+    "conditionalUnspecified": 26.4
+  }
+}

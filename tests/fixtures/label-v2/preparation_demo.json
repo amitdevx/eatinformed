@@ -1,0 +1,19 @@
+{
+  "synthetic": true,
+  "tables": [
+    {
+      "state": "as_sold",
+      "basis": "per100g",
+      "energyKcal": 450,
+      "sodiumMg": 900
+    },
+    {
+      "state": "as_prepared",
+      "basis": "per100g",
+      "energyKcal": 150,
+      "sodiumMg": 300
+    }
+  ],
+  "conversionAllowed": false,
+  "reason": "Preparation relationship not established by this fictional label"
+}

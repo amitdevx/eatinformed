@@ -1,0 +1,34 @@
+{
+  "kind": "synthetic_example_not_from_label",
+  "basis": "per100g",
+  "servingGrams": 40,
+  "A": {
+    "energyKcal": 420,
+    "carbsG": 68,
+    "proteinG": 10,
+    "fatG": 12,
+    "sugarG": 20,
+    "addedSugarG": 15,
+    "fiberG": 7,
+    "saturatedFatG": 3,
+    "sodiumMg": 320
+  },
+  "B": {
+    "energyKcal": 380,
+    "proteinG": 14,
+    "sugarG": 12,
+    "fiberG": 9,
+    "sodiumMg": 240
+  },
+  "expectedA40g": {
+    "energyKcal": 168,
+    "carbsG": 27.2,
+    "proteinG": 4,
+    "fatG": 4.8,
+    "sugarG": 8,
+    "addedSugarG": 6,
+    "fiberG": 2.8,
+    "saturatedFatG": 1.2,
+    "sodiumMg": 128
+  }
+}
