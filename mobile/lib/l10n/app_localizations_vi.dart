@@ -8085,7 +8085,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Chưa có bản quét nào trong bộ nhớ đệm. Mở Lịch sử quét để kiểm tra.';
+  String get foodHistoryNoCachedScans =>
+      'Chưa có bản quét nào trong bộ nhớ đệm. Mở Lịch sử quét để kiểm tra.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8117,10 +8118,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Chất gây dị ứng & nhiễm chéo';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Không thấy mục \'Chứa\' hoặc \'Có thể chứa\' trên nhãn. Kiểm tra bao bì gốc.';
+  String get foodAllergenStatementNotSeen =>
+      'Không thấy mục \'Chứa\' hoặc \'Có thể chứa\' trên nhãn. Kiểm tra bao bì gốc.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Không đọc được vùng khai báo dị ứng. Hãy kiểm tra bao bì gốc.';
+  String get foodAllergenStatementNotAssessed =>
+      'Không đọc được vùng khai báo dị ứng. Hãy kiểm tra bao bì gốc.';
 
   @override
   String get foodDeclaredAllergensContains => 'CHẤT GÂY DỊ ỨNG CÔNG BỐ (CHỨA)';
@@ -8151,11 +8154,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String foodAdditivesDetectedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Phát hiện $count',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Phát hiện $count');
     return '$_temp0';
   }
 
@@ -8169,7 +8168,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get foodNutritionMissing => 'Không trích xuất được thông tin dinh dưỡng từ ảnh này.';
 
   @override
-  String get foodCautionBanner => 'Lưu ý: Phân tích tự động chỉ mang tính tham khảo, không phải lời khuyên y tế.';
+  String get foodCautionBanner =>
+      'Lưu ý: Phân tích tự động chỉ mang tính tham khảo, không phải lời khuyên y tế.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8184,4 +8184,30 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'đã khóa';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

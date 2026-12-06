@@ -8156,7 +8156,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'اس ڈیوائس پر کوئی اسکین کیش نہیں ہے۔ سرور ہسٹری کے لیے اسکین ہسٹری کھولیں۔';
+  String get foodHistoryNoCachedScans =>
+      'اس ڈیوائس پر کوئی اسکین کیش نہیں ہے۔ سرور ہسٹری کے لیے اسکین ہسٹری کھولیں۔';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8188,7 +8189,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'اعلان شدہ الرجن اور کراس کنٹیکٹ';
 
   @override
-  String get foodAllergenStatementNotSeen => 'جائزہ لیے گئے حصے میں کوئی \'شامل ہے\' یا \'ممکنہ طور پر شامل\' بیان نظر نہیں آیا۔ پیکنگ چیک کریں۔';
+  String get foodAllergenStatementNotSeen =>
+      'جائزہ لیے گئے حصے میں کوئی \'شامل ہے\' یا \'ممکنہ طور پر شامل\' بیان نظر نہیں آیا۔ پیکنگ چیک کریں۔';
 
   @override
   String get foodAllergenStatementNotAssessed => 'الرجن بیان والا حصہ پڑھا نہیں جا سکا۔ اصل پیکنگ چیک کریں۔';
@@ -8241,7 +8243,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get foodNutritionMissing => 'اس لیبل تصویر سے غذائی معلومات حاصل نہیں ہو سکیں۔';
 
   @override
-  String get foodCautionBanner => 'احتیاط: خودکار تجزیہ طبی مشورہ نہیں ہے۔ استعمال سے پہلے اصل پیکنگ ضرور پڑھیں۔';
+  String get foodCautionBanner =>
+      'احتیاط: خودکار تجزیہ طبی مشورہ نہیں ہے۔ استعمال سے پہلے اصل پیکنگ ضرور پڑھیں۔';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8256,4 +8259,30 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'لاک';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

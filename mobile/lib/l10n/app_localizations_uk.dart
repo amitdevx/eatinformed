@@ -8455,10 +8455,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Заявлені алергени та сліди';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Позначок «Містить» чи «Може містити» не виявлено. Перевірте упаковку.';
+  String get foodAllergenStatementNotSeen =>
+      'Позначок «Містить» чи «Може містити» не виявлено. Перевірте упаковку.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Зону алергенів не розпізнано. Перевірте оригінальну упаковку.';
+  String get foodAllergenStatementNotAssessed =>
+      'Зону алергенів не розпізнано. Перевірте оригінальну упаковку.';
 
   @override
   String get foodDeclaredAllergensContains => 'ЗАЯВЛЕНІ АЛЕРГЕНИ (МІСТИТЬ)';
@@ -8508,7 +8510,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get foodNutritionMissing => 'Харчову цінність не витягнуто з фото.';
 
   @override
-  String get foodCautionBanner => 'Увага: автоматичний аналіз не є медичною порадою. Завжди перевіряйте упаковку.';
+  String get foodCautionBanner =>
+      'Увага: автоматичний аналіз не є медичною порадою. Завжди перевіряйте упаковку.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8523,4 +8526,30 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'заблоковано';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

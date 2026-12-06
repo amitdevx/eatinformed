@@ -8260,10 +8260,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Beyan edilen alerjenler ve çapraz bulaşma';
 
   @override
-  String get foodAllergenStatementNotSeen => 'İncelenen alanda \'İçerir\' veya \'İçerebilir\' ifadesi görülmedi. Ambalajı kontrol edin.';
+  String get foodAllergenStatementNotSeen =>
+      'İncelenen alanda \'İçerir\' veya \'İçerebilir\' ifadesi görülmedi. Ambalajı kontrol edin.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Alerjen beyan alanı okunamadı. Orijinal ambalajı kontrol edin.';
+  String get foodAllergenStatementNotAssessed =>
+      'Alerjen beyan alanı okunamadı. Orijinal ambalajı kontrol edin.';
 
   @override
   String get foodDeclaredAllergensContains => 'BEYAN EDİLEN ALERJENLER (İÇERİR)';
@@ -8281,10 +8283,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Analiz notları';
 
   @override
-  String get foodAnalysisNotesCaution => 'Otomatik okuma eksik olabilir. Her zaman orijinal ambalajı doğrulayın.';
+  String get foodAnalysisNotesCaution =>
+      'Otomatik okuma eksik olabilir. Her zaman orijinal ambalajı doğrulayın.';
 
   @override
-  String get foodNoIngredientWarning => 'Belirli bir bileşen uyarısı yok. Bu, ürünün alerjensiz olduğunu doğrulamaz.';
+  String get foodNoIngredientWarning =>
+      'Belirli bir bileşen uyarısı yok. Bu, ürünün alerjensiz olduğunu doğrulamaz.';
 
   @override
   String get foodIngredientsUnreadable => 'Bu fotoğrafta içerikler okunamadı. Ambalajı kontrol edin.';
@@ -8313,7 +8317,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get foodNutritionMissing => 'Bu etikette besin bilgisi okunamadı.';
 
   @override
-  String get foodCautionBanner => 'Uyarı: Otomatik etiket analizi tıbbi tavsiye değildir. Tüketmeden önce ambalajı okuyun.';
+  String get foodCautionBanner =>
+      'Uyarı: Otomatik etiket analizi tıbbi tavsiye değildir. Tüketmeden önce ambalajı okuyun.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8328,4 +8333,30 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'kilitli';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

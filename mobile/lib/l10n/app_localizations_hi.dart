@@ -8196,7 +8196,8 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'इस डिवाइस पर कोई स्कैन कैश नहीं है। सर्वर इतिहास देखने के लिए स्कैन इतिहास खोलें।';
+  String get foodHistoryNoCachedScans =>
+      'इस डिवाइस पर कोई स्कैन कैश नहीं है। सर्वर इतिहास देखने के लिए स्कैन इतिहास खोलें।';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8228,10 +8229,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'घोषित एलर्जेन और क्रॉस-संपर्क';
 
   @override
-  String get foodAllergenStatementNotSeen => 'जांचे गए लेबल क्षेत्र में कोई \'शामिल है\' या \'हो सकता है\' कथन नहीं दिखा। मूल पैकेजिंग जांचें।';
+  String get foodAllergenStatementNotSeen =>
+      'जांचे गए लेबल क्षेत्र में कोई \'शामिल है\' या \'हो सकता है\' कथन नहीं दिखा। मूल पैकेजिंग जांचें।';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'एलर्जेन-कथन क्षेत्र की जांच नहीं हो सकी या पढ़ा नहीं जा सका। मूल पैकेजिंग जांचें; इसका अर्थ यह नहीं कि कोई एलर्जेन नहीं है।';
+  String get foodAllergenStatementNotAssessed =>
+      'एलर्जेन-कथन क्षेत्र की जांच नहीं हो सकी या पढ़ा नहीं जा सका। मूल पैकेजिंग जांचें; इसका अर्थ यह नहीं कि कोई एलर्जेन नहीं है।';
 
   @override
   String get foodDeclaredAllergensContains => 'घोषित एलर्जेन (शामिल है)';
@@ -8249,13 +8252,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'विश्लेषण नोट्स';
 
   @override
-  String get foodAnalysisNotesCaution => 'स्वचालित पहचान अधूरी हो सकती है। हमेशा मूल पैकेजिंग की पुष्टि करें।';
+  String get foodAnalysisNotesCaution =>
+      'स्वचालित पहचान अधूरी हो सकती है। हमेशा मूल पैकेजिंग की पुष्टि करें।';
 
   @override
-  String get foodNoIngredientWarning => 'कोई विशिष्ट घटक चेतावनी नहीं मिली। यह एलर्जेन-मुक्त होने की पुष्टि नहीं करता। मूल पैकेजिंग जांचें।';
+  String get foodNoIngredientWarning =>
+      'कोई विशिष्ट घटक चेतावनी नहीं मिली। यह एलर्जेन-मुक्त होने की पुष्टि नहीं करता। मूल पैकेजिंग जांचें।';
 
   @override
-  String get foodIngredientsUnreadable => 'इस फ़ोटो में सामग्री पढ़ी नहीं जा सकी। एलर्जेन के लिए मूल पैकेजिंग जांचें।';
+  String get foodIngredientsUnreadable =>
+      'इस फ़ोटो में सामग्री पढ़ी नहीं जा सकी। एलर्जेन के लिए मूल पैकेजिंग जांचें।';
 
   @override
   String get foodAdditivesSectionTitle => 'एडिटिव्स और INS / E-नंबर';
@@ -8281,7 +8287,8 @@ class AppLocalizationsHi extends AppLocalizations {
   String get foodNutritionMissing => 'इस लेबल फ़ोटो में पोषण जानकारी उपलब्ध या पठनीय नहीं थी।';
 
   @override
-  String get foodCautionBanner => 'सावधानी: स्वचालित लेबल विश्लेषण केवल सहायता है, चिकित्सा सलाह नहीं। उपभोग से पहले हमेशा पैकेजिंग ध्यान से पढ़ें।';
+  String get foodCautionBanner =>
+      'सावधानी: स्वचालित लेबल विश्लेषण केवल सहायता है, चिकित्सा सलाह नहीं। उपभोग से पहले हमेशा पैकेजिंग ध्यान से पढ़ें।';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8296,4 +8303,30 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'लॉक';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

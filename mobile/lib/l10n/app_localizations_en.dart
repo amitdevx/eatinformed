@@ -8205,7 +8205,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'No scans cached on this device. Open Scan History to check your server history.';
+  String get foodHistoryNoCachedScans =>
+      'No scans cached on this device. Open Scan History to check your server history.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8237,10 +8238,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Declared allergens & cross-contact';
 
   @override
-  String get foodAllergenStatementNotSeen => 'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.';
+  String get foodAllergenStatementNotSeen =>
+      'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.';
+  String get foodAllergenStatementNotAssessed =>
+      'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.';
 
   @override
   String get foodDeclaredAllergensContains => 'DECLARED ALLERGENS (CONTAINS)';
@@ -8258,13 +8261,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Analysis notes';
 
   @override
-  String get foodAnalysisNotesCaution => 'Automated extraction can be incomplete. Always verify the original packaging.';
+  String get foodAnalysisNotesCaution =>
+      'Automated extraction can be incomplete. Always verify the original packaging.';
 
   @override
-  String get foodNoIngredientWarning => 'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.';
+  String get foodNoIngredientWarning =>
+      'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.';
 
   @override
-  String get foodIngredientsUnreadable => 'Ingredients were not readable in this photo. Check physical packaging for allergens.';
+  String get foodIngredientsUnreadable =>
+      'Ingredients were not readable in this photo. Check physical packaging for allergens.';
 
   @override
   String get foodAdditivesSectionTitle => 'Additives & INS / E-Numbers';
@@ -8287,10 +8293,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foodNutritionFactsTitle => 'Nutrition Facts';
 
   @override
-  String get foodNutritionMissing => 'Nutrition information was not extracted or visible in this label photo.';
+  String get foodNutritionMissing =>
+      'Nutrition information was not extracted or visible in this label photo.';
 
   @override
-  String get foodCautionBanner => 'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.';
+  String get foodCautionBanner =>
+      'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8305,4 +8313,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'locked';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

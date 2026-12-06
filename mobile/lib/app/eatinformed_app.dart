@@ -7,13 +7,29 @@ import '../l10n/l10n.dart';
 import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/brand_wordmark.dart';
 import 'app_shell.dart';
 import 'desktop.dart';
+import 'startup_coordinator.dart';
+import 'startup_gate.dart';
 
 class EatInformedApp extends StatefulWidget {
-  const EatInformedApp({super.key, this.initialize});
+  const EatInformedApp({
+    super.key,
+    this.initialize,
+    this.initializeTyped,
+    this.coordinator,
+    this.advisoryDelay = BrandRevealTimings.watchdogDuration,
+    this.destinationStallDelay = BrandRevealTimings.destinationStallDuration,
+    this.destinationBuilder,
+  });
 
   final Future<void> Function()? initialize;
+  final StartupInitializer? initializeTyped;
+  final StartupCoordinator? coordinator;
+  final Duration advisoryDelay;
+  final Duration destinationStallDelay;
+  final DestinationBuilder? destinationBuilder;
 
   @override
   State<EatInformedApp> createState() => _EatInformedAppState();
@@ -21,31 +37,56 @@ class EatInformedApp extends StatefulWidget {
 
 class _EatInformedAppState extends State<EatInformedApp> {
   var _look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
-  Future<void>? _startup;
+  StartupCoordinator? _coordinator;
+  bool _ownsCoordinator = false;
 
   @override
   void initState() {
     super.initState();
     fit.addListener(_watch);
-    _startup = widget.initialize?.call();
+    _initCoordinator();
+  }
+
+  void _initCoordinator() {
+    if (widget.coordinator != null) {
+      _coordinator = widget.coordinator;
+      _ownsCoordinator = false;
+      return;
+    }
+    if (widget.initializeTyped != null) {
+      _coordinator = StartupCoordinator(
+        initialize: widget.initializeTyped!,
+        advisoryDelay: widget.advisoryDelay,
+        destinationStallDelay: widget.destinationStallDelay,
+      );
+      _ownsCoordinator = true;
+      return;
+    }
+    if (widget.initialize != null) {
+      _coordinator = StartupCoordinator(
+        initialize: (_) async {
+          await widget.initialize!();
+          return const StartupReadinessOutcome.ready();
+        },
+        advisoryDelay: widget.advisoryDelay,
+        destinationStallDelay: widget.destinationStallDelay,
+      );
+      _ownsCoordinator = true;
+    }
   }
 
   @override
   void dispose() {
     fit.removeListener(_watch);
+    if (_ownsCoordinator) {
+      _coordinator?.dispose();
+    }
     super.dispose();
   }
 
   void _watch() {
     final look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
     if (look != _look) setState(() => _look = look);
-  }
-
-  void _retryStartup() {
-    final next = widget.initialize?.call();
-    setState(() {
-      _startup = next;
-    });
   }
 
   @override
@@ -79,7 +120,9 @@ class _EatInformedAppState extends State<EatInformedApp> {
           child: kIsWeb ? _WebFrame(child: child!) : _ButtonNavScrim(child: child!),
         );
       },
-      home: _startup == null ? const AppShell() : _StartupGate(startup: _startup!, retry: _retryStartup),
+      home: _coordinator == null
+          ? const AppShell()
+          : StartupGate(coordinator: _coordinator!, destinationBuilder: widget.destinationBuilder),
     );
   }
 }
@@ -105,63 +148,6 @@ class ComposedTextScaler extends TextScaler {
 
   @override
   int get hashCode => Object.hash(system, factor);
-}
-
-class _StartupGate extends StatelessWidget {
-  const _StartupGate({required this.startup, required this.retry});
-
-  final Future<void> startup;
-  final VoidCallback retry;
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    return FutureBuilder<void>(
-      future: startup,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.done &&
-            snapshot.hasData == false &&
-            snapshot.hasError == false) {
-          return const AppShell();
-        }
-        return Scaffold(
-          backgroundColor: gc.bg,
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (snapshot.hasError)
-                    Icon(Icons.cloud_off_rounded, size: 38, color: gc.textSecondary)
-                  else
-                    CircularProgressIndicator(color: gc.accent),
-                  const SizedBox(height: 18),
-                  Text(
-                    snapshot.hasError ? 'EatInformed could not finish starting.' : 'Preparing EatInformed…',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    snapshot.hasError
-                        ? 'Check your connection or device storage, then retry.'
-                        : 'Your account and saved preferences are being restored.',
-                    textAlign: TextAlign.center,
-                    style: AppTheme.f(13, color: gc.textSecondary),
-                  ),
-                  if (snapshot.hasError) ...[
-                    const SizedBox(height: 18),
-                    TextButton(onPressed: retry, child: const Text('Retry')),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _ButtonNavScrim extends StatelessWidget {

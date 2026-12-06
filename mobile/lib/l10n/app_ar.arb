@@ -2407,5 +2407,13 @@
   "foodMilestonesUnlockedSuffix": "/ {total} مفتوح",
   "foodScanningMilestonesSubtitle": "إنجازات فحص الطعام",
   "foodMilestoneUnlocked": "مفتوح",
-  "foodMilestoneLocked": "مغلق"
+  "foodMilestoneLocked": "مغلق",
+  "startupAdvisoryTitle": "يستغرق وقتًا أطول من المتوقع",
+  "startupAdvisoryBody": "لا يزال EatInformed قيد الفتح. يمكنك الانتظار أو إعادة فتح التطبيق.",
+  "startupFailureTitle": "تعذر على EatInformed إكمال التشغيل.",
+  "startupFailureStorageBody": "تعذر قراءة بيانات الحساب المحفوظة. تم الحفاظ على بياناتك المحلية كما هي.",
+  "startupFailureGenericBody": "تحقق من اتصالك أو مساحة تخزين الجهاز، ثم أعد المحاولة.",
+  "startupFailureRenderTitle": "تعذر على EatInformed عرض الشاشة الرئيسية.",
+  "startupRetryButton": "إعادة المحاولة",
+  "startupPendingRetryDisabled": "لا تزال عملية البدء السابقة قيد الإنهاء. انتظر أو أعد فتح التطبيق."
 }
