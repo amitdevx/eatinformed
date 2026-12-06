@@ -59,6 +59,11 @@ class Medal extends StatelessWidget {
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+      errorBuilder: (_, _, _) => Icon(
+        Icons.workspace_premium_outlined,
+        size: size * 0.56,
+        color: locked ? Colors.grey : Colors.amber,
+      ),
     );
   }
 }

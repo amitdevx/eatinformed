@@ -241,6 +241,27 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 const SizedBox(height: AppSpacing.cardGap),
 
                 // 2. Immediate Critical Safety, Preference Matches, & Notes (static, never delayed)
+                if (details.coverage['ingredients'] == 'unreadable' || details.coverage['allergens'] == 'unreadable') ...[
+                  SoftCard(
+                    radius: 18,
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: Image.asset('assets/img/ux-unreadable-label.webp', width: 48, height: 48),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Label text was unreadable in one or more sections. Retake in brighter light or check the physical package.',
+                            style: AppTheme.body(13, weight: FontWeight.w600, color: gc.warn, height: 1.4),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.cardGap),
+                ],
                 AllergenAndNotesSection(
                   result: result,
                   notes: notes,

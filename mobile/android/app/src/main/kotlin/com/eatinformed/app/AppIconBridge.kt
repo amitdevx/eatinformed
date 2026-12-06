@@ -13,13 +13,23 @@ object AppIconBridge {
         "material", "medal", "glass", "stopwatch", "marble",
     )
 
+    private val RETIRED = setOf("medal", "stopwatch")
+
     fun attach(context: Context, channel: MethodChannel) {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "current" -> result.success(current(context))
+                "current" -> {
+                    val active = current(context)
+                    if (active in RETIRED) {
+                        // Keep old aliases declared so upgraded installs can launch and migrate.
+                        result.success(if (runCatching { set(context, DEFAULT) }.isSuccess) DEFAULT else active)
+                    } else {
+                        result.success(active)
+                    }
+                }
                 "set" -> {
                     val name = call.argument<String>("name")
-                    if (name == null || name !in NAMES) {
+                    if (name == null || name !in NAMES || name in RETIRED) {
                         result.success(false)
                     } else {
                         result.success(runCatching { set(context, name) }.isSuccess)

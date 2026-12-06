@@ -1,13 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.065" android:scaleY="0.065"
-        android:translateX="13.245" android:translateY="14.155">
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="55"
-            android:strokeLineCap="round" android:strokeLineJoin="round"
-            android:pathData="M249 392 V311 A60 60 0 0 1 309 251 H398 M856 251 H944 A60 60 0 0 1 1004 311 V392 M1004 846 V915 A60 60 0 0 1 944 975 H856 M398 975 H309 A60 60 0 0 1 249 915 V846"/>
-        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-            android:pathData="M415 321 Q625 328 840 321 C877 320 900 351 894 387 L879 475 Q877 486 881 499 C911 589 899 660 887 736 Q881 761 888 788 L901 846 C910 875 886 901 855 901 H401 C370 901 347 877 354 846 L368 779 Q373 757 369 736 C353 646 345 593 370 501 Q376 484 372 467 L359 388 C352 352 376 321 415 321 Z M419 389 Q628 451 835 389 L832 411 Q628 470 422 411 Z M571 360 H682 V382 H571 Z M529 795 H549 V857 H529 Z M568 795 H589 V857 H568 Z M609 795 H630 V857 H609 Z M649 795 H670 V857 H649 Z M688 795 H709 V857 H688 Z M728 795 H749 V857 H728 Z M418 609 C404 561 450 513 499 519 C511 458 583 431 632 467 C677 431 747 457 763 519 C808 513 843 549 831 593 C891 637 849 734 781 713 Q771 712 762 710 C714 727 702 758 694 791 L555 794 Q540 748 496 719 C416 747 363 662 418 609 Z"/>
-    </group>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="128" android:viewportHeight="128">
+  <group android:scaleX="0.68" android:scaleY="0.68" android:pivotX="65.5" android:pivotY="63.5" android:translateX="-1.5" android:translateY="0.5">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M47 22H55C64 22 70 27 72 35C82 22 96 17 111 19C112 35 101 47 85 47H48V53H83Q94 53 94 64T83 75H48V84H96Q108 84 108 96T96 108H46Q20 108 20 82V48Q20 22 47 22Z"/>
+  </group>
 </vector>

@@ -682,8 +682,14 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                                               child: Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(PhosphorIconsRegular.cameraSlash, size: 36, color: Colors.white38),
-                                                  const SizedBox(height: 10),
+                                                  ExcludeSemantics(
+                                                    child: Image.asset(
+                                                      'assets/img/ux-first-scan.webp',
+                                                      width: 48,
+                                                      height: 48,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
                                                   Text(
                                                     _cameraError ?? t.foodCameraUnavailable,
                                                     textAlign: TextAlign.center,

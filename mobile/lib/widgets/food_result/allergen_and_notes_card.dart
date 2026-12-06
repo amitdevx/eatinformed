@@ -45,9 +45,18 @@ class AllergenAndNotesSection extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    hasAnyStatements ? PhosphorIconsBold.warningCircle : PhosphorIconsRegular.shieldCheck,
+                    hasAnyStatements
+                        ? PhosphorIconsBold.warningCircle
+                        : (result.allergenEvidenceStatus == 'partial' ||
+                                result.allergenEvidenceStatus == 'unreadable')
+                            ? PhosphorIconsBold.warning
+                            : PhosphorIconsRegular.fileText,
                     size: 18,
-                    color: hasAnyStatements ? gc.warn : gc.textSecondary,
+                    color: (hasAnyStatements ||
+                            result.allergenEvidenceStatus == 'partial' ||
+                            result.allergenEvidenceStatus == 'unreadable')
+                        ? gc.warn
+                        : gc.textSecondary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(

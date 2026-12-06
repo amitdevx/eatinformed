@@ -306,7 +306,7 @@ class HomeScreen extends StatelessWidget {
                       SizedBox(
                         width: 64,
                         height: 64,
-                        child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.contain),
+                        child: Image.asset('assets/img/eatinformed_logo.png', color: gc.text, fit: BoxFit.contain),
                       ),
                     ],
                   ),

@@ -605,6 +605,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     0,
                     Image.asset(
                       'assets/img/eatinformed_logo.png',
+                      color: gc.text,
                       height: 170,
                       opacity: const AlwaysStoppedAnimation(0.9),
                     ),
@@ -689,6 +690,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Center(
                   child: Image.asset(
                     'assets/img/eatinformed_logo.png',
+                    color: gc.text,
                     height: 196,
                     opacity: const AlwaysStoppedAnimation(0.9),
                   ),
@@ -1083,6 +1085,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       step: 3,
       title: t.foodAllergies,
       why: 'Select common allergens or add custom ingredients to flag on scanned food labels.',
+      hero: (h) => ExcludeSemantics(
+        child: Image.asset(
+          'assets/img/ux-allergy-profile.webp',
+          height: math.min(68.0, h * 0.65),
+          fit: BoxFit.contain,
+        ),
+      ),
       child: AllergyEditor(allergies: _allergies, onChanged: (a) => setState(() => _allergies = a)),
     );
   }

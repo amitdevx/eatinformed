@@ -2285,7 +2285,7 @@ class SessionScreen extends StatelessWidget {
               bottom: -6,
               child: Opacity(
                 opacity: 0.25,
-                child: Image.asset('assets/img/eatinformed_logo.png', fit: BoxFit.fitHeight),
+                child: Image.asset('assets/img/eatinformed_logo.png', color: gc.text, fit: BoxFit.fitHeight),
               ),
             ),
             Padding(
