@@ -191,6 +191,25 @@ test('LI-09: rawExtraction rejects duplicate IDs, dangling cell column keys, and
       ],
     }),
   );
+
+  // Live VLM placeholder resilience: empty servingDefinitions/rows filtered cleanly without rejecting ingredients
+  const placeholderParsed = ProductAnalysisOutputSchema.parse({
+    productName: '',
+    status: 'partial',
+    ingredients: ['Rolled oats (25.1%)', 'Candied fruit and nut (24%^) {Candied cranberry (15%), Almonds (9%)}'],
+    dietaryInfo: { suitability: 'Vegetarian' },
+    rawExtraction: {
+      coverage: { ingredients: 'partially_readable', nutrition: 'not_seen', allergens: 'readable' },
+      servingDefinitions: [{ id: 's1', raw: null }],
+      nutritionTables: [{ id: 't1', columns: [{ id: 'c1', rawHeader: '', basis: 'unknown', kind: 'amount' }], rows: [{ id: 'r1', name: null, cells: { c1: null } }] }],
+      ingredientsRaw: 'Rolled oats (25.1%), Candied fruit and nut (24%^) {Candied cranberry (15%), Almonds (9%)}',
+      extraModelNote: 'tolerated_stripped_key',
+    },
+  });
+  const enrichedPlaceholder = enrichAnalysisWithLabelDetails(placeholderParsed);
+  assert.equal(enrichedPlaceholder.labelDetails?.servingDefinitions.length, 0);
+  assert.equal(enrichedPlaceholder.labelDetails?.nutritionTables.length, 0);
+  assert.equal(enrichedPlaceholder.labelDetails?.ingredientTree?.donutEligible, false);
 });
 
 test('LI-07/LI-12: V2 prompt excludes personal preferences and v1 records backfill cleanly in memory', async () => {

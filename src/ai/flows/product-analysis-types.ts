@@ -7,13 +7,27 @@ const boundedNullableString = (max = 300) =>
 
 export const LABEL_PROMPT_VERSION = 'v2.0.0';
 
-export const SectionCoverageStatusSchema = z.enum([
-  'readable',
-  'partial',
-  'unreadable',
-  'not_seen',
-  'not_assessed',
-]);
+function normalizeCoverageStatus(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  const s = v.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (s === 'readable' || s === 'partial' || s === 'unreadable' || s === 'not_seen' || s === 'not_assessed') return s;
+  if (s === 'partially_readable' || s === 'incomplete' || s === 'cropped') return 'partial';
+  if (s === 'illegible' || s === 'blurry') return 'unreadable';
+  if (s === 'missing' || s === 'absent' || s === 'none' || s === 'not_visible') return 'not_seen';
+  if (s === 'unknown' || s === '') return 'not_assessed';
+  return v;
+}
+
+export const SectionCoverageStatusSchema = z.preprocess(
+  normalizeCoverageStatus,
+  z.enum([
+    'readable',
+    'partial',
+    'unreadable',
+    'not_seen',
+    'not_assessed',
+  ]),
+);
 export type SectionCoverageStatus = z.infer<typeof SectionCoverageStatusSchema>;
 
 export const PreparationStateSchema = z.enum(['as_sold', 'as_prepared', 'unknown']);
@@ -65,25 +79,25 @@ export const RawNutritionColumnSchema = z.object({
   kind: ColumnKindSchema.nullable().optional().transform(v => v ?? 'amount'),
   reference: ReferenceSystemSchema.nullable().optional().transform(v => v ?? null),
   referencePopulationRaw: boundedNullableString(120),
-}).strict();
+});
 
 export const RawNutritionRowSchema = z.object({
   id: z.string().min(1).max(32),
-  name: z.string().min(1).max(120),
+  name: z.string().max(120).nullable().optional().transform(v => (v ?? '').trim()),
   parentRowId: boundedNullableString(32),
   unitRaw: boundedNullableString(32),
-  cells: z.record(z.string().max(32), z.string().max(80).nullable()).default({}),
-}).strict();
+  cells: z.record(z.string().max(32), z.string().max(80).nullable()).nullable().optional().transform(v => v ?? {}),
+});
 
 export const RawNutritionTableSchema = z.object({
   id: z.string().min(1).max(32),
   panelId: boundedNullableString(64),
   rawHeader: boundedNullableString(200),
   state: PreparationStateSchema.nullable().optional().transform(v => v ?? 'unknown'),
-  columns: z.array(RawNutritionColumnSchema).min(1).max(16),
+  columns: z.array(RawNutritionColumnSchema).max(16),
   rows: z.array(RawNutritionRowSchema).max(100),
   footnotes: z.array(z.string().max(300)).max(20).nullable().optional().transform(v => v ?? []),
-}).strict().superRefine((table, ctx) => {
+}).superRefine((table, ctx) => {
   const colIds = new Set<string>();
   for (const col of table.columns) {
     if (colIds.has(col.id)) {
@@ -110,11 +124,14 @@ export const RawNutritionTableSchema = z.object({
       }
     }
   }
-});
+}).transform(table => ({
+  ...table,
+  rows: table.rows.filter(r => r.name.length > 0),
+}));
 
 export const RawServingDefinitionSchema = z.object({
   id: z.string().min(1).max(32),
-  raw: z.string().max(200),
+  raw: z.string().max(200).nullable().optional().transform(v => (v ?? '').trim()),
   householdMeasureRaw: boundedNullableString(120),
   countRaw: boundedNullableString(60),
   unitRaw: boundedNullableString(40),
@@ -122,7 +139,7 @@ export const RawServingDefinitionSchema = z.object({
   servingsPerContainerRaw: boundedNullableString(80),
   prepState: PreparationStateSchema.nullable().optional().transform(v => v ?? 'unknown'),
   source: boundedNullableString(60),
-}).strict();
+});
 
 export const RawPackSchema = z.object({
   netQuantityRaw: boundedNullableString(80),
@@ -130,7 +147,7 @@ export const RawPackSchema = z.object({
   unitCountRaw: boundedNullableString(60),
   multipackUnitQuantityRaw: boundedNullableString(80),
   servingsPerContainerRaw: boundedNullableString(80),
-}).strict();
+});
 
 export const RawIdentitySchema = z.object({
   productName: boundedNullableString(200),
@@ -139,7 +156,7 @@ export const RawIdentitySchema = z.object({
   claims: z.array(z.string().max(120)).max(30).nullable().optional().transform(v => v ?? []),
   symbols: z.array(z.string().max(120)).max(30).nullable().optional().transform(v => v ?? []),
   barcodeRaw: boundedNullableString(64),
-}).strict();
+});
 
 export const RawMetadataSchema = z.object({
   storageRaw: boundedNullableString(300),
@@ -151,7 +168,7 @@ export const RawMetadataSchema = z.object({
   mrpRaw: boundedNullableString(120),
   preparationRaw: boundedNullableString(400),
   claimsRaw: z.array(z.string().max(160)).max(30).nullable().optional().transform(v => v ?? []),
-}).strict();
+});
 
 export const LabelRawExtractionSchema = z.object({
   coverage: LabelCoverageSchema.optional().transform((v): LabelCoverage => v ?? {
@@ -191,7 +208,7 @@ export const LabelRawExtractionSchema = z.object({
   }),
   warnings: z.array(z.string().max(500)).max(30).nullable().optional().transform(v => v ?? []),
   status: z.enum(['no_data', 'unreadable', 'partial', 'success']).optional(),
-}).strict().superRefine((raw, ctx) => {
+}).superRefine((raw, ctx) => {
   const tableIds = new Set<string>();
   for (const t of raw.nutritionTables) {
     if (tableIds.has(t.id)) {
@@ -206,7 +223,11 @@ export const LabelRawExtractionSchema = z.object({
     }
     servingIds.add(s.id);
   }
-});
+}).transform(raw => ({
+  ...raw,
+  servingDefinitions: raw.servingDefinitions.filter(s => Boolean(s.raw || s.metricRaw || s.householdMeasureRaw)),
+  nutritionTables: raw.nutritionTables.filter(t => t.columns.length > 0 && t.rows.length > 0),
+}));
 
 export type LabelRawExtraction = z.infer<typeof LabelRawExtractionSchema>;
 
@@ -281,7 +302,10 @@ export const ProductAnalysisOutputSchema = z.object({
   })).max(200).nullable().optional().transform((v) => v ?? []),
   dietaryInfo: z.object({
     allergens: z.array(z.string().max(100)).max(50).nullable().optional().transform((v) => v ?? []),
-    suitability: z.array(z.string().max(100)).max(50).nullable().optional().transform((v) => v ?? []),
+    suitability: z.union([
+      z.array(z.string().max(100).nullable()).max(50).transform(arr => arr.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)),
+      z.string().max(500).transform(s => s.split(',').map(x => x.trim()).filter(Boolean)),
+    ]).nullable().optional().transform((v) => v ?? []),
     isVegetarian: z.boolean().nullable().optional().transform((v) => v ?? null),
     isVegan: z.boolean().nullable().optional().transform((v) => v ?? null),
     isGlutenFree: z.boolean().nullable().optional().transform((v) => v ?? null),
