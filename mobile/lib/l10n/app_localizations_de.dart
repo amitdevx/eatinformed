@@ -8278,7 +8278,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Keine Scans auf diesem Gerät zwischengespeichert. Öffne den Scan-Verlauf für deinen Server-Verlauf.';
+  String get foodHistoryNoCachedScans =>
+      'Keine Scans auf diesem Gerät zwischengespeichert. Öffne den Scan-Verlauf für deinen Server-Verlauf.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8310,10 +8311,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Deklarierte Allergene & Kreuzkontakt';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Im geprüften Etikettenbereich war kein Hinweis auf \'Enthält\' oder \'Kann enthalten\' sichtbar. Verpackung prüfen.';
+  String get foodAllergenStatementNotSeen =>
+      'Im geprüften Etikettenbereich war kein Hinweis auf \'Enthält\' oder \'Kann enthalten\' sichtbar. Verpackung prüfen.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Der Bereich für Allergenhinweise konnte nicht gelesen werden. Originalverpackung prüfen; dies bedeutet nicht, dass keine Allergene vorliegen.';
+  String get foodAllergenStatementNotAssessed =>
+      'Der Bereich für Allergenhinweise konnte nicht gelesen werden. Originalverpackung prüfen; dies bedeutet nicht, dass keine Allergene vorliegen.';
 
   @override
   String get foodDeclaredAllergensContains => 'DEKLARIERTE ALLERGENE (ENTHÄLT)';
@@ -8331,13 +8334,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Analysehinweise';
 
   @override
-  String get foodAnalysisNotesCaution => 'Automatische Erkennung kann unvollständig sein. Immer Originalverpackung prüfen.';
+  String get foodAnalysisNotesCaution =>
+      'Automatische Erkennung kann unvollständig sein. Immer Originalverpackung prüfen.';
 
   @override
-  String get foodNoIngredientWarning => 'Keine spezifische Zutatenwarnung erkannt. Dies bestätigt keine Allergenfreiheit. Originalverpackung prüfen.';
+  String get foodNoIngredientWarning =>
+      'Keine spezifische Zutatenwarnung erkannt. Dies bestätigt keine Allergenfreiheit. Originalverpackung prüfen.';
 
   @override
-  String get foodIngredientsUnreadable => 'Zutaten waren auf diesem Foto nicht lesbar. Verpackung auf Allergene prüfen.';
+  String get foodIngredientsUnreadable =>
+      'Zutaten waren auf diesem Foto nicht lesbar. Verpackung auf Allergene prüfen.';
 
   @override
   String get foodAdditivesSectionTitle => 'Zusatzstoffe & INS / E-Nummern';
@@ -8363,7 +8369,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get foodNutritionMissing => 'Nährwertinformationen konnten aus diesem Foto nicht extrahiert werden.';
 
   @override
-  String get foodCautionBanner => 'Hinweis: Die automatische Etikettenanalyse ist eine Orientierungshilfe, keine medizinische Beratung. Vor Verzehr Verpackung prüfen.';
+  String get foodCautionBanner =>
+      'Hinweis: Die automatische Etikettenanalyse ist eine Orientierungshilfe, keine medizinische Beratung. Vor Verzehr Verpackung prüfen.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8378,4 +8385,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'gesperrt';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

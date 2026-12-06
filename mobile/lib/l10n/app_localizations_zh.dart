@@ -7870,6 +7870,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String foodHistoryDeleteConfirmBody(String name) {
     return 'Delete \"$name\" from this account’s scan history? This cannot be undone.';
   }
+
   @override
   String get foodPassportStatusSignedOut => '已退出登录 · 仅在登录后保存偏好设置';
 
@@ -7964,11 +7965,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String foodAdditivesDetectedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '检测到 $count 项',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '检测到 $count 项');
     return '$_temp0';
   }
 
@@ -7997,6 +7994,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => '未解锁';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -15977,11 +16000,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String foodAdditivesDetectedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '偵測到 $count 項',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '偵測到 $count 項');
     return '$_temp0';
   }
 

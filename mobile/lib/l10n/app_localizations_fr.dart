@@ -8281,7 +8281,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Aucun scan en cache. Ouvrez l’Historique pour voir l’historique serveur.';
+  String get foodHistoryNoCachedScans =>
+      'Aucun scan en cache. Ouvrez l’Historique pour voir l’historique serveur.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8313,10 +8314,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Allergènes déclarés et contamination croisée';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Aucune mention « Contient » ou « Peut contenir » visible dans la zone analysée. Vérifiez l’emballage.';
+  String get foodAllergenStatementNotSeen =>
+      'Aucune mention « Contient » ou « Peut contenir » visible dans la zone analysée. Vérifiez l’emballage.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'La zone des mentions d’allergènes n’a pas pu être lue. Vérifiez l’emballage d’origine.';
+  String get foodAllergenStatementNotAssessed =>
+      'La zone des mentions d’allergènes n’a pas pu être lue. Vérifiez l’emballage d’origine.';
 
   @override
   String get foodDeclaredAllergensContains => 'ALLERGÈNES DÉCLARÉS (CONTIENT)';
@@ -8334,13 +8337,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Notes d’analyse';
 
   @override
-  String get foodAnalysisNotesCaution => 'L’extraction automatique peut être incomplète. Vérifiez toujours l’emballage d’origine.';
+  String get foodAnalysisNotesCaution =>
+      'L’extraction automatique peut être incomplète. Vérifiez toujours l’emballage d’origine.';
 
   @override
-  String get foodNoIngredientWarning => 'Aucun avertissement spécifique renvoyé. Cela ne garantit pas l’absence d’allergènes.';
+  String get foodNoIngredientWarning =>
+      'Aucun avertissement spécifique renvoyé. Cela ne garantit pas l’absence d’allergènes.';
 
   @override
-  String get foodIngredientsUnreadable => 'Les ingrédients étaient illisibles sur cette photo. Vérifiez l’emballage.';
+  String get foodIngredientsUnreadable =>
+      'Les ingrédients étaient illisibles sur cette photo. Vérifiez l’emballage.';
 
   @override
   String get foodAdditivesSectionTitle => 'Additifs et codes INS / E';
@@ -8363,10 +8369,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get foodNutritionFactsTitle => 'Valeurs nutritionnelles';
 
   @override
-  String get foodNutritionMissing => 'Les informations nutritionnelles n’étaient pas visibles sur cette photo.';
+  String get foodNutritionMissing =>
+      'Les informations nutritionnelles n’étaient pas visibles sur cette photo.';
 
   @override
-  String get foodCautionBanner => 'Attention : L’analyse automatisée est indicative et ne constitue pas un avis médical. Lisez toujours l’emballage.';
+  String get foodCautionBanner =>
+      'Attention : L’analyse automatisée est indicative et ne constitue pas un avis médical. Lisez toujours l’emballage.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8381,4 +8389,30 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'verrouillé';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

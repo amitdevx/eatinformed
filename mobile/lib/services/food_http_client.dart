@@ -4,6 +4,34 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
+/// Token that aborts an in-flight [FoodHttpClient.requestJson] HTTP request cleanly.
+class HttpRequestCancelToken {
+  bool _cancelled = false;
+  final List<void Function()> _listeners = [];
+
+  bool get isCancelled => _cancelled;
+
+  void whenCancelled(void Function() listener) {
+    if (_cancelled) {
+      listener();
+      return;
+    }
+    _listeners.add(listener);
+  }
+
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final copy = List<void Function()>.of(_listeners);
+    _listeners.clear();
+    for (final fn in copy) {
+      try {
+        fn();
+      } catch (_) {}
+    }
+  }
+}
+
 /// Shared HTTP JSON transport reusing connections and bounding response size (EI-044, EI-045).
 class FoodHttpClient {
   FoodHttpClient._();
@@ -42,16 +70,33 @@ class FoodHttpClient {
     Duration connectionTimeout = const Duration(seconds: 10),
     Duration requestTimeout = const Duration(seconds: 15),
     int maxResponseBytes = defaultMaxResponseBytes,
+    HttpRequestCancelToken? cancelToken,
   }) async {
+    if (cancelToken?.isCancelled == true) {
+      throw TimeoutException('Request cancelled before start');
+    }
     final client = _acquireClient(connectionTimeout);
     final request = await client.openUrl(method, uri).timeout(requestTimeout);
+    cancelToken?.whenCancelled(() {
+      try {
+        request.abort(TimeoutException('Request cancelled'));
+      } catch (_) {}
+    });
     request.headers.set('Accept', 'application/json');
     headers?.forEach((key, value) => request.headers.set(key, value));
     if (jsonBody != null) {
       request.headers.set('Content-Type', 'application/json');
       request.add(utf8.encode(jsonEncode(jsonBody)));
     }
-    final response = await request.close().timeout(requestTimeout);
+    final HttpClientResponse response;
+    try {
+      response = await request.close().timeout(requestTimeout);
+    } on TimeoutException {
+      try {
+        request.abort();
+      } catch (_) {}
+      rethrow;
+    }
     final builder = BytesBuilder(copy: false);
     var totalBytes = 0;
     await for (final chunk in response.timeout(requestTimeout)) {

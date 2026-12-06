@@ -8248,7 +8248,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Sin escaneos en caché. Abre el Historial para ver tus registros en la nube.';
+  String get foodHistoryNoCachedScans =>
+      'Sin escaneos en caché. Abre el Historial para ver tus registros en la nube.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8280,10 +8281,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Alérgenos declarados y contacto cruzado';
 
   @override
-  String get foodAllergenStatementNotSeen => 'No se vio declaración de \'Contiene\' o \'Puede contener\' en el área evaluada. Revisa el envase físico.';
+  String get foodAllergenStatementNotSeen =>
+      'No se vio declaración de \'Contiene\' o \'Puede contener\' en el área evaluada. Revisa el envase físico.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'No se pudo leer o evaluar el área de alérgenos. Revisa el envase original.';
+  String get foodAllergenStatementNotAssessed =>
+      'No se pudo leer o evaluar el área de alérgenos. Revisa el envase original.';
 
   @override
   String get foodDeclaredAllergensContains => 'ALÉRGENOS DECLARADOS (CONTIENE)';
@@ -8301,13 +8304,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Notas del análisis';
 
   @override
-  String get foodAnalysisNotesCaution => 'La extracción automática puede ser incompleta. Verifica siempre el envase original.';
+  String get foodAnalysisNotesCaution =>
+      'La extracción automática puede ser incompleta. Verifica siempre el envase original.';
 
   @override
-  String get foodNoIngredientWarning => 'No se devolvió advertencia específica. Esto no confirma ausencia de alérgenos. Revisa el envase.';
+  String get foodNoIngredientWarning =>
+      'No se devolvió advertencia específica. Esto no confirma ausencia de alérgenos. Revisa el envase.';
 
   @override
-  String get foodIngredientsUnreadable => 'Los ingredientes no fueron legibles en esta foto. Revisa el envase físico.';
+  String get foodIngredientsUnreadable =>
+      'Los ingredientes no fueron legibles en esta foto. Revisa el envase físico.';
 
   @override
   String get foodAdditivesSectionTitle => 'Aditivos y códigos INS / E';
@@ -8333,7 +8339,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get foodNutritionMissing => 'La información nutricional no era visible o no se pudo extraer.';
 
   @override
-  String get foodCautionBanner => 'Precaución: El análisis automático es solo informativo y no sustituye consejo médico. Lee siempre el envase.';
+  String get foodCautionBanner =>
+      'Precaución: El análisis automático es solo informativo y no sustituye consejo médico. Lee siempre el envase.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8348,4 +8355,32 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'bloqueado';
+
+  @override
+  String get startupAdvisoryTitle => 'Está tardando más de lo esperado';
+
+  @override
+  String get startupAdvisoryBody =>
+      'EatInformed sigue abriéndose. Puedes esperar o volver a abrir la aplicación.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed no pudo terminar de iniciarse.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'No se pudieron leer los datos guardados de la cuenta. Tus datos locales se conservaron.';
+
+  @override
+  String get startupFailureGenericBody =>
+      'Comprueba tu conexión o el almacenamiento del dispositivo y vuelve a intentarlo.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed no pudo terminar de mostrar la pantalla inicial.';
+
+  @override
+  String get startupRetryButton => 'Reintentar';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'El inicio anterior aún se está cerrando. Espera o vuelve a abrir la aplicación.';
 }

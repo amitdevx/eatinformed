@@ -34,7 +34,10 @@ import '../widgets/ui_kit.dart';
 import 'desktop.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.onFirstFrameReady, this.startupRevealedListenable});
+
+  final VoidCallback? onFirstFrameReady;
+  final ValueNotifier<bool>? startupRevealedListenable;
 
   /// Shared bottom content inset accounting for navigation bar and safe area (UI-048).
   static double contentBottomInset(BuildContext context, {bool withNav = true}) {
@@ -53,10 +56,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   // AppShell only owns the Home global collapsing title; SheetPage routes own their own header (UI-008/009).
-  static const _blurTop = {
-    'home',
-  };
-
+  static const _blurTop = {'home'};
 
   String _lastRoute = fit.route;
   int _lastDepth = fit.routeDepth;
@@ -69,12 +69,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   ui.Image? _blurred;
   bool _blurQueued = false;
   bool _changedUnder = false;
+  bool _firstFrameReported = false;
+  String? _pendingOpenRoute;
+
+  bool get _isStartupRevealed => widget.startupRevealedListenable?.value ?? true;
 
   @override
   void initState() {
     super.initState();
     _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
     WidgetsBinding.instance.addObserver(this);
+    widget.startupRevealedListenable?.addListener(_onStartupRevealedChanged);
     glassOpen.addListener(_syncSnap);
     glassShown.addListener(_syncSnap);
     sheetRecede.addListener(_syncBlurSnap);
@@ -82,11 +87,30 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     FoodRepository.instance.milestoneUnlockNotifier.addListener(_onMilestoneUnlocked);
     NutritionWidgets.listenOpen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (!_firstFrameReported) {
+        _firstFrameReported = true;
+        widget.onFirstFrameReady?.call();
+      }
       final open = await NutritionWidgets.takeOpen();
       if (!mounted) return;
       if (open == 'scan' || open == 'play') _openFromWidget(open!);
       await fit.readDisplay();
-      if (mounted) await _offerLiteMode();
+      if (mounted && _isStartupRevealed) await _offerLiteMode();
+    });
+  }
+
+  void _onStartupRevealedChanged() {
+    if (!mounted || !_isStartupRevealed) return;
+    final queued = _pendingOpenRoute;
+    if (queued != null) {
+      _pendingOpenRoute = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openFromWidget(queued);
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _offerLiteMode();
     });
   }
 
@@ -107,7 +131,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   void _openFromWidget(String route) {
-    if (!mounted || !fit.onboarded) return;
+    if (!mounted) return;
+    if (!_isStartupRevealed) {
+      _pendingOpenRoute = route;
+      return;
+    }
+    if (!fit.onboarded) return;
     if (route == 'play' || route == 'scan') showScannerSheet(context);
   }
 
@@ -153,27 +182,27 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   Timer? _snapLater;
 
   void _syncSnap() => scheduleMicrotask(() {
+    if (!mounted) return;
+    final on = fit.route == 'nutrition' && (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
+    if (on == _snap.allowSnapshotting) {
+      if (!on) _snapLater?.cancel();
+      return;
+    }
+    if (on) {
+      if (_snapLater?.isActive ?? false) return;
+      _snapLater = Timer(const Duration(milliseconds: 420), () {
         if (!mounted) return;
-        final on = fit.route == 'nutrition' && (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
-        if (on == _snap.allowSnapshotting) {
-          if (!on) _snapLater?.cancel();
-          return;
-        }
-        if (on) {
-          if (_snapLater?.isActive ?? false) return;
-          _snapLater = Timer(const Duration(milliseconds: 420), () {
-            if (!mounted) return;
-            final still = fit.route == 'nutrition' && glassOpen.value > 0;
-            if (!still || _snap.allowSnapshotting) return;
-            _changedUnder = false;
-            _snap.allowSnapshotting = true;
-          });
-          return;
-        }
-        _snapLater?.cancel();
+        final still = fit.route == 'nutrition' && glassOpen.value > 0;
+        if (!still || _snap.allowSnapshotting) return;
         _changedUnder = false;
-        _snap.allowSnapshotting = false;
+        _snap.allowSnapshotting = true;
       });
+      return;
+    }
+    _snapLater?.cancel();
+    _changedUnder = false;
+    _snap.allowSnapshotting = false;
+  });
 
   void _syncBlurSnap() {
     final p = sheetRecede.value;
@@ -202,8 +231,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         final small = box.toImageSync(pixelRatio: ratio);
         final sigma = 2 * ratio;
         final recorder = ui.PictureRecorder();
-        Canvas(recorder).drawImage(small, Offset.zero,
-            Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror));
+        Canvas(recorder).drawImage(
+          small,
+          Offset.zero,
+          Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.mirror),
+        );
         final soft = recorder.endRecording().toImageSync(small.width, small.height);
         small.dispose();
         final old = _blurred;
@@ -215,6 +247,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   @override
   void dispose() {
+    widget.startupRevealedListenable?.removeListener(_onStartupRevealedChanged);
     sheetRecede.removeListener(_syncBlurSnap);
     _blurAgain?.cancel();
     _snapLater?.cancel();
@@ -273,122 +306,137 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
             child: ColoredBox(
               color: fit.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
               child: ValueListenableBuilder<double>(
-              valueListenable: sheetRecede,
-              child: RepaintBoundary(
-              key: _appKey,
-              child: BackdropGroup(
-              child: Stack(
-              children: [
-                Positioned.fill(
-                  child: SnapshotWidget(
-                    controller: _snap,
-                    mode: SnapshotMode.permissive,
-                    autoresize: true,
-                    child: Stack(children: [
-                      Positioned.fill(child: ColoredBox(color: context.gc.bg)),
-                      Positioned.fill(
-                        child: AppBackground(
-                          pattern: fit.bgPattern,
-                          photo: fit.bgPhotoPath,
-                          dim: fit.bgDim,
-                        ),
-                      ),
-                      Scaffold(
-                        backgroundColor: Colors.transparent,
-                        body: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                              start: wide ? DesktopScope.sidebarWidth : 0,
-                              bottom: (MediaQuery.viewInsetsOf(context).bottom > 0
-                                      ? 0
-                                      : MediaQuery.viewPaddingOf(context).bottom) +
-                                  0),
-                          child: DesktopScope(
-                            wide: wide,
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: _onScroll,
-                              child: RepaintBoundary(child: _animatedScreen()),
+                valueListenable: sheetRecede,
+                child: RepaintBoundary(
+                  key: _appKey,
+                  child: BackdropGroup(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: SnapshotWidget(
+                            controller: _snap,
+                            mode: SnapshotMode.permissive,
+                            autoresize: true,
+                            child: Stack(
+                              children: [
+                                Positioned.fill(child: ColoredBox(color: context.gc.bg)),
+                                Positioned.fill(
+                                  child: AppBackground(
+                                    pattern: fit.bgPattern,
+                                    photo: fit.bgPhotoPath,
+                                    dim: fit.bgDim,
+                                  ),
+                                ),
+                                Scaffold(
+                                  backgroundColor: Colors.transparent,
+                                  body: Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      start: wide ? DesktopScope.sidebarWidth : 0,
+                                      bottom:
+                                          (MediaQuery.viewInsetsOf(context).bottom > 0
+                                              ? 0
+                                              : MediaQuery.viewPaddingOf(context).bottom) +
+                                          0,
+                                    ),
+                                    child: DesktopScope(
+                                      wide: wide,
+                                      child: NotificationListener<ScrollNotification>(
+                                        onNotification: _onScroll,
+                                        child: RepaintBoundary(child: _animatedScreen()),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                    ]),
-                  ),
-                ),
-                if (wide)
-                  const PositionedDirectional(
-                    start: 16,
-                    top: 16,
-                    bottom: 16,
-                    width: DesktopScope.sidebarWidth - 32,
-                    child: Material(type: MaterialType.transparency, child: _Sidebar()),
-                  ),
-                PositionedDirectional(
-                  start: wide ? DesktopScope.sidebarWidth : 0,
-                  end: 0,
-                  top: 0,
-                  child: _blurTop.contains(fit.route)
-                      ? _CollapsedBar(progress: _collapse, title: _compactTitle())
-                      : const SizedBox.shrink(),
-                ),
-                if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: EdgeBlur(top: false, height: 128 + MediaQuery.viewPaddingOf(context).bottom),
-                  ),
-                if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
-                  Positioned(
-                    left: 24,
-                    right: 24,
-                    bottom: 18 + MediaQuery.viewPaddingOf(context).bottom,
-                    child: RepaintBoundary(
-                      child: Directionality(textDirection: TextDirection.ltr, child: _NavBar()),
+                        if (wide)
+                          const PositionedDirectional(
+                            start: 16,
+                            top: 16,
+                            bottom: 16,
+                            width: DesktopScope.sidebarWidth - 32,
+                            child: Material(type: MaterialType.transparency, child: _Sidebar()),
+                          ),
+                        PositionedDirectional(
+                          start: wide ? DesktopScope.sidebarWidth : 0,
+                          end: 0,
+                          top: 0,
+                          child: _blurTop.contains(fit.route)
+                              ? _CollapsedBar(progress: _collapse, title: _compactTitle())
+                              : const SizedBox.shrink(),
+                        ),
+                        if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: EdgeBlur(
+                              top: false,
+                              height: 128 + MediaQuery.viewPaddingOf(context).bottom,
+                            ),
+                          ),
+                        if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
+                          Positioned(
+                            left: 24,
+                            right: 24,
+                            bottom: 18 + MediaQuery.viewPaddingOf(context).bottom,
+                            child: RepaintBoundary(
+                              child: Directionality(textDirection: TextDirection.ltr, child: _NavBar()),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
-              ],
-              ),
-            ),
-            ),
-              builder: (context, p, app) => Stack(fit: StackFit.expand, children: [
-                Transform.scale(
-                scale: 1 - 0.08 * p,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32 * p),
-                  clipBehavior: p > 0.001 ? Clip.antiAlias : Clip.none,
-                  child: Stack(children: [
-                    app!,
-                    if (_blurred != null && blurEffects && p > 0.01)
-                      Positioned.fill(
-                        child: IgnorePointer(child: CustomPaint(painter: _SoftCopy(_blurred!, p))),
+                ),
+                builder: (context, p, app) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Transform.scale(
+                      scale: 1 - 0.08 * p,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(32 * p),
+                        clipBehavior: p > 0.001 ? Clip.antiAlias : Clip.none,
+                        child: Stack(
+                          children: [
+                            app!,
+                            if (_blurred != null && blurEffects && p > 0.01)
+                              Positioned.fill(
+                                child: IgnorePointer(child: CustomPaint(painter: _SoftCopy(_blurred!, p))),
+                              ),
+                            if (p > 0.01)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(32 * p),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.10 * p),
+                                        width: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    if (p > 0.01)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(32 * p),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.10 * p), width: 1.2),
-                            ),
+                    ),
+                    if (p > 0.001)
+                      IgnorePointer(
+                        child: CustomPaint(
+                          painter: _Corners(
+                            scale: 1 - 0.08 * p,
+                            radius: 32 * p,
+                            color: fit.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
                           ),
                         ),
                       ),
-                  ]),
+                  ],
                 ),
               ),
-                if (p > 0.001)
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: _Corners(
-                        scale: 1 - 0.08 * p,
-                        radius: 32 * p,
-                        color: fit.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
             ),
           ),
         );
@@ -445,25 +493,28 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
           if (currentChild != null) Positioned.fill(key: currentChild.key, child: currentChild),
         ],
       ),
-      child: KeyedSubtree(key: ValueKey(fit.route), child: _DesktopPage(route: fit.route, child: _screen())),
+      child: KeyedSubtree(
+        key: ValueKey(fit.route),
+        child: _DesktopPage(route: fit.route, child: _screen()),
+      ),
     );
   }
 
   String? _compactTitle() => switch (fit.route) {
-        'home' => t.longDate(DateTime.now()),
-        'history' || 'progress' => t.foodScanHistory,
-        'additives' || 'exercises' => t.foodAdditives,
-        'preferences' => t.settings,
-        'routines' => t.routines,
-        'tools' => t.tools,
-        'measures' => t.measures,
-        'awards' => t.awardsTitle,
-        'about' => t.about,
-        'health' => t.healthTitle,
-        'nutrition' => t.nutrition,
-        _ when fit.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(fit.route.substring(12)),
-        _ => null,
-      };
+    'home' => t.longDate(DateTime.now()),
+    'history' || 'progress' => t.foodScanHistory,
+    'additives' || 'exercises' => t.foodAdditives,
+    'preferences' => t.settings,
+    'routines' => t.routines,
+    'tools' => t.tools,
+    'measures' => t.measures,
+    'awards' => t.awardsTitle,
+    'about' => t.about,
+    'health' => t.healthTitle,
+    'nutrition' => t.nutrition,
+    _ when fit.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(fit.route.substring(12)),
+    _ => null,
+  };
 
   Widget _screen() {
     switch (fit.route) {
@@ -491,7 +542,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         return HomeScreen();
     }
   }
-
 }
 
 const _overlayBase = SystemUiOverlayStyle(
@@ -551,8 +601,12 @@ class _CollapsedBar extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTheme.f(15.5, weight: FontWeight.w800, color: context.gc.text, letterSpacing: -0.2)
-                              .copyWith(decoration: TextDecoration.none),
+                          style: AppTheme.f(
+                            15.5,
+                            weight: FontWeight.w800,
+                            color: context.gc.text,
+                            letterSpacing: -0.2,
+                          ).copyWith(decoration: TextDecoration.none),
                         ),
                       ),
                     ),
@@ -592,11 +646,11 @@ class _NavGeometry {
   late final double startOffset;
 
   double slotX(int i) => switch (i) {
-        0 => startOffset,
-        1 => startOffset + itemWidth + gap,
-        2 => startOffset + 2 * itemWidth + 3 * gap + fabWidth,
-        _ => startOffset + 3 * itemWidth + 4 * gap + fabWidth,
-      };
+    0 => startOffset,
+    1 => startOffset + itemWidth + gap,
+    2 => startOffset + 2 * itemWidth + 3 * gap + fabWidth,
+    _ => startOffset + 3 * itemWidth + 4 * gap + fabWidth,
+  };
 
   double slotCenterX(int i) => slotX(i) + itemWidth / 2;
 
@@ -627,7 +681,16 @@ class _NavBarState extends State<_NavBar> {
     final r = fit.route;
     if (r == 'history' || r == 'progress' || r == 'compare' || r == 'timeline' || r == 'measures') return 1;
     if (r == 'additives' || r == 'exercises' || r == 'exercise-detail' || r == 'places') return 2;
-    if (r == 'settings' || r == 'passport' || r == 'preferences' || r == 'awards' || r == 'passes' || r == 'about' || r == 'moments' || r == 'health' || r.startsWith('preferences/')) return 3;
+    if (r == 'settings' ||
+        r == 'passport' ||
+        r == 'preferences' ||
+        r == 'awards' ||
+        r == 'passes' ||
+        r == 'about' ||
+        r == 'moments' ||
+        r == 'health' ||
+        r.startsWith('preferences/'))
+      return 3;
     final i = _routes.indexOf(r);
     return i < 0 ? 0 : i;
   }
@@ -638,8 +701,10 @@ class _NavBarState extends State<_NavBar> {
     final near = _geom.nearest(x);
     if (near != _hover) HapticFeedback.selectionClick();
     setState(() {
-      _dragX = x.clamp(_geom.startOffset + _geom.itemWidth / 2,
-          _geom.innerWidth - _geom.startOffset - _geom.itemWidth / 2);
+      _dragX = x.clamp(
+        _geom.startOffset + _geom.itemWidth / 2,
+        _geom.innerWidth - _geom.startOffset - _geom.itemWidth / 2,
+      );
       _hover = near;
     });
   }
@@ -848,8 +913,14 @@ class _NavBarState extends State<_NavBar> {
               builder: (context, v, _) => Stack(
                 alignment: Alignment.center,
                 children: [
-                  Opacity(opacity: 0.7 * (1 - v), child: Icon(icon, size: 24, color: gc.text)),
-                  Opacity(opacity: v, child: Icon(iconFill, size: 24, color: gc.text)),
+                  Opacity(
+                    opacity: 0.7 * (1 - v),
+                    child: Icon(icon, size: 24, color: gc.text),
+                  ),
+                  Opacity(
+                    opacity: v,
+                    child: Icon(iconFill, size: 24, color: gc.text),
+                  ),
                 ],
               ),
             ),
@@ -903,8 +974,11 @@ class _LiquidPill extends StatefulWidget {
 }
 
 class _LiquidPillState extends State<_LiquidPill> with TickerProviderStateMixin {
-  late final AnimationController _move =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 460), value: 1);
+  late final AnimationController _move = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 460),
+    value: 1,
+  );
   late final AnimationController _lift = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
@@ -960,7 +1034,11 @@ class _LiquidPillState extends State<_LiquidPill> with TickerProviderStateMixin 
           squash = 1 - 0.14 * (1 - (2 * t - 1).abs()) * (to == _from ? 0 : 1);
         }
         _shown = l;
-        final base = Color.lerp(widget.color, widget.color.withValues(alpha: (widget.color.a * 2.4).clamp(0.0, 1.0)), lift)!;
+        final base = Color.lerp(
+          widget.color,
+          widget.color.withValues(alpha: (widget.color.a * 2.4).clamp(0.0, 1.0)),
+          lift,
+        )!;
         final grow = 6 * lift;
         final inset = 10 + 8 * (1 - squash) - 5 * lift;
         return Stack(
@@ -985,7 +1063,13 @@ class _LiquidPillState extends State<_LiquidPill> with TickerProviderStateMixin 
                   ),
                   boxShadow: lift <= 0
                       ? null
-                      : [BoxShadow(color: Colors.black.withValues(alpha: 0.28 * lift), blurRadius: 22, offset: const Offset(0, 8))],
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.28 * lift),
+                            blurRadius: 22,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                 ),
               ),
             ),
@@ -1015,7 +1099,12 @@ class _Corners extends CustomPainter {
       ..fillType = PathFillType.evenOdd
       ..addRect((Offset.zero & size).inflate(1))
       ..addRRect(RRect.fromRectAndRadius(page.deflate(0.5), Radius.circular(r)));
-    canvas.drawPath(path, Paint()..color = color..isAntiAlias = true);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..isAntiAlias = true,
+    );
   }
 
   @override
@@ -1055,16 +1144,16 @@ class _Sidebar extends StatelessWidget {
   ];
 
   String _label(String id) => switch (id) {
-        'home' => titleCase(t.home),
-        'history' || 'progress' => t.foodScanHistory,
-        'additives' || 'exercises' => t.foodAdditives,
-        'passport' || 'settings' => t.foodPassport,
-        'routines' => 'Shopping Lists',
-        'notes' => titleCase(t.journal),
-        'tools' => titleCase(t.tools),
-        'nutrition' => sentenceCase(t.nutrition),
-        _ => titleCase(t.settings),
-      };
+    'home' => titleCase(t.home),
+    'history' || 'progress' => t.foodScanHistory,
+    'additives' || 'exercises' => t.foodAdditives,
+    'passport' || 'settings' => t.foodPassport,
+    'routines' => 'Shopping Lists',
+    'notes' => titleCase(t.journal),
+    'tools' => titleCase(t.tools),
+    'nutrition' => sentenceCase(t.nutrition),
+    _ => titleCase(t.settings),
+  };
 
   void _go(String id) {
     switch (id) {
@@ -1110,7 +1199,8 @@ class _Sidebar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: fit, builder: (context, _) => _panel(context));
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: fit, builder: (context, _) => _panel(context));
 
   Widget _panel(BuildContext context) {
     final gc = context.gc;
@@ -1121,48 +1211,60 @@ class _Sidebar extends StatelessWidget {
         color: gc.bgRaised.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(28),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 6),
-          child: Row(children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.asset('assets/img/app_icon.png', width: 34, height: 34, filterQuality: FilterQuality.medium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/img/app_icon.png',
+                    width: 34,
+                    height: 34,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    'EatInformed',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.f(19, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.4),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text('EatInformed',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.f(19, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.4)),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 24),
-        const _StartButton(),
-        const SizedBox(height: 22),
-        for (final (id, icon, fill) in _main) ...[
-          _SideItem(
-            label: _label(id),
-            icon: icon,
-            iconFill: fill,
-            selected: active == id,
-            onTap: () => _go(id),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 24),
+          const _StartButton(),
+          const SizedBox(height: 22),
+          for (final (id, icon, fill) in _main) ...[
+            _SideItem(
+              label: _label(id),
+              icon: icon,
+              iconFill: fill,
+              selected: active == id,
+              onTap: () => _go(id),
+            ),
+            const SizedBox(height: 4),
+          ],
+          const Spacer(),
+          _SideItem(
+            label: _label('preferences'),
+            icon: PhosphorIconsRegular.gearSix,
+            iconFill: PhosphorIconsFill.gearSix,
+            selected: active == 'preferences',
+            small: true,
+            onTap: () => _go('preferences'),
+          ),
+          const SizedBox(height: 10),
+          const _ServerStatus(),
         ],
-        const Spacer(),
-        _SideItem(
-          label: _label('preferences'),
-          icon: PhosphorIconsRegular.gearSix,
-          iconFill: PhosphorIconsFill.gearSix,
-          selected: active == 'preferences',
-          small: true,
-          onTap: () => _go('preferences'),
-        ),
-        const SizedBox(height: 10),
-        const _ServerStatus(),
-      ]),
+      ),
     );
   }
 }
@@ -1182,14 +1284,19 @@ class _StartButton extends StatelessWidget {
           height: 48,
           decoration: BoxDecoration(color: gc.ember, borderRadius: BorderRadius.circular(100)),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(PhosphorIconsBold.scan, size: 15, color: gc.onEmber),
-            const SizedBox(width: 9),
-            Flexible(
-              child: FitText(t.foodScanLabel,
-                  style: AppTheme.f(14.5, weight: FontWeight.w800, color: gc.onEmber)),
-            ),
-          ]),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(PhosphorIconsBold.scan, size: 15, color: gc.onEmber),
+              const SizedBox(width: 9),
+              Flexible(
+                child: FitText(
+                  t.foodScanLabel,
+                  style: AppTheme.f(14.5, weight: FontWeight.w800, color: gc.onEmber),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1245,18 +1352,28 @@ class _SideItemState extends State<_SideItem> {
               color: on ? gc.bgRaised2 : (_hover ? gc.bgRaised2.withValues(alpha: 0.5) : Colors.transparent),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Row(children: [
-              Icon(on ? widget.iconFill : widget.icon,
-                  size: widget.small ? 17 : 19, color: on ? gc.text : gc.textSecondary),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Text(widget.label,
+            child: Row(
+              children: [
+                Icon(
+                  on ? widget.iconFill : widget.icon,
+                  size: widget.small ? 17 : 19,
+                  color: on ? gc.text : gc.textSecondary,
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    widget.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.f(widget.small ? 13.5 : 14.5,
-                        weight: on ? FontWeight.w800 : FontWeight.w600, color: on ? gc.text : gc.textSecondary)),
-              ),
-            ]),
+                    style: AppTheme.f(
+                      widget.small ? 13.5 : 14.5,
+                      weight: on ? FontWeight.w800 : FontWeight.w600,
+                      color: on ? gc.text : gc.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1275,23 +1392,29 @@ class _ServerStatus extends StatelessWidget {
       builder: (context, _) {
         final link = ServerLink.instance;
         final ok = !link.available || link.online;
-        final text = !link.available ? t.webServerLocal : (link.online ? t.webServerSaved : t.webServerOffline);
+        final text = !link.available
+            ? t.webServerLocal
+            : (link.online ? t.webServerSaved : t.webServerOffline);
         return Padding(
           padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
-          child: Row(children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(color: ok ? gc.sage : gc.warn, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(text,
+          child: Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: ok ? gc.sage : gc.warn, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary)),
-            ),
-          ]),
+                  style: AppTheme.f(11.5, weight: FontWeight.w600, color: gc.textTertiary),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -1306,26 +1429,42 @@ class _DesktopPage extends StatelessWidget {
 
   static const _sheets = {'history', 'awards'};
 
-  static const _flow = {'home', 'progress', 'passport', 'settings', 'tools', 'nutrition', 'preferences', 'notes', 'routines', 'exercises', 'history', 'awards', 'exercise-detail'};
+  static const _flow = {
+    'home',
+    'progress',
+    'passport',
+    'settings',
+    'tools',
+    'nutrition',
+    'preferences',
+    'notes',
+    'routines',
+    'exercises',
+    'history',
+    'awards',
+    'exercise-detail',
+  };
 
   @override
   Widget build(BuildContext context) {
     if (!DesktopScope.of(context)) return child;
     final max = _flow.contains(route) ? DesktopScope.flowWidth : DesktopScope.readingWidth;
-    return LayoutBuilder(builder: (context, box) {
-      final inset = _sheets.contains(route) ? 24.0 : 0.0;
-      final width = (box.maxWidth - inset * 2) < max ? box.maxWidth - inset * 2 : max;
-      final media = MediaQuery.of(context);
-      return Center(
-        child: SizedBox(
-          width: width,
-          height: box.maxHeight,
-          child: MediaQuery(
-            data: media.copyWith(size: Size(width, media.size.height)),
-            child: child,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final inset = _sheets.contains(route) ? 24.0 : 0.0;
+        final width = (box.maxWidth - inset * 2) < max ? box.maxWidth - inset * 2 : max;
+        final media = MediaQuery.of(context);
+        return Center(
+          child: SizedBox(
+            width: width,
+            height: box.maxHeight,
+            child: MediaQuery(
+              data: media.copyWith(size: Size(width, media.size.height)),
+              child: child,
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }

@@ -8044,11 +8044,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String foodAdditivesDetectedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count개 감지됨',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count개 감지됨');
     return '$_temp0';
   }
 
@@ -8077,4 +8073,30 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => '잠김';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

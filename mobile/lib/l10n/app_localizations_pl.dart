@@ -8459,10 +8459,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Deklarowane alergeny i śladowe ilości';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Brak widocznej informacji „Zawiera” lub „Może zawierać”. Sprawdź opakowanie.';
+  String get foodAllergenStatementNotSeen =>
+      'Brak widocznej informacji „Zawiera” lub „Może zawierać”. Sprawdź opakowanie.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Nie udało się odczytać sekcji alergenów. Sprawdź opakowanie.';
+  String get foodAllergenStatementNotAssessed =>
+      'Nie udało się odczytać sekcji alergenów. Sprawdź opakowanie.';
 
   @override
   String get foodDeclaredAllergensContains => 'DEKLAROWANE ALERGENY (ZAWIERA)';
@@ -8480,7 +8482,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Uwagi analizy';
 
   @override
-  String get foodAnalysisNotesCaution => 'Automatyczne rozpoznawanie może być niepełne. Zawsze sprawdzaj opakowanie.';
+  String get foodAnalysisNotesCaution =>
+      'Automatyczne rozpoznawanie może być niepełne. Zawsze sprawdzaj opakowanie.';
 
   @override
   String get foodNoIngredientWarning => 'Brak ostrzeżeń o składnikach. Nie potwierdza braku alergenów.';
@@ -8512,7 +8515,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get foodNutritionMissing => 'Nie wyodrębniono informacji żywieniowych z tego zdjęcia.';
 
   @override
-  String get foodCautionBanner => 'Uwaga: automatyczna analiza nie zastępuje porady medycznej. Zawsze czytaj etykietę.';
+  String get foodCautionBanner =>
+      'Uwaga: automatyczna analiza nie zastępuje porady medycznej. Zawsze czytaj etykietę.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8527,4 +8531,30 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'zablokowano';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

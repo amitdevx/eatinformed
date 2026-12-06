@@ -4788,5 +4788,13 @@
   },
   "foodScanningMilestonesSubtitle": "Food scanning milestones",
   "foodMilestoneUnlocked": "unlocked",
-  "foodMilestoneLocked": "locked"
+  "foodMilestoneLocked": "locked",
+  "startupAdvisoryTitle": "Taking longer than expected",
+  "startupAdvisoryBody": "Still opening EatInformed. You can wait or reopen the app.",
+  "startupFailureTitle": "EatInformed could not finish starting.",
+  "startupFailureStorageBody": "Saved account data could not be read. Your local data was kept intact.",
+  "startupFailureGenericBody": "Check your connection or device storage, then retry.",
+  "startupFailureRenderTitle": "EatInformed could not finish opening the home screen.",
+  "startupRetryButton": "Retry",
+  "startupPendingRetryDisabled": "Previous startup work is still settling. Wait or reopen the app before retrying."
 }

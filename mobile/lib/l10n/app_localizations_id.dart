@@ -8077,7 +8077,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Belum ada pindaian di cache. Buka Riwayat Pindai untuk melihat server.';
+  String get foodHistoryNoCachedScans =>
+      'Belum ada pindaian di cache. Buka Riwayat Pindai untuk melihat server.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8109,10 +8110,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Alergen & kontak silang tercantum';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Tidak terlihat pernyataan \'Mengandung\' atau \'Dapat mengandung\'. Periksa kemasan fisik.';
+  String get foodAllergenStatementNotSeen =>
+      'Tidak terlihat pernyataan \'Mengandung\' atau \'Dapat mengandung\'. Periksa kemasan fisik.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Area pernyataan alergen tidak terbaca. Periksa kemasan asli.';
+  String get foodAllergenStatementNotAssessed =>
+      'Area pernyataan alergen tidak terbaca. Periksa kemasan asli.';
 
   @override
   String get foodDeclaredAllergensContains => 'ALERGEN TERCANTUM (MENGANDUNG)';
@@ -8130,10 +8133,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Catatan analisis';
 
   @override
-  String get foodAnalysisNotesCaution => 'Ekstraksi otomatis mungkin tidak lengkap. Selalu verifikasi kemasan asli.';
+  String get foodAnalysisNotesCaution =>
+      'Ekstraksi otomatis mungkin tidak lengkap. Selalu verifikasi kemasan asli.';
 
   @override
-  String get foodNoIngredientWarning => 'Tidak ada peringatan bahan spesifik. Ini tidak memastikan bebas alergen.';
+  String get foodNoIngredientWarning =>
+      'Tidak ada peringatan bahan spesifik. Ini tidak memastikan bebas alergen.';
 
   @override
   String get foodIngredientsUnreadable => 'Komposisi tidak terbaca pada foto ini. Periksa kemasan fisik.';
@@ -8143,11 +8148,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String foodAdditivesDetectedCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count terdeteksi',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count terdeteksi');
     return '$_temp0';
   }
 
@@ -8161,7 +8162,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get foodNutritionMissing => 'Informasi gizi tidak terekstrak dari foto label ini.';
 
   @override
-  String get foodCautionBanner => 'Peringatan: Analisis otomatis hanya alat bantu, bukan saran medis. Selalu baca kemasan fisik.';
+  String get foodCautionBanner =>
+      'Peringatan: Analisis otomatis hanya alat bantu, bukan saran medis. Selalu baca kemasan fisik.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8176,4 +8178,30 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'terkunci';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

@@ -152,12 +152,7 @@ class FoodAllergies {
 
 /// Structured label nutrition entry retaining declared measurement bases (EI-055).
 class FoodNutritionRow {
-  const FoodNutritionRow({
-    required this.nutrient,
-    this.perServing,
-    this.per100g,
-    this.per100mL,
-  });
+  const FoodNutritionRow({required this.nutrient, this.perServing, this.per100g, this.per100mL});
 
   final String nutrient;
   final String? perServing;
@@ -242,7 +237,8 @@ class FoodScanResult {
     return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
   }
 
-  int get effectiveIngredientCount => ingredients.isNotEmpty ? ingredients.length : (summaryIngredientCount ?? 0);
+  int get effectiveIngredientCount =>
+      ingredients.isNotEmpty ? ingredients.length : (summaryIngredientCount ?? 0);
   int get effectiveWarningCount => warnings.isNotEmpty ? warnings.length : (summaryWarningCount ?? 0);
   bool get effectiveHasAdditives => additives.isNotEmpty || summaryHasAdditives == true;
 
@@ -371,8 +367,9 @@ class FoodScanResult {
           parsedRating ??
           (healthRating == null ? null : double.tryParse(healthRating.split('/').first.trim())),
       labelDetails: j['labelDetails'] is Map ? Map<String, dynamic>.from(j['labelDetails'] as Map) : null,
-      labelDetailsSummary:
-          j['labelDetailsSummary'] is Map ? Map<String, dynamic>.from(j['labelDetailsSummary'] as Map) : null,
+      labelDetailsSummary: j['labelDetailsSummary'] is Map
+          ? Map<String, dynamic>.from(j['labelDetailsSummary'] as Map)
+          : null,
       revision: (j['revision'] as num?)?.toInt() ?? 1,
       isFixture: j['isFixture'] as bool? ?? false,
       isLocalImport: j['isLocalImport'] as bool? ?? false,
@@ -508,7 +505,9 @@ class FoodScanAnnotation {
     userNote: userNote ?? this.userNote,
     correctedProductName: clearProductName ? null : (correctedProductName ?? this.correctedProductName),
     correctedBrand: clearBrand ? null : (correctedBrand ?? this.correctedBrand),
-    correctedIngredientsRaw: clearIngredients ? null : (correctedIngredientsRaw ?? this.correctedIngredientsRaw),
+    correctedIngredientsRaw: clearIngredients
+        ? null
+        : (correctedIngredientsRaw ?? this.correctedIngredientsRaw),
     correctedServingSize: clearServingSize ? null : (correctedServingSize ?? this.correctedServingSize),
     correctionHistory: correctionHistory ?? this.correctionHistory,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -691,7 +690,7 @@ class FoodRepository extends ChangeNotifier {
     }
   }
 
-  Future<void> load() async {
+  Future<void> load({bool throwOnStorageError = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final userRaw = prefs.getString('auth_user');
@@ -750,6 +749,7 @@ class FoodRepository extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       debugPrint('FoodRepository.load error: $e');
+      if (throwOnStorageError) rethrow;
     }
   }
 
@@ -836,19 +836,19 @@ class FoodRepository extends ChangeNotifier {
       await prefs.remove('auth_user');
     }
     if (!changed) return;
-      final scansRaw = prefs.getString(_key('food_scans', acc.uid));
-      final stateRaw = prefs.getString(_key('food_account_state', acc.uid));
-      final annRaw = prefs.getString(_key('food_annotations', acc.uid));
-      if (generation != _accountGeneration) return;
-      try {
-        if (annRaw != null && annRaw.isNotEmpty) {
-          final decoded = jsonDecode(annRaw);
-          if (decoded is Map<String, dynamic>) {
-            decoded.forEach((k, v) {
-              if (v is Map<String, dynamic>) _annotations[k] = FoodScanAnnotation.fromJson(v);
-            });
-          }
+    final scansRaw = prefs.getString(_key('food_scans', acc.uid));
+    final stateRaw = prefs.getString(_key('food_account_state', acc.uid));
+    final annRaw = prefs.getString(_key('food_annotations', acc.uid));
+    if (generation != _accountGeneration) return;
+    try {
+      if (annRaw != null && annRaw.isNotEmpty) {
+        final decoded = jsonDecode(annRaw);
+        if (decoded is Map<String, dynamic>) {
+          decoded.forEach((k, v) {
+            if (v is Map<String, dynamic>) _annotations[k] = FoodScanAnnotation.fromJson(v);
+          });
         }
+      }
       if (scansRaw != null) {
         for (final item in jsonDecode(scansRaw) as List<dynamic>) {
           if (item is Map<String, dynamic>) {
@@ -910,7 +910,9 @@ class FoodRepository extends ChangeNotifier {
     final previousMilestones = _earnedMilestones.length;
     var added = 0;
     for (final result in results) {
-      if (result.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId) || !known.add(result.scanId)) {
+      if (result.isFixture ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(result.scanId) ||
+          !known.add(result.scanId)) {
         continue;
       }
       _scans.insert(0, result);
@@ -1049,6 +1051,7 @@ class FoodRepository extends ChangeNotifier {
         nextHistory.insert(0, {'field': field, 'from': prev ?? '', 'to': next ?? '', 'at': now});
       }
     }
+
     final cleanName = productName?.trim();
     final cleanBrand = brand?.trim();
     final cleanIng = ingredientsRaw?.trim();
@@ -1059,14 +1062,25 @@ class FoodRepository extends ChangeNotifier {
     record('servingSize', current.correctedServingSize ?? original.servingSizeLabel, cleanServing);
 
     _annotations[original.scanId] = current.copyWith(
-      correctedProductName: (cleanName == null || cleanName.isEmpty || cleanName == original.productName) ? null : cleanName,
+      correctedProductName: (cleanName == null || cleanName.isEmpty || cleanName == original.productName)
+          ? null
+          : cleanName,
       clearProductName: cleanName == null || cleanName.isEmpty || cleanName == original.productName,
-      correctedBrand: (cleanBrand == null || cleanBrand.isEmpty || cleanBrand == original.normalizedBrand) ? null : cleanBrand,
+      correctedBrand: (cleanBrand == null || cleanBrand.isEmpty || cleanBrand == original.normalizedBrand)
+          ? null
+          : cleanBrand,
       clearBrand: cleanBrand == null || cleanBrand.isEmpty || cleanBrand == original.normalizedBrand,
-      correctedIngredientsRaw: (cleanIng == null || cleanIng.isEmpty || cleanIng == original.ingredients.join(', ')) ? null : cleanIng,
+      correctedIngredientsRaw:
+          (cleanIng == null || cleanIng.isEmpty || cleanIng == original.ingredients.join(', '))
+          ? null
+          : cleanIng,
       clearIngredients: cleanIng == null || cleanIng.isEmpty || cleanIng == original.ingredients.join(', '),
-      correctedServingSize: (cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel) ? null : cleanServing,
-      clearServingSize: cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel,
+      correctedServingSize:
+          (cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel)
+          ? null
+          : cleanServing,
+      clearServingSize:
+          cleanServing == null || cleanServing.isEmpty || cleanServing == original.servingSizeLabel,
       correctionHistory: nextHistory.take(30).toList(),
       updatedAt: DateTime.now(),
     );
@@ -1289,7 +1303,8 @@ class FoodRepository extends ChangeNotifier {
     Map<String, DateTime> milestones,
     FoodAllergies allergies,
     bool allergiesEdited,
-  }) captureInMemorySnapshot() => (
+  })
+  captureInMemorySnapshot() => (
     scans: List<FoodScanResult>.of(_scans),
     milestones: Map<String, DateTime>.of(_earnedMilestones),
     allergies: _allergies,
@@ -1302,7 +1317,8 @@ class FoodRepository extends ChangeNotifier {
       Map<String, DateTime> milestones,
       FoodAllergies allergies,
       bool allergiesEdited,
-    }) snapshot,
+    })
+    snapshot,
   ) {
     _scans
       ..clear()

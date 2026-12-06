@@ -14360,153 +14360,275 @@ abstract class AppLocalizations {
   /// **'Delete \"{name}\" from this account’s scan history? This cannot be undone.'**
   String foodHistoryDeleteConfirmBody(String name);
 
+  /// No description provided for @foodPassportStatusSignedOut.
+  ///
   /// In en, this message translates to:
   /// **'Signed out · Preferences stored locally only when signed in'**
   String get foodPassportStatusSignedOut;
 
+  /// No description provided for @foodPassportStatusGuest.
+  ///
   /// In en, this message translates to:
   /// **'Guest passport · Saved on this device'**
   String get foodPassportStatusGuest;
 
+  /// No description provided for @foodPassportStatusOffline.
+  ///
   /// In en, this message translates to:
   /// **'Member · Offline sync pending'**
   String get foodPassportStatusOffline;
 
+  /// No description provided for @foodPassportStatusSynced.
+  ///
   /// In en, this message translates to:
   /// **'Member · Synced ({identity})'**
   String foodPassportStatusSynced(String identity);
 
+  /// No description provided for @foodNoAllergensConfigured.
+  ///
   /// In en, this message translates to:
   /// **'No allergen preferences configured yet.'**
   String get foodNoAllergensConfigured;
 
+  /// No description provided for @foodActiveAllergenGuard.
+  ///
   /// In en, this message translates to:
   /// **'Active allergen guard ({count}): {summary}'**
   String foodActiveAllergenGuard(int count, String summary);
 
+  /// No description provided for @foodHistoryServerTotalSummary.
+  ///
   /// In en, this message translates to:
   /// **'{total} total saved on account · {cached} loaded on this device.'**
   String foodHistoryServerTotalSummary(int total, int cached);
 
+  /// No description provided for @foodHistoryNoCachedScans.
+  ///
   /// In en, this message translates to:
   /// **'No scans cached on this device. Open Scan History to check your server history.'**
   String get foodHistoryNoCachedScans;
 
+  /// No description provided for @foodHistoryCachedOnlySummary.
+  ///
   /// In en, this message translates to:
   /// **'{cached} cached on this device. Open Scan History to sync full server totals.'**
   String foodHistoryCachedOnlySummary(int cached);
 
+  /// No description provided for @foodPillSignedOut.
+  ///
   /// In en, this message translates to:
   /// **'Signed out'**
   String get foodPillSignedOut;
 
+  /// No description provided for @foodPillGuest.
+  ///
   /// In en, this message translates to:
   /// **'Guest'**
   String get foodPillGuest;
 
+  /// No description provided for @foodPillOffline.
+  ///
   /// In en, this message translates to:
   /// **'Offline'**
   String get foodPillOffline;
 
+  /// No description provided for @foodPillMember.
+  ///
   /// In en, this message translates to:
   /// **'Member'**
   String get foodPillMember;
 
+  /// No description provided for @foodPillSaved.
+  ///
   /// In en, this message translates to:
   /// **'Saved'**
   String get foodPillSaved;
 
+  /// No description provided for @foodPillCached.
+  ///
   /// In en, this message translates to:
   /// **'Cached'**
   String get foodPillCached;
 
+  /// No description provided for @foodPillAccount.
+  ///
   /// In en, this message translates to:
   /// **'Account'**
   String get foodPillAccount;
 
+  /// No description provided for @foodDeclaredAllergensTitle.
+  ///
   /// In en, this message translates to:
   /// **'Declared allergens & cross-contact'**
   String get foodDeclaredAllergensTitle;
 
+  /// No description provided for @foodAllergenStatementNotSeen.
+  ///
   /// In en, this message translates to:
   /// **'No contains or may-contain statement was visible in the label area assessed. Check the physical packaging.'**
   String get foodAllergenStatementNotSeen;
 
+  /// No description provided for @foodAllergenStatementNotAssessed.
+  ///
   /// In en, this message translates to:
   /// **'The allergen-statement area was not assessed or could not be read. Check the original packaging; this does not mean none are present.'**
   String get foodAllergenStatementNotAssessed;
 
+  /// No description provided for @foodDeclaredAllergensContains.
+  ///
   /// In en, this message translates to:
   /// **'DECLARED ALLERGENS (CONTAINS)'**
   String get foodDeclaredAllergensContains;
 
+  /// No description provided for @foodContainsStatementTag.
+  ///
   /// In en, this message translates to:
   /// **'Contains statement'**
   String get foodContainsStatementTag;
 
+  /// No description provided for @foodCrossContactMayContain.
+  ///
   /// In en, this message translates to:
   /// **'CROSS-CONTACT DECLARATION (MAY CONTAIN)'**
   String get foodCrossContactMayContain;
 
+  /// No description provided for @foodMayContainTag.
+  ///
   /// In en, this message translates to:
   /// **'May contain / shared line'**
   String get foodMayContainTag;
 
+  /// No description provided for @foodAnalysisNotesTitle.
+  ///
   /// In en, this message translates to:
   /// **'Analysis notes'**
   String get foodAnalysisNotesTitle;
 
+  /// No description provided for @foodAnalysisNotesCaution.
+  ///
   /// In en, this message translates to:
   /// **'Automated extraction can be incomplete. Always verify the original packaging.'**
   String get foodAnalysisNotesCaution;
 
+  /// No description provided for @foodNoIngredientWarning.
+  ///
   /// In en, this message translates to:
   /// **'No specific ingredient warning was returned. This does not confirm the product is allergen-free or show cross-contact. Check the original packaging.'**
   String get foodNoIngredientWarning;
 
+  /// No description provided for @foodIngredientsUnreadable.
+  ///
   /// In en, this message translates to:
   /// **'Ingredients were not readable in this photo. Check physical packaging for allergens.'**
   String get foodIngredientsUnreadable;
 
+  /// No description provided for @foodAdditivesSectionTitle.
+  ///
   /// In en, this message translates to:
   /// **'Additives & INS / E-Numbers'**
   String get foodAdditivesSectionTitle;
 
+  /// No description provided for @foodAdditivesDetectedCount.
+  ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 detected} other{{count} detected}}'**
   String foodAdditivesDetectedCount(int count);
 
+  /// No description provided for @foodDeclaredIngredientsTitle.
+  ///
   /// In en, this message translates to:
   /// **'Declared Ingredients'**
   String get foodDeclaredIngredientsTitle;
 
+  /// No description provided for @foodNutritionFactsTitle.
+  ///
   /// In en, this message translates to:
   /// **'Nutrition Facts'**
   String get foodNutritionFactsTitle;
 
+  /// No description provided for @foodNutritionMissing.
+  ///
   /// In en, this message translates to:
   /// **'Nutrition information was not extracted or visible in this label photo.'**
   String get foodNutritionMissing;
 
+  /// No description provided for @foodCautionBanner.
+  ///
   /// In en, this message translates to:
   /// **'Caution: Automated label analysis is an aid, not medical advice. Always read physical packaging carefully before consuming.'**
   String get foodCautionBanner;
 
+  /// No description provided for @foodMilestonesUnlockedSuffix.
+  ///
   /// In en, this message translates to:
   /// **'/ {total} unlocked'**
   String foodMilestonesUnlockedSuffix(int total);
 
+  /// No description provided for @foodScanningMilestonesSubtitle.
+  ///
   /// In en, this message translates to:
   /// **'Food scanning milestones'**
   String get foodScanningMilestonesSubtitle;
 
+  /// No description provided for @foodMilestoneUnlocked.
+  ///
   /// In en, this message translates to:
   /// **'unlocked'**
   String get foodMilestoneUnlocked;
 
+  /// No description provided for @foodMilestoneLocked.
+  ///
   /// In en, this message translates to:
   /// **'locked'**
   String get foodMilestoneLocked;
+
+  /// No description provided for @startupAdvisoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking longer than expected'**
+  String get startupAdvisoryTitle;
+
+  /// No description provided for @startupAdvisoryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Still opening EatInformed. You can wait or reopen the app.'**
+  String get startupAdvisoryBody;
+
+  /// No description provided for @startupFailureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'EatInformed could not finish starting.'**
+  String get startupFailureTitle;
+
+  /// No description provided for @startupFailureStorageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved account data could not be read. Your local data was kept intact.'**
+  String get startupFailureStorageBody;
+
+  /// No description provided for @startupFailureGenericBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection or device storage, then retry.'**
+  String get startupFailureGenericBody;
+
+  /// No description provided for @startupFailureRenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'EatInformed could not finish opening the home screen.'**
+  String get startupFailureRenderTitle;
+
+  /// No description provided for @startupRetryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get startupRetryButton;
+
+  /// No description provided for @startupPendingRetryDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous startup work is still settling. Wait or reopen the app before retrying.'**
+  String get startupPendingRetryDisabled;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

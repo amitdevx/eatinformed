@@ -8259,7 +8259,8 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get foodHistoryNoCachedScans => 'Geen scans gecachet. Open Scangeschiedenis voor je servergeschiedenis.';
+  String get foodHistoryNoCachedScans =>
+      'Geen scans gecachet. Open Scangeschiedenis voor je servergeschiedenis.';
 
   @override
   String foodHistoryCachedOnlySummary(int cached) {
@@ -8291,10 +8292,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'Vermelde allergenen & kruisbesmetting';
 
   @override
-  String get foodAllergenStatementNotSeen => 'Geen \'Bevat\' of \'Kan bevatten\' melding zichtbaar. Controleer de verpakking.';
+  String get foodAllergenStatementNotSeen =>
+      'Geen \'Bevat\' of \'Kan bevatten\' melding zichtbaar. Controleer de verpakking.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'Allergeengebied niet leesbaar. Controleer de originele verpakking.';
+  String get foodAllergenStatementNotAssessed =>
+      'Allergeengebied niet leesbaar. Controleer de originele verpakking.';
 
   @override
   String get foodDeclaredAllergensContains => 'VERMELDE ALLERGENEN (BEVAT)';
@@ -8312,10 +8315,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get foodAnalysisNotesTitle => 'Analysenotities';
 
   @override
-  String get foodAnalysisNotesCaution => 'Automatische extractie kan onvolledig zijn. Controleer altijd de verpakking.';
+  String get foodAnalysisNotesCaution =>
+      'Automatische extractie kan onvolledig zijn. Controleer altijd de verpakking.';
 
   @override
-  String get foodNoIngredientWarning => 'Geen specifieke ingrediëntwaarschuwing. Bevestigt geen allergeenvrijheid.';
+  String get foodNoIngredientWarning =>
+      'Geen specifieke ingrediëntwaarschuwing. Bevestigt geen allergeenvrijheid.';
 
   @override
   String get foodIngredientsUnreadable => 'Ingrediënten onleesbaar op deze foto. Controleer de verpakking.';
@@ -8359,4 +8364,30 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'vergrendeld';
+
+  @override
+  String get startupAdvisoryTitle => 'Taking longer than expected';
+
+  @override
+  String get startupAdvisoryBody => 'Still opening EatInformed. You can wait or reopen the app.';
+
+  @override
+  String get startupFailureTitle => 'EatInformed could not finish starting.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'Saved account data could not be read. Your local data was kept intact.';
+
+  @override
+  String get startupFailureGenericBody => 'Check your connection or device storage, then retry.';
+
+  @override
+  String get startupFailureRenderTitle => 'EatInformed could not finish opening the home screen.';
+
+  @override
+  String get startupRetryButton => 'Retry';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'Previous startup work is still settling. Wait or reopen the app before retrying.';
 }

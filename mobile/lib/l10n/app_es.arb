@@ -2704,5 +2704,13 @@
   "foodMilestonesUnlockedSuffix": "/ {total} desbloqueados",
   "foodScanningMilestonesSubtitle": "Logros de escaneo alimentario",
   "foodMilestoneUnlocked": "desbloqueado",
-  "foodMilestoneLocked": "bloqueado"
+  "foodMilestoneLocked": "bloqueado",
+  "startupAdvisoryTitle": "Está tardando más de lo esperado",
+  "startupAdvisoryBody": "EatInformed sigue abriéndose. Puedes esperar o volver a abrir la aplicación.",
+  "startupFailureTitle": "EatInformed no pudo terminar de iniciarse.",
+  "startupFailureStorageBody": "No se pudieron leer los datos guardados de la cuenta. Tus datos locales se conservaron.",
+  "startupFailureGenericBody": "Comprueba tu conexión o el almacenamiento del dispositivo y vuelve a intentarlo.",
+  "startupFailureRenderTitle": "EatInformed no pudo terminar de mostrar la pantalla inicial.",
+  "startupRetryButton": "Reintentar",
+  "startupPendingRetryDisabled": "El inicio anterior aún se está cerrando. Espera o vuelve a abrir la aplicación."
 }

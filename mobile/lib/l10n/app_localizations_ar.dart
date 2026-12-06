@@ -8354,10 +8354,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get foodDeclaredAllergensTitle => 'مسببات الحساسية المعلنة والتلامس المتبادل';
 
   @override
-  String get foodAllergenStatementNotSeen => 'لم يظهر بيان \'يحتوي على\' أو \'قد يحتوي على\' في منطقة الملصق المفحوصة. تحقق من العبوة الفعلية.';
+  String get foodAllergenStatementNotSeen =>
+      'لم يظهر بيان \'يحتوي على\' أو \'قد يحتوي على\' في منطقة الملصق المفحوصة. تحقق من العبوة الفعلية.';
 
   @override
-  String get foodAllergenStatementNotAssessed => 'تعذر تقييم أو قراءة منطقة بيان مسببات الحساسية. تحقق من العبوة الأصلية؛ هذا لا يعني خلو المنتج.';
+  String get foodAllergenStatementNotAssessed =>
+      'تعذر تقييم أو قراءة منطقة بيان مسببات الحساسية. تحقق من العبوة الأصلية؛ هذا لا يعني خلو المنتج.';
 
   @override
   String get foodDeclaredAllergensContains => 'مسببات حساسية معلنة (يحتوي على)';
@@ -8378,10 +8380,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get foodAnalysisNotesCaution => 'قد يكون الاستخراج الآلي غير مكتمل. تحقق دائمًا من العبوة الأصلية.';
 
   @override
-  String get foodNoIngredientWarning => 'لم يتم إرجاع تحذير مكونات محدد. هذا لا يؤكد خلو المنتج من مسببات الحساسية. تحقق من العبوة الأصلية.';
+  String get foodNoIngredientWarning =>
+      'لم يتم إرجاع تحذير مكونات محدد. هذا لا يؤكد خلو المنتج من مسببات الحساسية. تحقق من العبوة الأصلية.';
 
   @override
-  String get foodIngredientsUnreadable => 'تعذر قراءة المكونات في هذه الصورة. تحقق من العبوة الفعلية لمسببات الحساسية.';
+  String get foodIngredientsUnreadable =>
+      'تعذر قراءة المكونات في هذه الصورة. تحقق من العبوة الفعلية لمسببات الحساسية.';
 
   @override
   String get foodAdditivesSectionTitle => 'المضافات وأرقام INS / E';
@@ -8407,7 +8411,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get foodNutritionMissing => 'لم يتم استخراج معلومات التغذية أو لم تكن واضحة في صورة الملصق.';
 
   @override
-  String get foodCautionBanner => 'تنبيه: التحليل الآلي للملصق أداة مساعدة وليس نصيحة طبية. اقرأ العبوة الفعلية بعناية دائمًا قبل الاستهلاك.';
+  String get foodCautionBanner =>
+      'تنبيه: التحليل الآلي للملصق أداة مساعدة وليس نصيحة طبية. اقرأ العبوة الفعلية بعناية دائمًا قبل الاستهلاك.';
 
   @override
   String foodMilestonesUnlockedSuffix(int total) {
@@ -8422,4 +8427,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get foodMilestoneLocked => 'مغلق';
+
+  @override
+  String get startupAdvisoryTitle => 'يستغرق وقتًا أطول من المتوقع';
+
+  @override
+  String get startupAdvisoryBody => 'لا يزال EatInformed قيد الفتح. يمكنك الانتظار أو إعادة فتح التطبيق.';
+
+  @override
+  String get startupFailureTitle => 'تعذر على EatInformed إكمال التشغيل.';
+
+  @override
+  String get startupFailureStorageBody =>
+      'تعذر قراءة بيانات الحساب المحفوظة. تم الحفاظ على بياناتك المحلية كما هي.';
+
+  @override
+  String get startupFailureGenericBody => 'تحقق من اتصالك أو مساحة تخزين الجهاز، ثم أعد المحاولة.';
+
+  @override
+  String get startupFailureRenderTitle => 'تعذر على EatInformed عرض الشاشة الرئيسية.';
+
+  @override
+  String get startupRetryButton => 'إعادة المحاولة';
+
+  @override
+  String get startupPendingRetryDisabled =>
+      'لا تزال عملية البدء السابقة قيد الإنهاء. انتظر أو أعد فتح التطبيق.';
 }
