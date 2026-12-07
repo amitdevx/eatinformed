@@ -13,7 +13,7 @@ import '../services/food_auth_service.dart';
 import '../services/graphics_mode.dart';
 import '../services/food_account_media.dart';
 import '../services/native_google_auth.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/allergy_editor.dart';
@@ -53,10 +53,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    _blur = fit.blurOn;
-    _motion = !fit.calmMotion;
-    _fine = fit.fineOn;
-    _highRefresh = fit.highRefresh;
+    _blur = appSettings.blurOn;
+    _motion = !appSettings.calmMotion;
+    _fine = appSettings.fineOn;
+    _highRefresh = appSettings.highRefresh;
     _graphicsCompat = GraphicsMode.compat;
     // Hydrate account-scoped allergy draft on both guest and member paths (EI-005).
     _allergies = FoodRepository.instance.allergies;
@@ -123,23 +123,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           name: typed.isEmpty ? account.name : typed,
           handle: account.handle,
         );
-        if (saved.name.isNotEmpty) fit.updateProfile(name: saved.name);
-        fit.setProfileHandle(saved.handle);
+        if (saved.name.isNotEmpty) appSettings.updateProfile(name: saved.name);
+        appSettings.setProfileHandle(saved.handle);
       } else if (typed.isNotEmpty) {
         final saved = await FoodAuthService.instance.saveProfile(
           name: typed,
           handle: account.handle,
         );
-        fit.updateProfile(name: saved.name);
+        appSettings.updateProfile(name: saved.name);
       }
-      fit.setBlur(_blur);
-      fit.setCalmMotion(!_motion);
-      fit.setFine(_fine);
-      fit.setHighRefresh(_highRefresh);
-      fit.markLowEndAsked();
-      if (_draftPhoto != null) fit.setProfilePhoto(_draftPhoto!);
+      appSettings.setBlur(_blur);
+      appSettings.setCalmMotion(!_motion);
+      appSettings.setFine(_fine);
+      appSettings.setHighRefresh(_highRefresh);
+      appSettings.markLowEndAsked();
+      if (_draftPhoto != null) appSettings.setProfilePhoto(_draftPhoto!);
       await FoodRepository.instance.markAccountOnboarded();
-      fit.completeOnboarding();
+      appSettings.completeOnboarding();
       unawaited(
         FoodRepository.instance.markWelcome().then((_) => FoodAuthService.instance.syncCurrentAccountMilestones()).catchError((Object e) {
           debugPrint('Welcome milestone persistence deferred: $e');
@@ -190,7 +190,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _photo(AppColors gc, {double size = 104}) {
-    final bytes = _draftPhoto ?? (fit.profile.photo.isEmpty ? null : fit.profilePhoto);
+    final bytes = _draftPhoto ?? (appSettings.profile.photo.isEmpty ? null : appSettings.profilePhoto);
     final photoUrl = FoodRepository.instance.account.photoUrl;
     final badge = size * 0.3;
     return Center(
@@ -367,7 +367,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final next = PrimaryButton(
       label: _index == _last
           ? t.welcomeStart
-          : _index == 4 && fit.profile.photo.isEmpty
+          : _index == 4 && appSettings.profile.photo.isEmpty
           ? t.onbPhotoLater
           : t.next,
       onTap: _isSigningIn ? null : () => _index == _last ? _finish() : _go(_index + 1),
@@ -837,10 +837,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
       _allergies = FoodRepository.instance.allergies;
       if (serverAcc.name.isNotEmpty) {
-        fit.updateProfile(name: serverAcc.name);
+        appSettings.updateProfile(name: serverAcc.name);
       }
       if (serverAcc.handle.isNotEmpty) {
-        fit.setProfileHandle(serverAcc.handle);
+        appSettings.setProfileHandle(serverAcc.handle);
       }
       _name.text = serverAcc.name;
       setState(() => _isSigningIn = false);
@@ -1119,9 +1119,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           (t.blurSetting, t.onbSpeedBlurHint, _blur, () => setState(() => _blur = !_blur)),
           (t.onbSpeedMotion, t.onbSpeedMotionHint, _motion, () => setState(() => _motion = !_motion)),
           (t.perfFine, t.perfFineHint, _fine, () => setState(() => _fine = !_fine)),
-          if (fit.canHighRefresh)
+          if (appSettings.canHighRefresh)
             (
-              t.perfHz(fit.maxRefresh.round()),
+              t.perfHz(appSettings.maxRefresh.round()),
               t.perfHzHint,
               _highRefresh,
               () => setState(() => _highRefresh = !_highRefresh),

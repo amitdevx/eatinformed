@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -54,7 +54,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
       child: SheetPage(
         title: t.foodAdditives,
         eyebrow: 'EATINFORMED',
-        onBack: fit.goHome,
+        onBack: appSettings.goHome,
         slivers: [
           SliverToBoxAdapter(
             child: Text(

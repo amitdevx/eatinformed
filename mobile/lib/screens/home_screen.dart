@@ -4,7 +4,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/app_shell.dart';
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -103,14 +103,14 @@ class HomeScreen extends StatelessWidget {
                             ? 'Open to sync scan history'
                             : '${FoodRepository.instance.scans.length} cached locally · Open to sync'),
                   peek: const Icon(PhosphorIconsRegular.clockCounterClockwise),
-                  onTap: fit.goScanHistory,
+                  onTap: appSettings.goScanHistory,
                 ),
                 const SizedBox(height: 14),
                 HomeFolder(
                   title: t.foodAdditives,
                   detail: 'Search ingredient names and label codes',
                   peek: const Icon(PhosphorIconsRegular.leaf),
-                  onTap: fit.goAdditives,
+                  onTap: appSettings.goAdditives,
                 ),
               ],
             ),
@@ -168,7 +168,7 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(width: 12),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: fit.goScanHistory,
+          onTap: appSettings.goScanHistory,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: AppSpacing.minTarget, minHeight: AppSpacing.minTarget),
             child: Center(

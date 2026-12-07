@@ -3,7 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../widgets/brand_wordmark.dart';
 import 'app_shell.dart';
 import 'startup_coordinator.dart';
@@ -61,7 +61,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   Widget? _mountedDestination;
 
   bool _effectiveReducedMotion(BuildContext context) {
-    return MediaQuery.disableAnimationsOf(context) || fit.calmMotion;
+    return MediaQuery.disableAnimationsOf(context) || appSettings.calmMotion;
   }
 
   @override
@@ -94,7 +94,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
     _exitOpacity = ReverseAnimation(CurvedAnimation(parent: _exitController, curve: Curves.easeOutCubic));
 
     widget.coordinator.addListener(_onCoordinatorChanged);
-    fit.addListener(_onCalmMotionChanged);
+    appSettings.lookRevision.addListener(_onCalmMotionChanged);
   }
 
   @override
@@ -162,7 +162,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
 
   void _onCalmMotionChanged() {
     if (!mounted) return;
-    if (fit.calmMotion && !widget.coordinator.motionSettled) {
+    if (appSettings.calmMotion && !widget.coordinator.motionSettled) {
       _settleMotionImmediately();
     }
   }
@@ -230,7 +230,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   @override
   void dispose() {
     widget.coordinator.removeListener(_onCoordinatorChanged);
-    fit.removeListener(_onCalmMotionChanged);
+    appSettings.lookRevision.removeListener(_onCalmMotionChanged);
     _revealController.dispose();
     _exitController.dispose();
     _revealedNotifier.dispose();

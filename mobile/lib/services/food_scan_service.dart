@@ -10,7 +10,7 @@ import 'package:intl/intl.dart';
 import '../models/food_contracts.dart';
 import 'food_auth_service.dart';
 import 'food_http_client.dart';
-import 'food_library.dart';
+import 'text_folding.dart';
 
 typedef ScanRequestHandler = Future<Map<String, dynamic>> Function(String imageBase64, String idempotencyKey);
 typedef EnrichPanelHandler =
@@ -286,7 +286,7 @@ class FoodScanService {
   int? _cachedImageLength;
   DateTime? _cachedImageModified;
   DateTime? _cachedImageChanged;
-  Uint8List? _cachedNormalizedImage;
+  String? _cachedBase64Data;
 
   static String _generateKey() {
     final rand = Random.secure();
@@ -630,27 +630,26 @@ class FoodScanService {
             _cachedImageLength == fileLength &&
             _cachedImageModified == stat.modified &&
             _cachedImageChanged == stat.changed
-        ? _cachedNormalizedImage
+        ? _cachedBase64Data
         : null;
-    final Uint8List bytes;
+    final String base64Data;
     if (cached != null) {
-      bytes = cached;
+      base64Data = cached;
     } else {
       final source = await imageFile.readAsBytes();
       if (source.isEmpty) throw Exception('Selected image file is empty');
       if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
-      bytes = await compute(_normalizeLabelPhoto, source);
+      base64Data = await compute(_normalizeAndEncodeLabelPhoto, source);
       _cachedImagePath = imageFile.path;
       _cachedImageLength = source.length;
       _cachedImageModified = stat.modified;
       _cachedImageChanged = stat.changed;
-      _cachedNormalizedImage = bytes;
+      _cachedBase64Data = base64Data;
     }
     if (FoodRepository.instance.account.uid != ownerUid ||
         FoodRepository.instance.accountGeneration != ownerGeneration) {
       throw Exception('Account changed. Please retry the scan.');
     }
-    final base64Data = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     final key = idempotencyKey ?? _generateKey();
 
     final Map<String, dynamic> data;
@@ -727,12 +726,11 @@ class FoodScanService {
     final source = await imageFile.readAsBytes();
     if (source.isEmpty) throw Exception('Selected image file is empty');
     if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
-    final bytes = await compute(_normalizeLabelPhoto, source);
+    final base64Data = await compute(_normalizeAndEncodeLabelPhoto, source);
     if (FoodRepository.instance.account.uid != ownerUid ||
         FoodRepository.instance.accountGeneration != ownerGeneration) {
       throw Exception('Account changed. Enrichment cancelled.');
     }
-    final base64Data = 'data:image/jpeg;base64,${base64Encode(bytes)}';
     final key = idempotencyKey ?? _generateKey();
     final Map<String, dynamic> data;
     if (testEnrichHandler != null) {
@@ -889,6 +887,11 @@ bool _isRetryableWithoutNewAttempt(String? code) =>
     code == 'internal_error' ||
     code == 'store_unavailable' ||
     code == 'profile_unavailable';
+
+String _normalizeAndEncodeLabelPhoto(Uint8List source) {
+  final output = _normalizeLabelPhoto(source);
+  return 'data:image/jpeg;base64,${base64Encode(output)}';
+}
 
 Uint8List _normalizeLabelPhoto(Uint8List source) {
   final decoder = img.findDecoderForData(source);

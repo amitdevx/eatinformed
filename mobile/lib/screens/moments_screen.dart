@@ -7,7 +7,8 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../l10n/l10n.dart';
 import '../services/media_store.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
+import '../state/moments_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -42,17 +43,17 @@ class _MomentsScreenState extends State<MomentsScreen> {
   void _open(Moment moment) => openMoment(context, moment);
 
   void _press(Moment moment) {
-    if (fit.momentPicks.isEmpty) return _open(moment);
-    fit.toggleMomentPick(moment.file);
+    if (momentsStore.momentPicks.isEmpty) return _open(moment);
+    momentsStore.toggleMomentPick(moment.file);
   }
 
   void _hold(Moment moment) {
     HapticFeedback.selectionClick();
-    fit.toggleMomentPick(moment.file);
+    momentsStore.toggleMomentPick(moment.file);
   }
 
   Future<void> _removePicked() async {
-    final n = fit.momentPicks.length;
+    final n = momentsStore.momentPicks.length;
     final ok = await askConfirm(
       context,
       title: n == 1 ? t.deletePhotoTitle : t.deletePhotosTitle(n),
@@ -60,12 +61,12 @@ class _MomentsScreenState extends State<MomentsScreen> {
       confirmLabel: t.delete,
       danger: true,
     );
-    if (ok) fit.deleteMoments([...fit.momentPicks]);
+    if (ok) momentsStore.deleteMoments([...momentsStore.momentPicks]);
   }
 
   Widget _picked(AppColors gc, Moment moment, Widget child) {
-    final on = fit.momentPicks.contains(moment.file);
-    if (fit.momentPicks.isEmpty) return child;
+    final on = momentsStore.momentPicks.contains(moment.file);
+    if (momentsStore.momentPicks.isEmpty) return child;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -97,8 +98,8 @@ class _MomentsScreenState extends State<MomentsScreen> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final shots = fit.momentsNewest;
-    final picks = fit.momentPicks.length;
+    final shots = momentsStore.momentsNewest;
+    final picks = momentsStore.momentPicks.length;
 
     return RiseScope(
       id: 'moments',
@@ -106,7 +107,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
       child: SheetPage(
         title: t.photosCard,
         eyebrow: picks > 0 ? t.photosSelected(picks) : t.profile,
-        onBack: fit.backFromMoments,
+        onBack: appSettings.backFromMoments,
         actions: picks > 0
             ? [
                 RoundAction(
@@ -115,7 +116,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
                   child: Icon(PhosphorIconsRegular.trash, size: 17, color: gc.danger),
                 ),
                 RoundAction(
-                  onTap: fit.clearMomentPicks,
+                  onTap: momentsStore.clearMomentPicks,
                   label: t.cancel,
                   child: Icon(PhosphorIconsRegular.x, size: 17, color: gc.text),
                 ),
@@ -302,13 +303,13 @@ Future<void> addMomentsFrom(ImageSource source, {DateTime? date}) async {
     if (source == ImageSource.gallery) {
       final shots = await ImagePicker().pickMultiImage(maxWidth: 1440, maxHeight: 1920, imageQuality: 88);
       for (final shot in shots) {
-        await fit.addMoment(shot.path, date: date);
+        await momentsStore.addMoment(shot.path, date: date);
       }
       return;
     }
     final shot = await ImagePicker().pickImage(source: source, maxWidth: 1440, maxHeight: 1920, imageQuality: 88);
     if (shot == null) return;
-    await fit.addMoment(shot.path, date: date);
+    await momentsStore.addMoment(shot.path, date: date);
   } catch (_) {}
 }
 

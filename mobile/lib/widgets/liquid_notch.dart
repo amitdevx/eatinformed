@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../services/beeper.dart';
 import '../theme/app_theme.dart';
 
 @immutable
@@ -329,7 +329,7 @@ Future<void> showNotchToast(
   );
   final session = _sessions[overlay] ??= _ToastSession(overlay);
   session.show(request);
-  if (sound) Beeper.instance.chime();
+  if (sound) SystemSound.play(SystemSoundType.click).catchError((_) {});
   return request.done.future;
 }
 

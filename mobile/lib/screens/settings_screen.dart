@@ -8,57 +8,42 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:home_widget/home_widget.dart';
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/desktop.dart';
 import '../l10n/l10n.dart';
-import '../models/profile.dart';
-import '../services/food_auth_service.dart';
-import '../services/food_account_media.dart';
-import '../services/native_google_auth.dart';
-import '../services/graphics_mode.dart';
-import '../services/alarm_store.dart';
+import '../models/food_contracts.dart';
+import '../services/app_icon.dart';
 import '../services/auto_backup.dart';
 import '../services/backup_zip.dart';
-import '../services/home_widget_bridge.dart';
-import '../services/notif_sound.dart';
-import '../services/rest_alarm.dart';
-import '../state/fit_state.dart';
+import '../services/file_share.dart';
+import '../services/food_account_media.dart';
+import '../services/food_auth_service.dart';
+import '../services/graphics_mode.dart';
+import '../services/native_google_auth.dart';
+import '../services/server/server_link.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../services/app_icon.dart';
+import '../widgets/allergy_editor.dart';
 import '../widgets/app_icon_sheet.dart';
 import '../widgets/auto_backup_sheet.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/entrance.dart';
 import '../widgets/file_thumb.dart';
 import '../widgets/glass.dart';
-import '../widgets/health_cards.dart';
-import '../widgets/home_cards_panel.dart';
-import '../widgets/liquid_notch.dart';
-import '../widgets/photo_source_sheet.dart';
-import '../widgets/profile_avatar.dart';
+import '../widgets/server_card.dart';
 import '../widgets/settings_showcase.dart';
 import '../widgets/sheet_page.dart';
-import '../widgets/steps_card.dart';
 import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
-import '../widgets/widget_showcase.dart';
-import 'profile_screen.dart';
-import '../models/food_contracts.dart';
-import '../widgets/allergy_editor.dart';
-
-import '../services/host.dart';
-import '../services/file_share.dart';
-import '../services/server/server_link.dart';
-import '../widgets/server_card.dart';
 import 'about_screen.dart';
+import 'settings/settings_profile_sheet.dart';
 
-const _kRepoUrl = 'https://github.com/amitdevx/eatinformed';
+export 'settings/settings_profile_sheet.dart' show showProfileSheet;
+
 const _kBugUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20bug%20report';
 const _kFeatureUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20feature%20request';
 const _kWebsiteUrl = 'https://eatinformed.amitdevx.tech';
@@ -81,7 +66,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final gc = context.gc;
     final id = section;
-    WidgetShowcase.warm(context);
     if (id == null && DesktopScope.of(context)) {
       _deskOn = true;
       return Row(
@@ -138,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
       child: SheetPage(
         title: titleCase(_sectionTitle(id)),
         eyebrow: t.settings,
-        onBack: fit.popRoute,
+        onBack: appSettings.popRoute,
         children: riseAll(_sectionBody(context, gc, id)),
       ),
     );
@@ -188,21 +172,6 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            _prefRow(
-              gc,
-              PhosphorIconsRegular.at,
-              'Passport Handle',
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180),
-                child: Text(
-                  '@${acc.handle}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
-                ),
-              ),
-            ),
             if (acc.isGuest || acc.state == AccountState.signedOut)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -225,8 +194,8 @@ class SettingsScreen extends StatelessWidget {
                       );
                       await FoodRepository.instance.setAccount(serverAcc);
                       await FoodAccountMedia.switchTo(serverAcc.uid);
-                      fit.updateProfile(name: serverAcc.name);
-                      if (serverAcc.handle.isNotEmpty) fit.setProfileHandle(serverAcc.handle);
+                      appSettings.updateProfile(name: serverAcc.name);
+                      if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
                       _reconcileWelcomeLater();
                       final conflict = FoodAuthService.instance.pendingAllergyConflict;
                       if (conflict != null && context.mounted) {
@@ -287,8 +256,8 @@ class SettingsScreen extends StatelessWidget {
                       ? null
                       : () async {
                           await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
-                          fit.updateProfile(name: 'Shopper');
-                          fit.setProfileHandle('shopper');
+                          appSettings.updateProfile(name: 'Shopper');
+                          appSettings.setProfileHandle('shopper');
                         },
                   child: Opacity(
                     opacity: pending ? 0.45 : 1,
@@ -317,8 +286,8 @@ class SettingsScreen extends StatelessWidget {
                     );
                     await FoodRepository.instance.setAccount(switched);
                     await FoodAccountMedia.switchTo(switched.uid);
-                    fit.updateProfile(name: switched.name);
-                    fit.setProfileHandle(switched.handle);
+                    appSettings.updateProfile(name: switched.name);
+                    appSettings.setProfileHandle(switched.handle);
                     _reconcileWelcomeLater();
                     final conflict = FoodAuthService.instance.pendingAllergyConflict;
                     if (conflict != null && context.mounted) {
@@ -413,8 +382,8 @@ class SettingsScreen extends StatelessWidget {
                         await FoodAuthService.instance.signOut();
                         await FoodAccountMedia.switchTo('signed-out');
                       }
-                      fit.updateProfile(name: 'Shopper');
-                      fit.setProfileHandle('shopper');
+                      appSettings.updateProfile(name: 'Shopper');
+                      appSettings.setProfileHandle('shopper');
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -429,8 +398,9 @@ class SettingsScreen extends StatelessWidget {
                         );
                       }
                     } catch (_) {
-                      if (context.mounted)
+                      if (context.mounted) {
                         _snack(context, 'Could not finish this account action. Please retry.');
+                      }
                     }
                   }
                 },
@@ -457,8 +427,8 @@ class SettingsScreen extends StatelessWidget {
                 ('amoled', t.amoledTheme, PhosphorIconsRegular.moonStars),
                 ('light', t.lightTheme, PhosphorIconsRegular.sun),
               ],
-              () => fit.themePref,
-              fit.setThemePref,
+              () => appSettings.themePref,
+              appSettings.setThemePref,
               hint: t.themeAutoHint,
             ),
             GestureDetector(
@@ -472,7 +442,7 @@ class SettingsScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      languageNameOf(fit.language),
+                      languageNameOf(appSettings.language),
                       style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
                     ),
                     const SizedBox(width: 6),
@@ -492,7 +462,7 @@ class SettingsScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _bgName(fit.bgPattern),
+                      _bgName(appSettings.bgPattern),
                       style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
                     ),
                     const SizedBox(width: 6),
@@ -522,7 +492,6 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _performanceSheet(context),
@@ -536,7 +505,7 @@ class SettingsScreen extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 128),
                       child: Text(
-                        _perfName(fit.perfLevel),
+                        _perfName(appSettings.perfLevel),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
@@ -559,8 +528,8 @@ class SettingsScreen extends StatelessWidget {
                 ('normal', t.textSizeNormal, PhosphorIconsRegular.textAa),
                 ('large', t.textSizeLarge, PhosphorIconsRegular.textAa),
               ],
-              () => fit.textSize,
-              fit.setTextSize,
+              () => appSettings.textSize,
+              appSettings.setTextSize,
               hint: t.textSizeHint,
             ),
           ]),
@@ -593,306 +562,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ]),
-        ];
-      case 'alerts':
-        return [
-          _card(gc, [
-            if (!kIsWeb)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _editTrainReminder(context),
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.bellSimple,
-                  t.trainReminder,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _reminderValue(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
-                    ],
-                  ),
-                  hint: t.trainReminderRowHint,
-                ),
-              ),
-            if (onAndroid)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showAppSheet<void>(
-                  context: context,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => const _NotifSoundSheet(),
-                ),
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.musicNotes,
-                  t.notifSoundSetting,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        NotifSound.uris.isEmpty ? t.notifSoundNormal : t.perfCustom,
-                        style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
-                    ],
-                  ),
-                  hint: t.notifSoundRowHint,
-                ),
-              ),
-            if (!kIsWeb)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _editAlarmSound(context),
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.speakerHigh,
-                  t.alarmSound,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 128),
-                        child: Text(
-                          fit.alarmSoundName ?? t.alarmDefaultName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
-                    ],
-                  ),
-                  hint: t.alarmSoundRowHint,
-                ),
-              ),
-            _choiceRow(
-              context,
-              gc,
-              PhosphorIconsRegular.vibrate,
-              t.alarmStyleTitle,
-              [
-                ('loud', t.alarmStyleLoud, PhosphorIconsRegular.bellRinging),
-                ('quiet', t.alarmStyleQuiet, PhosphorIconsRegular.bellSimpleSlash),
-                ('vibrate', t.alarmStyleVibrate, PhosphorIconsRegular.vibrate),
-              ],
-              () => fit.alarmStyle,
-              fit.setAlarmStyle,
-              hint: t.alarmStyleHint,
-              rowHint: t.alarmStyleRowHint,
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleToastSound,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.bellSimple,
-                t.toastSoundSetting,
-                TinySwitch(on: fit.toastSound),
-                hint: t.toastSoundHint,
-              ),
-            ),
-            if (!kIsWeb && !fit.alarmAllowed) ...[
-              const SizedBox(height: 14),
-              _alarmWarning(context, gc),
-              const SizedBox(height: 14),
-            ],
-          ]),
-          const SizedBox(height: 22),
-          const AlertsShowcase(),
-        ];
-      case 'home':
-        return [
-          HomeCardsPanel(
-            onSteps: () async {
-              if (await fit.setStepsOn(!fit.stepsOn) || !context.mounted) return;
-              showStepsSheet(context);
-            },
-          ),
-          const SizedBox(height: 22),
-          _card(gc, [
-            if (fit.stepsAvailable)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showHealthPicker(context),
-                child: _prefRow(
-                  gc,
-                  PhosphorIconsRegular.heartbeat,
-                  t.healthSetting,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (fit.healthShown.isNotEmpty || fit.stepsOn)
-                        Text(
-                          '${fit.healthShown.length + (fit.stepsOn ? 1 : 0)}',
-                          style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.textSecondary),
-                        ),
-                      const SizedBox(width: 6),
-                      Icon(PhosphorIconsBold.caretRight, size: 14, color: gc.textTertiary),
-                    ],
-                  ),
-                  hint: health(t.healthSettingHint),
-                ),
-              ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.toggleGamification,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.medal,
-                t.gamificationSetting,
-                TinySwitch(on: fit.gamification),
-                hint: t.gamificationHint,
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: fit.togglePass,
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.qrCode,
-                t.gymPass,
-                TinySwitch(on: fit.passOn),
-                hint: t.gymPassSettingHint,
-              ),
-            ),
-          ]),
-          const SizedBox(height: 22),
-          const HomeExtrasShowcase(),
-        ];
-      case 'beta':
-        return [
-          _card(gc, [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => fit.setNutritionBeta(!fit.nutritionBeta),
-              child: _prefRow(
-                gc,
-                PhosphorIconsRegular.forkKnife,
-                t.nutritionBeta,
-                TinySwitch(on: fit.nutritionBeta),
-                hint: t.nutritionBetaHint,
-                badge: BetaTag(t.sectionBeta, small: true),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 28),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-            child: Text(
-              t.nutritionAboutTitle.toUpperCase(),
-              style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-            decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(26)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: (() {
-                final items = <Widget>[];
-                for (final (icon, title, body) in [
-                  (PhosphorIconsRegular.leaf, t.nutritionAboutWhatTitle, t.nutritionAboutWhat),
-                  (PhosphorIconsRegular.shieldCheck, t.nutritionAboutScanTitle, t.nutritionAboutScan),
-                  (PhosphorIconsRegular.deviceMobile, t.nutritionAboutLocalTitle, t.nutritionAboutLocal),
-                  (PhosphorIconsRegular.flask, t.nutritionAboutBetaTitle, t.nutritionAboutBeta),
-                ]) {
-                  items.add(
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _rowIcon(gc, icon),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 2),
-                                Text(
-                                  title,
-                                  style: AppTheme.f(14.5, weight: FontWeight.w700, color: gc.text),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  body,
-                                  style: AppTheme.f(
-                                    13,
-                                    weight: FontWeight.w500,
-                                    color: gc.textSecondary,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-                return items;
-              })(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _linkGroup(gc, [
-            (
-              PhosphorIconsRegular.githubLogo,
-              t.nutritionAboutSuggest,
-              () => _open(context, '$_kRepoUrl/issues'),
-            ),
-          ]),
-        ];
-      case 'widgets':
-        return [
-          _linkGroup(
-            gc,
-            [
-              (
-                PhosphorIconsRegular.squaresFour,
-                t.addActivityWidget,
-                () => _addWidget(context, 'HeatmapWidgetProvider'),
-              ),
-              (
-                PhosphorIconsRegular.chartBar,
-                t.addStatsWidget,
-                () => _addWidget(context, 'StatsWidgetProvider'),
-              ),
-              (PhosphorIconsRegular.person, t.addBodyWidget, () => _addWidget(context, 'BodyWidgetProvider')),
-              (
-                PhosphorIconsRegular.checkCircle,
-                t.addTodayWidget,
-                () => _addWidget(context, 'TodayWidgetProvider'),
-              ),
-              (
-                PhosphorIconsRegular.calendarCheck,
-                t.addWeekWidget,
-                () => _addWidget(context, 'WeekWidgetProvider'),
-              ),
-            ],
-            hints: [
-              t.widgetHintActivity,
-              t.widgetHintStats,
-              t.widgetHintBody,
-              t.widgetHintToday,
-              t.widgetHintWeek,
-            ],
-          ),
-          const SizedBox(height: 22),
-          const WidgetShowcase(),
         ];
       case 'data':
         final acc = FoodRepository.instance.account;
@@ -990,10 +659,6 @@ class SettingsScreen extends StatelessWidget {
     'account' => 'Account & Identity',
     'general' => t.sectionGeneral,
     'training' => 'Food Scanner & Allergens',
-    'alerts' => t.sectionAlerts,
-    'home' => t.sectionHome,
-    'widgets' => t.sectionWidgets,
-    'beta' => t.sectionBeta,
     'data' => t.sectionData,
     'about' => 'About EatInformed',
     _ => titleCase(t.support),
@@ -1050,13 +715,13 @@ class SettingsScreen extends StatelessWidget {
     if (_deskOn) {
       _desk.value = id;
     } else if (id == 'about') {
-      fit.goAbout();
+      appSettings.goAbout();
     } else {
-      fit.pushRoute('preferences/$id');
+      appSettings.pushRoute('preferences/$id');
     }
   }
 
-  Widget _prefRow(AppColors gc, IconData icon, String label, Widget control, {String? hint, Widget? badge}) {
+  Widget _prefRow(AppColors gc, IconData icon, String label, Widget control, {String? hint}) {
     if (hint == null) {
       return _Flash(
         label: label,
@@ -1097,24 +762,10 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (badge == null)
-                      Text(
-                        label,
-                        style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text),
-                      )
-                    else
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              label,
-                              style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text),
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          badge,
-                        ],
-                      ),
+                    Text(
+                      label,
+                      style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.text),
+                    ),
                     const SizedBox(height: 3),
                     Text(
                       hint,
@@ -1141,7 +792,6 @@ class SettingsScreen extends StatelessWidget {
     String Function() current,
     void Function(String) onPick, {
     String? hint,
-    String? rowHint,
   }) {
     final now = current();
     final shown = options.firstWhere((o) => o.$1 == now, orElse: () => options.first);
@@ -1152,7 +802,6 @@ class SettingsScreen extends StatelessWidget {
         gc,
         icon,
         label,
-        hint: rowHint,
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1160,9 +809,9 @@ class SettingsScreen extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 148),
               child: Text(
                 shown.$2,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
+                textAlign: TextAlign.right,
                 style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
               ),
             ),
@@ -1176,7 +825,7 @@ class SettingsScreen extends StatelessWidget {
 
   void _choiceSheet(
     BuildContext context,
-    String title,
+    String label,
     List<(String, String, IconData)> options,
     String Function() current,
     void Function(String) onPick, {
@@ -1187,44 +836,42 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheet) => AnimatedBuilder(
-        animation: fit,
+        animation: appSettings,
         builder: (sheet, _) {
           final gc = sheet.gc;
           final now = current();
           return Container(
             padding: sheetPad(sheet),
             decoration: sheetDecoration(gc),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SheetHandle(),
-                  const SizedBox(height: 16),
-                  SheetTitle(title),
-                  const SizedBox(height: 14),
-                  OptionGroup([
-                    for (final o in options)
-                      OptionItem(
-                        o.$2,
-                        icon: o.$3,
-                        selected: now == o.$1,
-                        onTap: () {
-                          onPick(o.$1);
-                          Navigator.of(sheet).pop();
-                        },
-                      ),
-                  ]),
-                  if (hint != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      hint,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SheetHandle(),
+                const SizedBox(height: 16),
+                SheetTitle(label),
+                const SizedBox(height: 14),
+                OptionGroup([
+                  for (final o in options)
+                    OptionItem(
+                      o.$2,
+                      icon: o.$3,
+                      selected: o.$1 == now,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onPick(o.$1);
+                      },
                     ),
-                  ],
+                ]),
+                if (hint != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    hint,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.4),
+                  ),
                 ],
-              ),
+              ],
             ),
           );
         },
@@ -1247,22 +894,22 @@ class SettingsScreen extends StatelessWidget {
       confirmLabel: t.gfxRestart,
     );
     if (!ok) return;
-    fit.persistNow();
+    await appSettings.persistIfDirty();
     await GraphicsMode.restartWith(!GraphicsMode.compat);
   }
 
   void _performanceSheet(BuildContext context) {
-    fit.readDisplay();
+    appSettings.readDisplay();
     showAppSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheet) => AnimatedBuilder(
-        animation: fit,
+        animation: appSettings,
         builder: (sheet, _) {
           final gc = sheet.gc;
-          final level = fit.perfLevel;
-          final hz = fit.maxRefresh.round();
+          final level = appSettings.perfLevel;
+          final hz = appSettings.maxRefresh.round();
           Widget toggle(IconData icon, String label, String hint, bool on, VoidCallback flip) =>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -1277,7 +924,7 @@ class SettingsScreen extends StatelessWidget {
               SheetTitle(t.perfSetting, subtitle: t.perfSheetHint),
               const SizedBox(height: 16),
               OptionGroup([
-                for (final l in SettingsState.perfLevels)
+                for (final l in AppSettings.perfLevels)
                   OptionItem(
                     _perfName(l),
                     icon: switch (l) {
@@ -1288,12 +935,12 @@ class SettingsScreen extends StatelessWidget {
                     detail: switch (l) {
                       'lite' => t.perfLiteHint,
                       'balanced' => t.perfBalancedHint,
-                      _ => fit.canHighRefresh ? t.perfMaxHint(hz) : t.perfMaxHintNoHz,
+                      _ => appSettings.canHighRefresh ? t.perfMaxHint(hz) : t.perfMaxHintNoHz,
                     },
                     selected: level == l,
                     onTap: () {
                       HapticFeedback.selectionClick();
-                      fit.setPerfLevel(l);
+                      appSettings.setPerfLevel(l);
                     },
                   ),
               ]),
@@ -1307,31 +954,31 @@ class SettingsScreen extends StatelessWidget {
                       PhosphorIconsRegular.drop,
                       t.blurSetting,
                       t.blurSettingHint,
-                      fit.blurOn,
-                      () => fit.setBlur(!fit.blurOn),
+                      appSettings.blurOn,
+                      () => appSettings.setBlur(!appSettings.blurOn),
                     ),
-                    if (fit.blurOn)
+                    if (appSettings.blurOn)
                       toggle(
                         PhosphorIconsRegular.dropHalf,
                         t.perfFine,
                         t.perfFineHint,
-                        fit.fineOn,
-                        () => fit.setFine(!fit.fineOn),
+                        appSettings.fineOn,
+                        () => appSettings.setFine(!appSettings.fineOn),
                       ),
-                    if (fit.canHighRefresh)
+                    if (appSettings.canHighRefresh)
                       toggle(
                         PhosphorIconsRegular.deviceMobile,
                         t.perfHz(hz),
                         t.perfHzHint,
-                        fit.highRefresh,
-                        () => fit.setHighRefresh(!fit.highRefresh),
+                        appSettings.highRefresh,
+                        () => appSettings.setHighRefresh(!appSettings.highRefresh),
                       ),
                     toggle(
                       PhosphorIconsRegular.waveSine,
                       t.calmMotionSetting,
                       t.calmMotionHint,
-                      fit.calmMotion,
-                      () => fit.setCalmMotion(!fit.calmMotion),
+                      appSettings.calmMotion,
+                      () => appSettings.setCalmMotion(!appSettings.calmMotion),
                     ),
                     if (GraphicsMode.available)
                       toggle(
@@ -1436,7 +1083,7 @@ class SettingsScreen extends StatelessWidget {
       confirmLabel: t.resetConfirm,
     );
     if (!ok) return;
-    fit.resetAllData();
+    appSettings.resetAllData();
     await FoodRepository.instance.reset();
     await FoodAccountMedia.clearCurrent();
     await FoodAuthService.instance.signOut();
@@ -1476,7 +1123,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       final token = await FoodAuthService.instance.getSessionToken();
       if (token == null) {
-        _snack(context, 'Session expired. Please sign in again.');
+        if (context.mounted) _snack(context, 'Session expired. Please sign in again.');
         return;
       }
       final response = await http.post(
@@ -1511,7 +1158,7 @@ class SettingsScreen extends StatelessWidget {
           'This permanently deletes your account, profile, scan history, allergies, and all associated data. This action cannot be undone.',
       confirmLabel: 'Delete Permanently',
     );
-    if (!ok) return;
+    if (!ok || !context.mounted) return;
     final confirmOk = await askConfirm(
       context,
       title: 'Confirm Deletion',
@@ -1522,7 +1169,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       final token = await FoodAuthService.instance.getSessionToken();
       if (token == null) {
-        _snack(context, 'Session expired. Please sign in again.');
+        if (context.mounted) _snack(context, 'Session expired. Please sign in again.');
         return;
       }
       final response = await http.delete(
@@ -1533,7 +1180,7 @@ class SettingsScreen extends StatelessWidget {
       await FoodAuthService.instance.signOut();
       await FoodRepository.instance.reset();
       await FoodAccountMedia.clearCurrent();
-      fit.resetAllData();
+      appSettings.resetAllData();
       if (context.mounted) _snack(context, 'Account deleted');
     } catch (e) {
       if (context.mounted) _snack(context, 'Deletion failed: $e');
@@ -1568,59 +1215,17 @@ class SettingsScreen extends StatelessWidget {
       _snack(context, t.backupFailed);
       return;
     }
-    bool success = false;
+    var success = false;
     try {
       success = looksLikeZip(bytes)
           ? await restoreBackupZip(bytes)
-          : fit.importJson(utf8.decode(bytes, allowMalformed: true));
+          : await importBackupJson(utf8.decode(bytes, allowMalformed: true));
     } catch (_) {
       success = false;
     }
     if (context.mounted) {
       _snack(context, success ? t.backupImported : t.backupFailed);
     }
-  }
-
-  Widget _alarmWarning(BuildContext context, AppColors gc) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: fit.openNotificationSettings,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          color: gc.accentSoft,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: gc.accent.withValues(alpha: .3)),
-        ),
-        child: Row(
-          children: [
-            Icon(PhosphorIconsRegular.bellSlash, size: 18, color: gc.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.alarmBlockedTitle,
-                    style: AppTheme.f(13, weight: FontWeight.w600, color: gc.text),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    t.alarmBlockedBody,
-                    style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              t.alarmBlockedAction,
-              style: AppTheme.f(12, weight: FontWeight.w700, color: gc.accent, letterSpacing: 1),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _open(BuildContext context, String url) async {
@@ -1631,209 +1236,6 @@ class SettingsScreen extends StatelessWidget {
       ok = false;
     }
     if (!ok && context.mounted) _snack(context, t.cantOpenLink);
-  }
-
-  Future<void> _addWidget(BuildContext context, String provider) async {
-    await HomeWidgetBridge.updateNow(provider: provider);
-    try {
-      final supported = await HomeWidget.isRequestPinWidgetSupported() ?? false;
-      if (!supported) {
-        if (context.mounted) _snack(context, t.pinUnsupported);
-        return;
-      }
-      await HomeWidget.requestPinWidget(qualifiedAndroidName: 'com.eatinformed.app.$provider');
-    } catch (_) {
-      if (context.mounted) _snack(context, t.pinUnsupported);
-    }
-  }
-
-  String _clockLabel(BuildContext context, int minuteOfDay) =>
-      TimeOfDay(hour: minuteOfDay ~/ 60, minute: minuteOfDay % 60).format(context);
-
-  String _reminderValue(BuildContext context) {
-    if (fit.trainReminderMin == null) return t.photoEveryOff;
-    if (!fit.smartReminder) return _clockLabel(context, fit.trainReminderMin!);
-    return _habitLabel(context) ?? t.reminderSmart;
-  }
-
-  String? _habitLabel(BuildContext context) {
-    final days = fit.usualWeekdays;
-    final at = fit.usualStartMinute;
-    if (days.isEmpty || at == null) return null;
-    final initials = days.map(t.weekdayInitial).join(' ');
-    return '$initials · ${_clockLabel(context, at)}';
-  }
-
-  void _editTrainReminder(BuildContext context) {
-    final gc = context.gc;
-    var minutes = fit.trainReminderMin ?? 19 * 60;
-    var smart = fit.smartReminder;
-    var again = fit.trainAgainMin;
-    showAppSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheet) => StatefulBuilder(
-        builder: (sheet, setSheet) => Container(
-          padding: sheetPad(sheet),
-          decoration: sheetDecoration(gc),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SheetHandle(),
-              const SizedBox(height: 16),
-              Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  const SizedBox(height: 36, width: double.infinity),
-                  SheetTitle(t.trainReminder),
-                  if (!smart)
-                    Positioned(
-                      left: 0,
-                      child: RoundAction(
-                        label: t.reminderExactTime,
-                        onTap: () async {
-                          final picked = await showTimePicker(
-                            context: sheet,
-                            initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
-                            initialEntryMode: TimePickerEntryMode.inputOnly,
-                            helpText: t.reminderExactTime,
-                          );
-                          if (picked != null) setSheet(() => minutes = picked.hour * 60 + picked.minute);
-                        },
-                        child: Icon(PhosphorIconsRegular.pencilSimple, size: 16, color: gc.text),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: SegToggle([
-                  SegOption(t.reminderFixed, !smart, () => setSheet(() => smart = false)),
-                  SegOption(t.reminderSmart, smart, () => setSheet(() => smart = true)),
-                ]),
-              ),
-              const SizedBox(height: 18),
-              if (smart) ...[
-                Text(
-                  _habitLabel(sheet) ?? t.reminderSmartEmpty,
-                  textAlign: TextAlign.center,
-                  style: _habitLabel(sheet) == null
-                      ? AppTheme.f(12.5, weight: FontWeight.w500, color: gc.textSecondary)
-                      : AppTheme.f(22, weight: FontWeight.w700, color: gc.ember),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  t.reminderSmartHint,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.f(12, weight: FontWeight.w500, color: gc.textSecondary, height: 1.4),
-                ),
-              ] else ...[
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      StepperControl(
-                        value: (minutes ~/ 60).toString().padLeft(2, '0'),
-                        minWidth: 34,
-                        btnSize: 30,
-                        gap: 10,
-                        fontSize: 22,
-                        onDec: () => setSheet(() => minutes = (minutes - 60 + 1440) % 1440),
-                        onInc: () => setSheet(() => minutes = (minutes + 60) % 1440),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Text(
-                          ':',
-                          style: AppTheme.f(22, weight: FontWeight.w700, color: gc.textTertiary),
-                        ),
-                      ),
-                      StepperControl(
-                        value: (minutes % 60).toString().padLeft(2, '0'),
-                        minWidth: 34,
-                        btnSize: 30,
-                        gap: 10,
-                        fontSize: 22,
-                        onDec: () => setSheet(() => minutes = (minutes - 15 + 1440) % 1440),
-                        onInc: () => setSheet(() => minutes = (minutes + 15) % 1440),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _clockLabel(sheet, minutes),
-                  textAlign: TextAlign.center,
-                  style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.ember),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  t.trainReminderHint,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.f(12, weight: FontWeight.w500, color: gc.textSecondary, height: 1.4),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Container(height: 1, color: gc.border),
-              const SizedBox(height: 16),
-              Text(
-                t.trainAgainLabel,
-                textAlign: TextAlign.center,
-                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text),
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: SegToggle([
-                  for (final m in SettingsState.trainAgainOptions)
-                    SegOption(
-                      m == 0 ? t.trainAgainOff : t.trainAgainAfter(m ~/ 60),
-                      again == m,
-                      () => setSheet(() => again = m),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.trainAgainHint,
-                textAlign: TextAlign.center,
-                style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textTertiary, height: 1.4),
-              ),
-              const SizedBox(height: 18),
-              PrimaryButton(
-                label: t.save,
-                onTap: () {
-                  fit.setSmartReminder(smart);
-                  fit.setTrainAgain(again);
-                  fit.setTrainReminder(minutes);
-                  fit.askAlarmPermission(force: true);
-                  Navigator.of(sheet).pop();
-                },
-              ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  fit.setTrainReminder(null);
-                  Navigator.of(sheet).pop();
-                },
-                child: Container(
-                  height: 46,
-                  alignment: Alignment.center,
-                  child: Text(
-                    t.photoEveryOff,
-                    style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary, letterSpacing: 1),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   String _bgName(String pattern) => switch (pattern) {
@@ -1851,7 +1253,7 @@ class SettingsScreen extends StatelessWidget {
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
         builder: (sheet, setSheet) {
-          final photo = fit.bgPhotoPath;
+          final photo = appSettings.bgPhotoPath;
           return Container(
             padding: sheetPad(sheet),
             decoration: sheetDecoration(gc),
@@ -1873,13 +1275,13 @@ class SettingsScreen extends StatelessWidget {
                       OptionItem(
                         _bgName(pattern),
                         icon: icon,
-                        selected: fit.bgPattern == pattern,
-                        onTap: () => setSheet(() => fit.setBgPattern(pattern)),
+                        selected: appSettings.bgPattern == pattern,
+                        onTap: () => setSheet(() => appSettings.setBgPattern(pattern)),
                       ),
                     if (photo != null)
                       OptionItem(
                         t.bgPhoto,
-                        selected: fit.bgPattern == 'photo',
+                        selected: appSettings.bgPattern == 'photo',
                         leading: ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: FileThumb(
@@ -1889,7 +1291,7 @@ class SettingsScreen extends StatelessWidget {
                             errorBuilder: (_, _, _) => const SizedBox(width: 26, height: 20),
                           ),
                         ),
-                        onTap: () => setSheet(() => fit.setBgPattern('photo')),
+                        onTap: () => setSheet(() => appSettings.setBgPattern('photo')),
                       ),
                   ]),
                   const SizedBox(height: 16),
@@ -1906,13 +1308,21 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Center(
                       child: SegToggle([
-                        SegOption(t.dimSoft, fit.bgDim < 0.5, () => setSheet(() => fit.setBgDim(0.4))),
+                        SegOption(
+                          t.dimSoft,
+                          appSettings.bgDim < 0.5,
+                          () => setSheet(() => appSettings.setBgDim(0.4)),
+                        ),
                         SegOption(
                           t.dimMedium,
-                          fit.bgDim >= 0.5 && fit.bgDim < 0.65,
-                          () => setSheet(() => fit.setBgDim(0.55)),
+                          appSettings.bgDim >= 0.5 && appSettings.bgDim < 0.65,
+                          () => setSheet(() => appSettings.setBgDim(0.55)),
                         ),
-                        SegOption(t.dimStrong, fit.bgDim >= 0.65, () => setSheet(() => fit.setBgDim(0.72))),
+                        SegOption(
+                          t.dimStrong,
+                          appSettings.bgDim >= 0.65,
+                          () => setSheet(() => appSettings.setBgDim(0.72)),
+                        ),
                       ]),
                     ),
                     const SizedBox(height: 14),
@@ -1929,7 +1339,7 @@ class SettingsScreen extends StatelessWidget {
                     const SizedBox(height: 6),
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => setSheet(fit.clearBgPhoto),
+                      onTap: () => setSheet(appSettings.clearBgPhoto),
                       child: Container(
                         height: 44,
                         alignment: Alignment.center,
@@ -1961,7 +1371,7 @@ class SettingsScreen extends StatelessWidget {
     try {
       final result = await FilePicker.platform.pickFiles(type: FileType.image);
       final path = result?.files.single.path;
-      if (path != null) await fit.setBgPhoto(path);
+      if (path != null) await appSettings.setBgPhoto(path);
     } catch (_) {}
   }
 
@@ -2095,682 +1505,12 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _LanguageSheet(),
+      builder: (_) => const LanguagePickerSheet(),
     );
-  }
-
-  void _editAlarmSound(BuildContext context) {
-    showAppSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AlarmSoundSheet(
-        onPreview: () => RestAlarm.instance.preview(),
-        onChoose: () async {
-          Navigator.of(context).pop();
-          await _pickAlarmSound(context);
-        },
-        onReset: fit.alarmSound == null
-            ? null
-            : () async {
-                Navigator.of(context).pop();
-                await fit.clearAlarmSound();
-                if (context.mounted) _snack(context, t.alarmChangedDefault);
-              },
-      ),
-    );
-  }
-
-  Future<void> _pickAlarmSound(BuildContext context) async {
-    String? path;
-    String? name;
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: AlarmStore.audioExtensions,
-      );
-      if (result == null) return;
-      final picked = result.files.single;
-      path = picked.path;
-      name = picked.name;
-    } catch (_) {
-      path = null;
-    }
-    if (!context.mounted) return;
-    if (path == null) {
-      _snack(context, t.alarmInvalid);
-      return;
-    }
-
-    final dur = await RestAlarm.instance.probeDuration(path);
-    if (!context.mounted) return;
-    if (dur == null) {
-      _snack(context, t.alarmInvalid);
-      return;
-    }
-    if (dur > AlarmStore.maxDuration) {
-      _snack(context, t.alarmTooLong);
-      return;
-    }
-    final basename = await AlarmStore.importSound(path);
-    if (!context.mounted) return;
-    if (basename == null) {
-      _snack(context, t.alarmInvalid);
-      return;
-    }
-    final display = _prettyName(name ?? basename);
-    fit.setAlarmSound(basename, display);
-    _snack(context, t.alarmChanged(display));
-  }
-
-  String _prettyName(String fileName) {
-    final slash = fileName.replaceAll('\\', '/');
-    final base = slash.contains('/') ? slash.substring(slash.lastIndexOf('/') + 1) : slash;
-    final dot = base.lastIndexOf('.');
-    final noExt = dot > 0 ? base.substring(0, dot) : base;
-    return noExt.length > 28 ? '${noExt.substring(0, 27)}…' : noExt;
   }
 
   void _snack(BuildContext context, String msg) {
-    showNotchToast(context, msg, icon: PhosphorIconsFill.checkCircle, accent: context.gc.sage);
-  }
-}
-
-class _NotifSoundSheet extends StatelessWidget {
-  const _NotifSoundSheet();
-
-  Future<void> _phone(BuildContext context, SoundGroup g) async {
-    final sounds = await NotifSound.phoneSounds();
-    if (!context.mounted) return;
-    if (sounds.isEmpty) return _system(g);
-    await showAppSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _PhoneSoundSheet(group: g, sounds: sounds, onMore: () => _system(g)),
-    );
-    await NotifSound.stopPreview();
-  }
-
-  Future<void> _system(SoundGroup g) async {
-    final picked = await NotifSound.pick(NotifSound.uriOf(g));
-    if (picked == null) return;
-    await fit.setNotifSound(g, picked.uri, name: picked.name);
-  }
-
-  Widget _group(BuildContext context, AppColors gc, SoundGroup g, IconData icon, String title) {
-    final uri = NotifSound.uriOf(g);
-    final phone = uri.isNotEmpty && uri != NotifSound.silent;
-    final name = fit.notifSoundNames[g] ?? '';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: gc.bgRaised2, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 19, color: gc.textSecondary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.f(15, weight: FontWeight.w800, color: gc.text),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SegToggle([
-            SegOption(t.notifSoundNormal, uri.isEmpty, () => fit.setNotifSound(g, '')),
-            SegOption(t.notifSoundPhone, phone, () => _phone(context, g)),
-            SegOption(
-              t.notifSoundSilent,
-              uri == NotifSound.silent,
-              () => fit.setNotifSound(g, NotifSound.silent),
-            ),
-          ]),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: !phone
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Pressable(
-                      onTap: () => _phone(context, g),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: gc.bgRaised,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(PhosphorIconsRegular.musicNote, size: 16, color: gc.accent),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                name.isEmpty ? t.notifSoundPhone : name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.text),
-                              ),
-                            ),
-                            Text(
-                              t.notifSoundChange,
-                              style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.accent),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    return AnimatedBuilder(
-      animation: fit,
-      builder: (context, _) => Container(
-        padding: sheetPad(context),
-        decoration: sheetDecoration(gc),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SheetHandle(),
-              const SizedBox(height: 16),
-              SheetTitle(t.notifSoundSetting, subtitle: t.notifSoundHint),
-              const SizedBox(height: 16),
-              _group(context, gc, SoundGroup.train, PhosphorIconsRegular.barbell, t.notifSoundTrain),
-              if (fit.nutritionBeta) ...[
-                const SizedBox(height: 10),
-                _group(context, gc, SoundGroup.food, PhosphorIconsRegular.forkKnife, t.notifSoundFood),
-              ],
-              const SizedBox(height: 10),
-              _group(context, gc, SoundGroup.other, PhosphorIconsRegular.camera, t.notifSoundOther),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PhoneSoundSheet extends StatefulWidget {
-  const _PhoneSoundSheet({required this.group, required this.sounds, required this.onMore});
-
-  final SoundGroup group;
-  final List<({String uri, String name})> sounds;
-  final Future<void> Function() onMore;
-
-  @override
-  State<_PhoneSoundSheet> createState() => _PhoneSoundSheetState();
-}
-
-class _PhoneSoundSheetState extends State<_PhoneSoundSheet> {
-  late String _uri = NotifSound.uriOf(widget.group);
-
-  void _choose(({String uri, String name}) s) {
-    setState(() => _uri = s.uri);
-    NotifSound.preview(s.uri);
-    fit.setNotifSound(widget.group, s.uri, name: s.name);
-  }
-
-  Future<void> _more() async {
-    await NotifSound.stopPreview();
-    await widget.onMore();
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.72),
-      padding: sheetPad(context),
-      decoration: sheetDecoration(gc),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SheetHandle(),
-          const SizedBox(height: 16),
-          SheetTitle(t.notifSoundPhone, subtitle: t.notifSoundPhoneHint),
-          const SizedBox(height: 14),
-          Flexible(
-            child: OptionGroup(scroll: true, [
-              for (final s in widget.sounds)
-                OptionItem(
-                  s.name,
-                  icon: s.uri == _uri ? PhosphorIconsRegular.speakerHigh : PhosphorIconsRegular.musicNote,
-                  selected: s.uri == _uri,
-                  onTap: () => _choose(s),
-                ),
-              OptionItem(t.notifSoundMore, icon: PhosphorIconsRegular.folderOpen, onTap: _more),
-            ]),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LanguageSheet extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.66),
-      padding: sheetPad(context),
-      decoration: sheetDecoration(context.gc),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SheetHandle(),
-          const SizedBox(height: 16),
-          SheetTitle(t.languageLabel),
-          const SizedBox(height: 14),
-          Flexible(
-            child: OptionGroup(scroll: true, [
-              for (final code in appLanguages)
-                OptionItem(
-                  languageNameOf(code),
-                  selected: fit.language == code,
-                  onTap: () {
-                    fit.setLanguage(code);
-                    Navigator.of(context).pop();
-                  },
-                ),
-            ]),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlarmSoundSheet extends StatelessWidget {
-  const _AlarmSoundSheet({required this.onPreview, required this.onChoose, this.onReset});
-
-  final VoidCallback onPreview;
-  final VoidCallback onChoose;
-  final VoidCallback? onReset;
-
-  @override
-  Widget build(BuildContext context) {
-    final current = fit.alarmSoundName ?? t.alarmDefaultName;
-    return Container(
-      padding: sheetPad(context),
-      decoration: sheetDecoration(context.gc),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SheetHandle(),
-          const SizedBox(height: 16),
-          SheetTitle(t.alarmSound, subtitle: '$current · ${t.alarmSoundHint}'),
-          const SizedBox(height: 14),
-          OptionGroup([
-            OptionItem(t.alarmPreview, icon: PhosphorIconsRegular.play, onTap: onPreview),
-            OptionItem(t.alarmChoose, icon: PhosphorIconsRegular.uploadSimple, onTap: onChoose),
-            if (onReset != null)
-              OptionItem(t.alarmReset, icon: PhosphorIconsRegular.arrowCounterClockwise, onTap: onReset!),
-          ]),
-        ],
-      ),
-    );
-  }
-}
-
-void showProfileSheet(BuildContext context) {
-  showAppSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => const _ProfileSheet(),
-  );
-}
-
-class _ProfileSheet extends StatefulWidget {
-  const _ProfileSheet();
-  @override
-  State<_ProfileSheet> createState() => _ProfileSheetState();
-}
-
-class _ProfileSheetState extends State<_ProfileSheet> {
-  late final TextEditingController _name = TextEditingController(text: fit.profile.name);
-  late final TextEditingController _handle = TextEditingController(
-    text: FoodRepository.instance.account.handle != 'shopper'
-        ? FoodRepository.instance.account.handle
-        : fit.profileHandle,
-  );
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _handle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    final sheet = gc.bgRaised;
-    return Container(
-      padding: sheetPad(context, bottom: 16).add(
-        EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      ),
-      decoration: sheetDecoration(gc),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SheetHandle(),
-            const SizedBox(height: 20),
-            Text(
-              sentenceCase(t.yourProfile),
-              style: AppTheme.f(24, weight: FontWeight.w800, color: gc.text, letterSpacing: -0.4),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Used for your food passport and shopping insights',
-              style: AppTheme.f(13, weight: FontWeight.w500, color: gc.textSecondary),
-            ),
-            const SizedBox(height: 18),
-            _top(gc, sheet),
-            const SizedBox(height: 16),
-            _group(gc, [
-              _field(
-                gc,
-                t.nameLabel,
-                TextField(
-                  controller: _name,
-                  style: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.text),
-                  cursorColor: gc.accent,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    isCollapsed: true,
-                    border: InputBorder.none,
-                    hintText: kDefaultName,
-                    hintStyle: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.textTertiary),
-                  ),
-                ),
-              ),
-              _field(
-                gc,
-                t.handleLabel,
-                Row(
-                  children: [
-                    Text(
-                      '@',
-                      style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.textTertiary),
-                    ),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: TextField(
-                        controller: _handle,
-                        style: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.text),
-                        cursorColor: gc.accent,
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
-                          hintText: fit.profileHandle,
-                          hintStyle: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.textTertiary),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _row(gc, t.pickBadge, _badgeDots(gc)),
-            ]),
-            const SizedBox(height: 20),
-            Text(
-              'ALLERGIES & INTOLERANCES',
-              style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.2),
-            ),
-            const SizedBox(height: 10),
-            AllergyEditor(
-              allergies: FoodRepository.instance.allergies,
-              onChanged: (updated) {
-                FoodRepository.instance.setAllergies(updated);
-                setState(() {});
-              },
-            ),
-            const SizedBox(height: 24),
-            PrimaryButton(label: _saving ? 'Saving…' : t.done, onTap: _saving ? null : _save),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      final account = await FoodAuthService.instance.saveProfile(name: _name.text, handle: _handle.text);
-      if (!mounted) return;
-      fit.updateProfile(name: account.name);
-      fit.setProfileHandle(account.handle);
-      Navigator.of(context).pop();
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _up(VoidCallback action) {
-    action();
-    setState(() {});
-  }
-
-  Widget _top(AppColors gc, Color sheet) {
-    final banner = fit.profileBanner;
-    final photo = fit.profilePhoto != null;
-    Widget chip(IconData icon) => Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.5),
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Icon(icon, size: 14, color: Colors.white),
-    );
-    Widget remove(String label, VoidCallback onTap) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          label,
-          style: AppTheme.f(12, weight: FontWeight.w600, color: gc.textSecondary),
-        ),
-      ),
-    );
-    return SizedBox(
-      height: 168,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 120,
-            child: GestureDetector(
-              onTap: _pickBanner,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: gc.bgRaised2,
-                  borderRadius: BorderRadius.circular(24),
-                  image: DecorationImage(
-                    image: banner == null ? kDefaultBanner : MemoryImage(banner),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                alignment: Alignment.topRight,
-                padding: const EdgeInsets.all(10),
-                child: chip(PhosphorIconsRegular.image),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 14,
-            top: 74,
-            child: GestureDetector(
-              onTap: _pickPhoto,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: sheet, shape: BoxShape.circle),
-                    child: ProfileAvatar(size: 82),
-                  ),
-                  Positioned(right: 0, bottom: 2, child: chip(PhosphorIconsRegular.camera)),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 118,
-            right: 0,
-            top: 128,
-            child: Row(
-              children: [
-                if (photo) remove(t.removePhoto, () => _up(fit.clearProfilePhoto)),
-                if (photo && banner != null) Text('  ·  ', style: AppTheme.f(12, color: gc.textTertiary)),
-                if (banner != null) remove(t.removeCover, () => _up(fit.clearProfileBanner)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _group(AppColors gc, List<Widget> rows) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) Container(height: 1, color: gc.text.withValues(alpha: 0.06)),
-            rows[i],
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _field(AppColors gc, String label, Widget input) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [_label(gc, label), const SizedBox(height: 6), input],
-      ),
-    );
-  }
-
-  Future<void> _pickBanner() async {
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
-
-    final shot = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 900,
-      imageQuality: 82,
-    );
-    if (shot == null) return;
-    final bytes = await shot.readAsBytes();
-    if (!mounted) return;
-    _up(() => fit.setProfileBanner(bytes));
-  }
-
-  Future<void> _pickPhoto() async {
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
-
-    final shot = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 80,
-    );
-    if (shot == null) return;
-    final bytes = await shot.readAsBytes();
-    if (!mounted) return;
-    _up(() => fit.setProfilePhoto(bytes));
-  }
-
-  Widget _badgeDots(AppColors gc) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final id in kProfileBadges) ...[
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _up(() => fit.setProfileBadge(id)),
-            child: Semantics(
-              button: true,
-              selected: fit.profile.badge == id,
-              label: t.badgeName(id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Icon(
-                  PhosphorIconsFill.sealCheck,
-                  textDirection: TextDirection.ltr,
-                  size: fit.profile.badge == id ? 26 : 22,
-                  color: fit.profile.badge == id ? badgeColor(id) : badgeColor(id).withValues(alpha: 0.32),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _label(AppColors gc, String t) => Text(
-    t.toUpperCase(),
-    style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textTertiary, letterSpacing: 1.4),
-  );
-
-  Widget _row(AppColors gc, String label, Widget control) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              sentenceCase(label),
-              style: AppTheme.f(14.5, weight: FontWeight.w600, color: gc.text),
-            ),
-          ),
-          control,
-        ],
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 }
 
@@ -3045,7 +1785,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                   Positioned(
                     left: 20,
                     top: pad + 12,
-                    child: RoundBtn(icon: Ic.chevronLeft, onTap: fit.backFromPreferences),
+                    child: RoundBtn(icon: Ic.chevronLeft, onTap: appSettings.backFromPreferences),
                   ),
                   Positioned(
                     left: 20 + (_back + 12) * p,

@@ -9,7 +9,9 @@ import 'package:flutter/services.dart';
 import 'package:sync/sync.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../state/fit_state.dart';
+import '../models/food_contracts.dart';
+import '../state/app_settings.dart';
+import '../state/moments_store.dart';
 import 'backup_zip.dart';
 import 'local_store.dart';
 
@@ -34,7 +36,7 @@ class AutoBackup extends ChangeNotifier {
   int _lastCrc = 0;
   bool failed = false;
   bool running = false;
-  int _seenSessions = -1;
+  int _seenFoodRev = -1;
   String device = '';
   final Map<String, int> _pulled = {};
   DateTime? pulledAt;
@@ -47,8 +49,10 @@ class AutoBackup extends ChangeNotifier {
   void init() {
     _load();
     if (!supported) return;
-    _seenSessions = fit.sessions.length;
-    fit.addListener(_onFit);
+    _seenFoodRev = FoodRepository.instance.dataRevision;
+    FoodRepository.instance.addListener(_onFoodDataChanged);
+    appSettings.addListener(_onFoodDataChanged);
+    momentsStore.addListener(_onFoodDataChanged);
     unawaited(_checkFolder().then((_) => pull()));
     Timer(const Duration(seconds: 8), onLeave);
   }
@@ -139,10 +143,10 @@ class AutoBackup extends ChangeNotifier {
     _save();
   }
 
-  void _onFit() {
-    final count = fit.sessions.length;
-    final grew = _seenSessions >= 0 && count > _seenSessions;
-    _seenSessions = count;
+  void _onFoodDataChanged() {
+    final rev = FoodRepository.instance.dataRevision + appSettings.dataRevision + momentsStore.revision;
+    final grew = _seenFoodRev >= 0 && rev > _seenFoodRev;
+    _seenFoodRev = rev;
     if (!grew || mode != AutoBackupMode.workout) return;
     _afterWorkout?.cancel();
     _afterWorkout = Timer(const Duration(seconds: 3), () => unawaited(run()));
@@ -180,8 +184,17 @@ class AutoBackup extends ChangeNotifier {
   }
 
   Future<bool> _write(bool force) async {
-    fit.persistNow();
-    final crc = getCrc32(utf8.encode(jsonEncode(Store.finite(fit.toJson()))));
+    await appSettings.persistIfDirty();
+    await FoodRepository.instance.hydrateAllDetails();
+    final digestPayload = {
+      'settings': Store.finite(appSettings.toJson()),
+      'moments': momentsStore.toJsonList(),
+      'foodDataRev': FoodRepository.instance.dataRevision,
+      'scanCount': FoodRepository.instance.scans.length,
+      'allergies': FoodRepository.instance.allergies.items,
+      'uid': FoodRepository.instance.account.uid,
+    };
+    final crc = getCrc32(utf8.encode(jsonEncode(digestPayload)));
     if (!force && crc == _lastCrc && lastAt != null) {
       lastAt = DateTime.now();
       return true;

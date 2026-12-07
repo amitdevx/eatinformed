@@ -15,7 +15,8 @@ import 'services/app_icon.dart';
 import 'services/graphics_mode.dart';
 import 'services/food_auth_service.dart';
 import 'services/food_account_media.dart';
-import 'state/fit_state.dart';
+import 'state/app_settings.dart';
+import 'state/moments_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,9 +49,9 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     );
   }
 
-  // Restore theme, locale, text scaling, onboarding, and calmMotion early so
-  // reduced-motion settles immediately before visible motion and destination uses prefs.
-  fit.loadFromStore(restoreFitnessSession: false);
+  // Restore theme, locale, text scaling, onboarding, and calmMotion fast without
+  // initializing heavyweight fitness state or decoding legacy workout tables.
+  await appSettings.loadFastBoot();
 
   final activeLocale = intlLocale;
   await Future.wait([
@@ -63,7 +64,7 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
   final AuthRestoreResult authResult;
   try {
     try {
-      await FoodRepository.instance.load(throwOnStorageError: true);
+      await FoodRepository.instance.loadCriticalIdentity(throwOnStorageError: true);
     } catch (e) {
       throw StartupFailureException(
         category: StartupFailureCategory.storage,
@@ -94,7 +95,7 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     final prefs = await SharedPreferences.getInstance();
     final legacyAlreadyMigrated = prefs.getBool('legacy_onboard_migrated') ?? false;
     final hasLegacyAccountOnboard =
-        fit.onboarded && !legacyAlreadyMigrated && (restoredAcc != null || currentAcc.uid == 'guest-local');
+        appSettings.onboarded && !legacyAlreadyMigrated && (restoredAcc != null || currentAcc.uid == 'guest-local');
     if (currentAcc.state != AccountState.signedOut &&
         (FoodRepository.instance.isCurrentAccountOnboarded || hasLegacyAccountOnboard)) {
       if (!FoodRepository.instance.isCurrentAccountOnboarded) {
@@ -118,8 +119,8 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
 
     // Profile setters persist the full settings state, so restore settings first.
     if (restoredAcc != null && !restoredAcc.isGuest && restoredAcc.name.isNotEmpty) {
-      fit.updateProfile(name: restoredAcc.name);
-      if (restoredAcc.handle.isNotEmpty) fit.setProfileHandle(restoredAcc.handle);
+      appSettings.updateProfile(name: restoredAcc.name);
+      if (restoredAcc.handle.isNotEmpty) appSettings.setProfileHandle(restoredAcc.handle);
     }
 
     await FoodAccountMedia.switchTo(
@@ -130,7 +131,9 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     attempt.endUncancellableWork();
   }
 
-  // Defer optional background warming off the critical startup path.
+  // Defer optional background warming and non-critical history/moments hydration off startup path.
+  unawaited(FoodRepository.instance.ensureHistoryLoaded());
+  unawaited(momentsStore.ensureLoaded());
   unawaited(AppIcon.load());
   unawaited(initializeDateFormatting().then((_) => markDateSymbolsReady()));
 

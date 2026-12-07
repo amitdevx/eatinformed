@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -33,7 +33,7 @@ class AboutScreen extends StatelessWidget {
       child: SheetPage(
         title: t.about,
         eyebrow: 'EATINFORMED',
-        onBack: fit.backFromAbout,
+        onBack: appSettings.backFromAbout,
         children: [
           ...riseAll(_content(gc)),
           SizedBox(height: AppShell.contentBottomInset(context)),
