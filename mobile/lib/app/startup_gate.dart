@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
@@ -14,13 +15,27 @@ typedef DestinationBuilder =
       ValueNotifier<bool> revealedNotifier,
     );
 
-/// Coordinates the one-shot black V3 brand reveal, static hold, destination
-/// first-frame readiness handshake, and localized static recovery UI.
+/// Coordinates native-to-Flutter handoff, one-shot paint-only V3.1 reveal,
+/// static hold, deferred destination mounting, and localized static recovery UI.
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key, required this.coordinator, this.destinationBuilder});
+  const StartupGate({
+    super.key,
+    required this.coordinator,
+    this.destinationBuilder,
+    this.revealAnimationListener,
+    this.waitForFirstFrame,
+  });
 
   final StartupCoordinator coordinator;
   final DestinationBuilder? destinationBuilder;
+
+  /// Optional test observer fired with normalized timeline `[0.0, 1.0]` during reveal.
+  @visibleForTesting
+  final ValueChanged<double>? revealAnimationListener;
+
+  /// Optional test seam simulating [WidgetsBinding.waitUntilFirstFrameRasterized].
+  @visibleForTesting
+  final Future<void> Function()? waitForFirstFrame;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -38,8 +53,10 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   late final Animation<double> _exitOpacity;
   final ValueNotifier<bool> _revealedNotifier = ValueNotifier<bool>(false);
   final GlobalKey _destinationKey = GlobalKey();
+  final GlobalKey _brandKey = GlobalKey();
   bool _started = false;
   bool _exitStarted = false;
+  bool _handoffSynchronized = false;
   int? _mountedGen;
   Widget? _mountedDestination;
 
@@ -53,9 +70,19 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
     _revealController = AnimationController(vsync: this, duration: BrandRevealTimings.totalDuration)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
-          widget.coordinator.markRevealSettled();
+          // Confirm at least one painted frame at 1.0 before mounting heavy destination
+          // or beginning the exit fade (LA-07).
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            widget.coordinator.markRevealSettled();
+          });
         }
       });
+    if (widget.revealAnimationListener != null) {
+      _revealController.addListener(() {
+        widget.revealAnimationListener?.call(_revealController.value);
+      });
+    }
 
     _exitController = AnimationController(vsync: this, duration: BrandRevealTimings.exitDuration, value: 0.0)
       ..addStatusListener((status) {
@@ -71,6 +98,23 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   }
 
   @override
+  void didUpdateWidget(covariant StartupGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.coordinator, widget.coordinator)) {
+      oldWidget.coordinator.removeListener(_onCoordinatorChanged);
+      widget.coordinator.addListener(_onCoordinatorChanged);
+      _started = false;
+      _exitStarted = false;
+      _handoffSynchronized = false;
+      _mountedGen = null;
+      _mountedDestination = null;
+      _revealedNotifier.value = false;
+      _revealController.value = 0.0;
+      _exitController.value = 0.0;
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduced = _effectiveReducedMotion(context);
@@ -78,13 +122,42 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
       _started = true;
       widget.coordinator.start(reducedMotion: reduced);
       if (reduced || widget.coordinator.motionSettled) {
+        _handoffSynchronized = true;
         _revealController.value = 1.0;
       } else {
-        _revealController.forward(from: 0.0);
+        _synchronizeFirstFrameAndStartReveal();
       }
     } else if (reduced && !widget.coordinator.motionSettled) {
       _settleMotionImmediately();
     }
+  }
+
+  Future<void> _synchronizeFirstFrameAndStartReveal() async {
+    try {
+      if (widget.waitForFirstFrame != null) {
+        await widget.waitForFirstFrame!();
+      } else if (WidgetsBinding.instance is WidgetsFlutterBinding ||
+          WidgetsBinding.instance.firstFrameRasterized) {
+        await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+      }
+    } catch (_) {}
+    if (!mounted || _handoffSynchronized) return;
+
+    // Schedule one post-rasterized frame callback so the reveal starts cleanly
+    // in sync with Android's native splash exit handoff (LA-01).
+    SchedulerBinding.instance.scheduleFrame();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _handoffSynchronized) return;
+      _handoffSynchronized = true;
+      if (widget.coordinator.motionSettled ||
+          widget.coordinator.initState == StartupInitState.settledFailure ||
+          _effectiveReducedMotion(context)) {
+        _settleMotionImmediately();
+        return;
+      }
+      widget.coordinator.markHandoffRevealStarted();
+      _revealController.forward(from: 0.0);
+    });
   }
 
   void _onCalmMotionChanged() {
@@ -95,6 +168,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   }
 
   void _settleMotionImmediately() {
+    _handoffSynchronized = true;
     _revealController.value = 1.0;
     _revealController.stop(canceled: false);
     widget.coordinator.forceSettleMotion();
@@ -104,9 +178,12 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
     if (!mounted) return;
     final c = widget.coordinator;
 
-    if (c.motionSettled && _revealController.isAnimating) {
+    if (c.motionSettled && _revealController.value != 1.0) {
+      _handoffSynchronized = true;
       _revealController.value = 1.0;
-      _revealController.stop(canceled: false);
+      if (_revealController.isAnimating) {
+        _revealController.stop(canceled: false);
+      }
     }
 
     if (c.shouldMountDestination && _mountedGen != c.generation) {
@@ -181,19 +258,20 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
   }
 
   Widget _buildCover(BuildContext context, StartupCoordinator c) {
-    final l10n = AppLocalizations.of(context);
     final hasFailure = c.initState == StartupInitState.settledFailure;
     final hasDestStall = c.destinationStallShown;
     final hasAdvisory = c.advisoryShown && !hasFailure && !hasDestStall;
     final showLowerContent = hasFailure || hasDestStall || hasAdvisory;
     final revealActive = c.motionState == StartupMotionState.revealing && _revealController.isAnimating;
+    final l10n = showLowerContent
+        ? (Localizations.of<AppLocalizations>(context, AppLocalizations) ?? t)
+        : null;
 
+    // Paint-only animation: BrandWordmark connects _revealController directly to
+    // BrandRevealPainter(repaint: animation) without rebuilding widget layout on tick.
     final brand = TickerMode(
       enabled: revealActive,
-      child: AnimatedBuilder(
-        animation: _revealController,
-        builder: (context, _) => BrandWordmark(timeline: c.motionSettled ? 1.0 : _revealController.value),
-      ),
+      child: BrandWordmark(key: _brandKey, animation: _revealController),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -216,7 +294,7 @@ class _StartupGateState extends State<StartupGate> with TickerProviderStateMixin
             final noticeCard = ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
               child: _StartupNoticeCard(
-                l10n: l10n,
+                l10n: l10n!,
                 coordinator: c,
                 hasFailure: hasFailure,
                 hasDestStall: hasDestStall,
@@ -383,12 +461,22 @@ class _SafeDestinationFrame extends StatefulWidget {
 
 class _SafeDestinationFrameState extends State<_SafeDestinationFrame> {
   Object? _caughtError;
+  Widget? _cachedChild;
+
+  @override
+  void didUpdateWidget(covariant _SafeDestinationFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.childBuilder, widget.childBuilder)) {
+      _cachedChild = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_caughtError != null) return const SizedBox.shrink();
+    if (_cachedChild != null) return _cachedChild!;
     try {
-      return widget.childBuilder(context);
+      return _cachedChild = widget.childBuilder(context);
     } catch (e) {
       _caughtError = e;
       WidgetsBinding.instance.addPostFrameCallback((_) {

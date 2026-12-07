@@ -119,27 +119,50 @@ void main() {
   );
 
   test(
-    'G03: Reveal timeline phases and proportional BrandWordmark metrics match 0/80/180/280/420/560ms spec',
+    'G03/V3.1: Overlapping 680ms reveal timeline phases and proportional BrandWordmark metrics hold smoothly across viewports',
     () {
       final p0 = BrandRevealTimings.compute(0.0);
-      final p80 = BrandRevealTimings.compute(80 / 560);
-      final p180 = BrandRevealTimings.compute(180 / 560);
-      final p280 = BrandRevealTimings.compute(280 / 560);
-      final p420 = BrandRevealTimings.compute(420 / 560);
-      final p560 = BrandRevealTimings.compute(1.0);
+      final p160 = BrandRevealTimings.compute(160 / 680);
+      final p280 = BrandRevealTimings.compute(280 / 680);
+      final p320 = BrandRevealTimings.compute(320 / 680);
+      final p480 = BrandRevealTimings.compute(480 / 680);
+      final p560 = BrandRevealTimings.compute(560 / 680);
+      final p680 = BrandRevealTimings.compute(1.0);
 
       expect(p0.compactProgress, 0.0);
-      expect(p0.unfoldProgress, 0.0);
-      expect(p80.compactProgress, 0.0);
-      expect(p80.unfoldProgress, 0.0);
-      expect(p180.compactProgress, greaterThan(0.5));
-      expect(p180.unfoldProgress, 0.0);
-      expect(p280.compactProgress, 1.0);
-      expect(p280.unfoldProgress, 0.0);
-      expect(p420.compactProgress, 1.0);
-      expect(p420.unfoldProgress, greaterThan(0.5));
+      expect(p0.translateProgress, 0.0);
+      expect(p0.suffixProgress, 0.0);
+
+      // 160ms: compact in progress, translation just starting, suffix hidden.
+      expect(p160.compactProgress, closeTo(0.5, 0.05));
+      expect(p160.translateProgress, 0.0);
+      expect(p160.suffixProgress, 0.0);
+
+      // 280ms: overlapping compact + translation active, suffix just starting cleanly.
+      expect(p280.compactProgress, greaterThan(0.9));
+      expect(p280.translateProgress, greaterThan(0.1));
+      expect(p280.suffixProgress, 0.0);
+
+      // 320ms: compact done, translation & continuous suffix reveal overlapping cleanly.
+      expect(p320.compactProgress, 1.0);
+      expect(p320.translateProgress, greaterThan(0.25));
+      expect(p320.suffixProgress, greaterThan(0.0));
+
+      // 480ms: E/Leaf nearly anchored, suffix well underway without letter-clip jumps.
+      expect(p480.compactProgress, 1.0);
+      expect(p480.translateProgress, greaterThan(0.8));
+      expect(p480.suffixProgress, greaterThan(0.6));
+
+      // 560ms: E/Leaf reached anchor, suffix finishing easeOutCubic settle cleanly.
       expect(p560.compactProgress, 1.0);
-      expect(p560.unfoldProgress, 1.0);
+      expect(p560.translateProgress, 1.0);
+      expect(p560.suffixProgress, greaterThan(0.85));
+      expect(p560.suffixProgress, lessThan(1.0));
+
+      // 680ms: completed lockup.
+      expect(p680.compactProgress, 1.0);
+      expect(p680.translateProgress, 1.0);
+      expect(p680.suffixProgress, 1.0);
 
       for (final width in [320.0, 360.0, 390.0, 430.0]) {
         final m = computeBrandWordmarkMetrics(Size(width, 844));
@@ -158,7 +181,7 @@ void main() {
 
   group('StartupCoordinator state machine & concurrency (G04-G09)', () {
     test(
-      'G04/G06: Fast ready before reveal waits for both motionSettled and destinationFirstFrameReady',
+      'G04/G06/LA-02: Fast ready before reveal defers destination mount until motionSettled, then awaits destinationFirstFrameReady',
       () async {
         final initCompleter = Completer<StartupReadinessOutcome>();
         final coord = StartupCoordinator(initialize: (_) => initCompleter.future);
@@ -172,12 +195,15 @@ void main() {
         initCompleter.complete(const StartupReadinessOutcome.ready());
         await pumpEventQueue();
         expect(coord.criticalReady, isTrue);
-        expect(coord.shouldMountDestination, isTrue);
-        expect(coord.destinationState, StartupDestinationState.mountedBehindCover);
+        // Critical change in V3.1: destination MUST NOT mount while reveal is animating.
+        expect(coord.shouldMountDestination, isFalse);
+        expect(coord.destinationState, StartupDestinationState.notMounted);
         expect(coord.exitCommitted, isFalse);
 
         coord.markRevealSettled();
         expect(coord.motionSettled, isTrue);
+        expect(coord.shouldMountDestination, isTrue);
+        expect(coord.destinationState, StartupDestinationState.mountedBehindCover);
         expect(coord.exitCommitted, isFalse, reason: 'Must wait for destinationFirstFrameReady');
 
         coord.markDestinationFirstFrameReady(coord.generation);
@@ -410,7 +436,7 @@ void main() {
 
         expect(find.byType(BrandWordmark), findsOneWidget);
         final settledBrand = tester.widget<BrandWordmark>(find.byType(BrandWordmark));
-        expect(settledBrand.timeline, 1.0);
+        expect(settledBrand.progressValue, 1.0);
         expect(find.byType(CircularProgressIndicator), findsNothing);
         expect(find.text('Preparing EatInformed…'), findsNothing);
         expect(find.text('EatInformed could not finish starting.'), findsOneWidget);
@@ -431,19 +457,51 @@ void main() {
     );
 
     testWidgets(
-      'G04/G05: Fast init continues 560ms reveal cleanly; withheld init holds static final frame with zero spinner/text',
+      'G04/G05/V3.1: Withheld init holds static final frame with zero spinner/text; immediate & 200ms init defer destination mount until 680ms reveal settles',
       (tester) async {
-        final completer = Completer<StartupReadinessOutcome>();
-        await tester.pumpWidget(EatInformedApp(initializeTyped: (_) => completer.future));
+        // 1) Immediate readiness must NOT mount destination during active 680ms reveal.
+        var destinationInitCalls = 0;
+        await tester.pumpWidget(
+          EatInformedApp(
+            initializeTyped: (_) async => const StartupReadinessOutcome.ready(),
+            destinationBuilder: (context, onReady, _) {
+              destinationInitCalls++;
+              WidgetsBinding.instance.addPostFrameCallback((_) => onReady());
+              return const Scaffold(body: Center(child: Text('FastDest')));
+            },
+          ),
+        );
 
-        // t = 0..80ms: NativeMarkHandoff, compact = 0
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(destinationInitCalls, 0, reason: 'LA-02: Destination must not mount mid-reveal');
+
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(destinationInitCalls, 0, reason: 'Still within 680ms reveal');
+
+        await tester.pumpAndSettle();
+        expect(destinationInitCalls, 1);
+        expect(find.byType(BrandWordmark), findsNothing);
+        expect(find.text('FastDest'), findsOneWidget);
+
+        // 2) Delayed 2s/5s/10s/15s initialization holds static completed wordmark with zero spinner/text.
+        final completer = Completer<StartupReadinessOutcome>();
+        await tester.pumpWidget(
+          EatInformedApp(
+            key: const ValueKey('delayed-hold-app'),
+            initializeTyped: (_) => completer.future,
+          ),
+        );
+
         await tester.pump();
         expect(find.byType(BrandWordmark), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsNothing);
 
-        // Advance past 560ms while init still withheld (2s, 5s, 10s, 15s)
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).timeline, 1.0);
+        // Complete 680ms reveal after post-frame handoff.
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 720));
+        expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).progressValue, 1.0);
         expect(find.byType(AppShell), findsNothing);
 
         for (final waitSec in [2, 3, 5, 5]) {
@@ -451,13 +509,137 @@ void main() {
           expect(find.byType(CircularProgressIndicator), findsNothing);
           expect(find.textContaining('Preparing'), findsNothing);
           expect(find.textContaining('Loading'), findsNothing);
-          expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).timeline, 1.0);
+          expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).progressValue, 1.0);
         }
 
         completer.complete(const StartupReadinessOutcome.ready());
         await tester.pumpAndSettle();
         expect(find.byType(AppShell), findsOneWidget);
         expect(find.byType(BrandWordmark), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'LA-03/LA-04: Paint-only CustomPainter ticks smoothly at 60/90/120Hz with zero per-tick widget rebuilds and no letter clipRect',
+      (tester) async {
+        final controller = AnimationController(vsync: tester, duration: BrandRevealTimings.totalDuration);
+        addTearDown(controller.dispose);
+
+        var buildCount = 0;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Builder(
+              builder: (context) {
+                buildCount++;
+                return ColoredBox(
+                  color: const Color(0xFF000000),
+                  child: Center(child: BrandWordmark(animation: controller)),
+                );
+              },
+            ),
+          ),
+        );
+        expect(buildCount, 1);
+
+        final customPaint = tester.widget<CustomPaint>(
+          find.descendant(of: find.byType(BrandWordmark), matching: find.byType(CustomPaint)),
+        );
+        expect(customPaint.painter, isA<BrandRevealPainter>());
+
+        for (final hz in [60, 90, 120]) {
+          buildCount = 0;
+          controller.forward(from: 0.0);
+          final frameStep = Duration(microseconds: (1000000 / hz).round());
+          var previousValue = -1.0;
+          var steps = 0;
+          while (controller.isAnimating) {
+            await tester.pump(frameStep);
+            expect(controller.value, greaterThanOrEqualTo(previousValue));
+            previousValue = controller.value;
+            steps++;
+          }
+          expect(steps, greaterThanOrEqualTo((hz * 0.65).floor()));
+          expect(controller.value, 1.0);
+          // Zero widget/layout rebuilds on ancestor during entire animation loop.
+          expect(buildCount, 0, reason: 'Paint-only reveal must not rebuild widgets at ${hz}Hz');
+        }
+      },
+    );
+
+    testWidgets(
+      'LA-01/LA-05/LA-07: Handoff starts after first rasterized frame, 1.0 frame confirmed before exit, and early Calm Motion skips reveal',
+      (tester) async {
+        // 1) Reveal MUST wait at 0.0 until first-frame rasterization completes cleanly.
+        final rasterCompleter = Completer<void>();
+        final heldHandoffValues = <double>[];
+        final handoffCoord = StartupCoordinator(
+          initialize: (_) async => const StartupReadinessOutcome.ready(),
+        );
+        addTearDown(handoffCoord.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StartupGate(
+              coordinator: handoffCoord,
+              waitForFirstFrame: () => rasterCompleter.future,
+              revealAnimationListener: heldHandoffValues.add,
+              destinationBuilder: (context, onReady, _) {
+                WidgetsBinding.instance.addPostFrameCallback((_) => onReady());
+                return const Scaffold(body: Text('HandoffDest'));
+              },
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byType(BrandWordmark), findsOneWidget);
+        expect(
+          tester.widget<BrandWordmark>(find.byType(BrandWordmark)).progressValue,
+          0.0,
+          reason: 'LA-01: Must stay at static 86dp handoff frame before rasterization completes',
+        );
+        expect(heldHandoffValues, isEmpty);
+
+        rasterCompleter.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(heldHandoffValues, isNotEmpty);
+        expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).progressValue, greaterThan(0.2));
+
+        await tester.pumpAndSettle();
+        expect(find.text('HandoffDest'), findsOneWidget);
+        expect(heldHandoffValues.last, 1.0);
+
+        // 2) Early Calm Motion loaded during first frame (0 animation ticks < 1.0).
+        final calmCoordinator = StartupCoordinator(
+          initialize: (_) async {
+            fit.setCalmMotion(true);
+            return const StartupReadinessOutcome.ready();
+          },
+        );
+        addTearDown(calmCoordinator.dispose);
+
+        final observed = <double>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('calm-motion-app'),
+            home: StartupGate(
+              key: const ValueKey('calm-motion-gate'),
+              coordinator: calmCoordinator,
+              revealAnimationListener: observed.add,
+              destinationBuilder: (context, onReady, _) {
+                WidgetsBinding.instance.addPostFrameCallback((_) => onReady());
+                return const Scaffold(body: Text('CalmDest'));
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('CalmDest'), findsOneWidget);
+        expect(observed.where((v) => v > 0.0 && v < 1.0), isEmpty);
+        await tester.pump(const Duration(milliseconds: 500));
       },
     );
 
@@ -481,7 +663,9 @@ void main() {
           ),
         );
 
-        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.pump(const Duration(milliseconds: 720));
+        await tester.pump();
         expect(fireFrameReady, isNotNull);
         expect(find.byType(BrandWordmark), findsOneWidget);
         // Button exists behind cover, but cover blocks pointer & semantics.
@@ -546,10 +730,11 @@ void main() {
         // Mid-reveal Calm Motion toggle snaps straight to 1.0 without replay.
         final holdCompleter = Completer<StartupReadinessOutcome>();
         await tester.pumpWidget(EatInformedApp(initializeTyped: (_) => holdCompleter.future));
+        await tester.pump(const Duration(milliseconds: 20));
         await tester.pump(const Duration(milliseconds: 180));
         fit.setCalmMotion(true);
         await tester.pump();
-        expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).timeline, 1.0);
+        expect(tester.widget<BrandWordmark>(find.byType(BrandWordmark)).progressValue, 1.0);
         holdCompleter.complete(const StartupReadinessOutcome.ready());
         await tester.pumpAndSettle();
         expect(find.byType(AppShell), findsOneWidget);
@@ -610,7 +795,7 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.reset);
 
-          for (final t in const [0.0, 80 / 560, 180 / 560, 280 / 560, 420 / 560, 1.0]) {
+          for (final t in const [0.0, 160 / 680, 280 / 680, 320 / 680, 560 / 680, 1.0]) {
             await tester.pumpWidget(
               Directionality(
                 textDirection: TextDirection.ltr,

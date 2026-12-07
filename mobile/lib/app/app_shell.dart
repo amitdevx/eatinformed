@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -88,15 +89,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     NutritionWidgets.listenOpen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (!_firstFrameReported) {
-        _firstFrameReported = true;
-        widget.onFirstFrameReady?.call();
+      if (widget.onFirstFrameReady != null) {
+        // Schedule a confirming post-frame pass so AppShell's built destination
+        // completes layout/paint/composite before removing the cover (LA-06).
+        SchedulerBinding.instance.scheduleFrame();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (!_firstFrameReported) {
+            _firstFrameReported = true;
+            widget.onFirstFrameReady?.call();
+          }
+        });
       }
       final open = await NutritionWidgets.takeOpen();
       if (!mounted) return;
       if (open == 'scan' || open == 'play') _openFromWidget(open!);
-      await fit.readDisplay();
-      if (mounted && _isStartupRevealed) await _offerLiteMode();
+      if (mounted && _isStartupRevealed) {
+        await fit.readDisplay();
+        if (mounted) await _offerLiteMode();
+      }
     });
   }
 
@@ -109,8 +120,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         if (mounted) _openFromWidget(queued);
       });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _offerLiteMode();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await fit.readDisplay();
+      if (mounted) await _offerLiteMode();
     });
   }
 

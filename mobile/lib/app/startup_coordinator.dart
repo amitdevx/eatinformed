@@ -146,7 +146,9 @@ class StartupCoordinator extends ChangeNotifier {
   bool get destinationFirstFrameReady =>
       _destinationState == StartupDestinationState.firstFrameReady ||
       _destinationState == StartupDestinationState.revealed;
-  bool get shouldMountDestination => criticalReady;
+  // Defer expensive destination mounting until reveal settles so destination layout/paint
+  // never competes with the logo animation (LA-02).
+  bool get shouldMountDestination => criticalReady && motionSettled;
   bool get blockDestinationInput => !_overlayRemoved;
 
   bool get canSafelyRetry {
@@ -172,6 +174,11 @@ class StartupCoordinator extends ChangeNotifier {
     _runAttempt();
   }
 
+  void markHandoffRevealStarted() {
+    if (_disposed) return;
+    stageTimingsMs['handoff_reveal_start_ms'] = _clock.elapsedMilliseconds;
+  }
+
   void markRevealSettled() {
     if (_disposed || _motionState == StartupMotionState.settled) return;
     _motionState = StartupMotionState.settled;
@@ -188,7 +195,7 @@ class StartupCoordinator extends ChangeNotifier {
   }
 
   void markDestinationFirstFrameReady(int mountGeneration) {
-    if (_disposed || mountGeneration != _generation || !criticalReady) return;
+    if (_disposed || mountGeneration != _generation || !shouldMountDestination) return;
     if (_destinationState == StartupDestinationState.firstFrameReady ||
         _destinationState == StartupDestinationState.revealed) {
       return;
@@ -295,9 +302,7 @@ class StartupCoordinator extends ChangeNotifier {
         }
 
         _initState = StartupInitState.ready;
-        _destinationState = StartupDestinationState.mountedBehindCover;
         stageTimingsMs['critical_ready_ms'] = _clock.elapsedMilliseconds;
-        _armDestinationStallTimer(gen);
         _reconcile();
       },
       onError: (Object error, StackTrace _) {
@@ -336,6 +341,11 @@ class StartupCoordinator extends ChangeNotifier {
 
   void _reconcile() {
     if (_disposed) return;
+    if (shouldMountDestination && _destinationState == StartupDestinationState.notMounted) {
+      _destinationState = StartupDestinationState.mountedBehindCover;
+      stageTimingsMs['destination_mount_ms'] = _clock.elapsedMilliseconds;
+      _armDestinationStallTimer(_generation);
+    }
     if (canBeginExit) {
       _exitCommitted = true;
       stageTimingsMs['exit_committed_ms'] = _clock.elapsedMilliseconds;

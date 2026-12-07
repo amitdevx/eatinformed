@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/eatinformed_app.dart';
 import 'app/startup_coordinator.dart';
+import 'l10n/l10n.dart';
 import 'models/food_contracts.dart';
 import 'services/local_store.dart';
 import 'services/media_store.dart';
@@ -48,10 +49,15 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
   }
 
   // Restore theme, locale, text scaling, onboarding, and calmMotion early so
-  // reduced-motion settles immediately and destination opens with user preferences.
+  // reduced-motion settles immediately before visible motion and destination uses prefs.
   fit.loadFromStore(restoreFitnessSession: false);
 
-  await Future.wait([initializeDateFormatting(), MediaStore.init(), GraphicsMode.load()]);
+  final activeLocale = intlLocale;
+  await Future.wait([
+    initializeDateFormatting(activeLocale).then((_) => markDateSymbolsReady(activeLocale)),
+    MediaStore.init(),
+    GraphicsMode.load(),
+  ]);
 
   attempt.beginUncancellableWork();
   final AuthRestoreResult authResult;
@@ -124,8 +130,9 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     attempt.endUncancellableWork();
   }
 
-  // Optional native metadata can load asynchronously without delaying startup readiness.
+  // Defer optional background warming off the critical startup path.
   unawaited(AppIcon.load());
+  unawaited(initializeDateFormatting().then((_) => markDateSymbolsReady()));
 
   return StartupReadinessOutcome.ready(
     isOffline: FoodRepository.instance.account.state == AccountState.offline,
