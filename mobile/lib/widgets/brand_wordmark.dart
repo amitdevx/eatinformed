@@ -7,34 +7,57 @@ import 'package:path_drawing/path_drawing.dart';
 const String kELeafSvgPath =
     'M47 22H55C64 22 70 27 72 35C82 22 96 17 111 19C112 35 101 47 85 47H48V53H83Q94 53 94 64T83 75H48V84H96Q108 84 108 96T96 108H46Q20 108 20 82V48Q20 22 47 22Z';
 
-/// Shared geometry and easing math for the V3 E/Leaf -> EatInformed reveal.
+/// Overlapping V3.1 timing curves and durations for E/Leaf -> EatInformed reveal.
 class BrandRevealTimings {
   const BrandRevealTimings._();
 
-  static const Duration totalDuration = Duration(milliseconds: 560);
-  static const Duration handoffDuration = Duration(milliseconds: 80);
-  static const Duration compactDuration = Duration(milliseconds: 200);
-  static const Duration unfoldDuration = Duration(milliseconds: 280);
-  static const Duration exitDuration = Duration(milliseconds: 160);
+  static const Duration totalDuration = Duration(milliseconds: 680);
+  static const Duration compactDuration = Duration(milliseconds: 320);
+  static const Duration translateStart = Duration(milliseconds: 160);
+  static const Duration translateEnd = Duration(milliseconds: 560);
+  static const Duration suffixStart = Duration(milliseconds: 280);
+  static const Duration exitDuration = Duration(milliseconds: 180);
   static const Duration watchdogDuration = Duration(seconds: 20);
   static const Duration destinationStallDuration = Duration(seconds: 8);
 
-  static const double holdEndFraction = 80.0 / 560.0;
-  static const double compactEndFraction = 280.0 / 560.0;
+  static const double compactEndFraction = 320.0 / 680.0;
+  static const double translateStartFraction = 160.0 / 680.0;
+  static const double translateEndFraction = 560.0 / 680.0;
+  static const double suffixStartFraction = 280.0 / 680.0;
 
-  static ({double compactProgress, double unfoldProgress}) compute(double timeline) {
+  static ({double compactProgress, double translateProgress, double suffixProgress, double unfoldProgress})
+  compute(double timeline) {
     final t = timeline.clamp(0.0, 1.0);
-    final compactProgress = t <= holdEndFraction
+
+    final compactLinear = (t / compactEndFraction).clamp(0.0, 1.0);
+    final compactProgress = compactLinear <= 0.0
         ? 0.0
-        : t >= compactEndFraction
+        : compactLinear >= 1.0
         ? 1.0
-        : Curves.easeOutCubic.transform((t - holdEndFraction) / (compactEndFraction - holdEndFraction));
-    final unfoldProgress = t <= compactEndFraction
+        : Curves.easeInOutCubic.transform(compactLinear);
+
+    final translateSpan = translateEndFraction - translateStartFraction;
+    final translateLinear = ((t - translateStartFraction) / translateSpan).clamp(0.0, 1.0);
+    final translateProgress = translateLinear <= 0.0
         ? 0.0
-        : t >= 1.0
+        : translateLinear >= 1.0
         ? 1.0
-        : Curves.easeOutCubic.transform((t - compactEndFraction) / (1.0 - compactEndFraction));
-    return (compactProgress: compactProgress, unfoldProgress: unfoldProgress);
+        : Curves.easeInOutCubic.transform(translateLinear);
+
+    final suffixSpan = 1.0 - suffixStartFraction;
+    final suffixLinear = ((t - suffixStartFraction) / suffixSpan).clamp(0.0, 1.0);
+    final suffixProgress = suffixLinear <= 0.0
+        ? 0.0
+        : suffixLinear >= 1.0
+        ? 1.0
+        : Curves.easeOutCubic.transform(suffixLinear);
+
+    return (
+      compactProgress: compactProgress,
+      translateProgress: translateProgress,
+      suffixProgress: suffixProgress,
+      unfoldProgress: suffixProgress,
+    );
   }
 }
 
@@ -63,6 +86,48 @@ class BrandWordmarkMetrics {
   double markWidthAt(double compactProgress) => lerpDouble(initialWidth, compactWidth, compactProgress)!;
 }
 
+/// Immutable cached render geometry prepared once per viewport size for [BrandRevealPainter].
+class BrandGeometry {
+  const BrandGeometry({
+    required this.viewportSize,
+    required this.metrics,
+    required this.boxHeight,
+    required this.markAspectRatio,
+    required this.markPath,
+    required this.markBounds,
+    required this.suffixPainter,
+    required this.finalMarkLeft,
+    required this.finalSuffixOffset,
+    required this.suffixSlideDistance,
+  });
+
+  final Size viewportSize;
+  final BrandWordmarkMetrics metrics;
+  final double boxHeight;
+  final double markAspectRatio;
+  final Path markPath;
+  final Rect markBounds;
+  final TextPainter suffixPainter;
+  final double finalMarkLeft;
+  final Offset finalSuffixOffset;
+  final double suffixSlideDistance;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BrandGeometry &&
+          other.viewportSize == viewportSize &&
+          other.metrics.scale == metrics.scale &&
+          other.boxHeight == boxHeight &&
+          other.finalMarkLeft == finalMarkLeft &&
+          other.finalSuffixOffset == finalSuffixOffset &&
+          identical(other.suffixPainter, suffixPainter));
+
+  @override
+  int get hashCode =>
+      Object.hash(viewportSize, metrics.scale, boxHeight, finalMarkLeft, finalSuffixOffset, suffixPainter);
+}
+
 class _CachedMarkGeometry {
   _CachedMarkGeometry._() {
     rawPath = parseSvgPathData(kELeafSvgPath);
@@ -77,6 +142,7 @@ class _CachedMarkGeometry {
   double get aspectRatio => bounds.height / bounds.width;
 
   final Map<double, TextPainter> _suffixPainters = {};
+  final Map<Size, BrandGeometry> _geometryCache = {};
 
   TextPainter suffixPainterFor(double fontSize) {
     final rounded = double.parse(fontSize.toStringAsFixed(2));
@@ -98,6 +164,44 @@ class _CachedMarkGeometry {
         maxLines: 1,
       )..layout();
     });
+  }
+
+  BrandGeometry geometryFor(Size viewportSize) {
+    final metrics = computeBrandWordmarkMetrics(viewportSize);
+    final suffixPainter = suffixPainterFor(metrics.suffixFontSize);
+    final cached = _geometryCache[viewportSize];
+    if (cached != null && identical(cached.suffixPainter, suffixPainter)) {
+      return cached;
+    }
+
+    final initialHeight = metrics.initialWidth * aspectRatio;
+    final compactHeight = metrics.compactWidth * aspectRatio;
+    final boxHeight = [initialHeight, compactHeight, metrics.suffixHeight].reduce((a, b) => a > b ? a : b);
+
+    final finalMarkLeft = (viewportSize.width - metrics.finalWidth) / 2.0;
+    final finalMarkTop = (boxHeight - compactHeight) / 2.0;
+    final finalMarkBottom = finalMarkTop + compactHeight;
+    final finalSuffixLeft = finalMarkLeft + metrics.compactWidth + metrics.gap;
+    final baselineOffset = suffixPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final finalSuffixTop = (finalMarkBottom - baselineOffset).clamp(0.0, boxHeight - suffixPainter.height);
+
+    final geo = BrandGeometry(
+      viewportSize: viewportSize,
+      metrics: metrics,
+      boxHeight: boxHeight,
+      markAspectRatio: aspectRatio,
+      markPath: rawPath,
+      markBounds: bounds,
+      suffixPainter: suffixPainter,
+      finalMarkLeft: finalMarkLeft,
+      finalSuffixOffset: Offset(finalSuffixLeft, finalSuffixTop),
+      suffixSlideDistance: 12.0 * metrics.scale,
+    );
+    if (_geometryCache.length > 24) {
+      _geometryCache.clear();
+    }
+    _geometryCache[viewportSize] = geo;
+    return geo;
   }
 }
 
@@ -139,17 +243,24 @@ BrandWordmarkMetrics computeBrandWordmarkMetrics(Size availableSize) {
   );
 }
 
-/// Single-reveal or static completed white E/Leaf + "atInformed" wordmark on `#000000`.
+/// Paint-only white E/Leaf + "atInformed" wordmark driven directly by an [Animation].
 class BrandWordmark extends StatelessWidget {
-  const BrandWordmark({super.key, required this.timeline, this.semanticsEnabled = true});
+  const BrandWordmark({super.key, this.animation, this.timeline, this.semanticsEnabled = true})
+    : assert(animation != null || timeline != null);
 
-  /// Normalized timeline value in `[0.0, 1.0]`.
-  /// `0.0` matches the centered native splash mark; `1.0` is the settled final lockup.
-  final double timeline;
+  /// Live animation controller listened directly via [CustomPainter.repaint]
+  /// so ticks never trigger widget rebuilds or layout recalculations.
+  final Animation<double>? animation;
+
+  /// Static normalized timeline in `[0.0, 1.0]` when no live controller is supplied.
+  final double? timeline;
   final bool semanticsEnabled;
+
+  double get progressValue => animation?.value ?? timeline!;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveAnimation = animation ?? AlwaysStoppedAnimation<double>(timeline!.clamp(0.0, 1.0));
     return LayoutBuilder(
       builder: (context, constraints) {
         final mediaSize = MediaQuery.sizeOf(context);
@@ -160,36 +271,19 @@ class BrandWordmark extends StatelessWidget {
             ? constraints.maxHeight
             : mediaSize.height;
 
-        final metrics = computeBrandWordmarkMetrics(Size(width, height));
-        final phases = BrandRevealTimings.compute(timeline);
-        final markWidth = metrics.markWidthAt(phases.compactProgress);
-        final markHeight = markWidth * _CachedMarkGeometry.instance.aspectRatio;
-        final suffixPainter = _CachedMarkGeometry.instance.suffixPainterFor(metrics.suffixFontSize);
-
-        final boxHeight = markHeight > metrics.suffixHeight ? markHeight : metrics.suffixHeight;
-        final startLeft = (width - markWidth) / 2.0;
-        final finalLeft = (width - metrics.finalWidth) / 2.0;
-        final markLeft = lerpDouble(startLeft, finalLeft, phases.unfoldProgress)!;
-        final markTop = (boxHeight - markHeight) / 2.0;
-        final suffixLeft = markLeft + markWidth + metrics.gap;
-        // Align wordmark baseline with the bottom stem of the E/Leaf while keeping leaf crest balanced.
-        final baselineOffset = suffixPainter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-        final markBottom = markTop + markHeight;
-        final suffixTop = (markBottom - baselineOffset).clamp(0.0, boxHeight - suffixPainter.height);
-        final revealWidth = metrics.suffixWidth * phases.unfoldProgress;
+        final geometry = _CachedMarkGeometry.instance.geometryFor(Size(width, height));
 
         final lockup = SizedBox(
           width: width,
-          height: boxHeight,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: ExcludeSemantics(
-              child: CustomPaint(
-                painter: _BrandWordmarkPainter(
-                  markRect: Rect.fromLTWH(markLeft, markTop, markWidth, markHeight),
-                  suffixPainter: suffixPainter,
-                  suffixOffset: Offset(suffixLeft, suffixTop),
-                  revealWidth: revealWidth,
+          height: geometry.boxHeight,
+          child: RepaintBoundary(
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: ExcludeSemantics(
+                child: CustomPaint(
+                  isComplex: false,
+                  willChange: effectiveAnimation is AnimationController,
+                  painter: BrandRevealPainter(animation: effectiveAnimation, geometry: geometry),
                 ),
               ),
             ),
@@ -203,49 +297,66 @@ class BrandWordmark extends StatelessWidget {
   }
 }
 
-class _BrandWordmarkPainter extends CustomPainter {
-  const _BrandWordmarkPainter({
-    required this.markRect,
-    required this.suffixPainter,
-    required this.suffixOffset,
-    required this.revealWidth,
-  });
+/// Zero-rebuild, zero-allocation CustomPainter driven directly by [animation].
+class BrandRevealPainter extends CustomPainter {
+  BrandRevealPainter({required this.animation, required this.geometry}) : super(repaint: animation);
 
-  final Rect markRect;
-  final TextPainter suffixPainter;
-  final Offset suffixOffset;
-  final double revealWidth;
+  final Animation<double> animation;
+  final BrandGeometry geometry;
 
   static final Paint _whitePaint = Paint()
     ..color = const Color(0xFFFFFFFF)
     ..style = PaintingStyle.fill
     ..isAntiAlias = true;
 
+  static final Paint _suffixLayerPaint = Paint();
+
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = _CachedMarkGeometry.instance.bounds;
-    final scaleX = markRect.width / bounds.width;
-    final scaleY = markRect.height / bounds.height;
+    final phases = BrandRevealTimings.compute(animation.value);
+    final metrics = geometry.metrics;
+    final markWidth = metrics.markWidthAt(phases.compactProgress);
+    final markHeight = markWidth * geometry.markAspectRatio;
+
+    final startLeft = (size.width - markWidth) / 2.0;
+    final markLeft = lerpDouble(startLeft, geometry.finalMarkLeft, phases.translateProgress)!;
+    final markTop = (geometry.boxHeight - markHeight) / 2.0;
+
+    final bounds = geometry.markBounds;
+    final scaleX = markWidth / bounds.width;
+    final scaleY = markHeight / bounds.height;
 
     canvas.save();
-    canvas.translate(markRect.left - bounds.left * scaleX, markRect.top - bounds.top * scaleY);
+    canvas.translate(markLeft - bounds.left * scaleX, markTop - bounds.top * scaleY);
     canvas.scale(scaleX, scaleY);
-    canvas.drawPath(_CachedMarkGeometry.instance.rawPath, _whitePaint);
+    canvas.drawPath(geometry.markPath, _whitePaint);
     canvas.restore();
 
-    if (revealWidth > 0.25) {
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(suffixOffset.dx - 1.0, 0.0, revealWidth + 2.0, size.height));
-      suffixPainter.paint(canvas, suffixOffset);
-      canvas.restore();
+    final suffixProgress = phases.suffixProgress;
+    if (suffixProgress > 0.001) {
+      final dx = geometry.finalSuffixOffset.dx + (1.0 - suffixProgress) * geometry.suffixSlideDistance;
+      final dy = geometry.finalSuffixOffset.dy;
+      final offset = Offset(dx, dy);
+
+      if (suffixProgress >= 0.999) {
+        geometry.suffixPainter.paint(canvas, offset);
+      } else {
+        _suffixLayerPaint.color = Color.fromRGBO(255, 255, 255, suffixProgress);
+        final layerBounds = Rect.fromLTWH(
+          dx - 2.0,
+          dy - 2.0,
+          metrics.suffixWidth + 4.0,
+          metrics.suffixHeight + 4.0,
+        );
+        canvas.saveLayer(layerBounds, _suffixLayerPaint);
+        geometry.suffixPainter.paint(canvas, offset);
+        canvas.restore();
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_BrandWordmarkPainter oldDelegate) {
-    return oldDelegate.markRect != markRect ||
-        oldDelegate.suffixOffset != suffixOffset ||
-        oldDelegate.revealWidth != revealWidth ||
-        !identical(oldDelegate.suffixPainter, suffixPainter);
+  bool shouldRepaint(covariant BrandRevealPainter oldDelegate) {
+    return oldDelegate.geometry != geometry || oldDelegate.animation != animation;
   }
 }
