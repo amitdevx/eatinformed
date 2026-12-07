@@ -34,9 +34,6 @@ class Store {
         final legacyRaw = _prefs?.getString(_legacyKey);
         if (legacyRaw != null && legacyRaw.isNotEmpty) {
           raw = legacyRaw;
-          // Migrate legacy namespace cleanly once loaded (EI-083).
-          _prefs?.setString(_key, legacyRaw);
-          _prefs?.remove(_legacyKey);
         }
       }
       if (link.available && raw != null && raw.isNotEmpty) link.push(raw);

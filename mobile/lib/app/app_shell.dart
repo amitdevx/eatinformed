@@ -22,9 +22,9 @@ import '../screens/settings_screen.dart';
 import '../screens/scanner_sheet.dart';
 import '../services/auto_backup.dart';
 import '../services/device_kind.dart';
-import '../services/nutrition_widgets.dart';
+import '../services/launcher_route.dart';
 import '../services/server/server_link.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
@@ -45,7 +45,7 @@ class AppShell extends StatefulWidget {
     final viewPaddingBottom = MediaQuery.viewPaddingOf(context).bottom;
     final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom >= 60;
-    if (!withNav || !fit.showNav || wide || keyboardOpen) {
+    if (!withNav || !appSettings.showNav || wide || keyboardOpen) {
       return 32.0 + viewPaddingBottom;
     }
     return _NavBarState.height + 36.0 + viewPaddingBottom;
@@ -59,8 +59,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   // AppShell only owns the Home global collapsing title; SheetPage routes own their own header (UI-008/009).
   static const _blurTop = {'home'};
 
-  String _lastRoute = fit.route;
-  int _lastDepth = fit.routeDepth;
+  String _lastRoute = appSettings.route;
+  int _lastDepth = appSettings.routeDepth;
   bool _sideways = false;
   bool _forward = true;
   late final AnimationController _collapse;
@@ -72,21 +72,36 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   bool _changedUnder = false;
   bool _firstFrameReported = false;
   String? _pendingOpenRoute;
+  late (String, AccountState, bool, bool) _gateKey;
 
   bool get _isStartupRevealed => widget.startupRevealedListenable?.value ?? true;
+
+  (String, AccountState, bool, bool) _computeGateKey() {
+    final acc = FoodRepository.instance.account;
+    return (
+      acc.uid,
+      acc.state,
+      FoodRepository.instance.isCurrentAccountOnboarded,
+      appSettings.onboarded,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _gateKey = _computeGateKey();
     _collapse = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
     WidgetsBinding.instance.addObserver(this);
     widget.startupRevealedListenable?.addListener(_onStartupRevealedChanged);
     glassOpen.addListener(_syncSnap);
     glassShown.addListener(_syncSnap);
     sheetRecede.addListener(_syncBlurSnap);
-    fit.addListener(_fitChanged);
+    appSettings.navRevision.addListener(_onNavOrVisualChanged);
+    appSettings.visualRevision.addListener(_onNavOrVisualChanged);
+    appSettings.addListener(_onSettingsGateCheck);
+    FoodRepository.instance.addListener(_onRepoGateCheck);
     FoodRepository.instance.milestoneUnlockNotifier.addListener(_onMilestoneUnlocked);
-    NutritionWidgets.listenOpen(_openFromWidget);
+    LauncherRoute.listenOpen(_openFromWidget);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (widget.onFirstFrameReady != null) {
@@ -101,11 +116,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
           }
         });
       }
-      final open = await NutritionWidgets.takeOpen();
+      final open = await LauncherRoute.takeOpen();
       if (!mounted) return;
       if (open == 'scan' || open == 'play') _openFromWidget(open!);
       if (mounted && _isStartupRevealed) {
-        await fit.readDisplay();
+        await appSettings.readDisplay();
         if (mounted) await _offerLiteMode();
       }
     });
@@ -122,14 +137,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await fit.readDisplay();
+      await appSettings.readDisplay();
       if (mounted) await _offerLiteMode();
     });
   }
 
   void _onMilestoneUnlocked() {
     final milestone = FoodRepository.instance.milestoneUnlockNotifier.value;
-    if (milestone == null || !mounted || !fit.onboarded) return;
+    if (milestone == null || !mounted || !appSettings.onboarded) return;
     FoodRepository.instance.milestoneUnlockNotifier.value = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -149,14 +164,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       _pendingOpenRoute = route;
       return;
     }
-    if (!fit.onboarded) return;
+    if (!appSettings.onboarded) return;
     if (route == 'play' || route == 'scan') showScannerSheet(context);
   }
 
   Future<void> _offerLiteMode() async {
-    if (fit.lowEndAsked || !fit.blurOn || !fit.onboarded) return;
+    if (appSettings.lowEndAsked || !appSettings.blurOn || !appSettings.onboarded) return;
     if (!await DeviceKind.isLowEnd() || !mounted) return;
-    fit.markLowEndAsked();
+    appSettings.markLowEndAsked();
     final off = await askConfirm(
       context,
       title: t.lowEndTitle,
@@ -164,11 +179,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       cancelLabel: t.lowEndKeep,
       confirmLabel: t.lowEndLiteOn,
     );
-    if (off) fit.setPerfLevel('lite');
+    if (off) appSettings.setPerfLevel('lite');
   }
 
   bool _onScroll(ScrollNotification n) {
-    if (n.depth != 0 || n.metrics.axis != Axis.vertical || !_blurTop.contains(fit.route)) return false;
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical || !_blurTop.contains(appSettings.route)) {
+      return false;
+    }
     final y = n.metrics.pixels;
     final next = y > 44 ? true : (y < 16 ? false : _collapsed);
     if (next != _collapsed) {
@@ -178,10 +195,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     return false;
   }
 
-  void _fitChanged() {
-    if (fit.onboarded && FoodRepository.instance.milestoneUnlockNotifier.value != null) {
+  void _onSettingsGateCheck() {
+    final next = _computeGateKey();
+    if (next != _gateKey && mounted) {
+      setState(() => _gateKey = next);
+    }
+  }
+
+  void _onRepoGateCheck() {
+    if (appSettings.onboarded && FoodRepository.instance.milestoneUnlockNotifier.value != null) {
       _onMilestoneUnlocked();
     }
+    final next = _computeGateKey();
+    if (next != _gateKey && mounted) {
+      setState(() => _gateKey = next);
+    }
+  }
+
+  void _onNavOrVisualChanged() {
+    if (!mounted) return;
     if (_snap.allowSnapshotting) _changedUnder = true;
     _syncSnap();
     if (_blurred != null) {
@@ -196,7 +228,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   void _syncSnap() => scheduleMicrotask(() {
     if (!mounted) return;
-    final on = fit.route == 'nutrition' && (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
+    final on = appSettings.route == 'nutrition' &&
+        (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
     if (on == _snap.allowSnapshotting) {
       if (!on) _snapLater?.cancel();
       return;
@@ -205,7 +238,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       if (_snapLater?.isActive ?? false) return;
       _snapLater = Timer(const Duration(milliseconds: 420), () {
         if (!mounted) return;
-        final still = fit.route == 'nutrition' && glassOpen.value > 0;
+        final still = appSettings.route == 'nutrition' && glassOpen.value > 0;
         if (!still || _snap.allowSnapshotting) return;
         _changedUnder = false;
         _snap.allowSnapshotting = true;
@@ -267,7 +300,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     _blurred?.dispose();
     glassOpen.removeListener(_syncSnap);
     glassShown.removeListener(_syncSnap);
-    fit.removeListener(_fitChanged);
+    appSettings.navRevision.removeListener(_onNavOrVisualChanged);
+    appSettings.visualRevision.removeListener(_onNavOrVisualChanged);
+    appSettings.removeListener(_onSettingsGateCheck);
+    FoodRepository.instance.removeListener(_onRepoGateCheck);
     FoodRepository.instance.milestoneUnlockNotifier.removeListener(_onMilestoneUnlocked);
     _snap.dispose();
     _collapse.dispose();
@@ -276,48 +312,47 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   @override
-  void didChangePlatformBrightness() => fit.systemBrightnessChanged();
+  void didChangePlatformBrightness() => appSettings.systemBrightnessChanged();
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      fit.persistNow();
+      appSettings.persistIfDirty();
     }
-    if (state == AppLifecycleState.paused) AutoBackup.instance.onLeave();
-    if (state == AppLifecycleState.resumed) {
-      fit.refreshAlarmPermission();
-      fit.refreshWidgets();
+    if (state == AppLifecycleState.paused) {
+      AutoBackup.instance.onLeave();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([fit, FoodRepository.instance]),
-      builder: (context, _) {
-        final account = FoodRepository.instance.account;
-        final needsDeviceSetup = !fit.onboarded;
-        final needsAccountSetup =
-            account.state == AccountState.signedIn &&
-            !account.isGuest &&
-            !FoodRepository.instance.isCurrentAccountOnboarded;
-        if (needsDeviceSetup || needsAccountSetup) {
-          return OnboardingScreen(initialStep: needsDeviceSetup ? 0 : 2);
-        }
-        final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
+    final (_, accountState, accountOnboarded, deviceOnboarded) = _gateKey;
+    final needsDeviceSetup = !deviceOnboarded;
+    final account = FoodRepository.instance.account;
+    final needsAccountSetup =
+        accountState == AccountState.signedIn && !account.isGuest && !accountOnboarded;
+    if (needsDeviceSetup || needsAccountSetup) {
+      return OnboardingScreen(initialStep: needsDeviceSetup ? 0 : 2);
+    }
+    final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
 
+    return AnimatedBuilder(
+      animation: Listenable.merge([appSettings.visualRevision, appSettings.navRevision]),
+      builder: (context, _) {
+        final isDark = appSettings.dark;
+        final route = appSettings.route;
         return PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
-            if (!fit.handleBack()) await SystemNavigator.pop();
+            if (!appSettings.handleBack()) await SystemNavigator.pop();
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: fit.dark ? _overlayDark : _overlayLight,
+            value: isDark ? _overlayDark : _overlayLight,
             child: ColoredBox(
-              color: fit.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
+              color: isDark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
               child: ValueListenableBuilder<double>(
                 valueListenable: sheetRecede,
                 child: RepaintBoundary(
@@ -335,9 +370,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                                 Positioned.fill(child: ColoredBox(color: context.gc.bg)),
                                 Positioned.fill(
                                   child: AppBackground(
-                                    pattern: fit.bgPattern,
-                                    photo: fit.bgPhotoPath,
-                                    dim: fit.bgDim,
+                                    pattern: appSettings.bgPattern,
+                                    photo: appSettings.bgPhotoPath,
+                                    dim: appSettings.bgDim,
                                   ),
                                 ),
                                 Scaffold(
@@ -376,11 +411,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                           start: wide ? DesktopScope.sidebarWidth : 0,
                           end: 0,
                           top: 0,
-                          child: _blurTop.contains(fit.route)
+                          child: _blurTop.contains(route)
                               ? _CollapsedBar(progress: _collapse, title: _compactTitle())
                               : const SizedBox.shrink(),
                         ),
-                        if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60)
+                        if (appSettings.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60)
                           Positioned(
                             left: 0,
                             right: 0,
@@ -390,7 +425,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                               height: 128 + MediaQuery.viewPaddingOf(context).bottom,
                             ),
                           ),
-                        if (fit.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
+                        if (appSettings.showNav && !wide && MediaQuery.viewInsetsOf(context).bottom < 60) ...[
                           Positioned(
                             left: 24,
                             right: 24,
@@ -443,7 +478,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                           painter: _Corners(
                             scale: 1 - 0.08 * p,
                             radius: 32 * p,
-                            color: fit.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
+                            color: appSettings.dark ? const Color(0xFF16161A) : const Color(0xFF3A3A3E),
                           ),
                         ),
                       ),
@@ -458,16 +493,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   }
 
   Widget _animatedScreen() {
-    final route = fit.route;
+    final route = appSettings.route;
     if (route != _lastRoute) {
       _collapsed = false;
       _collapse.value = 0;
       final from = _NavBarState._routes.indexOf(_lastRoute);
       final to = _NavBarState._routes.indexOf(route);
       _sideways = from >= 0 && to >= 0;
-      _forward = _sideways ? to > from : fit.routeDepth >= _lastDepth;
+      _forward = _sideways ? to > from : appSettings.routeDepth >= _lastDepth;
       _lastRoute = route;
-      _lastDepth = fit.routeDepth;
+      _lastDepth = appSettings.routeDepth;
     }
     final sideways = _sideways;
     final dir = _forward ? 1.0 : -1.0;
@@ -477,7 +512,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       switchInCurve: const Interval(0.3, 1, curve: Curves.easeOutCubic),
       switchOutCurve: const Interval(0.7, 1, curve: Curves.easeInCubic),
       transitionBuilder: (child, animation) {
-        final incoming = (child.key as ValueKey?)?.value == fit.route;
+        final incoming = (child.key as ValueKey?)?.value == appSettings.route;
         return AnimatedBuilder(
           animation: animation,
           child: child,
@@ -507,13 +542,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         ],
       ),
       child: KeyedSubtree(
-        key: ValueKey(fit.route),
-        child: _DesktopPage(route: fit.route, child: _screen()),
+        key: ValueKey(appSettings.route),
+        child: _DesktopPage(route: appSettings.route, child: _screen()),
       ),
     );
   }
 
-  String? _compactTitle() => switch (fit.route) {
+  String? _compactTitle() => switch (appSettings.route) {
     'home' => t.longDate(DateTime.now()),
     'history' || 'progress' => t.foodScanHistory,
     'additives' || 'exercises' => t.foodAdditives,
@@ -525,12 +560,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     'about' => t.about,
     'health' => t.healthTitle,
     'nutrition' => t.nutrition,
-    _ when fit.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(fit.route.substring(12)),
+    _ when appSettings.route.startsWith('preferences/') =>
+      SettingsScreen.sectionTitleOf(appSettings.route.substring(12)),
     _ => null,
   };
 
   Widget _screen() {
-    switch (fit.route) {
+    switch (appSettings.route) {
       case 'progress':
       case 'history':
         return const ScanHistoryScreen();
@@ -549,8 +585,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       case 'about':
         return AboutScreen();
       default:
-        if (fit.route.startsWith('preferences/')) {
-          return SettingsScreen(section: fit.route.substring(12));
+        if (appSettings.route.startsWith('preferences/')) {
+          return SettingsScreen(section: appSettings.route.substring(12));
         }
         return HomeScreen();
     }
@@ -691,7 +727,7 @@ class _NavBarState extends State<_NavBar> {
 
   int get _selectedIndex {
     if (_hover != null) return _hover!;
-    final r = fit.route;
+    final r = appSettings.route;
     if (r == 'history' || r == 'progress' || r == 'compare' || r == 'timeline' || r == 'measures') return 1;
     if (r == 'additives' || r == 'exercises' || r == 'exercise-detail' || r == 'places') return 2;
     if (r == 'settings' ||
@@ -702,13 +738,15 @@ class _NavBarState extends State<_NavBar> {
         r == 'about' ||
         r == 'moments' ||
         r == 'health' ||
-        r.startsWith('preferences/'))
+        r.startsWith('preferences/')) {
       return 3;
+    }
     final i = _routes.indexOf(r);
     return i < 0 ? 0 : i;
   }
 
-  void _go(int i) => [fit.goHome, fit.goScanHistory, fit.goAdditives, fit.goPassport][i]();
+  void _go(int i) =>
+      [appSettings.goHome, appSettings.goScanHistory, appSettings.goAdditives, appSettings.goPassport][i]();
 
   void _dragTo(double x) {
     final near = _geom.nearest(x);
@@ -728,7 +766,7 @@ class _NavBarState extends State<_NavBar> {
       _dragX = null;
       _hover = null;
     });
-    if (target != null && target != _routes.indexOf(fit.route)) _go(target);
+    if (target != null && target != _routes.indexOf(appSettings.route)) _go(target);
   }
 
   @override
@@ -761,7 +799,7 @@ class _NavBarState extends State<_NavBar> {
                 child: GlassSurface(
                   radius: h / 2,
                   blur: 30,
-                  tint: fit.dark ? const Color(0xFF131313).withValues(alpha: 0.72) : null,
+                  tint: appSettings.dark ? const Color(0xFF131313).withValues(alpha: 0.72) : null,
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -775,7 +813,7 @@ class _NavBarState extends State<_NavBar> {
                 left: pillLeft,
                 dragLeft: drag == null ? null : drag - pillW / 2,
                 width: pillW,
-                color: gc.text.withValues(alpha: fit.dark ? 0.13 : 0.08),
+                color: gc.text.withValues(alpha: appSettings.dark ? 0.13 : 0.08),
               ),
             ),
             Positioned(
@@ -814,7 +852,7 @@ class _NavBarState extends State<_NavBar> {
                         PhosphorIconsRegular.house,
                         PhosphorIconsFill.house,
                         t.home,
-                        fit.goHome,
+                        appSettings.goHome,
                       ),
                     ),
                     Positioned(
@@ -829,7 +867,7 @@ class _NavBarState extends State<_NavBar> {
                         PhosphorIconsRegular.clockCounterClockwise,
                         PhosphorIconsFill.clockCounterClockwise,
                         t.foodScanHistory,
-                        fit.goScanHistory,
+                        appSettings.goScanHistory,
                       ),
                     ),
                     Positioned(
@@ -851,7 +889,7 @@ class _NavBarState extends State<_NavBar> {
                         PhosphorIconsRegular.leaf,
                         PhosphorIconsFill.leaf,
                         t.foodAdditives,
-                        fit.goAdditives,
+                        appSettings.goAdditives,
                       ),
                     ),
                     Positioned(
@@ -866,7 +904,7 @@ class _NavBarState extends State<_NavBar> {
                         PhosphorIconsRegular.userCircle,
                         PhosphorIconsFill.userCircle,
                         t.foodPassport,
-                        fit.goPassport,
+                        appSettings.goPassport,
                       ),
                     ),
                   ],
@@ -1171,41 +1209,25 @@ class _Sidebar extends StatelessWidget {
   void _go(String id) {
     switch (id) {
       case 'home':
-        fit.goHome();
+        appSettings.goHome();
       case 'history':
       case 'progress':
-        fit.goScanHistory();
+        appSettings.goScanHistory();
       case 'additives':
       case 'exercises':
-        fit.goAdditives();
+        appSettings.goAdditives();
       case 'passport':
       case 'settings':
-        fit.goPassport();
-      case 'routines':
-        fit.goHome();
-        fit.goRoutines();
-      case 'notes':
-        fit.goHome();
-        fit.goNotes(all: true);
-      case 'tools':
-        fit.goHome();
-        fit.goTools();
-      case 'nutrition':
-        fit.goHome();
-        fit.goNutrition();
+        appSettings.goPassport();
       default:
-        fit.goPassport();
-        fit.goPreferences();
+        appSettings.goPassport();
+        appSettings.goPreferences();
     }
   }
 
   String get _active {
-    final r = fit.route;
+    final r = appSettings.route;
     if (r.startsWith('preferences')) return 'preferences';
-    if (r == 'routine-edit' || r == 'ai-plan') return 'routines';
-    if (r == 'note-edit') return 'notes';
-    if (r == 'tools-detail') return 'tools';
-    if (r == 'exercise-detail') return 'additives';
     if (const ['progress', 'measures', 'timeline', 'compare', 'health'].contains(r)) return 'history';
     if (const ['settings', 'awards', 'moments', 'passes', 'about', 'places'].contains(r)) return 'passport';
     return r;
@@ -1213,7 +1235,7 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ListenableBuilder(listenable: fit, builder: (context, _) => _panel(context));
+      ListenableBuilder(listenable: appSettings.navRevision, builder: (context, _) => _panel(context));
 
   Widget _panel(BuildContext context) {
     final gc = context.gc;

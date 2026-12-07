@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/food_contracts.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 
 const kDefaultBanner = AssetImage('assets/img/banner_default.jpg');
@@ -16,7 +16,7 @@ class ProfileAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final bytes = fit.profilePhoto;
+    final bytes = appSettings.profilePhoto;
     final photoUrl = FoodRepository.instance.account.photoUrl;
 
     final ImageProvider image;
@@ -41,7 +41,7 @@ class ProfileAvatar extends StatelessWidget {
         image: image,
         fit: BoxFit.cover,
         gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => const Image(image: defaultPhoto, fit: BoxFit.cover),
+        errorBuilder: (_, _, _) => const Image(image: defaultPhoto, fit: BoxFit.cover),
       ),
     );
   }

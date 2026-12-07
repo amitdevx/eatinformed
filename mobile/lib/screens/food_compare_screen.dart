@@ -42,6 +42,21 @@ class _FoodCompareScreenState extends State<FoodCompareScreen> {
     super.initState();
     final list = _candidates;
     if (list.isNotEmpty) _secondary = list.first;
+    if (widget.candidatesOverride == null) {
+      FoodRepository.instance.hydrateAllDetails().then((_) {
+        if (!mounted) return;
+        final updated = _candidates;
+        if (updated.isEmpty) return;
+        setState(() {
+          if (_secondary == null) {
+            _secondary = updated.first;
+          } else {
+            final match = updated.where((c) => c.scanId == _secondary!.scanId).firstOrNull;
+            if (match != null) _secondary = match;
+          }
+        });
+      });
+    }
   }
 
   @override

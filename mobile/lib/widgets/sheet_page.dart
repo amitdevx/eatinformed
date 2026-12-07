@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'svg_icon.dart';
@@ -99,7 +99,7 @@ class _SheetPageState extends State<SheetPage> {
     final direction = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
     final locale = Localizations.maybeLocaleOf(context);
-    final sheet = fit.dark ? Color.lerp(gc.bg, gc.bgRaised, 0.42)! : gc.bgRaised2;
+    final sheet = appSettings.dark ? Color.lerp(gc.bg, gc.bgRaised, 0.42)! : gc.bgRaised2;
     final eyebrow = widget.eyebrow;
 
     return Material(
@@ -131,7 +131,7 @@ class _SheetPageState extends State<SheetPage> {
                 builder: (context, child) {
                   final p = (_y / header).clamp(0.0, 1.0);
                   Widget layer = child!;
-                  if (p > 0.01 && fit.blurOn) {
+                  if (p > 0.01 && appSettings.blurOn) {
                     layer = ImageFiltered(
                       imageFilter: ui.ImageFilter.blur(sigmaX: 4 * p, sigmaY: 4 * p),
                       child: layer,

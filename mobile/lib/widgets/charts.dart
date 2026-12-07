@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart' show shiftDays;
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import 'body_map.dart';
 import 'svg_icon.dart';
 import 'ui_kit.dart';
+
+DateTime _shiftDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
 class GoalRing extends StatelessWidget {
   const GoalRing({super.key, required this.pct, this.size = 40, this.color});
@@ -454,7 +454,13 @@ class Heatmap extends StatelessWidget {
   final double? cellSize;
   final bool weekdays;
 
-  Color _color(int level, AppColors gc) => level <= 0 ? gc.heatEmpty : heatLevelColor(gc, level);
+  Color _color(int level, AppColors gc) => switch (level) {
+    <= 0 => gc.heatEmpty,
+    1 => gc.ember.withValues(alpha: 0.28),
+    2 => gc.ember.withValues(alpha: 0.52),
+    3 => gc.ember.withValues(alpha: 0.76),
+    _ => gc.ember,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -503,9 +509,9 @@ class Heatmap extends StatelessWidget {
       final months = <Widget>[];
       int? lastMonth;
       for (var col = 0; col < cols; col++) {
-        final day = shiftDays(start, col * rows);
+        final day = _shiftDays(start, col * rows);
         final month = day.month;
-        if (month != lastMonth && (col > 0 || shiftDays(start, 0).day <= 7)) {
+        if (month != lastMonth && (col > 0 || _shiftDays(start, 0).day <= 7)) {
           final year = cellSize != null && month == 1;
           months.add(Positioned(
             left: side + col * (cell + gap),
@@ -531,7 +537,7 @@ class Heatmap extends StatelessWidget {
                   height: cell,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(t.weekdayInitial(shiftDays(start, r).weekday), style: labelStyle),
+                    child: Text(t.weekdayInitial(_shiftDays(start, r).weekday), style: labelStyle),
                   ),
                 ),
             ]),
@@ -567,7 +573,7 @@ class HeatmapYear extends StatelessWidget {
                 height: cell,
                 margin: EdgeInsets.only(top: r == 0 ? 0 : 4),
                 alignment: Alignment.centerLeft,
-                child: Text(t.weekdayInitial(shiftDays(firstDay, r).weekday), style: labelStyle),
+                child: Text(t.weekdayInitial(_shiftDays(firstDay, r).weekday), style: labelStyle),
               ),
           ]),
         ),

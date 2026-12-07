@@ -2,10 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 
 /// Keeps Passport avatar and cover local to the active account.
 /// Uses account-specific image files instead of base64 in SharedPreferences (EI-015).
@@ -18,6 +19,14 @@ class FoodAccountMedia {
   static Future<void>? _transitionTail;
   static bool filesActive = false;
   static bool _applyingMedia = false;
+  static String? _loadedUid;
+
+  @visibleForTesting
+  static void resetInMemoryStateForTest() {
+    _loadedUid = null;
+    filesActive = false;
+    AppSettings.mediaFilesActive = false;
+  }
 
   static void _withApplying(void Function() fn) {
     _applyingMedia = true;
@@ -50,68 +59,91 @@ class FoodAccountMedia {
 
   static Future<void> switchTo(String uid, {bool adoptLegacy = true}) => _serialize(() async {
     filesActive = true;
+    AppSettings.mediaFilesActive = true;
+    appSettings.onPersistMedia = () => persistCurrent().catchError((Object _) {});
     final prefs = await SharedPreferences.getInstance();
-    final legacyAvatar = fit.profile.photo, legacyCover = fit.profile.banner;
+    final legacyAvatar = appSettings.profile.photo, legacyCover = appSettings.profile.banner;
     final previous = prefs.getString(_owner);
-    if (previous == uid) return;
+    if (previous == uid) {
+      // Same owner across a fresh process still needs file/legacy hydration into memory.
+      if (_loadedUid == uid) return;
+      await _restoreImage(
+        prefs,
+        _avatarKey(uid),
+        await _getAvatarPath(uid),
+        (b) => _withApplying(() => appSettings.setProfilePhoto(b)),
+        () => _withApplying(appSettings.clearProfilePhoto),
+      );
+      await _restoreImage(
+        prefs,
+        _coverKey(uid),
+        await _getCoverPath(uid),
+        (b) => _withApplying(() => appSettings.setProfileBanner(b)),
+        () => _withApplying(appSettings.clearProfileBanner),
+      );
+      _loadedUid = uid;
+      return;
+    }
     if (previous == null) {
       final hasAvatar = await _restoreImage(
         prefs,
         _avatarKey(uid),
         await _getAvatarPath(uid),
-        (b) => _withApplying(() => fit.setProfilePhoto(b)),
-        () => _withApplying(fit.clearProfilePhoto),
+        (b) => _withApplying(() => appSettings.setProfilePhoto(b)),
+        () => _withApplying(appSettings.clearProfilePhoto),
       );
       final hasCover = await _restoreImage(
         prefs,
         _coverKey(uid),
         await _getCoverPath(uid),
-        (b) => _withApplying(() => fit.setProfileBanner(b)),
-        () => _withApplying(fit.clearProfileBanner),
+        (b) => _withApplying(() => appSettings.setProfileBanner(b)),
+        () => _withApplying(appSettings.clearProfileBanner),
       );
       if (adoptLegacy && !hasAvatar) {
         final path = await _getAvatarPath(uid);
         await _saveImageFromBytes(path, legacyAvatar);
         await _loadImageToFit(
           path,
-          (b) => _withApplying(() => fit.setProfilePhoto(b)),
-          () => _withApplying(fit.clearProfilePhoto),
+          (b) => _withApplying(() => appSettings.setProfilePhoto(b)),
+          () => _withApplying(appSettings.clearProfilePhoto),
         );
       } else if (!hasAvatar) {
-        _withApplying(fit.clearProfilePhoto);
+        _withApplying(appSettings.clearProfilePhoto);
       }
       if (adoptLegacy && !hasCover) {
         final path = await _getCoverPath(uid);
         await _saveImageFromBytes(path, legacyCover);
         await _loadImageToFit(
           path,
-          (b) => _withApplying(() => fit.setProfileBanner(b)),
-          () => _withApplying(fit.clearProfileBanner),
+          (b) => _withApplying(() => appSettings.setProfileBanner(b)),
+          () => _withApplying(appSettings.clearProfileBanner),
         );
       } else if (!hasCover) {
-        _withApplying(fit.clearProfileBanner);
+        _withApplying(appSettings.clearProfileBanner);
       }
       await prefs.setString(_owner, uid);
+      _loadedUid = uid;
       return;
     }
-    final avatar = fit.profile.photo, cover = fit.profile.banner;
+    final avatar = appSettings.profile.photo, cover = appSettings.profile.banner;
     await _saveImageFromBytes(await _getAvatarPath(previous), avatar);
     await _saveImageFromBytes(await _getCoverPath(previous), cover);
     await _restoreImage(
       prefs,
       _avatarKey(uid),
       await _getAvatarPath(uid),
-      (b) => _withApplying(() => fit.setProfilePhoto(b)),
-      () => _withApplying(fit.clearProfilePhoto),
+      (b) => _withApplying(() => appSettings.setProfilePhoto(b)),
+      () => _withApplying(appSettings.clearProfilePhoto),
     );
     await _restoreImage(
       prefs,
       _coverKey(uid),
       await _getCoverPath(uid),
-      (b) => _withApplying(() => fit.setProfileBanner(b)),
-      () => _withApplying(fit.clearProfileBanner),
+      (b) => _withApplying(() => appSettings.setProfileBanner(b)),
+      () => _withApplying(appSettings.clearProfileBanner),
     );
     await prefs.setString(_owner, uid);
+    _loadedUid = uid;
   });
 
   static Future<void> persistCurrent() {
@@ -121,8 +153,8 @@ class FoodAccountMedia {
       final prefs = await SharedPreferences.getInstance();
       final uid = prefs.getString(_owner);
       if (uid == null || uid.isEmpty) return;
-      await _saveImageFromBytes(await _getAvatarPath(uid), fit.profile.photo);
-      await _saveImageFromBytes(await _getCoverPath(uid), fit.profile.banner);
+      await _saveImageFromBytes(await _getAvatarPath(uid), appSettings.profile.photo);
+      await _saveImageFromBytes(await _getCoverPath(uid), appSettings.profile.banner);
     });
   }
 
@@ -195,16 +227,19 @@ class FoodAccountMedia {
 
   static Future<void> reassignGuest(String previousUid, String uid) => _serialize(() async {
     filesActive = true;
+    AppSettings.mediaFilesActive = true;
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getString(_owner) != previousUid) return;
-    final avatar = fit.profile.photo, cover = fit.profile.banner;
+    final avatar = appSettings.profile.photo, cover = appSettings.profile.banner;
     await _saveImageFromBytes(await _getAvatarPath(uid), avatar);
     await _saveImageFromBytes(await _getCoverPath(uid), cover);
     await prefs.setString(_owner, uid);
+    _loadedUid = uid;
   });
 
   static Future<void> clearCurrent() => _serialize(() async {
     filesActive = true;
+    AppSettings.mediaFilesActive = true;
     final prefs = await SharedPreferences.getInstance();
     final uid = prefs.getString(_owner);
     if (uid != null) {
@@ -213,8 +248,9 @@ class FoodAccountMedia {
         if (await file.exists()) await file.delete();
       }
     }
-    _withApplying(fit.clearProfilePhoto);
-    _withApplying(fit.clearProfileBanner);
+    _withApplying(appSettings.clearProfilePhoto);
+    _withApplying(appSettings.clearProfileBanner);
     await prefs.setString(_owner, 'guest-local');
+    _loadedUid = null;
   });
 }

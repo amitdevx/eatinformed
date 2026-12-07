@@ -6,7 +6,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
 import '../services/food_scan_service.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -48,7 +48,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   Future<void> _openScanDetail(BuildContext context, FoodScanResult scan) async {
     if (_openingScanId != null) return;
     if (!scan.isSummary) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: scan)));
+      final hydrated = await FoodRepository.instance.ensureScanDetailLoaded(scan.scanId) ?? scan;
+      if (!context.mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: hydrated)));
       return;
     }
     final ownerUid = FoodRepository.instance.account.uid;
@@ -238,7 +240,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           child: SheetPage(
             title: t.foodScanHistory,
             eyebrow: 'EATINFORMED',
-            onBack: fit.goHome,
+            onBack: appSettings.goHome,
             actions: [
               if (allScans.isNotEmpty)
                 RoundAction(

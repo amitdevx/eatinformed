@@ -3,10 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-import '../state/fit_state.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import 'routine_folder.dart';
 import 'ui_kit.dart';
 
 class HomeFolder extends StatelessWidget {
@@ -275,60 +273,6 @@ class _Fan extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class RoutinesPeek extends StatelessWidget {
-  const RoutinesPeek({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final gc = context.gc;
-    final dark = gc.bg.computeLuminance() < 0.5;
-    final hues = [for (final r in fit.activeRoutines.take(3)) folderHue(r)];
-    final colors = hues.isEmpty ? kFolderHues.take(3).toList() : hues;
-    return _Fan(
-      width: 60,
-      height: 50,
-      children: [
-        for (final c in colors.reversed)
-          _Sheet(color: Color.lerp(c, Colors.black, dark ? 0.12 : 0)!, ink: Color.lerp(c, Colors.black, 0.45)!),
-      ],
-    );
-  }
-}
-
-class _Sheet extends StatelessWidget {
-  const _Sheet({required this.color, required this.ink});
-
-  final Color color;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(9, 9, 12, 0),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(9),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 6, offset: const Offset(0, 2))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final f in const [1.0, 0.7, 0.45]) ...[
-            FractionallySizedBox(
-              widthFactor: f,
-              child: Container(
-                height: 3,
-                decoration: BoxDecoration(color: ink.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 5),
-          ],
-        ],
-      ),
     );
   }
 }

@@ -5,7 +5,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
@@ -34,7 +34,7 @@ class FoodAchievementsScreen extends StatelessWidget {
           child: SheetPage(
             title: t.awardsTitle,
             eyebrow: t.foodPassport,
-            onBack: fit.backFromAwards,
+            onBack: appSettings.backFromAwards,
             slivers: [
               SliverToBoxAdapter(
                 child: Rise(

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../l10n/l10n.dart';
-import '../state/fit_state.dart';
+import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_wordmark.dart';
@@ -39,14 +39,20 @@ class EatInformedApp extends StatefulWidget {
 }
 
 class _EatInformedAppState extends State<EatInformedApp> {
-  var _look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
+  var _look = (
+    appSettings.themeMode,
+    appSettings.locale,
+    appSettings.themePref == 'amoled',
+    appSettings.textSize,
+    appSettings.calmMotion,
+  );
   StartupCoordinator? _coordinator;
   bool _ownsCoordinator = false;
 
   @override
   void initState() {
     super.initState();
-    fit.addListener(_watch);
+    appSettings.lookRevision.addListener(_watch);
     _initCoordinator();
   }
 
@@ -80,7 +86,7 @@ class _EatInformedAppState extends State<EatInformedApp> {
 
   @override
   void dispose() {
-    fit.removeListener(_watch);
+    appSettings.lookRevision.removeListener(_watch);
     if (_ownsCoordinator) {
       _coordinator?.dispose();
     }
@@ -88,7 +94,13 @@ class _EatInformedAppState extends State<EatInformedApp> {
   }
 
   void _watch() {
-    final look = (fit.themeMode, fit.locale, fit.themePref == 'amoled', fit.textSize, fit.calmMotion);
+    final look = (
+      appSettings.themeMode,
+      appSettings.locale,
+      appSettings.themePref == 'amoled',
+      appSettings.textSize,
+      appSettings.calmMotion,
+    );
     if (look != _look) setState(() => _look = look);
   }
 
@@ -112,13 +124,13 @@ class _EatInformedAppState extends State<EatInformedApp> {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         // Compose system nonlinear TextScaler with app factor rather than flattening curve (R3-025).
-        final textScaler = fit.textFactor == 1.0
+        final textScaler = appSettings.textFactor == 1.0
             ? media.textScaler
-            : ComposedTextScaler(media.textScaler, fit.textFactor);
+            : ComposedTextScaler(media.textScaler, appSettings.textFactor);
         return MediaQuery(
           data: media.copyWith(
             textScaler: textScaler,
-            disableAnimations: media.disableAnimations || fit.calmMotion,
+            disableAnimations: media.disableAnimations || appSettings.calmMotion,
           ),
           child: kIsWeb ? _WebFrame(child: child!) : _ButtonNavScrim(child: child!),
         );

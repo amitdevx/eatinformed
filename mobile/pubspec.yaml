@@ -13,11 +13,9 @@ dependencies:
     sdk: flutter
 
   camera: 0.11.4
-  audioplayers: ^6.1.0
   file_picker: ^8.1.7
-  flutter_local_notifications: ^22.0.1
   flutter_secure_storage: ^10.3.4
-  home_widget: ^0.7.0
+  http: ^1.6.0
   image: ^4.9.1
   image_picker: ^1.2.3
   intl: ^0.20.2
@@ -26,16 +24,11 @@ dependencies:
   phosphoricons_flutter: ^1.0.0
   share_plus: ^12.0.2
   shared_preferences: ^2.3.2
-  timezone: ^0.11.1
   url_launcher: ^6.3.2
-  video_player: ^2.9.2
   archive: ^4.0.9
+  web: ^1.1.1
   sync:
     path: packages/sync
-  barcode: ^2.2.9
-  zxing2: ^0.2.4
-  app_settings: ^8.0.3
-  web: ^1.1.1
 
 dependency_overrides:
   camera_platform_interface: 2.15.0
@@ -64,9 +57,7 @@ flutter:
 
   assets:
     - assets/img/
-    - assets/audio/
     - assets/data/
-    - assets/food/
     - assets/icon/variants/
 
   shaders:

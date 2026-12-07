@@ -6,10 +6,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import 'app_localizations.dart';
-import 'catalog_es.dart';
-import 'catalog_it.dart';
-import 'catalog_pt.dart';
-import 'catalog_zh.dart';
 
 export 'app_localizations.dart';
 
@@ -34,19 +30,6 @@ String groupedInt(int n) {
   final locale = appLanguage == 'fa' || appLanguage == 'bn' ? 'en' : intlLocale;
   return (_grouped[locale] ??= NumberFormat.decimalPattern(locale)).format(n);
 }
-
-const Map<String, Map<String, String>> _catalogNames = {
-  'es': kExerciseNameEs,
-  'it': kExerciseNameIt,
-  'pt': kExerciseNamePt,
-  'zh': kExerciseNameZh,
-};
-const Map<String, Map<String, List<String>>> _catalogSteps = {
-  'es': kExerciseStepsEs,
-  'it': kExerciseStepsIt,
-  'pt': kExerciseStepsPt,
-  'zh': kExerciseStepsZh,
-};
 
 String appLanguage = 'en';
 AppLocalizations t = lookupAppLocalizations(const Locale('en'));
@@ -336,10 +319,6 @@ extension AppL10n on AppLocalizations {
   String shortDateYear(DateTime d) => _dates(DateFormat.yMMMd).format(d);
 
   String shortMonthYear(DateTime d) => _dates(DateFormat.yMMM).format(d);
-
-  String catalogName(String id, String fallback) => _catalogNames[appLanguage]?[id] ?? fallback;
-
-  List<String> catalogSteps(String id, List<String> fallback) => _catalogSteps[appLanguage]?[id] ?? fallback;
 }
 
 String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

@@ -1,15 +1,16 @@
 const String kDefaultName = 'Shopper';
 const String kDefaultHandle = 'shopper';
 
+/// EatInformed account profile (display & badge metadata without synthetic fitness defaults).
 class Profile {
   Profile({
     this.name = kDefaultName,
-    this.sex = 'male',
-    this.age = 28,
-    this.heightCm = 175,
-    this.weightKg = 75,
-    this.activity = 1.55,
-    this.weeklyGoal = 4,
+    this.sex,
+    this.age,
+    this.heightCm,
+    this.weightKg,
+    this.activity,
+    this.weeklyGoal,
     this.photo = '',
     this.handle = '',
     this.badge = 'blue',
@@ -19,12 +20,12 @@ class Profile {
   }) : medals = medals ?? [];
 
   String name;
-  String sex;
-  int age;
-  double heightCm;
-  double weightKg;
-  double activity;
-  int weeklyGoal;
+  String? sex;
+  int? age;
+  double? heightCm;
+  double? weightKg;
+  double? activity;
+  int? weeklyGoal;
   String photo;
   String handle;
   String badge;
@@ -34,12 +35,12 @@ class Profile {
 
   Map<String, dynamic> toJson({bool includeMedia = true}) => {
         'name': name,
-        'sex': sex,
-        'age': age,
-        'h': heightCm,
-        'w': weightKg,
-        'act': activity,
-        'goal': weeklyGoal,
+        if (sex != null) 'sex': sex,
+        if (age != null) 'age': age,
+        if (heightCm != null) 'h': heightCm,
+        if (weightKg != null) 'w': weightKg,
+        if (activity != null) 'act': activity,
+        if (weeklyGoal != null) 'goal': weeklyGoal,
         if (includeMedia && photo.isNotEmpty) 'photo': photo,
         if (handle.isNotEmpty) 'handle': handle,
         'badge': badge,
@@ -49,12 +50,12 @@ class Profile {
       };
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
         name: (j['name'] as String?) ?? kDefaultName,
-        sex: (j['sex'] as String?) ?? 'male',
-        age: (j['age'] as num?)?.toInt() ?? 28,
-        heightCm: (j['h'] as num?)?.toDouble() ?? 175,
-        weightKg: (j['w'] as num?)?.toDouble() ?? 75,
-        activity: (j['act'] as num?)?.toDouble() ?? 1.55,
-        weeklyGoal: (j['goal'] as num?)?.toInt() ?? 4,
+        sex: j['sex'] as String?,
+        age: (j['age'] as num?)?.toInt(),
+        heightCm: (j['h'] as num?)?.toDouble(),
+        weightKg: (j['w'] as num?)?.toDouble(),
+        activity: (j['act'] as num?)?.toDouble(),
+        weeklyGoal: (j['goal'] as num?)?.toInt(),
         photo: (j['photo'] as String?) ?? '',
         handle: (j['handle'] as String?) ?? '',
         badge: (j['badge'] as String?) ?? 'blue',

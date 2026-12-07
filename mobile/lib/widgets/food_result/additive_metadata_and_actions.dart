@@ -10,7 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../models/food_contracts.dart';
 import '../../services/food_scan_service.dart';
 import '../../services/label_intelligence.dart';
-import '../../state/fit_state.dart';
+import '../../state/app_settings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../additive_detail_sheet.dart';
@@ -644,7 +644,7 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    fit.goScanHistory();
+                    appSettings.goScanHistory();
                   },
                   child: Text(
                     'View history',

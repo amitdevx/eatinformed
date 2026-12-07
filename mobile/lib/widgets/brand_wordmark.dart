@@ -143,27 +143,36 @@ class _CachedMarkGeometry {
 
   final Map<double, TextPainter> _suffixPainters = {};
   final Map<Size, BrandGeometry> _geometryCache = {};
+  static const int _maxCachedPainters = 16;
 
   TextPainter suffixPainterFor(double fontSize) {
     final rounded = double.parse(fontSize.toStringAsFixed(2));
-    return _suffixPainters.putIfAbsent(rounded, () {
-      return TextPainter(
-        text: TextSpan(
-          text: 'atInformed',
-          style: TextStyle(
-            fontFamily: 'Nunito',
-            fontWeight: FontWeight.w800,
-            fontSize: rounded,
-            letterSpacing: -0.6 * (rounded / 32.0),
-            height: 1.0,
-            color: const Color(0xFFFFFFFF),
-          ),
+    final existing = _suffixPainters[rounded];
+    if (existing != null) return existing;
+    while (_suffixPainters.length >= _maxCachedPainters) {
+      final oldestKey = _suffixPainters.keys.first;
+      final removed = _suffixPainters.remove(oldestKey);
+      if (removed != null) {
+        _geometryCache.removeWhere((_, g) => identical(g.suffixPainter, removed));
+        removed.dispose();
+      }
+    }
+    return _suffixPainters[rounded] = TextPainter(
+      text: TextSpan(
+        text: 'atInformed',
+        style: TextStyle(
+          fontFamily: 'Nunito',
+          fontWeight: FontWeight.w800,
+          fontSize: rounded,
+          letterSpacing: -0.6 * (rounded / 32.0),
+          height: 1.0,
+          color: const Color(0xFFFFFFFF),
         ),
-        textDirection: TextDirection.ltr,
-        textScaler: TextScaler.noScaling,
-        maxLines: 1,
-      )..layout();
-    });
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: TextScaler.noScaling,
+      maxLines: 1,
+    )..layout();
   }
 
   BrandGeometry geometryFor(Size viewportSize) {
