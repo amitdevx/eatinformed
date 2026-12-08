@@ -76,13 +76,23 @@ class MediaStore {
     }
   }
 
-  static Future<void> delete(String basename) async {
-    if (remote && basename.isNotEmpty) return ServerLink.instance.deleteMedia(basename);
-    if (_dir == null || basename.isEmpty) return;
+  static Future<void> delete(String basename, {bool strict = false}) async {
+    if (basename.isEmpty) return;
+    if (basename.contains('/') || basename.contains(r'\') || basename == '.' || basename == '..') {
+      if (strict) throw const FormatException('Invalid media filename.');
+      return;
+    }
+    if (remote) return ServerLink.instance.deleteMedia(basename);
+    if (_dir == null) {
+      if (strict) throw StateError('Local media storage is not available.');
+      return;
+    }
     try {
-      final f = File('$_dir/$basename');
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
+      final file = File('$_dir/$basename');
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      if (strict) rethrow;
+    }
   }
 
   static Set<String> names() {

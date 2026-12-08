@@ -2577,8 +2577,7 @@ class AppLocalizationsBn extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'জিম, হোয়াইটবোর্ড, প্লেট সাজানো, যা মনে রাখতে চাও তার ছবি তোলো। এগুলো ফোনেই থাকে আর শুধু তুমি দেখো।';
+  String get momentsEmptyHint => 'আপনার পাসপোর্টে খাবার বা খাবারের প্যাকেটের ছবি যোগ করুন।';
 
   @override
   String get awardStreak100Line => 'টানা একশো দিন। এটা আর প্রেরণা নয়, এটাই তুমি।';

@@ -1,3 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:eatinformed/services/backup_zip.dart';
+import 'package:eatinformed/services/media_store.dart';
+import 'package:eatinformed/state/moments_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -37,7 +45,9 @@ void main() {
         'version': 2,
         'ownerUid': repo.account.uid,
         'scans': <dynamic>[],
-        'allergies': {'items': ['Soy']},
+        'allergies': {
+          'items': ['Soy'],
+        },
         'milestones': [milestone],
       };
       await expectLater(restoreFoodBackup(backup, repo), throwsFormatException);
@@ -69,47 +79,105 @@ void main() {
     expect(repository.scans, isEmpty);
   });
 
-  test('imported backup scans do not unlock verified-only scan achievements or leak on failed commit', () async {
-    SharedPreferences.setMockInitialValues({});
+  test('Restoring a scoped ZIP preserves another owner’s files and persists restored Moments', () async {
+    final dir = await Directory.systemTemp.createTemp('food-backup-owners-');
+    addTearDown(() async {
+      MediaStore.directory = null;
+      await dir.delete(recursive: true);
+    });
+    MediaStore.directory = dir.path;
+    final unrelated = await File('${dir.path}/moment-other.jpg').writeAsBytes([1, 2, 3]);
     final repo = FoodRepository.instance;
-    await repo.setAccount(const FoodAccount(uid: 'backup-rollback-owner', isGuest: true));
-    repo.setAllergies(const FoodAllergies(items: ['Milk']));
+    const owner = FoodAccount(uid: 'zip-owner', isGuest: true);
+    SharedPreferences.setMockInitialValues({
+      MomentsStore.storageKey: '[{"d":"2026-01-01","f":"moment-other.jpg"}]',
+    });
+    await repo.setAccount(owner);
+    await momentsStore.ensureLoaded();
+    expect(momentsStore.moments, isEmpty);
 
-    final backup = {
-      'version': 2,
-      'ownerUid': repo.account.uid,
-      'allergies': {'items': ['Soy']},
-      'scans': [
-        FoodScanResult(
-          scanId: 'f' * 64,
-          productName: 'Imported Snack',
-          additives: const ['Citric Acid'],
-          scannedAt: DateTime(2025, 1, 1),
-        ).toJson(),
-      ],
-      'milestones': [
-        {'id': 'grocery_pro', 'earnedAt': '2025-02-01T00:00:00.000Z'},
-      ],
-    };
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile.string(
+          kBackupJsonEntry,
+          jsonEncode({
+            'foodAccountData': {
+              'version': 2,
+              'ownerUid': owner.uid,
+              'milestones': [],
+              'scans': [],
+              'allergies': {'items': []},
+            },
+            'moments': [
+              {'d': '2026-01-01', 'f': 'backup-photo.jpg'},
+            ],
+            'momentMedia': {'backup-photo.jpg': 'moments/photo.jpg'},
+          }),
+        ),
+      )
+      ..addFile(ArchiveFile.noCompress('moments/photo.jpg', 3, Uint8List.fromList([4, 5, 6])));
+    final zip = ZipEncoder().encodeBytes(archive);
+    expect(await restoreBackupZip(zip), isTrue);
+    final imported = momentsStore.moments.single.file;
+    expect(await MediaStore.readBytes(imported), [4, 5, 6]);
+    expect(await unrelated.readAsBytes(), [1, 2, 3]);
 
-    await restoreFoodBackup(backup, repo);
-    expect(repo.scans.single.isLocalImport, isTrue);
-    expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').isEarned, isFalse);
-    expect(repo.getMilestones().firstWhere((m) => m.id == 'additive_detective').isEarned, isFalse);
-    expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').isEarned, isTrue);
-
-    final originalStore = SharedPreferencesStorePlatform.instance;
-    SharedPreferencesStorePlatform.instance = _FailingWritePrefsStore(originalStore);
-    addTearDown(() => SharedPreferencesStorePlatform.instance = originalStore);
-    final nextBackup = {
-      'version': 2,
-      'ownerUid': repo.account.uid,
-      'allergies': {'items': ['Eggs']},
-      'scans': <dynamic>[],
-      'milestones': <dynamic>[],
-    };
-    await expectLater(restoreFoodBackup(nextBackup, repo), throwsStateError);
-    expect(repo.allergies.items, ['Soy']);
-    expect(repo.scans, hasLength(1));
+    await repo.setAccount(FoodAccount.signedOut);
+    await repo.setAccount(owner);
+    await momentsStore.ensureLoaded();
+    expect(momentsStore.moments.single.file, imported);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(MomentsStore.storageKey), contains('moment-other.jpg'));
   });
+
+  test(
+    'imported backup scans do not unlock verified-only scan achievements or leak on failed commit',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = FoodRepository.instance;
+      await repo.setAccount(const FoodAccount(uid: 'backup-rollback-owner', isGuest: true));
+      repo.setAllergies(const FoodAllergies(items: ['Milk']));
+
+      final backup = {
+        'version': 2,
+        'ownerUid': repo.account.uid,
+        'allergies': {
+          'items': ['Soy'],
+        },
+        'scans': [
+          FoodScanResult(
+            scanId: 'f' * 64,
+            productName: 'Imported Snack',
+            additives: const ['Citric Acid'],
+            scannedAt: DateTime(2025, 1, 1),
+          ).toJson(),
+        ],
+        'milestones': [
+          {'id': 'grocery_pro', 'earnedAt': '2025-02-01T00:00:00.000Z'},
+        ],
+      };
+
+      await restoreFoodBackup(backup, repo);
+      expect(repo.scans.single.isLocalImport, isTrue);
+      expect(repo.getMilestones().firstWhere((m) => m.id == 'first_scan').isEarned, isFalse);
+      expect(repo.getMilestones().firstWhere((m) => m.id == 'additive_detective').isEarned, isFalse);
+      expect(repo.getMilestones().firstWhere((m) => m.id == 'label_master').isEarned, isTrue);
+
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _FailingWritePrefsStore(originalStore);
+      addTearDown(() => SharedPreferencesStorePlatform.instance = originalStore);
+      final nextBackup = {
+        'version': 2,
+        'ownerUid': repo.account.uid,
+        'allergies': {
+          'items': ['Eggs'],
+        },
+        'scans': <dynamic>[],
+        'milestones': <dynamic>[],
+      };
+      await expectLater(restoreFoodBackup(nextBackup, repo), throwsStateError);
+      expect(repo.allergies.items, ['Soy']);
+      expect(repo.scans, hasLength(1));
+    },
+  );
 }

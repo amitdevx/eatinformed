@@ -45,6 +45,7 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
   double _customGrams = 100.0;
   double _servingMultiplier = 1.0;
   bool _showKjEnergy = false;
+  String? _customAmountError;
   final TextEditingController _amountCtrl = TextEditingController();
 
   @override
@@ -374,6 +375,7 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
                       onTap: () => setState(() {
                         _mode = _ServingMode.customGrams;
                         _customGrams = 100.0;
+                        _customAmountError = null;
                         _amountCtrl.text = '100';
                       }),
                     ),
@@ -425,19 +427,30 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
                             fillColor: gc.bgRaised,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: gc.border),
+                              borderSide: BorderSide(color: _customAmountError != null ? gc.danger : gc.border),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide(color: gc.border),
+                              borderSide: BorderSide(color: _customAmountError != null ? gc.danger : gc.border),
                             ),
                           ),
                           onChanged: (txt) {
-                            final parsed = double.tryParse(txt.trim().replaceAll(',', '.'));
+                            final trimmed = txt.trim();
+                            if (trimmed.isEmpty) {
+                              setState(() => _customAmountError = null);
+                              return;
+                            }
+                            final parsed = double.tryParse(trimmed.replaceAll(',', '.'));
                             if (parsed != null && parsed > 0 && parsed <= 10000) {
                               setState(() {
                                 _mode = _ServingMode.customGrams;
                                 _customGrams = parsed;
+                                _customAmountError = null;
+                              });
+                            } else {
+                              setState(() {
+                                _customAmountError =
+                                    'Enter a valid amount between 0.1 and 10,000 ${compatSource.unit}.';
                               });
                             }
                           },
@@ -446,6 +459,13 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
                     ),
                   ],
                 ),
+                if (_customAmountError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _customAmountError!,
+                    style: AppTheme.caption(11.5, weight: FontWeight.w600, color: gc.danger),
+                  ),
+                ],
               ] else if (servingCol != null) ...[
                 const SizedBox(height: 6),
                 Text(

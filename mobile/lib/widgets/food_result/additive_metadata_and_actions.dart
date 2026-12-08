@@ -157,7 +157,8 @@ class AdditivesAndMetadataSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 if (metadata.netQuantityRaw != null) _MetaRow('Net quantity', metadata.netQuantityRaw!, gc),
-                if (metadata.drainedQuantityRaw != null) _MetaRow('Drained weight', metadata.drainedQuantityRaw!, gc),
+                if (metadata.drainedQuantityRaw != null)
+                  _MetaRow('Drained weight', metadata.drainedQuantityRaw!, gc),
                 if (metadata.unitCountRaw != null) _MetaRow('Unit count', metadata.unitCountRaw!, gc),
                 if (metadata.multipackUnitQuantityRaw != null)
                   _MetaRow('Multipack unit', metadata.multipackUnitQuantityRaw!, gc),
@@ -175,7 +176,8 @@ class AdditivesAndMetadataSection extends StatelessWidget {
                   ),
                 if (metadata.batch != null) _MetaRow('Batch / Lot', metadata.batch!, gc),
                 if (metadata.license != null) _MetaRow('License / Reg.', metadata.license!, gc),
-                if (metadata.manufacturer != null) _MetaRow('Manufacturer / Marketer', metadata.manufacturer!, gc),
+                if (metadata.manufacturer != null)
+                  _MetaRow('Manufacturer / Marketer', metadata.manufacturer!, gc),
                 if (metadata.origin != null) _MetaRow('Origin', metadata.origin!, gc),
                 if (metadata.mrp != null) _MetaRow('Printed price', metadata.mrp!, gc),
                 if (metadata.barcodeRaw != null) _MetaRow('Barcode text', metadata.barcodeRaw!, gc),
@@ -280,7 +282,8 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     final sameAccount = FoodRepository.instance.account.uid == widget.ownerUid;
     final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
     final annotation = FoodRepository.instance.annotationFor(result.scanId);
-    final hasLocalPhoto = result.imagePath != null && result.imagePath!.isNotEmpty && File(result.imagePath!).existsSync();
+    final hasLocalPhoto =
+        result.imagePath != null && result.imagePath!.isNotEmpty && File(result.imagePath!).existsSync();
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Column(
@@ -395,10 +398,7 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                                 child: InteractiveViewer(
                                   minScale: 1.0,
                                   maxScale: 4.0,
-                                  child: Image.file(
-                                    File(result.imagePath!),
-                                    fit: BoxFit.contain,
-                                  ),
+                                  child: Image.file(File(result.imagePath!), fit: BoxFit.contain),
                                 ),
                               )
                             : Container(
@@ -498,7 +498,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                             child: Padding(
                               padding: const EdgeInsets.all(8),
                               child: Icon(
-                                annotation.isFavorite ? PhosphorIconsFill.bookmarkSimple : PhosphorIconsRegular.bookmarkSimple,
+                                annotation.isFavorite
+                                    ? PhosphorIconsFill.bookmarkSimple
+                                    : PhosphorIconsRegular.bookmarkSimple,
                                 size: 20,
                                 color: annotation.isFavorite ? gc.accent : gc.textSecondary,
                               ),
@@ -579,7 +581,10 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                           Icon(PhosphorIconsRegular.shareNetwork, size: 17, color: gc.text),
                           const SizedBox(width: 8),
                           Flexible(
-                            child: Text('Share report', style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text)),
+                            child: Text(
+                              'Share report',
+                              style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text),
+                            ),
                           ),
                         ],
                       ),
@@ -608,7 +613,10 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                             Icon(PhosphorIconsRegular.gitDiff, size: 17, color: gc.text),
                             const SizedBox(width: 8),
                             Flexible(
-                              child: Text('Compare', style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text)),
+                              child: Text(
+                                'Compare',
+                                style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text),
+                              ),
                             ),
                           ],
                         ),
@@ -655,10 +663,7 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
             ),
           ),
           const SizedBox(height: 12),
-          PrimaryButton(
-            label: t.done,
-            onTap: () => Navigator.of(context).pop(),
-          ),
+          PrimaryButton(label: t.done, onTap: () => Navigator.of(context).pop()),
         ] else
           PrimaryButton(
             label: result.isFixture
@@ -758,7 +763,10 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Continue', style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.accent)),
+            child: Text(
+              'Continue',
+              style: AppTheme.f(13.5, weight: FontWeight.w700, color: gc.accent),
+            ),
           ),
         ],
       ),
@@ -771,7 +779,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
   void _openEditAnnotationsSheet(BuildContext context, AppColors gc, FoodScanAnnotation current) {
     final noteCtrl = TextEditingController(text: current.userNote);
     final nameCtrl = TextEditingController(text: current.correctedProductName ?? widget.result.productName);
-    final brandCtrl = TextEditingController(text: current.correctedBrand ?? widget.result.normalizedBrand ?? '');
+    final brandCtrl = TextEditingController(
+      text: current.correctedBrand ?? widget.result.normalizedBrand ?? '',
+    );
     final ingCtrl = TextEditingController(
       text: current.correctedIngredientsRaw ?? widget.result.ingredients.join(', '),
     );
@@ -836,17 +846,15 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     );
   }
 
-  Future<void> _shareRedactedReport(
-    BuildContext context,
-    AppColors gc,
-    FoodScanAnnotation annotation,
-  ) async {
+  Future<void> _shareRedactedReport(BuildContext context, AppColors gc, FoodScanAnnotation annotation) async {
     final name = annotation.correctedProductName ?? widget.result.productName;
     final brand = annotation.correctedBrand ?? widget.result.normalizedBrand;
     final buf = StringBuffer()
       ..writeln('EatInformed Label Report${widget.result.isFixture ? " (Demo)" : ""}')
       ..writeln('Product: $name${brand != null ? " ($brand)" : ""}')
-      ..writeln('Revision: ${widget.details.revision} · ${widget.details.sourcePanels.length} source panel(s)');
+      ..writeln(
+        'Revision: ${widget.details.revision} · ${widget.details.sourcePanels.length} source panel(s)',
+      );
     if (widget.result.containsStatements.isNotEmpty) {
       buf.writeln('Contains: ${widget.result.containsStatements.join("; ")}');
     }
@@ -854,7 +862,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
       buf.writeln('May contain: ${widget.result.mayContainStatements.join("; ")}');
     }
     if (widget.result.ingredients.isNotEmpty) {
-      buf.writeln('Ingredients: ${annotation.correctedIngredientsRaw ?? widget.result.ingredients.join(", ")}');
+      buf.writeln(
+        'Ingredients: ${annotation.correctedIngredientsRaw ?? widget.result.ingredients.join(", ")}',
+      );
     }
     if (widget.details.nutritionTables.isNotEmpty) {
       final t0 = widget.details.nutritionTables.first;
@@ -896,7 +906,10 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Report Label Issue', style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text)),
+            Text(
+              'Report Label Issue',
+              style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
+            ),
             const SizedBox(height: 8),
             Text(
               'Choose an issue to prepare a message for EatInformed Support. The scan photo is not attached.',
@@ -958,7 +971,10 @@ class _LabeledField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTheme.caption(12, weight: FontWeight.w600, color: gc.textSecondary)),
+        Text(
+          label,
+          style: AppTheme.caption(12, weight: FontWeight.w600, color: gc.textSecondary),
+        ),
         const SizedBox(height: 4),
         TextField(
           controller: controller,
@@ -971,6 +987,10 @@ class _LabeledField extends StatelessWidget {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: gc.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: gc.accent, width: 2),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -1015,7 +1035,10 @@ class _AdditiveChip extends StatelessWidget {
             decoration: BoxDecoration(
               color: isUnknownCode ? gc.warn.withValues(alpha: 0.12) : gc.bgRaised2,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: isUnknownCode ? gc.warn.withValues(alpha: 0.45) : gc.border, width: 1),
+              border: Border.all(
+                color: isUnknownCode ? gc.warn.withValues(alpha: 0.45) : gc.border,
+                width: 1,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

@@ -698,7 +698,7 @@
   "momentCount": "사진 {n}장",
   "photosSelected": "{n}장 선택됨",
   "deletePhotosTitle": "사진 {n}장을 삭제할까요?",
-  "momentsEmptyHint": "헬스장, 보드, 원판을 끼운 바 등 기억하고 싶은 것을 촬영하세요. 사진은 휴대전화에만 남고 본인만 볼 수 있습니다.",
+  "momentsEmptyHint": "식사나 식품 포장 사진을 패스포트에 추가하세요.",
   "awardStreak100Line": "100일 연속. 이제 동기가 아니라 습관입니다.",
   "coverLabel": "커버",
   "removeCover": "커버 제거",

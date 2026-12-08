@@ -37,6 +37,7 @@ class AutoBackup extends ChangeNotifier {
   bool failed = false;
   bool running = false;
   int _seenFoodRev = -1;
+  int _seenGeneration = -1;
   String device = '';
   final Map<String, int> _pulled = {};
   DateTime? pulledAt;
@@ -50,6 +51,7 @@ class AutoBackup extends ChangeNotifier {
     _load();
     if (!supported) return;
     _seenFoodRev = FoodRepository.instance.dataRevision;
+    _seenGeneration = FoodRepository.instance.accountGeneration;
     FoodRepository.instance.addListener(_onFoodDataChanged);
     appSettings.addListener(_onFoodDataChanged);
     momentsStore.addListener(_onFoodDataChanged);
@@ -89,20 +91,21 @@ class AutoBackup extends ChangeNotifier {
 
   void _save() {
     Store.instance.setNote(
-        _key,
-        jsonEncode({
-          'mode': mode.name,
-          'uri': folderUri,
-          'name': folderName,
-          'keep': keep,
-          if (lastAt != null) 'at': lastAt!.millisecondsSinceEpoch,
-          'crc': _lastCrc,
-          if (failed) 'failed': true,
-          'device': device,
-          'pulled': _pulled,
-          if (pulledAt != null) 'pulledAt': pulledAt!.millisecondsSinceEpoch,
-          'pulledCount': pulledCount,
-        }));
+      _key,
+      jsonEncode({
+        'mode': mode.name,
+        'uri': folderUri,
+        'name': folderName,
+        'keep': keep,
+        if (lastAt != null) 'at': lastAt!.millisecondsSinceEpoch,
+        'crc': _lastCrc,
+        if (failed) 'failed': true,
+        'device': device,
+        'pulled': _pulled,
+        if (pulledAt != null) 'pulledAt': pulledAt!.millisecondsSinceEpoch,
+        'pulledCount': pulledCount,
+      }),
+    );
     notifyListeners();
   }
 
@@ -144,12 +147,21 @@ class AutoBackup extends ChangeNotifier {
   }
 
   void _onFoodDataChanged() {
+    final generation = FoodRepository.instance.accountGeneration;
+    if (generation != _seenGeneration) {
+      _afterWorkout?.cancel();
+      _seenFoodRev = -1;
+      _seenGeneration = generation;
+    }
+    if (!FoodRepository.instance.account.isActiveSession) return;
     final rev = FoodRepository.instance.dataRevision + appSettings.dataRevision + momentsStore.revision;
     final grew = _seenFoodRev >= 0 && rev > _seenFoodRev;
     _seenFoodRev = rev;
     if (!grew || mode != AutoBackupMode.workout) return;
     _afterWorkout?.cancel();
-    _afterWorkout = Timer(const Duration(seconds: 3), () => unawaited(run()));
+    _afterWorkout = Timer(const Duration(seconds: 3), () {
+      if (generation == FoodRepository.instance.accountGeneration) unawaited(run());
+    });
   }
 
   bool get due {
@@ -158,17 +170,18 @@ class AutoBackup extends ChangeNotifier {
     final now = DateTime.now();
     return switch (mode) {
       AutoBackupMode.off || AutoBackupMode.workout => false,
-      AutoBackupMode.daily => last == null || DateTime(last.year, last.month, last.day) != DateTime(now.year, now.month, now.day),
+      AutoBackupMode.daily =>
+        last == null || DateTime(last.year, last.month, last.day) != DateTime(now.year, now.month, now.day),
       AutoBackupMode.weekly => last == null || now.difference(last) >= const Duration(days: 7),
     };
   }
 
   void onLeave() {
-    if (supported && due) unawaited(run());
+    if (supported && due && FoodRepository.instance.account.isActiveSession) unawaited(run());
   }
 
   Future<bool> run({bool force = false}) async {
-    if (!supported || !hasFolder || running) return false;
+    if (!supported || !hasFolder || running || !FoodRepository.instance.account.isActiveSession) return false;
     running = true;
     notifyListeners();
     var ok = false;
@@ -184,8 +197,17 @@ class AutoBackup extends ChangeNotifier {
   }
 
   Future<bool> _write(bool force) async {
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
+    final destination = folderUri;
+    if (!FoodRepository.instance.account.isActiveSession) return false;
     await appSettings.persistIfDirty();
     await FoodRepository.instance.hydrateAllDetails();
+    if (FoodRepository.instance.account.uid != ownerUid ||
+        FoodRepository.instance.accountGeneration != ownerGen ||
+        !FoodRepository.instance.account.isActiveSession) {
+      return false;
+    }
     final digestPayload = {
       'settings': Store.finite(appSettings.toJson()),
       'moments': momentsStore.toJsonList(),
@@ -206,8 +228,10 @@ class AutoBackup extends ChangeNotifier {
     final tmp = File('${(await getTemporaryDirectory()).path}/$name');
     await tmp.writeAsBytes(zip, flush: true);
     try {
-      final saved = await _channel.invokeMethod<bool>('write', {
-            'uri': folderUri,
+      if (ownerGen != FoodRepository.instance.accountGeneration || destination != folderUri) return false;
+      final saved =
+          await _channel.invokeMethod<bool>('write', {
+            'uri': destination,
             'path': tmp.path,
             'name': name,
             'prefix': '$prefix$device-',
@@ -226,22 +250,47 @@ class AutoBackup extends ChangeNotifier {
   }
 
   Future<int> pull() async {
-    if (!supported || !hasFolder || pulling) return 0;
+    if (!supported || !hasFolder || pulling || !FoodRepository.instance.account.isActiveSession) return 0;
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
     pulling = true;
     notifyListeners();
     var merged = 0;
     try {
-      final names = await _channel.invokeListMethod<String>('list', {'uri': folderUri, 'prefix': prefix}) ?? const [];
+      final names =
+          await _channel.invokeListMethod<String>('list', {'uri': folderUri, 'prefix': prefix}) ?? const [];
+      if (FoodRepository.instance.account.uid != ownerUid ||
+          FoodRepository.instance.accountGeneration != ownerGen ||
+          !FoodRepository.instance.account.isActiveSession) {
+        return 0;
+      }
       final newest = newestByDevice(names, self: device);
       for (final f in newest.values) {
+        if (FoodRepository.instance.account.uid != ownerUid ||
+            FoodRepository.instance.accountGeneration != ownerGen) {
+          break;
+        }
         final seen = _pulled[f.device] ?? 0;
         if (f.at.millisecondsSinceEpoch <= seen) continue;
         final tmp = File('${(await getTemporaryDirectory()).path}/pull-${f.name}');
         try {
-          final ok = await _channel.invokeMethod<bool>('read', {'uri': folderUri, 'name': f.name, 'path': tmp.path}) ?? false;
-          if (!ok) continue;
+          final ok =
+              await _channel.invokeMethod<bool>('read', {
+                'uri': folderUri,
+                'name': f.name,
+                'path': tmp.path,
+              }) ??
+              false;
+          if (!ok ||
+              FoodRepository.instance.account.uid != ownerUid ||
+              FoodRepository.instance.accountGeneration != ownerGen) {
+            continue;
+          }
           final last = lastAt;
-          final result = await mergeBackupZip(await tmp.readAsBytes(), incomingNewer: last == null || f.at.isAfter(last));
+          final result = await mergeBackupZip(
+            await tmp.readAsBytes(),
+            incomingNewer: last == null || f.at.isAfter(last),
+          );
           if (result == null) continue;
           _pulled[f.device] = f.at.millisecondsSinceEpoch;
           if (result) merged++;
@@ -262,5 +311,4 @@ class AutoBackup extends ChangeNotifier {
     _save();
     return merged;
   }
-
 }

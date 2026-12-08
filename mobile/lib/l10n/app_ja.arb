@@ -698,7 +698,7 @@
   "momentCount": "写真{n}枚",
   "photosSelected": "{n}枚を選択中",
   "deletePhotosTitle": "写真{n}枚を削除しますか？",
-  "momentsEmptyHint": "ジム、ホワイトボード、プレートを付けたバーなど、残しておきたいものを撮影。写真は端末内に残り、自分だけが見られます。",
+  "momentsEmptyHint": "食事や食品パッケージの写真をパスポートに追加しましょう。",
   "awardStreak100Line": "100日連続。もうモチベーションではなく習慣です。",
   "coverLabel": "カバー",
   "removeCover": "カバーを削除",

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { EatInformedLogo } from '@/components/icons/EatInformedLogo';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from '@/components/ui/sheet';
-import { Menu, User as UserIcon, LogOut, Sun, Moon } from 'lucide-react';
+import { Menu, User as UserIcon, LogOut, Sun, Moon, ShieldCheck } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { auth } from '@/lib/firebase';
-import { signOut } from 'firebase/auth';
+import { terminateWebSession } from '@/utils/authActions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { AuthForm } from '../features/AuthForm';
 
@@ -60,11 +60,8 @@ const AuthButton = ({ isMobile = false, onAction }: { isMobile?: boolean; onActi
 
   const handleSignOut = async () => {
     onAction?.();
-    if (auth) {
-      await signOut(auth);
-      await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/');
-    }
+    await terminateWebSession(auth);
+    router.replace('/login');
   };
 
   if (loading) {
@@ -105,6 +102,10 @@ const AuthButton = ({ isMobile = false, onAction }: { isMobile?: boolean; onActi
           <DropdownMenuItem onClick={() => { onAction?.(); router.push('/check'); }} className="cursor-pointer hover:bg-muted rounded-xl">
              <UserIcon className="mr-2 h-4 w-4 text-muted-foreground" />
              <span>Scanner</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => { onAction?.(); router.push('/support#data-controls'); }} className="cursor-pointer hover:bg-muted rounded-xl">
+             <ShieldCheck className="mr-2 h-4 w-4 text-muted-foreground" />
+             <span>Account &amp; Data</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator className="bg-border" />
           <DropdownMenuItem onClick={handleSignOut} className="cursor-pointer text-destructive hover:bg-destructive/10 rounded-xl">

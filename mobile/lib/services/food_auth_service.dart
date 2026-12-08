@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_contracts.dart';
+import '../state/moments_store.dart';
 import 'native_google_auth.dart';
 import 'food_account_media.dart';
 import 'food_http_client.dart';
@@ -42,15 +44,21 @@ class AuthRestoreResult {
 /// Typed HTTP auth response error distinguishing revocation (401/403) from
 /// transient failures (429/5xx) so offline/5xx never wipe cached sessions.
 class MobileAuthHttpException implements Exception {
-  const MobileAuthHttpException(this.statusCode, this.message);
+  const MobileAuthHttpException(this.statusCode, this.message, {this.code, this.uid, this.deletionReceipt});
 
   final int statusCode;
   final String message;
+  final String? code;
+  final String? uid;
+  final String? deletionReceipt;
 
   bool get isRevoked => statusCode == 401 || statusCode == 403;
+  bool get isRecentLoginRequired => statusCode == 401 && code == 'recent_login_required';
+  bool get isAccountDeleting => statusCode == 409 && code == 'account_deleting';
+  bool get isDeletionIncomplete => statusCode == 503 && code == 'deletion_incomplete';
 
   @override
-  String toString() => 'MobileAuthHttpException($statusCode): $message';
+  String toString() => 'MobileAuthHttpException($statusCode${code != null ? '/$code' : ''}): $message';
 }
 
 class PendingAllergyConflict {
@@ -544,18 +552,27 @@ class FoodAuthService {
   Future<Map<String, dynamic>> _profileRequest(
     String method,
     String token,
-    Map<String, dynamic>? payload,
-  ) async {
+    Map<String, dynamic>? payload, {
+    Duration timeout = const Duration(seconds: 20),
+    Map<String, String>? extraHeaders,
+  }) async {
     final result = await FoodHttpClient.requestJson(
       method,
       Uri.parse('$defaultApiOrigin/api/profile'),
-      headers: {'Authorization': 'Bearer $token'},
-      jsonBody: method == 'PATCH' ? (payload ?? const <String, dynamic>{}) : null,
+      headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token', ...?extraHeaders},
+      jsonBody: (method == 'PATCH' || method == 'POST') ? (payload ?? const <String, dynamic>{}) : null,
+      requestTimeout: timeout,
     );
     final decoded = result.body;
     if (result.statusCode != 200) {
-      throw Exception(
-        decoded['error'] is String ? decoded['error'] as String : 'Could not sync allergy preferences.',
+      throw MobileAuthHttpException(
+        result.statusCode,
+        decoded['error'] is String
+            ? decoded['error'] as String
+            : 'Profile request failed (${result.statusCode}).',
+        code: decoded['code'] is String ? decoded['code'] as String : null,
+        uid: decoded['uid'] is String ? decoded['uid'] as String : null,
+        deletionReceipt: decoded['deletionReceipt'] is String ? decoded['deletionReceipt'] as String : null,
       );
     }
     return decoded;
@@ -717,6 +734,7 @@ class FoodAuthService {
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('explicit_signed_out');
+    await prefs.remove('food_local_guest_active');
   }
 
   /// Retrieves previously persisted account with explicit distinction between
@@ -792,6 +810,25 @@ class FoodAuthService {
           await prefs.remove('auth_user');
           return const AuthRestoreResult.noSession(wasRevoked: true);
         }
+        // Online account revocation / deleting check when live profile check applies (UF-029).
+        if (testProfileHandler != null || testHandler == null) {
+          try {
+            if (testProfileHandler != null) {
+              await testProfileHandler!('GET', token, null);
+            } else {
+              await _profileRequest('GET', token, null, timeout: refreshTimeout);
+            }
+          } on MobileAuthHttpException catch (e) {
+            if (e.isRevoked || e.isAccountDeleting) {
+              await _deleteAllSecureSessionKeys();
+              await prefs.remove('auth_user');
+              return const AuthRestoreResult.noSession(wasRevoked: true);
+            }
+            return AuthRestoreResult.restored(acc.copyWith(state: AccountState.offline, isVerified: false));
+          } catch (_) {
+            return AuthRestoreResult.restored(acc.copyWith(state: AccountState.offline, isVerified: false));
+          }
+        }
       }
       return AuthRestoreResult.restored(acc);
     }
@@ -838,7 +875,324 @@ class FoodAuthService {
     if (prefs.getBool('explicit_signed_out') == true) {
       return const AuthRestoreResult.restored(FoodAccount.signedOut);
     }
+    if (prefs.getBool('food_local_guest_active') == true) {
+      return const AuthRestoreResult.restored(FoodAccount.defaultGuest);
+    }
     return const AuthRestoreResult.noSession();
+  }
+
+  /// Enters explicit local guest mode and clears signed-out sticky state.
+  Future<void> startLocalGuestSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('explicit_signed_out');
+    await prefs.setBool('food_local_guest_active', true);
+    await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+  }
+
+  /// Signs in or registers an email/password account via `/api/auth/mobile` (UF-014).
+  Future<FoodAccount> authenticateWithEmail({
+    required String email,
+    required String password,
+    required bool isSignUp,
+    String? name,
+  }) async {
+    final trimmedEmail = email.trim();
+    final generation = ++_authGeneration;
+    final payload = <String, dynamic>{
+      'type': isSignUp ? 'signUp' : 'signIn',
+      'email': trimmedEmail,
+      'password': password,
+    };
+    final Map<String, dynamic> data = testHandler != null
+        ? await testHandler!(payload).timeout(const Duration(seconds: 30))
+        : await _postMobileAuth(payload).timeout(const Duration(seconds: 30));
+
+    _checkGeneration(generation);
+    if (data['status'] != 'success') {
+      final msg = data['error'] as String? ?? data['message'] as String? ?? 'Authentication failed';
+      throw Exception(msg);
+    }
+
+    final token = data['token'] as String?;
+    final user = (data['user'] as Map<String, dynamic>?) ?? {};
+    final uid = user['uid'] as String?;
+    if (token == null || token.isEmpty || uid == null || uid.isEmpty || user['isAnonymous'] == true) {
+      throw Exception('Server did not return a valid authenticated session');
+    }
+
+    final resolvedName = (name != null && name.trim().isNotEmpty)
+        ? name.trim()
+        : (user['name'] as String?)?.isNotEmpty == true
+        ? user['name'] as String
+        : trimmedEmail.split('@').first;
+    final resolvedHandle = (user['handle'] as String?)?.isNotEmpty == true
+        ? user['handle'] as String
+        : 'shopper';
+    final account = FoodAccount(
+      uid: uid,
+      isGuest: false,
+      name: resolvedName,
+      email: user['email'] as String? ?? trimmedEmail,
+      handle: resolvedHandle,
+      photoUrl: user['photoUrl'] as String? ?? '',
+      isVerified: true,
+      state: AccountState.signedIn,
+    );
+
+    final repository = FoodRepository.instance;
+    final previousAccount = repository.account;
+    final previousAllergies = repository.allergies;
+    final previousEdited = repository.allergiesEdited;
+
+    await _storeSession(
+      data,
+      generation,
+      afterWrite: () async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('auth_user', jsonEncode(account.toJson()));
+        await repository.setAccount(account);
+        _checkGeneration(generation);
+        final serverAllergies = user['allergens'];
+        final normalizedRemote = serverAllergies is List
+            ? FoodAllergies.normalize(serverAllergies.map((item) => item.toString()))
+            : const <String>[];
+        if (serverAllergies is List) {
+          repository.setAllergies(FoodAllergies(items: normalizedRemote), edited: false);
+        }
+        _applyServerMilestones(user['milestones']);
+        final hasServerProfileHistory =
+            (user['milestones'] is Map && (user['milestones'] as Map).isNotEmpty) ||
+            normalizedRemote.isNotEmpty;
+        if (hasServerProfileHistory && !repository.isCurrentAccountOnboarded) {
+          await repository.markAccountOnboarded();
+        }
+        if (previousAccount.isGuest &&
+            previousAccount.uid != uid &&
+            previousEdited &&
+            previousAllergies.items.isNotEmpty &&
+            !listEquals(previousAllergies.items, normalizedRemote)) {
+          _pendingAllergyConflict = PendingAllergyConflict(
+            guestUid: previousAccount.uid,
+            memberUid: uid,
+            guestAllergies: previousAllergies,
+            memberAllergies: FoodAllergies(items: normalizedRemote),
+          );
+        } else {
+          _pendingAllergyConflict = null;
+        }
+        _allergiesSyncedUid = uid;
+      },
+    );
+    if (isSignUp && name != null && name.trim().isNotEmpty) {
+      try {
+        await saveProfile(name: resolvedName, handle: resolvedHandle);
+      } catch (_) {}
+    }
+    _checkGeneration(generation);
+    return FoodRepository.instance.account;
+  }
+
+  /// Paginated server data export matching `/api/profile` `historyDone`/`operationsDone` flags (UF-030, MF-015).
+  Future<Map<String, dynamic>> exportServerAccountData({
+    Duration pageTimeout = const Duration(seconds: 20),
+  }) async {
+    final repo = FoodRepository.instance;
+    final generation = repo.accountGeneration;
+    final token = await getSessionToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Sign in or activate a guest session before exporting server data.');
+    }
+    int? historyEpoch;
+    String? historyCursor;
+    String? operationsCursor;
+    bool historyDone = false;
+    bool operationsDone = false;
+    final seenHistoryIds = <String>{};
+    final seenOperationIds = <String>{};
+    final history = <dynamic>[];
+    final operations = <dynamic>[];
+    Map<String, dynamic> lastEnvelope = const <String, dynamic>{};
+
+    for (var page = 0; page < 40; page++) {
+      if (generation != repo.accountGeneration) throw StateError('Account changed. Restart the export.');
+      final query = <String, String>{if (historyEpoch != null) 'historyEpoch': '$historyEpoch'};
+      if (historyDone) {
+        query['historyDone'] = 'true';
+      } else if (historyCursor != null) {
+        query['historyCursor'] = historyCursor;
+      }
+      if (operationsDone) {
+        query['operationsDone'] = 'true';
+      } else if (operationsCursor != null) {
+        query['operationsCursor'] = operationsCursor;
+      }
+      final uri = Uri.parse(
+        '$defaultApiOrigin/api/profile',
+      ).replace(queryParameters: query.isEmpty ? null : query);
+      final Map<String, dynamic> decoded;
+      if (testProfileHandler != null) {
+        decoded = await testProfileHandler!('POST', token, query);
+      } else {
+        final result = await FoodHttpClient.requestJson(
+          'POST',
+          uri,
+          headers: {'Authorization': 'Bearer $token'},
+          jsonBody: const <String, dynamic>{},
+          requestTimeout: pageTimeout,
+        );
+        decoded = result.body;
+        if (result.statusCode != 200) {
+          throw MobileAuthHttpException(
+            result.statusCode,
+            decoded['error'] is String ? decoded['error'] as String : 'Export failed (${result.statusCode}).',
+            code: decoded['code'] is String ? decoded['code'] as String : null,
+          );
+        }
+      }
+      if (generation != repo.accountGeneration) throw StateError('Account changed. Restart the export.');
+      if (decoded['historyEpoch'] is int) historyEpoch = decoded['historyEpoch'] as int;
+      lastEnvelope = decoded;
+      for (final item in (decoded['history'] as List? ?? const [])) {
+        if (item is Map && item['id'] is String && seenHistoryIds.add(item['id'] as String)) {
+          history.add(item);
+        }
+      }
+      for (final item in (decoded['operations'] as List? ?? const [])) {
+        if (item is Map && item['id'] is String && seenOperationIds.add(item['id'] as String)) {
+          operations.add(item);
+        }
+      }
+      historyCursor = decoded['nextHistoryCursor'] as String?;
+      operationsCursor = decoded['nextOperationsCursor'] as String?;
+      historyDone = decoded['historyDone'] == true || historyCursor == null;
+      operationsDone = decoded['operationsDone'] == true || operationsCursor == null;
+      if (historyDone && operationsDone) break;
+    }
+
+    return {
+      ...lastEnvelope,
+      'history': history,
+      'operations': operations,
+      'historyDone': historyDone,
+      'operationsDone': operationsDone,
+      'truncated': !(historyDone && operationsDone),
+    };
+  }
+
+  /// Stores or resumes an interrupted account deletion receipt (UF-027, AUD-004).
+  Future<({String uid, String receipt})?> getPendingDeletionReceipt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = await _secure.read(key: 'pending_account_deletion');
+    if (stored != null) {
+      final decoded = jsonDecode(stored) as Map<String, dynamic>;
+      return (uid: decoded['uid'] as String, receipt: decoded['receipt'] as String);
+    }
+    final uid = prefs.getString('pending_deletion_uid');
+    final receipt = prefs.getString('pending_deletion_receipt');
+    if (uid != null && uid.isNotEmpty && receipt != null && receipt.isNotEmpty) {
+      return (uid: uid, receipt: receipt);
+    }
+    return null;
+  }
+
+  Future<void> clearPendingDeletionReceipt() async {
+    final prefs = await SharedPreferences.getInstance();
+    await _secure.delete(key: 'pending_account_deletion');
+    await prefs.remove('pending_deletion_uid');
+    await prefs.remove('pending_deletion_receipt');
+  }
+
+  /// Permanently deletes the current server account (member OR remote guest) or resumes a pending deletion,
+  /// captures the exact deleted UID, and purges only that UID's local state before signing out (AUD-002, AUD-008, UF-027, UF-028).
+  Future<String>? _accountDeletionInFlight;
+
+  Future<String> deleteAccountOnServer({Duration timeout = const Duration(seconds: 30)}) =>
+      _accountDeletionInFlight ??= _deleteAccountOnServer(
+        timeout: timeout,
+      ).whenComplete(() => _accountDeletionInFlight = null);
+
+  Future<String> _deleteAccountOnServer({Duration timeout = const Duration(seconds: 30)}) async {
+    final repo = FoodRepository.instance;
+    final initialUid = repo.account.uid;
+    final authGeneration = _authGeneration;
+    final pending = await getPendingDeletionReceipt();
+    final targetUid = pending?.uid ?? initialUid;
+
+    Future<Map<String, dynamic>> startDeletion() async {
+      if (repo.account.uid != targetUid || _authGeneration != authGeneration) {
+        throw StateError('The account selected for deletion has changed.');
+      }
+      final token = await getSessionToken();
+      if (token == null ||
+          token.isEmpty ||
+          _authGeneration != authGeneration ||
+          repo.account.uid != targetUid) {
+        throw const MobileAuthHttpException(
+          401,
+          'Sign in again before permanently deleting your account.',
+          code: 'recent_login_required',
+        );
+      }
+      final random = Random.secure();
+      final receipt = pending?.receipt ?? base64UrlEncode(List.generate(24, (_) => random.nextInt(256)));
+      await _secure.write(
+        key: 'pending_account_deletion',
+        value: jsonEncode({'uid': targetUid, 'receipt': receipt}),
+      );
+      try {
+        return testProfileHandler != null
+            ? await testProfileHandler!('DELETE', token, {'key': receipt})
+            : await _profileRequest(
+                'DELETE',
+                token,
+                null,
+                timeout: timeout,
+                extraHeaders: {'x-deletion-key': receipt, 'x-deletion-uid': targetUid},
+              );
+      } on MobileAuthHttpException catch (error) {
+        if (error.isRecentLoginRequired) await clearPendingDeletionReceipt();
+        if (error.isDeletionIncomplete &&
+            repo.account.uid == targetUid &&
+            _authGeneration == authGeneration) {
+          await signOut();
+        }
+        rethrow;
+      }
+    }
+
+    Map<String, dynamic> decoded;
+    final saved = pending;
+    if (saved == null) {
+      decoded = await startDeletion();
+    } else {
+      try {
+        decoded = testProfileHandler != null
+            ? await testProfileHandler!('DELETE', '', {'uid': saved.uid, 'receipt': saved.receipt})
+            : await _profileRequest(
+                'DELETE',
+                '',
+                null,
+                timeout: timeout,
+                extraHeaders: {'x-deletion-uid': saved.uid, 'x-deletion-receipt': saved.receipt},
+              );
+      } on MobileAuthHttpException catch (error) {
+        if (error.code != 'invalid_deletion_receipt') rethrow;
+        decoded = await startDeletion();
+      }
+    }
+
+    if (decoded['uid'] != targetUid) {
+      throw StateError('Deletion response did not match the selected account.');
+    }
+    final deletedUid = targetUid;
+    if (repo.account.uid == deletedUid && _authGeneration == authGeneration) {
+      await signOut();
+    }
+    await repo.purgeUid(deletedUid);
+    await momentsStore.purgeOwner(deletedUid);
+    await FoodAccountMedia.clearUid(deletedUid);
+    await clearPendingDeletionReceipt();
+    return deletedUid;
   }
 
   /// Retrieves previously persisted account on app startup, if available.
@@ -919,6 +1273,7 @@ class FoodAuthService {
         await prefs.setString('auth_user', jsonEncode(account.toJson()));
         final repo = FoodRepository.instance;
         await repo.setAccount(account);
+        _checkGeneration(generation);
         final serverAllergies = user['allergens'];
         final normalizedRemote = serverAllergies is List
             ? FoodAllergies.normalize(serverAllergies.map((item) => item.toString()))
@@ -983,27 +1338,32 @@ class FoodAuthService {
   /// identity, server scan history, profile, quota, or operations (EI-016).
   /// Server-side guest deletion requires a backend endpoint (EI-112).
   Future<void> resetGuestProfile() async {
-    if (!FoodRepository.instance.account.isGuest) {
+    final current = FoodRepository.instance.account;
+    if (!current.isGuest) {
       throw StateError('Only a guest profile can be reset.');
     }
-    // Clear the current guest UID before signOut switches the repository to
-    // signed-out. Otherwise reset would remove the signed-out cache instead.
-    await FoodRepository.instance.reset();
-    await FoodAccountMedia.clearCurrent();
+    // Capture exact UID before signOut transitions repository to signedOut (AUD-002).
+    final capturedUid = current.uid;
     await signOut();
+    await FoodRepository.instance.purgeUid(capturedUid);
+    await momentsStore.purgeOwner(capturedUid);
+    await FoodAccountMedia.clearUid(capturedUid);
   }
 
   /// Clears stored session tokens and signs out.
   Future<void> signOut() async {
-    ++_authGeneration;
+    final generation = ++_authGeneration;
     _guestInFlight = null;
     _refreshInFlight = null;
     _allergiesSyncedUid = null;
     _welcomeSyncedUid = null;
     _lastMilestoneSyncError = null;
     _pendingAllergyConflict = null;
-    await _enqueueSessionWrite(_clearSession);
-    await NativeGoogleAuth.instance.signOut();
+    await Future.wait([
+      FoodRepository.instance.setAccount(FoodAccount.signedOut),
+      _enqueueSessionWrite(_clearSession),
+    ]);
+    if (generation == _authGeneration) await NativeGoogleAuth.instance.signOut();
   }
 
   Future<void> _clearSession() async {
@@ -1012,8 +1372,10 @@ class FoodAuthService {
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('auth_user');
-    await prefs.setBool('explicit_signed_out', true);
-    await FoodRepository.instance.setAccount(FoodAccount.signedOut);
+    await prefs.remove('food_local_guest_active');
+    if (!await prefs.setBool('explicit_signed_out', true)) {
+      throw StateError('Could not save the signed-out state.');
+    }
   }
 
   Future<Map<String, dynamic>> _postMobileAuth(

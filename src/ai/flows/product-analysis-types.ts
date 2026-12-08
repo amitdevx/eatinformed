@@ -244,6 +244,7 @@ export const LabelDetailsV2Schema = z.object({
     imageStorage: z.enum(['local_only', 'none']),
     coverage: LabelCoverageSchema,
     capturedAt: z.string().max(64).optional(),
+    quarantined: z.boolean().optional(),
   })).max(10),
   rawExtraction: LabelRawExtractionSchema.optional(),
   coverage: LabelCoverageSchema,
@@ -270,6 +271,7 @@ export const LabelDetailsV2Schema = z.object({
     previousValue: z.string().max(500),
     incomingValue: z.string().max(500),
     panelId: z.string().max(64),
+    quarantined: z.boolean().optional(),
   })).max(30).optional(),
 });
 export type LabelDetailsV2 = z.infer<typeof LabelDetailsV2Schema>;

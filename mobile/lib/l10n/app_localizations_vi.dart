@@ -2514,8 +2514,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Chụp phòng tập, tấm bảng trắng, cách lắp bánh tạ. Bất cứ điều gì bạn muốn ghi nhớ. Ảnh chỉ nằm trên điện thoại và chỉ bạn xem được.';
+  String get momentsEmptyHint => 'Thêm ảnh bữa ăn hoặc bao bì thực phẩm vào hộ chiếu của bạn.';
 
   @override
   String get awardStreak100Line =>

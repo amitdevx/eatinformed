@@ -2583,7 +2583,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get momentsEmptyHint =>
-      'Prends une photo de la salle, du tableau, d’un montage de disques. Tout ce que tu veux garder en mémoire. Elles restent sur le téléphone et toi seul les vois.';
+      'Ajoutez des photos de repas ou d’emballages alimentaires à votre passeport.';
 
   @override
   String get awardStreak100Line =>

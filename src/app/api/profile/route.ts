@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldPath, Query } from 'firebase-admin/firestore';
+import { FieldPath } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { adminDb, adminAuth } from '@/lib/firebase-admin';
-import { authenticate, checkOrigin, readJson } from '@/lib/request';
+import { executeProfileDeletion } from '@/lib/account-deletion';
+import { authenticate, authenticateWithAuthTime, checkOrigin, readJson, type AuthenticatedIdentity } from '@/lib/request';
 import { ensureGoogleProfile } from '@/lib/google-profile';
 import { apiFailure } from '@/lib/scan-service';
 import { ApiError } from '@/lib/api-error';
@@ -22,7 +23,13 @@ export async function GET(request: NextRequest) {
   try {
     const identity = await authenticate(request);
     if (!adminDb) throw new ApiError(503, 'store_unavailable', 'Profile storage is unavailable.');
-    const record = await adminDb.collection('profiles').doc(identity.uid).get();
+    const [record, deletedSnap] = await Promise.all([
+      adminDb.collection('profiles').doc(identity.uid).get(),
+      adminDb.collection('deletedAccounts').doc(identity.uid).get(),
+    ]);
+    if (deletedSnap.exists || record.data()?.deletingAt) {
+      throw new ApiError(409, 'account_deleting', 'This account has been deleted.');
+    }
     return NextResponse.json({ profile: record.data() || {}, uid: identity.uid, isGuest: identity.isGuest }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return apiFailure(error, randomUUID()); }
 }
@@ -104,10 +111,27 @@ export async function POST(request: NextRequest) {
     checkOrigin(request);
     const identity = await authenticate(request);
     if (!adminDb) throw new ApiError(503, 'store_unavailable', 'Profile storage is unavailable.');
-    const deletedSnap = await adminDb.collection('deletedAccounts').doc(identity.uid).get();
-    if (deletedSnap.exists) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+    const account = adminDb.collection('scanAccounts').doc(identity.uid);
+    const deletedRef = adminDb.collection('deletedAccounts').doc(identity.uid);
+    const exportEpoch = async () => {
+      const [scanState, deleted] = await adminDb!.getAll(account, deletedRef);
+      if (deleted.exists || scanState.get('deletingAt')) {
+        throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      }
+      if (scanState.get('clearingHistory')) {
+        throw new ApiError(409, 'history_clear_pending', 'History is being cleared. Try the export again when it finishes.');
+      }
+      return scanState.get('historyEpoch') ?? 0;
+    };
+    const epoch = await exportEpoch();
+    const expectedEpoch = request.nextUrl.searchParams.get('historyEpoch');
+    if (expectedEpoch !== null && expectedEpoch !== String(epoch)) {
+      throw new ApiError(409, 'history_changed', 'History changed. Restart the account export.');
+    }
     const cursor = request.nextUrl.searchParams.get('historyCursor');
     const opsCursor = request.nextUrl.searchParams.get('operationsCursor');
+    const historyDone = request.nextUrl.searchParams.get('historyDone') === 'true';
+    const opsDone = request.nextUrl.searchParams.get('operationsDone') === 'true';
     if (cursor && !/^[a-f0-9]{64}$/.test(cursor)) {
       throw new ApiError(400, 'invalid_cursor', 'Invalid export cursor.');
     }
@@ -115,91 +139,82 @@ export async function POST(request: NextRequest) {
       throw new ApiError(400, 'invalid_cursor', 'Invalid operations export cursor.');
     }
     const profile = await adminDb.collection('profiles').doc(identity.uid).get();
-    const account = adminDb.collection('scanAccounts').doc(identity.uid);
     let historyQuery = account.collection('history').orderBy(FieldPath.documentId()).limit(501);
     if (cursor) historyQuery = historyQuery.startAfter(cursor);
     let opsQuery = account.collection('operations').orderBy(FieldPath.documentId()).limit(501);
     if (opsCursor) opsQuery = opsQuery.startAfter(opsCursor);
     const [history, operations] = await Promise.all([
-      historyQuery.get(),
-      opsQuery.get(),
+      historyDone ? Promise.resolve(null) : historyQuery.get(),
+      opsDone ? Promise.resolve(null) : opsQuery.get(),
     ]);
-    const historySlice = history.docs.slice(0, 500);
-    const operationsSlice = operations.docs.slice(0, 500);
-    const nextHistoryCursor = history.size > 500 ? historySlice[historySlice.length - 1].id : null;
-    const nextOperationsCursor = operations.size > 500 ? operationsSlice[operationsSlice.length - 1].id : null;
+    if (await exportEpoch() !== epoch) {
+      throw new ApiError(409, 'history_changed', 'History changed. Restart the account export.');
+    }
+    const historySlice = history ? history.docs.slice(0, 500) : [];
+    const operationsSlice = operations ? operations.docs.slice(0, 500) : [];
+    const nextHistoryCursor = history && history.size > 500 ? historySlice[historySlice.length - 1].id : null;
+    const nextOperationsCursor = operations && operations.size > 500 ? operationsSlice[operationsSlice.length - 1].id : null;
     const exportData = {
       profile: profile.data() || {},
       history: historySlice.map(d => ({ id: d.id, ...d.data() })),
       operations: operationsSlice.map(d => ({ id: d.id, ...d.data() })),
       nextHistoryCursor,
       nextOperationsCursor,
+      historyEpoch: epoch,
+      historyDone: nextHistoryCursor === null,
+      operationsDone: nextOperationsCursor === null,
       truncated: Boolean(nextHistoryCursor || nextOperationsCursor),
       mediaStoragePolicy: 'local_device_only',
       retentionPolicy: 'Completed scans remain until deleted; operations replay records retain 24h TTL.',
       exportedAt: new Date().toISOString(),
       version: 2,
     };
-    return NextResponse.json(exportData, { headers: { 'Content-Disposition': `attachment; filename="eatinformed-export-${Date.now()}.json"` } });
+    return NextResponse.json(exportData, { headers: { 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="eatinformed-export-${Date.now()}.json"` } });
   } catch (error) { return apiFailure(error, randomUUID()); }
 }
-async function deleteQueryInBatches(query: Query) {
-  while (true) {
-    const snap = await query.limit(200).get();
-    if (snap.empty) return;
-    const batch = adminDb!.batch();
-    snap.docs.forEach(doc => batch.delete(doc.ref));
-    await batch.commit();
-  }
-}
-// Account deletion endpoint (EI-112, RE-035): persist an independent durable deletion tombstone,
-// disable/revoke Firebase Auth first to prevent concurrent writes, clean collections in bounded batches,
-// and remove Firebase Auth last while leaving deletedAccounts/{uid} intact.
+// Durable resumable account deletion endpoint (EI-112, RE-035, UF-027, UF-028, AUD-004):
+// recent-auth enforcement, atomic deletedAccounts/{uid} marker, handle & collection cleanup before Auth disable/delete,
+// plus cryptographic deletion receipt allowing deterministic resume if interrupted after Auth disable.
 export async function DELETE(request: NextRequest) {
   try {
     checkOrigin(request);
-    const identity = await authenticate(request);
     if (!adminDb || !adminAuth) throw new ApiError(503, 'store_unavailable', 'Account deletion unavailable.');
-    const profileRef = adminDb.collection('profiles').doc(identity.uid);
-    const accountRef = adminDb.collection('scanAccounts').doc(identity.uid);
-    const deletedRef = adminDb.collection('deletedAccounts').doc(identity.uid);
-    const deletingAt = Date.now();
-    const handle = await adminDb.runTransaction(async tx => {
-      const [profileSnap] = await tx.getAll(profileRef, accountRef, deletedRef);
-      tx.set(deletedRef, { deletingAt }, { merge: true });
-      tx.set(profileRef, { deletingAt }, { merge: true });
-      tx.set(accountRef, { deletingAt }, { merge: true });
-      const rawHandle = profileSnap.data()?.handle;
-      return typeof rawHandle === 'string' ? rawHandle : null;
-    });
-    await adminAuth.updateUser(identity.uid, { disabled: true }).catch(err => {
-      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
-      if (code !== 'auth/user-not-found') throw err;
-    });
-    await adminAuth.revokeRefreshTokens(identity.uid).catch(err => {
-      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
-      if (code !== 'auth/user-not-found') throw err;
-    });
-    if (handle) {
-      await adminDb.runTransaction(async tx => {
-        const handleRef = adminDb!.collection('handles').doc(handle);
-        const claim = await tx.get(handleRef);
-        if (claim.exists && claim.data()?.uid === identity.uid) tx.delete(handleRef);
-      });
+    const receiptUid = request.headers.get('x-deletion-uid')?.trim() || null;
+    const deletionReceipt = request.headers.get('x-deletion-receipt')?.trim() || null;
+    let identity: AuthenticatedIdentity | null = null;
+    if (!(receiptUid && deletionReceipt)) {
+      identity = await authenticateWithAuthTime(request);
+      if (receiptUid && identity.uid !== receiptUid) {
+        throw new ApiError(403, 'deletion_owner_mismatch', 'The authenticated account has changed.');
+      }
     }
-    await deleteQueryInBatches(accountRef.collection('history'));
-    await deleteQueryInBatches(accountRef.collection('operations'));
-    await deleteQueryInBatches(accountRef.collection('deletedHistory'));
-    await deleteQueryInBatches(adminDb.collection('authExchanges').where('uid', '==', identity.uid));
-    await deleteQueryInBatches(adminDb.collection('googleAuthChallenges').where('uid', '==', identity.uid));
-    const finalBatch = adminDb.batch();
-    finalBatch.delete(profileRef);
-    finalBatch.delete(accountRef);
-    await finalBatch.commit();
-    await adminAuth.deleteUser(identity.uid).catch(err => {
-      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
-      if (code !== 'auth/user-not-found') throw err;
+    const result = await executeProfileDeletion({
+      db: adminDb,
+      auth: adminAuth,
+      identity,
+      receiptUid,
+      deletionReceipt,
+      initialReceipt: identity ? request.headers.get('x-deletion-key') : null,
     });
-    return NextResponse.json({ status: 'success' });
+    if (result.status === 'pending') {
+      const resp = NextResponse.json(
+        {
+          status: 'error',
+          code: 'deletion_incomplete',
+          retryDisposition: 'same_key',
+          deletionPending: true,
+          uid: result.uid,
+          ...(result.deletionReceipt ? { deletionReceipt: result.deletionReceipt } : {}),
+          stages: result.stages,
+          error: result.error || 'Account deletion was interrupted. Retry to finish.',
+        },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      );
+      if (identity) resp.cookies.set('session', '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
+      return resp;
+    }
+    const response = NextResponse.json({ status: 'success', uid: result.uid, stages: result.stages }, { headers: { 'Cache-Control': 'no-store' } });
+    if (identity) response.cookies.set('session', '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
+    return response;
   } catch (error) { return apiFailure(error, randomUUID()); }
 }

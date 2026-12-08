@@ -4679,7 +4679,7 @@ abstract class AppLocalizations {
   /// No description provided for @momentsEmptyHint.
   ///
   /// In en, this message translates to:
-  /// **'Snap the gym, the whiteboard, a plate setup. Anything you want to remember. They stay on the phone and only you see them.'**
+  /// **'Add photos of meals or food packages to your Passport.'**
   String get momentsEmptyHint;
 
   /// No description provided for @awardStreak100Line.

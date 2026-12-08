@@ -1,3 +1,4 @@
+import { ApiError } from '@/lib/api-error';
 import {
   LABEL_PROMPT_VERSION,
   LabelRawExtractionSchema,
@@ -10,7 +11,7 @@ import {
 import { inspectAdditives } from '@/lib/additives';
 import { structuredPreferenceMatches, preferenceWarnings } from '@/lib/allergens';
 import { buildIngredientTree, splitBalancedList } from './ingredient-parser';
-import { filterMeasurementColumns, normalizeNutritionBundle, pruneTableRowsToColumns } from './nutrition-parser';
+import { filterMeasurementColumns, normalizeNutritionBundle, parsePackOrServingQuantity, pruneTableRowsToColumns } from './nutrition-parser';
 
 /** Strips test-harness metadata keys (synthetic, description) before strict model validation. */
 export function stripFixtureMetadata<T extends Record<string, unknown>>(raw: T): Record<string, unknown> {
@@ -444,9 +445,28 @@ export function enrichAnalysisWithLabelDetails(
   };
 }
 
+export const MAX_PANELS_PER_SCAN = 10;
+export const MAX_TABLES_PER_SCAN = 6;
+export const MAX_SERVINGS_PER_SCAN = 12;
+
+function normalizeIdentityPhrase(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function areIncompatiblePackQuantities(aRaw?: string | null, bRaw?: string | null): boolean {
+  if (!aRaw?.trim() || !bRaw?.trim()) return false;
+  const a = parsePackOrServingQuantity(aRaw);
+  const b = parsePackOrServingQuantity(bRaw);
+  if (a.value == null || b.value == null || !a.unit || !b.unit) {
+    return aRaw.trim().toLowerCase() !== bRaw.trim().toLowerCase();
+  }
+  if (a.unit !== b.unit) return true;
+  return Math.abs(a.value - b.value) > Math.max(1e-6, Math.max(a.value, b.value) * 0.05);
+}
+
 /**
  * Merges a sequential same-product extra-panel extraction into an existing persisted scan record
- * without overwriting conflicting evidence or creating duplicate scan records (R20-R22, LI-11).
+ * without overwriting conflicting evidence or creating duplicate scan records (R20-R22, LI-11, D7-018..020).
  */
 export function mergeMultiPanelAnalysis(
   baseRaw: ProductAnalysisOutput,
@@ -456,27 +476,88 @@ export function mergeMultiPanelAnalysis(
     panelType: 'nutrition' | 'ingredients' | 'pack' | 'other';
     capturedAt?: string;
     allergens?: string[];
+    confirmConflict?: boolean;
   },
 ): ProductAnalysisOutput {
   const base = baseRaw.labelDetails?.version === 2 ? baseRaw : enrichAnalysisWithLabelDetails(baseRaw);
   const incoming = incomingRaw.labelDetails?.version === 2 ? incomingRaw : enrichAnalysisWithLabelDetails(incomingRaw);
   const baseDetails = base.labelDetails!;
   const incDetails = incoming.labelDetails!;
+  if (baseDetails.sourcePanels.length >= MAX_PANELS_PER_SCAN) {
+    throw new ApiError(422, 'panel_limit_reached', `A scan can attach at most ${MAX_PANELS_PER_SCAN} panels.`);
+  }
+
   const nextRevision = (baseDetails.revision ?? 1) + 1;
   const conflicts: NonNullable<LabelDetailsV2['multiPanelConflicts']> = [
     ...(baseDetails.multiPanelConflicts ?? []),
   ];
 
-  // Product identity conflict check
+  // Product & pack identity conflict check (D7-019)
   const baseName = (base.productName ?? '').trim();
   const incName = (incoming.productName ?? '').trim();
-  if (baseName && incName && baseName.toLowerCase() !== incName.toLowerCase()) {
+  const normBaseName = normalizeIdentityPhrase(baseName);
+  const normIncName = normalizeIdentityPhrase(incName);
+  const nameDiffers = Boolean(baseName && incName && baseName.toLowerCase() !== incName.toLowerCase());
+  const incompatibleName = Boolean(
+    normBaseName &&
+      normIncName &&
+      normBaseName !== normIncName &&
+      !normBaseName.includes(normIncName) &&
+      !normIncName.includes(normBaseName),
+  );
+  const incompatiblePack = areIncompatiblePackQuantities(
+    baseDetails.pack.netQuantityRaw,
+    incDetails.pack.netQuantityRaw,
+  );
+  const shouldQuarantine = !options.confirmConflict && (incompatibleName || incompatiblePack);
+
+  if (nameDiffers) {
     conflicts.push({
       field: 'productName',
       previousValue: baseName,
       incomingValue: incName,
       panelId: options.panelId,
+      ...(incompatibleName ? { quarantined: shouldQuarantine } : {}),
     });
+  }
+  if (incompatiblePack) {
+    conflicts.push({
+      field: 'netQuantityRaw',
+      previousValue: baseDetails.pack.netQuantityRaw ?? '',
+      incomingValue: incDetails.pack.netQuantityRaw ?? '',
+      panelId: options.panelId,
+      quarantined: shouldQuarantine,
+    });
+  }
+
+  if (shouldQuarantine) {
+    const quarantinedPanels = [
+      ...baseDetails.sourcePanels,
+      {
+        panelId: options.panelId,
+        panelType: options.panelType,
+        revision: nextRevision,
+        imageStorage: 'local_only' as const,
+        coverage: incDetails.coverage,
+        ...(options.capturedAt ? { capturedAt: options.capturedAt } : {}),
+        quarantined: true,
+      },
+    ];
+    return {
+      ...base,
+      warnings: Array.from(
+        new Set([
+          ...base.warnings,
+          `Additional ${options.panelType} panel did not match this product identity or pack size and was quarantined without merging its values.`,
+        ]),
+      ),
+      labelDetails: {
+        ...baseDetails,
+        revision: nextRevision,
+        sourcePanels: quarantinedPanels,
+        multiPanelConflicts: conflicts,
+      },
+    };
   }
 
   // Merge coverage choosing best readable evidence per section
@@ -519,7 +600,24 @@ export function mergeMultiPanelAnalysis(
     });
   }
 
-  // Merge nutrition tables: preserve distinct tables or add new ones with unique IDs
+  // Build serving ID remap map before normalizing incoming nutrition table columns (D7-018)
+  const existingServingIds = new Set(baseDetails.servingDefinitions.map(s => s.id));
+  const servingIdMap = new Map<string, string>();
+  const remappedIncomingServings = incDetails.servingDefinitions.map((s, idx) => {
+    const oldId = s.id;
+    let id = oldId;
+    let counter = baseDetails.servingDefinitions.length + idx + 1;
+    while (existingServingIds.has(id)) id = `s${counter++}`;
+    existingServingIds.add(id);
+    servingIdMap.set(oldId, id);
+    return { ...s, id };
+  });
+  const mergedServings = [...baseDetails.servingDefinitions, ...remappedIncomingServings];
+  if (mergedServings.length > MAX_SERVINGS_PER_SCAN) {
+    throw new ApiError(422, 'panel_limit_reached', `A scan can store at most ${MAX_SERVINGS_PER_SCAN} serving definitions.`);
+  }
+
+  // Merge nutrition tables: preserve distinct tables or add new ones with unique IDs & remapped servingId references
   const existingTableIds = new Set(baseDetails.nutritionTables.map(t => t.id));
   const incomingTables = incDetails.nutritionTables.map((t, idx) => {
     let nextId = t.id;
@@ -528,7 +626,15 @@ export function mergeMultiPanelAnalysis(
       nextId = `t${suffix++}`;
     }
     existingTableIds.add(nextId);
-    return { ...t, id: nextId, panelId: options.panelId };
+    const remappedCols = t.columns.map(col => {
+      if (!col.servingId) return col;
+      const mappedServingId = servingIdMap.get(col.servingId);
+      if (col.basis === 'serving' && !mappedServingId) {
+        return { ...col, servingId: null };
+      }
+      return { ...col, servingId: mappedServingId ?? col.servingId };
+    });
+    return { ...t, id: nextId, panelId: options.panelId, columns: remappedCols };
   });
 
   if (baseDetails.nutritionTables.length > 0 && incomingTables.length > 0) {
@@ -541,18 +647,9 @@ export function mergeMultiPanelAnalysis(
   }
 
   const mergedTables = [...baseDetails.nutritionTables, ...incomingTables];
-
-  const existingServingIds = new Set(baseDetails.servingDefinitions.map(s => s.id));
-  const mergedServings = [
-    ...baseDetails.servingDefinitions,
-    ...incDetails.servingDefinitions.map((s, idx) => {
-      let id = s.id;
-      let counter = baseDetails.servingDefinitions.length + idx + 1;
-      while (existingServingIds.has(id)) id = `s${counter++}`;
-      existingServingIds.add(id);
-      return { ...s, id };
-    }),
-  ];
+  if (mergedTables.length > MAX_TABLES_PER_SCAN) {
+    throw new ApiError(422, 'panel_limit_reached', `A scan can store at most ${MAX_TABLES_PER_SCAN} nutrition tables.`);
+  }
 
   const mergedPack = {
     netQuantityRaw: baseDetails.pack.netQuantityRaw ?? incDetails.pack.netQuantityRaw,

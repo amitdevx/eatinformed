@@ -8,7 +8,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,12 +24,14 @@ import '../services/graphics_mode.dart';
 import '../services/native_google_auth.dart';
 import '../services/server/server_link.dart';
 import '../state/app_settings.dart';
+import '../state/moments_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/allergy_editor.dart';
 import '../widgets/app_icon_sheet.dart';
 import '../widgets/auto_backup_sheet.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/email_auth_dialog.dart';
 import '../widgets/entrance.dart';
 import '../widgets/file_thumb.dart';
 import '../widgets/glass.dart';
@@ -79,31 +80,34 @@ class SettingsScreen extends StatelessWidget {
               builder: (context, sec, _) => RiseScope(
                 id: 'settings-$sec',
                 once: false,
-                child: SingleChildScrollView(
-                  key: ValueKey(sec),
-                  clipBehavior: Clip.none,
-                  padding: const EdgeInsets.fromLTRB(0, 112, 32, 48),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 4, bottom: 18),
-                        child: Text(
-                          titleCase(_sectionTitle(sec)),
-                          style: AppTheme.f(24, weight: FontWeight.w800, color: gc.text),
-                        ),
-                      ),
-                      if (sec == 'about')
-                        Align(
-                          alignment: AlignmentDirectional.topStart,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 720),
-                            child: const AboutScreen(embedded: true),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([appSettings, FoodRepository.instance]),
+                  builder: (context, _) => SingleChildScrollView(
+                    key: ValueKey(sec),
+                    clipBehavior: Clip.none,
+                    padding: const EdgeInsets.fromLTRB(0, 112, 32, 48),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 18),
+                          child: Text(
+                            titleCase(_sectionTitle(sec)),
+                            style: AppTheme.f(24, weight: FontWeight.w800, color: gc.text),
                           ),
-                        )
-                      else
-                        ...riseAll(_sectionBody(context, gc, sec)),
-                    ],
+                        ),
+                        if (sec == 'about')
+                          Align(
+                            alignment: AlignmentDirectional.topStart,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 720),
+                              child: const AboutScreen(embedded: true),
+                            ),
+                          )
+                        else
+                          ...riseAll(_sectionBody(context, gc, sec)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -119,11 +123,14 @@ class SettingsScreen extends StatelessWidget {
     return RiseScope(
       id: 'settings-$id',
       once: false,
-      child: SheetPage(
-        title: titleCase(_sectionTitle(id)),
-        eyebrow: t.settings,
-        onBack: appSettings.popRoute,
-        children: riseAll(_sectionBody(context, gc, id)),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([appSettings, FoodRepository.instance]),
+        builder: (context, _) => SheetPage(
+          title: titleCase(_sectionTitle(id)),
+          eyebrow: t.settings,
+          onBack: appSettings.popRoute,
+          children: riseAll(_sectionBody(context, gc, id)),
+        ),
       ),
     );
   }
@@ -155,6 +162,7 @@ class SettingsScreen extends StatelessWidget {
                   style: AppTheme.f(13, weight: FontWeight.w600, color: gc.textSecondary),
                 ),
               ),
+              flashId: 'account.type',
             ),
             if (!acc.isGuest && acc.email.isNotEmpty)
               _prefRow(
@@ -179,20 +187,23 @@ class SettingsScreen extends StatelessWidget {
                   if (_settingsGoogleSignInPending.value) return;
                   _settingsGoogleSignInPending.value = true;
                   try {
-                    final guestToken = acc.isGuest
-                        ? await FoodAuthService.instance.createGuestSession()
+                    final repo = FoodRepository.instance;
+                    final generation = repo.accountGeneration;
+                    final guestToken = acc.isGuest && acc.uid != 'guest-local'
+                        ? await FoodAuthService.instance.getSessionToken()
                         : null;
+                    if (!context.mounted || repo.accountGeneration != generation) return;
                     final nonce = await FoodAuthService.instance.createGoogleChallenge(
                       guestToken: guestToken,
                     );
+                    if (!context.mounted || repo.accountGeneration != generation) return;
                     final res = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
-                    if (res != null) {
+                    if (res != null && context.mounted && repo.accountGeneration == generation) {
                       final serverAcc = await FoodAuthService.instance.authenticateWithGoogle(
                         res,
                         currentGuestToken: guestToken,
                         nonce: nonce,
                       );
-                      await FoodRepository.instance.setAccount(serverAcc);
                       await FoodAccountMedia.switchTo(serverAcc.uid);
                       appSettings.updateProfile(name: serverAcc.name);
                       if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
@@ -244,6 +255,50 @@ class SettingsScreen extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2, color: gc.accent),
                           )
                         : Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                    flashId: 'account.google',
+                  ),
+                ),
+              ),
+            if (acc.isGuest || acc.state == AccountState.signedOut)
+              ValueListenableBuilder<bool>(
+                valueListenable: _settingsGoogleSignInPending,
+                builder: (context, pending, _) => GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: pending
+                      ? null
+                      : () async {
+                          final prevIsGuest = acc.isGuest;
+                          final switched = await showEmailAuthDialog(context);
+                          if (switched == null || !context.mounted) return;
+                          await FoodAccountMedia.switchTo(switched.uid);
+                          appSettings.updateProfile(name: switched.name);
+                          appSettings.setProfileHandle(switched.handle);
+                          _reconcileWelcomeLater();
+                          final conflict = FoodAuthService.instance.pendingAllergyConflict;
+                          if (conflict != null && context.mounted) {
+                            final importGuest = await _promptAllergyConflict(context, gc, conflict);
+                            if (importGuest != null) {
+                              await FoodAuthService.instance.resolveAllergyConflict(importGuest: importGuest);
+                            }
+                          }
+                          if (context.mounted) {
+                            _snack(
+                              context,
+                              prevIsGuest
+                                  ? 'Signed in as ${switched.email}. Separate guest data was left unchanged.'
+                                  : 'Signed in as ${switched.email}',
+                            );
+                          }
+                        },
+                  child: Opacity(
+                    opacity: pending ? 0.45 : 1,
+                    child: _prefRow(
+                      gc,
+                      PhosphorIconsRegular.envelopeSimple,
+                      'Sign In with Email',
+                      Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                      flashId: 'account.email',
+                    ),
                   ),
                 ),
               ),
@@ -255,7 +310,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: pending
                       ? null
                       : () async {
-                          await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+                          await FoodAuthService.instance.startLocalGuestSession();
                           appSettings.updateProfile(name: 'Shopper');
                           appSettings.setProfileHandle('shopper');
                         },
@@ -266,6 +321,7 @@ class SettingsScreen extends StatelessWidget {
                       PhosphorIconsRegular.userCircle,
                       'Continue as guest',
                       Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                      flashId: 'account.guest',
                     ),
                   ),
                 ),
@@ -335,6 +391,7 @@ class SettingsScreen extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2, color: gc.accent),
                           )
                         : Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.accent),
+                    flashId: 'account.switch_google',
                   ),
                 ),
               ),
@@ -382,8 +439,7 @@ class SettingsScreen extends StatelessWidget {
                         await FoodAuthService.instance.signOut();
                         await FoodAccountMedia.switchTo('signed-out');
                       }
-                      appSettings.updateProfile(name: 'Shopper');
-                      appSettings.setProfileHandle('shopper');
+                      appSettings.clearProfileForSignOut();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -409,6 +465,7 @@ class SettingsScreen extends StatelessWidget {
                   PhosphorIconsRegular.signOut,
                   acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
                   Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.danger),
+                  flashId: 'account.sign_out',
                 ),
               ),
             ]),
@@ -430,6 +487,7 @@ class SettingsScreen extends StatelessWidget {
               () => appSettings.themePref,
               appSettings.setThemePref,
               hint: t.themeAutoHint,
+              flashId: 'general.theme',
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -449,6 +507,7 @@ class SettingsScreen extends StatelessWidget {
                     Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
                   ],
                 ),
+                flashId: 'general.language',
               ),
             ),
             GestureDetector(
@@ -469,6 +528,7 @@ class SettingsScreen extends StatelessWidget {
                     Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
                   ],
                 ),
+                flashId: 'general.background',
               ),
             ),
             if (AppIcon.available)
@@ -490,6 +550,7 @@ class SettingsScreen extends StatelessWidget {
                       Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
                     ],
                   ),
+                  flashId: 'general.app_icon',
                 ),
               ),
             GestureDetector(
@@ -516,6 +577,7 @@ class SettingsScreen extends StatelessWidget {
                     Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
                   ],
                 ),
+                flashId: 'general.perf',
               ),
             ),
             _choiceRow(
@@ -531,6 +593,7 @@ class SettingsScreen extends StatelessWidget {
               () => appSettings.textSize,
               appSettings.setTextSize,
               hint: t.textSizeHint,
+              flashId: 'general.text_size',
             ),
           ]),
           const SizedBox(height: 22),
@@ -559,33 +622,60 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
                 hint: 'Manage ingredients that the scan service checks against readable label text.',
+                flashId: 'training.allergies',
               ),
             ),
           ]),
         ];
       case 'data':
         final acc = FoodRepository.instance.account;
+        final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local');
         return [
           if (kIsWeb && ServerLink.instance.available) ...[const ServerCard(), const SizedBox(height: 12)],
           _linkGroup(gc, [
-            (PhosphorIconsRegular.fileZip, t.exportBackup, () => _exportBackup(context)),
-            (PhosphorIconsRegular.downloadSimple, t.importBackup, () => _importBackup(context)),
+            (
+              PhosphorIconsRegular.fileZip,
+              t.exportBackup,
+              () => _exportBackup(context),
+              'data.export_backup',
+            ),
+            (
+              PhosphorIconsRegular.downloadSimple,
+              t.importBackup,
+              () => _importBackup(context),
+              'data.import_backup',
+            ),
             if (AutoBackup.instance.supported)
-              (PhosphorIconsRegular.clockCounterClockwise, t.autoBackup, () => showAutoBackupSheet(context)),
-            (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context)),
+              (
+                PhosphorIconsRegular.clockCounterClockwise,
+                t.autoBackup,
+                () => showAutoBackupSheet(context),
+                'data.auto_backup',
+              ),
+            (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context), 'data.reset_device'),
           ], danger: AutoBackup.instance.supported ? 3 : 2),
-          if (!acc.isGuest) ...[
+          if (canRemoteAccount) ...[
             const SizedBox(height: 22),
             _linkGroup(
               gc,
               [
-                (PhosphorIconsRegular.fileArrowUp, 'Export Account Data', () => _exportAccount(context)),
-                (PhosphorIconsRegular.trash, 'Delete Account', () => _deleteAccount(context)),
+                (
+                  PhosphorIconsRegular.fileArrowUp,
+                  'Export Account Data',
+                  () => _exportAccount(context),
+                  'data.export_account',
+                ),
+                (
+                  PhosphorIconsRegular.trash,
+                  'Delete Account',
+                  () => _deleteAccount(context),
+                  'data.delete_account',
+                ),
               ],
-              danger: 2,
+              danger: 1,
               hints: [
                 'Download profile, scans, allergies, and milestones as JSON',
-                'Permanently delete account and all associated data',
+                'Permanently delete your server account and all associated data',
               ],
             ),
           ],
@@ -595,14 +685,25 @@ class SettingsScreen extends StatelessWidget {
           _linkGroup(
             gc,
             [
-              (PhosphorIconsRegular.globe, 'Official Website', () => _open(context, _kWebsiteUrl)),
+              (
+                PhosphorIconsRegular.globe,
+                'Official Website',
+                () => _open(context, _kWebsiteUrl),
+                'support.website',
+              ),
               (
                 PhosphorIconsRegular.envelopeSimple,
                 'Support & Feedback',
                 () => _open(context, 'mailto:support@eatinformed.com'),
+                'support.feedback',
               ),
-              (PhosphorIconsRegular.bug, t.reportBug, () => _open(context, _kBugUrl)),
-              (PhosphorIconsRegular.lightbulb, t.requestFeature, () => _open(context, _kFeatureUrl)),
+              (PhosphorIconsRegular.bug, t.reportBug, () => _open(context, _kBugUrl), 'support.bug'),
+              (
+                PhosphorIconsRegular.lightbulb,
+                t.requestFeature,
+                () => _open(context, _kFeatureUrl),
+                'support.feature',
+              ),
             ],
             hints: [
               'Visit eatinformed.com',
@@ -668,43 +769,77 @@ class SettingsScreen extends StatelessWidget {
 
   List<_Category> _categories() {
     const r = PhosphorIconsRegular.gearSix;
+    final acc = FoodRepository.instance.account;
+    final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local');
     return [
       _Category('account', PhosphorIconsRegular.user, 'Account & Identity', [
-        ('Account Status', PhosphorIconsRegular.user),
-        if (FoodRepository.instance.account.isGuest)
-          ('Sign In with Google', PhosphorIconsRegular.signIn)
-        else
-          ('Switch Google Account', PhosphorIconsRegular.arrowsLeftRight),
-        if (FoodRepository.instance.account.state != AccountState.signedOut)
+        (id: 'account.type', label: 'Account Type', icon: PhosphorIconsRegular.user),
+        if (acc.isGuest || acc.state == AccountState.signedOut) ...[
+          (id: 'account.google', label: 'Sign In with Google', icon: PhosphorIconsRegular.signIn),
+          (id: 'account.email', label: 'Sign In with Email', icon: PhosphorIconsRegular.envelopeSimple),
+        ] else
           (
-            FoodRepository.instance.account.isGuest ? 'Reset Guest Profile' : 'Sign Out',
-            PhosphorIconsRegular.signOut,
+            id: 'account.switch_google',
+            label: 'Switch Google Account',
+            icon: PhosphorIconsRegular.arrowsLeftRight,
+          ),
+        if (acc.state == AccountState.signedOut)
+          (id: 'account.guest', label: 'Continue as guest', icon: PhosphorIconsRegular.userCircle),
+        if (acc.state != AccountState.signedOut)
+          (
+            id: 'account.sign_out',
+            label: acc.isGuest ? 'Reset Guest Profile' : 'Sign Out',
+            icon: PhosphorIconsRegular.signOut,
           ),
       ]),
       _Category('general', PhosphorIconsRegular.slidersHorizontal, _sectionTitle('general'), [
-        (t.theme, PhosphorIconsRegular.moon),
-        (t.languageLabel, PhosphorIconsRegular.translate),
-        (t.background, PhosphorIconsRegular.image),
-        if (AppIcon.available) (t.appIcon, PhosphorIconsRegular.appWindow),
-        (t.perfSetting, PhosphorIconsRegular.lightning),
-        (t.textSizeSetting, PhosphorIconsRegular.textAa),
+        (id: 'general.theme', label: t.theme, icon: PhosphorIconsRegular.moon),
+        (id: 'general.language', label: t.languageLabel, icon: PhosphorIconsRegular.translate),
+        (id: 'general.background', label: t.background, icon: PhosphorIconsRegular.image),
+        if (AppIcon.available)
+          (id: 'general.app_icon', label: t.appIcon, icon: PhosphorIconsRegular.appWindow),
+        (id: 'general.perf', label: t.perfSetting, icon: PhosphorIconsRegular.lightning),
+        (id: 'performance.blur', label: t.blurSetting, icon: PhosphorIconsRegular.drop),
+        if (appSettings.blurOn)
+          (id: 'performance.fine', label: t.perfFine, icon: PhosphorIconsRegular.dropHalf),
+        if (appSettings.canHighRefresh)
+          (
+            id: 'performance.refresh',
+            label: t.perfHz(appSettings.maxRefresh.round()),
+            icon: PhosphorIconsRegular.deviceMobile,
+          ),
+        (id: 'performance.motion', label: t.calmMotionSetting, icon: PhosphorIconsRegular.waveSine),
+        if (GraphicsMode.available)
+          (id: 'performance.graphics', label: t.gfxCompat, icon: PhosphorIconsRegular.textAa),
+        (id: 'general.text_size', label: t.textSizeSetting, icon: PhosphorIconsRegular.textAa),
       ]),
       _Category('training', PhosphorIconsRegular.shieldCheck, 'Food Scanner & Allergens', [
-        ('Manage My Allergens', PhosphorIconsRegular.shieldCheck),
+        (
+          id: 'training.allergies',
+          label: 'Manage My Allergies & Intolerances',
+          icon: PhosphorIconsRegular.shieldCheck,
+        ),
       ]),
       _Category('data', PhosphorIconsRegular.database, _sectionTitle('data'), [
-        (t.exportBackup, PhosphorIconsRegular.fileZip),
-        (t.importBackup, PhosphorIconsRegular.downloadSimple),
-        if (AutoBackup.instance.supported) (t.autoBackup, PhosphorIconsRegular.clockCounterClockwise),
-        (t.resetData, PhosphorIconsRegular.trash),
+        (id: 'data.export_backup', label: t.exportBackup, icon: PhosphorIconsRegular.fileZip),
+        (id: 'data.import_backup', label: t.importBackup, icon: PhosphorIconsRegular.downloadSimple),
+        if (AutoBackup.instance.supported)
+          (id: 'data.auto_backup', label: t.autoBackup, icon: PhosphorIconsRegular.clockCounterClockwise),
+        (id: 'data.reset_device', label: t.resetData, icon: PhosphorIconsRegular.trash),
+        if (canRemoteAccount) ...[
+          (id: 'data.export_account', label: 'Export Account Data', icon: PhosphorIconsRegular.fileArrowUp),
+          (id: 'data.delete_account', label: 'Delete Account', icon: PhosphorIconsRegular.trash),
+        ],
       ]),
       _Category('support', PhosphorIconsRegular.heart, _sectionTitle('support'), [
-        ('Official Website', PhosphorIconsRegular.globe),
-        ('Support & Feedback', PhosphorIconsRegular.envelopeSimple),
-        (t.reportBug, PhosphorIconsRegular.bug),
-        (t.requestFeature, PhosphorIconsRegular.lightbulb),
+        (id: 'support.website', label: 'Official Website', icon: PhosphorIconsRegular.globe),
+        (id: 'support.feedback', label: 'Support & Feedback', icon: PhosphorIconsRegular.envelopeSimple),
+        (id: 'support.bug', label: t.reportBug, icon: PhosphorIconsRegular.bug),
+        (id: 'support.feature', label: t.requestFeature, icon: PhosphorIconsRegular.lightbulb),
       ]),
-      _Category('about', PhosphorIconsRegular.info, 'About EatInformed', [('About EatInformed', r)]),
+      _Category('about', PhosphorIconsRegular.info, 'About EatInformed', [
+        (id: 'about.about', label: 'About EatInformed', icon: r),
+      ]),
     ];
   }
 
@@ -721,10 +856,17 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Widget _prefRow(AppColors gc, IconData icon, String label, Widget control, {String? hint}) {
+  Widget _prefRow(
+    AppColors gc,
+    IconData icon,
+    String label,
+    Widget control, {
+    String? hint,
+    String? flashId,
+  }) {
     if (hint == null) {
       return _Flash(
-        label: label,
+        id: flashId ?? label,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
@@ -750,7 +892,7 @@ class SettingsScreen extends StatelessWidget {
       );
     }
     return _Flash(
-      label: label,
+      id: flashId ?? label,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
@@ -792,6 +934,7 @@ class SettingsScreen extends StatelessWidget {
     String Function() current,
     void Function(String) onPick, {
     String? hint,
+    String? flashId,
   }) {
     final now = current();
     final shown = options.firstWhere((o) => o.$1 == now, orElse: () => options.first);
@@ -819,6 +962,7 @@ class SettingsScreen extends StatelessWidget {
             Icon(PhosphorIconsRegular.caretRight, size: 15, color: gc.textTertiary),
           ],
         ),
+        flashId: flashId,
       ),
     );
   }
@@ -898,7 +1042,11 @@ class SettingsScreen extends StatelessWidget {
     await GraphicsMode.restartWith(!GraphicsMode.compat);
   }
 
-  void _performanceSheet(BuildContext context) {
+  void _performanceSheet(BuildContext context, {String? flashId}) {
+    if (flashId != null) {
+      _flashPending = flashId;
+      _flashSeq.value++;
+    }
     appSettings.readDisplay();
     showAppSheet<void>(
       context: context,
@@ -910,14 +1058,21 @@ class SettingsScreen extends StatelessWidget {
           final gc = sheet.gc;
           final level = appSettings.perfLevel;
           final hz = appSettings.maxRefresh.round();
-          Widget toggle(IconData icon, String label, String hint, bool on, VoidCallback flip) =>
+          Widget toggle(String id, IconData icon, String label, String hint, bool on, VoidCallback flip) =>
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   flip();
                 },
-                child: _prefRow(gc, icon, label, TinySwitch(on: on), hint: hint),
+                child: _prefRow(
+                  gc,
+                  icon,
+                  label,
+                  TinySwitch(on: on),
+                  hint: hint,
+                  flashId: id,
+                ),
               );
           return AppSheet(
             children: [
@@ -951,6 +1106,7 @@ class SettingsScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     toggle(
+                      'performance.blur',
                       PhosphorIconsRegular.drop,
                       t.blurSetting,
                       t.blurSettingHint,
@@ -959,6 +1115,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (appSettings.blurOn)
                       toggle(
+                        'performance.fine',
                         PhosphorIconsRegular.dropHalf,
                         t.perfFine,
                         t.perfFineHint,
@@ -967,6 +1124,7 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     if (appSettings.canHighRefresh)
                       toggle(
+                        'performance.refresh',
                         PhosphorIconsRegular.deviceMobile,
                         t.perfHz(hz),
                         t.perfHzHint,
@@ -974,6 +1132,7 @@ class SettingsScreen extends StatelessWidget {
                         () => appSettings.setHighRefresh(!appSettings.highRefresh),
                       ),
                     toggle(
+                      'performance.motion',
                       PhosphorIconsRegular.waveSine,
                       t.calmMotionSetting,
                       t.calmMotionHint,
@@ -982,6 +1141,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (GraphicsMode.available)
                       toggle(
+                        'performance.graphics',
                         PhosphorIconsRegular.textAa,
                         t.gfxCompat,
                         t.gfxCompatHint,
@@ -1010,7 +1170,7 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _linkGroup(
     AppColors gc,
-    List<(IconData, String, VoidCallback)> items, {
+    List<(IconData, String, VoidCallback, String)> items, {
     int? danger,
     List<String>? hints,
   }) {
@@ -1021,7 +1181,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           for (int i = 0; i < items.length; i++)
             _Flash(
-              label: items[i].$2,
+              id: items[i].$4,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: items[i].$3,
@@ -1075,26 +1235,38 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _resetAll(BuildContext context) async {
+    final repo = FoodRepository.instance;
+    final owner = repo.account.uid;
+    final generation = repo.accountGeneration;
     final ok = await askConfirm(
       context,
       title: t.resetTitle,
       body:
-          'This clears this device’s app settings, guest cache, and saved media, then signs out. Completed scan records stored by the account service are not deleted.',
+          'This resets device settings, clears the current account’s local data and media, and signs out. Server scan records are kept.',
       confirmLabel: t.resetConfirm,
     );
-    if (!ok) return;
-    appSettings.resetAllData();
-    await FoodRepository.instance.reset();
-    await FoodAccountMedia.clearCurrent();
-    await FoodAuthService.instance.signOut();
-    if (context.mounted) _snack(context, t.resetDone);
+    if (!ok || !context.mounted || generation != repo.accountGeneration) return;
+    try {
+      await FoodAuthService.instance.signOut();
+      await repo.purgeUid(owner);
+      await momentsStore.purgeOwner(owner);
+      await FoodAccountMedia.clearUid(owner);
+      if (repo.account.isSignedOut) {
+        appSettings.resetAllData();
+        await appSettings.persistIfDirty();
+      }
+      if (context.mounted) _snack(context, t.resetDone);
+    } catch (_) {
+      if (context.mounted) _snack(context, 'Could not finish resetting this device.');
+    }
   }
 
   Future<void> _exportBackup(BuildContext context) async {
+    final generation = FoodRepository.instance.accountGeneration;
     try {
       final stamp = DateTime.now().toIso8601String().split('T').first;
       final zip = await buildBackupZip();
-      if (!context.mounted) return;
+      if (!context.mounted || generation != FoodRepository.instance.accountGeneration) return;
       await shareFile(
         'eatinformed-backup-$stamp.zip',
         zip,
@@ -1107,94 +1279,109 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _exportAccount(BuildContext context) async {
+    final generation = FoodRepository.instance.accountGeneration;
     final acc = FoodRepository.instance.account;
-    if (acc.isGuest) {
-      _snack(context, 'Account export is only available for signed-in accounts.');
+    if (acc.isSignedOut || (acc.isGuest && acc.uid == 'guest-local')) {
+      _snack(context, 'Account export is only available after a remote session exists.');
       return;
     }
     final ok = await askConfirm(
       context,
       title: 'Export Account Data',
       body:
-          'This will download a JSON file containing your profile, scan history, allergies, and milestones.',
+          'This will download a JSON file containing your profile, paginated scan history, allergies, and milestones.',
       confirmLabel: 'Export',
     );
-    if (!ok) return;
+    if (!ok || !context.mounted || generation != FoodRepository.instance.accountGeneration) return;
     try {
-      final token = await FoodAuthService.instance.getSessionToken();
-      if (token == null) {
-        if (context.mounted) _snack(context, 'Session expired. Please sign in again.');
-        return;
-      }
-      final response = await http.post(
-        Uri.parse('${FoodAuthService.defaultApiOrigin}/api/profile'),
-        headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-        body: jsonEncode({}),
-      );
-      if (response.statusCode != 200) throw Exception('Export failed: ${response.statusCode}');
+      final exported = await FoodAuthService.instance.exportServerAccountData();
+      if (!context.mounted || generation != FoodRepository.instance.accountGeneration) return;
       final stamp = DateTime.now().toIso8601String().split('T').first;
       await shareFile(
         'eatinformed-account-export-$stamp.json',
-        utf8.encode(response.body),
+        utf8.encode(jsonEncode(exported)),
         mime: 'application/json',
         subject: 'EatInformed account export',
       );
       if (context.mounted) _snack(context, 'Account data exported');
+    } on MobileAuthHttpException catch (e) {
+      if (context.mounted) {
+        _snack(
+          context,
+          e.statusCode == 401 ? 'Session expired. Please sign in again.' : 'Export failed: ${e.message}',
+        );
+      }
     } catch (e) {
-      if (context.mounted) _snack(context, 'Export failed: $e');
+      if (context.mounted) _snack(context, 'Export failed: ${e.toString().replaceFirst('Exception: ', '')}');
     }
   }
 
   Future<void> _deleteAccount(BuildContext context) async {
     final acc = FoodRepository.instance.account;
-    if (acc.isGuest) {
-      _snack(context, 'Account deletion is only available for signed-in accounts.');
+    final generation = FoodRepository.instance.accountGeneration;
+    final pendingReceipt = await FoodAuthService.instance.getPendingDeletionReceipt();
+    if (!context.mounted) return;
+    if (pendingReceipt == null && (acc.isSignedOut || (acc.isGuest && acc.uid == 'guest-local'))) {
+      _snack(
+        context,
+        acc.isGuest
+            ? 'Use Reset Guest Profile in Account to clear this local guest.'
+            : 'Sign in first before deleting an account.',
+      );
       return;
     }
     final ok = await askConfirm(
       context,
-      title: 'Delete Account',
-      body:
-          'This permanently deletes your account, profile, scan history, allergies, and all associated data. This action cannot be undone.',
-      confirmLabel: 'Delete Permanently',
+      title: pendingReceipt != null ? 'Resume Account Deletion' : 'Delete Account',
+      body: pendingReceipt != null
+          ? 'A previous deletion is still pending cleanup on the server. Resume permanent deletion now?'
+          : acc.isGuest
+          ? 'This permanently deletes your guest server account, profile, scan history, and cached media.'
+          : 'This permanently deletes your account, profile, scan history, allergies, and all associated data. This action cannot be undone.',
+      confirmLabel: pendingReceipt != null ? 'Resume Deletion' : 'Delete Permanently',
     );
     if (!ok || !context.mounted) return;
-    final confirmOk = await askConfirm(
-      context,
-      title: 'Confirm Deletion',
-      body: 'Are you absolutely sure? All your data will be permanently deleted.',
-      confirmLabel: 'Yes, Delete My Account',
-    );
-    if (!confirmOk) return;
-    try {
-      final token = await FoodAuthService.instance.getSessionToken();
-      if (token == null) {
-        if (context.mounted) _snack(context, 'Session expired. Please sign in again.');
-        return;
-      }
-      final response = await http.delete(
-        Uri.parse('${FoodAuthService.defaultApiOrigin}/api/profile'),
-        headers: {'Authorization': 'Bearer $token'},
+    if (pendingReceipt == null) {
+      final confirmOk = await askConfirm(
+        context,
+        title: 'Confirm Deletion',
+        body: 'Are you absolutely sure? All your data will be permanently deleted.',
+        confirmLabel: 'Yes, Delete My Account',
       );
-      if (response.statusCode != 200) throw Exception('Deletion failed: ${response.statusCode}');
-      await FoodAuthService.instance.signOut();
-      await FoodRepository.instance.reset();
-      await FoodAccountMedia.clearCurrent();
-      appSettings.resetAllData();
-      if (context.mounted) _snack(context, 'Account deleted');
+      if (!confirmOk || !context.mounted) return;
+    }
+    if (generation != FoodRepository.instance.accountGeneration) return;
+    try {
+      await FoodAuthService.instance.deleteAccountOnServer();
+      if (!FoodRepository.instance.account.isActiveSession) {
+        appSettings.clearProfileForSignOut();
+      }
+      if (context.mounted) _snack(context, 'Account permanently deleted');
+    } on MobileAuthHttpException catch (e) {
+      if (!context.mounted) return;
+      if (e.isRecentLoginRequired) {
+        _snack(context, 'For security, sign in again right before deleting your account.');
+      } else if (e.isDeletionIncomplete) {
+        _snack(context, 'Deletion is pending. Use Resume account deletion to finish.');
+      } else {
+        _snack(context, 'Deletion failed: ${e.message}');
+      }
     } catch (e) {
-      if (context.mounted) _snack(context, 'Deletion failed: $e');
+      if (context.mounted) {
+        _snack(context, 'Deletion failed: ${e.toString().replaceFirst('Exception: ', '')}');
+      }
     }
   }
 
   Future<void> _importBackup(BuildContext context) async {
+    final generation = FoodRepository.instance.accountGeneration;
     final ok = await askConfirm(
       context,
       title: t.importBackup,
       body: t.importHint,
       confirmLabel: t.chooseFile,
     );
-    if (!ok) return;
+    if (!ok || !context.mounted || generation != FoodRepository.instance.accountGeneration) return;
 
     Uint8List? bytes;
     try {
@@ -1210,7 +1397,7 @@ class SettingsScreen extends StatelessWidget {
       bytes = null;
     }
 
-    if (!context.mounted) return;
+    if (!context.mounted || generation != FoodRepository.instance.accountGeneration) return;
     if (bytes == null) {
       _snack(context, t.backupFailed);
       return;
@@ -1375,11 +1562,7 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {}
   }
 
-  Future<bool?> _promptAllergyConflict(
-    BuildContext context,
-    AppColors gc,
-    PendingAllergyConflict conflict,
-  ) {
+  Future<bool?> _promptAllergyConflict(BuildContext context, AppColors gc, PendingAllergyConflict conflict) {
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1400,7 +1583,10 @@ class SettingsScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Import Guest', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent)),
+            child: Text(
+              'Import Guest',
+              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent),
+            ),
           ),
         ],
       ),
@@ -1520,15 +1706,16 @@ class _Category {
   final String id;
   final IconData icon;
   final String title;
-  final List<(String, IconData)> rows;
+  final List<({String id, String label, IconData icon})> rows;
 }
 
 String? _flashPending;
+final ValueNotifier<int> _flashSeq = ValueNotifier<int>(0);
 
 class _Flash extends StatefulWidget {
-  const _Flash({required this.label, required this.child});
+  const _Flash({required this.id, required this.child});
 
-  final String label;
+  final String id;
   final Widget child;
 
   @override
@@ -1541,30 +1728,43 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
     duration: const Duration(milliseconds: 220),
     reverseDuration: const Duration(milliseconds: 900),
   );
-  Timer? _off;
+  int _trigger = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    if (_flashPending != widget.label) return;
+  void _triggerIfMatched() {
+    if (_flashPending != widget.id) return;
     _flashPending = null;
-    _off = Timer(const Duration(milliseconds: 320), () async {
-      if (!mounted) return;
+    final trigger = ++_trigger;
+    final sequence = _flashSeq.value;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || trigger != _trigger || sequence != _flashSeq.value) return;
       await Scrollable.ensureVisible(
         context,
         alignment: 0.4,
-        duration: const Duration(milliseconds: 480),
+        duration: const Duration(milliseconds: 420),
         curve: Curves.easeOutCubic,
       );
-      if (!mounted) return;
-      await _glow.forward();
+      if (!mounted || trigger != _trigger || sequence != _flashSeq.value) return;
+      await _glow.forward(from: 0);
       if (mounted) _glow.reverse();
     });
   }
 
   @override
+  void initState() {
+    super.initState();
+    _flashSeq.addListener(_triggerIfMatched);
+    _triggerIfMatched();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Flash oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _triggerIfMatched();
+  }
+
+  @override
   void dispose() {
-    _off?.cancel();
+    _flashSeq.removeListener(_triggerIfMatched);
     _glow.dispose();
     super.dispose();
   }
@@ -1656,95 +1856,120 @@ class _SettingsHomeState extends State<_SettingsHome> {
       .replaceAll(RegExp('[óòö]'), 'o')
       .replaceAll(RegExp('[úùü]'), 'u');
 
-  void _go(_Category c, String? row) {
+  static const _searchAliases = {
+    'account.sign_out': 'logout log out sign out',
+    'data.export_account': 'export download account data history',
+    'data.delete_account': 'delete erase account',
+    'general.theme': 'dark light amoled appearance',
+    'performance.blur': 'blur glass transparency',
+    'performance.motion': 'calm motion reduce animation',
+    'performance.graphics': 'graphics rendering compatibility',
+    'training.allergies': 'allergies allergens intolerance',
+  };
+
+  void _go(_Category c, String? rowId) {
     _focus.unfocus();
-    _flashPending = row;
+    if (rowId != null && rowId.startsWith('performance.')) {
+      widget.screen._performanceSheet(context, flashId: rowId);
+      return;
+    }
+    _flashPending = rowId;
+    _flashSeq.value++;
     SettingsScreen._openCategory(c.id);
   }
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final cats = widget.screen._categories();
-    final q = _plain(_query.text.trim());
-    final searching = q.isNotEmpty || _focus.hasFocus;
-    final hits = <(_Category, String, IconData)>[
-      if (q.isNotEmpty)
-        for (final c in cats)
-          for (final r in c.rows)
-            if (_plain(r.$1).contains(q) || _plain(c.title).contains(q)) (c, r.$1, r.$2),
-    ];
+    return ListenableBuilder(
+      listenable: FoodRepository.instance,
+      builder: (context, _) {
+        final cats = widget.screen._categories();
+        final terms = _plain(_query.text.trim()).split(RegExp(r'\s+'));
+        // Keep section cards visible while search bar is focused with empty query (MF-007).
+        final searching = terms.first.isNotEmpty;
+        final hits = <(_Category, ({String id, String label, IconData icon}))>[
+          if (searching)
+            for (final c in cats)
+              for (final r in c.rows)
+                if (terms.every(
+                  (term) => _plain('${r.label} ${c.title} ${_searchAliases[r.id] ?? ''}').contains(term),
+                ))
+                  (c, r),
+        ];
 
-    final pad = MediaQuery.paddingOf(context).top;
-    final titleTop = pad + 12 + _back + 18;
-    final pillTop = titleTop + _titleSize * 1.05 + 18;
+        final pad = MediaQuery.paddingOf(context).top;
+        final titleTop = pad + 12 + _back + 18;
+        final pillTop = titleTop + _titleSize * 1.05 + 18;
 
-    return RiseScope(
-      id: 'settings',
-      once: false,
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _focus.unfocus,
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              key: const PageStorageKey('settings-home'),
-              controller: _scroll,
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.fromLTRB(20, pillTop + _pill + 18, 20, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: riseAll([
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, a) => FadeTransition(
-                      opacity: a,
-                      child: SlideTransition(
-                        position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(a),
-                        child: child,
-                      ),
-                    ),
-                    child: searching
-                        ? _results(gc, hits, q.isEmpty)
-                        : Column(
-                            key: const ValueKey('cats'),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final (g, label) in [
-                                (const {'account', 'training', 'general'}, t.settingsGroupApp),
-                                (const {'data', 'support', 'about'}, t.settingsGroupData),
-                              ]) ...[
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(4, 6, 0, 10),
-                                  child: Text(
-                                    label.toUpperCase(),
-                                    style: AppTheme.f(
-                                      10.5,
-                                      weight: FontWeight.w700,
-                                      color: gc.textTertiary,
-                                      letterSpacing: 1.4,
-                                    ),
-                                  ),
-                                ),
-                                for (final c in cats.where((c) => g.contains(c.id))) ...[
-                                  Rise(index: cats.indexOf(c) + 2, child: _bubble(gc, c)),
-                                  const SizedBox(height: 10),
-                                ],
-                                const SizedBox(height: 12),
-                              ],
-                            ],
+        return RiseScope(
+          id: 'settings',
+          once: false,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _focus.unfocus,
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  key: const PageStorageKey('settings-home'),
+                  controller: _scroll,
+                  clipBehavior: Clip.none,
+                  padding: EdgeInsets.fromLTRB(20, pillTop + _pill + 18, 20, 40),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: riseAll([
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(a),
+                            child: child,
                           ),
+                        ),
+                        child: searching
+                            ? _results(gc, hits, false)
+                            : Column(
+                                key: const ValueKey('cats'),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final (g, label) in [
+                                    (const {'account', 'training', 'general'}, t.settingsGroupApp),
+                                    (const {'data', 'support', 'about'}, t.settingsGroupData),
+                                  ]) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(4, 6, 0, 10),
+                                      child: Text(
+                                        label.toUpperCase(),
+                                        style: AppTheme.f(
+                                          10.5,
+                                          weight: FontWeight.w700,
+                                          color: gc.textTertiary,
+                                          letterSpacing: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                    for (final c in cats.where((c) => g.contains(c.id))) ...[
+                                      Rise(index: cats.indexOf(c) + 2, child: _bubble(gc, c)),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    const SizedBox(height: 12),
+                                  ],
+                                ],
+                              ),
+                      ),
+                    ]),
                   ),
-                ]),
-              ),
+                ),
+                Positioned.fill(child: IgnorePointer(child: _bar(pad))),
+                _header(gc, pad, titleTop, pillTop),
+              ],
             ),
-            Positioned.fill(child: IgnorePointer(child: _bar(pad))),
-            _header(gc, pad, titleTop, pillTop),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1886,11 +2111,10 @@ class _SettingsHomeState extends State<_SettingsHome> {
               textInputAction: TextInputAction.search,
               style: AppTheme.f(16, weight: FontWeight.w500, color: gc.text),
               cursorColor: gc.text,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
+              decoration: AppTheme.embeddedInputDecoration(
                 hintText: t.settingsSearch,
                 hintStyle: AppTheme.f(16, weight: FontWeight.w500, color: gc.textTertiary),
+                isCollapsed: true,
               ),
             ),
           ),
@@ -1899,8 +2123,12 @@ class _SettingsHomeState extends State<_SettingsHome> {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutBack,
             child: GestureDetector(
-              onTap: () => setState(_query.clear),
-              child: Icon(PhosphorIconsRegular.xCircle, size: 20, color: gc.textSecondary),
+              behavior: HitTestBehavior.opaque,
+              onTap: _query.text.isEmpty ? null : () => setState(_query.clear),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(PhosphorIconsRegular.xCircle, size: 20, color: gc.textSecondary),
+              ),
             ),
           ),
         ],
@@ -1948,7 +2176,11 @@ class _SettingsHomeState extends State<_SettingsHome> {
     );
   }
 
-  Widget _results(AppColors gc, List<(_Category, String, IconData)> hits, bool empty) {
+  Widget _results(
+    AppColors gc,
+    List<(_Category, ({String id, String label, IconData icon}))> hits,
+    bool empty,
+  ) {
     if (empty) return const SizedBox(key: ValueKey('blank'), height: 200);
     if (hits.isEmpty) {
       return Padding(
@@ -1967,21 +2199,21 @@ class _SettingsHomeState extends State<_SettingsHome> {
         for (var i = 0; i < hits.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
           Pressable(
-            onTap: () => _go(hits[i].$1, hits[i].$2),
+            onTap: () => _go(hits[i].$1, hits[i].$2.id),
             scale: 0.975,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(20)),
               child: Row(
                 children: [
-                  _circle(gc, hits[i].$3, size: 38),
+                  _circle(gc, hits[i].$2.icon, size: 38),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          hits[i].$2,
+                          hits[i].$2.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.f(16, weight: FontWeight.w600, color: gc.text),

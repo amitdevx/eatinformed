@@ -10,12 +10,14 @@ import '../services/food_scan_service.dart';
 import '../services/label_intelligence.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../widgets/dialogs.dart';
 import '../widgets/entrance.dart';
 import '../widgets/food_result/additive_metadata_and_actions.dart';
 import '../widgets/food_result/allergen_and_notes_card.dart';
 import '../widgets/food_result/composition_section.dart';
 import '../widgets/food_result/ingredient_explorer_card.dart';
 import '../widgets/food_result/nutrition_calculator_section.dart';
+import '../widgets/photo_source_sheet.dart';
 import '../widgets/sheet_page.dart';
 import '../widgets/ui_kit.dart';
 import 'food_compare_screen.dart';
@@ -119,6 +121,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
   late FoodScanResult _result = widget.result;
   bool _catalogReady = false;
   bool _enriching = false;
+  String? _pendingEnrichKey;
+  String? _pendingEnrichPanelType;
+  String? _pendingEnrichPath;
 
   FoodScanResult get result => _result;
   VoidCallback? get onRetake => widget.onRetake;
@@ -132,7 +137,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
   }
 
   Future<void> _handleEnrichPanel(String panelType) async {
-    if (_enriching) return;
+    if (_enriching || _result.isFixture) return;
     if (widget.onEnrichPanel != null) {
       setState(() => _enriching = true);
       try {
@@ -149,41 +154,102 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
       return;
     }
 
-    final picker = ImagePicker();
-    final XFile? picked = await picker.pickImage(source: ImageSource.camera, maxWidth: 2048, maxHeight: 2048) ??
-        await picker.pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048);
-    if (picked == null ||
-        !mounted ||
-        FoodRepository.instance.account.uid != _ownerUid ||
-        FoodRepository.instance.accountGeneration != _ownerGeneration) {
-      return;
-    }
+    // Disclose 1-credit enrichment cost before capturing/uploading another panel (D7-024).
+    final approved = await askConfirm(
+      context,
+      title: 'Add ${panelType[0].toUpperCase()}${panelType.substring(1)} Panel?',
+      body: 'Adding another panel photo analyzes it with your existing scan and uses 1 scan credit.',
+      confirmLabel: 'Choose Photo (1 Credit)',
+    );
+    if (!approved || !mounted) return;
+
     setState(() => _enriching = true);
     final gc = context.gc;
     try {
-      final submission = await FoodScanService.instance.enrichScanPanel(
-        File(picked.path),
-        baseScanId: _result.scanId,
-        panelType: panelType,
-      );
+      final source = await pickPhotoSource(context);
+      if (source == null || !mounted) return;
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(source: source, maxWidth: 2048, maxHeight: 2048);
+      if (picked == null ||
+          !mounted ||
+          FoodRepository.instance.account.uid != _ownerUid ||
+          FoodRepository.instance.accountGeneration != _ownerGeneration) {
+        return;
+      }
+      if (_pendingEnrichPath != picked.path || _pendingEnrichPanelType != panelType) {
+        _pendingEnrichPath = picked.path;
+        _pendingEnrichPanelType = panelType;
+        _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
+      }
+      FoodScanSubmission submission;
+      try {
+        submission = await FoodScanService.instance.enrichScanPanel(
+          File(picked.path),
+          baseScanId: _result.scanId,
+          panelType: panelType,
+          idempotencyKey: _pendingEnrichKey,
+        );
+      } on FoodScanFailure catch (e) {
+        if (e.code == 'panel_conflict' && mounted) {
+          final forceMerge = await askConfirm(
+            context,
+            title: 'Different Product Details Detected',
+            body: '${e.message} Merge this panel anyway?',
+            confirmLabel: 'Merge Anyway',
+          );
+          if (!forceMerge || !mounted) return;
+          _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
+          submission = await FoodScanService.instance.enrichScanPanel(
+            File(picked.path),
+            baseScanId: _result.scanId,
+            panelType: panelType,
+            idempotencyKey: _pendingEnrichKey,
+            confirmConflict: true,
+          );
+        } else {
+          rethrow;
+        }
+      }
       if (!mounted ||
           FoodRepository.instance.account.uid != _ownerUid ||
           FoodRepository.instance.accountGeneration != _ownerGeneration) {
         return;
       }
-      FoodRepository.instance.mergeHistoryDetail(submission.result);
-      setState(() => _result = submission.result);
+      // Preserve primary image path & per-panel local photo metadata on enriched result (D7-029).
+      final existingPanelImages = Map<String, dynamic>.from(
+        (_result.labelDetails?['localPanelImages'] as Map?) ?? const {},
+      );
+      if (_result.imagePath != null && _result.imagePath!.isNotEmpty) {
+        existingPanelImages.putIfAbsent('primary', () => _result.imagePath!);
+      }
+      existingPanelImages[panelType] = picked.path;
+      final mergedDetails = {
+        ...?submission.result.labelDetails,
+        'localPanelImages': existingPanelImages,
+      };
+      final hydrated = submission.result.copyWith(
+        imagePath: _result.imagePath ?? picked.path,
+        labelDetails: mergedDetails,
+      );
+      _pendingEnrichKey = null;
+      _pendingEnrichPath = null;
+      _pendingEnrichPanelType = null;
+      FoodRepository.instance.mergeHistoryDetail(hydrated);
+      setState(() => _result = hydrated);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            'Added $panelType panel cleanly (Rev ${submission.result.revision}).',
+            'Added $panelType panel cleanly (Rev ${hydrated.revision}).',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
       );
     } catch (error) {
       if (!mounted) return;
+      if (error is FoodScanFailure && error.terminal) {
+        _pendingEnrichKey = null;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: gc.bgRaised,

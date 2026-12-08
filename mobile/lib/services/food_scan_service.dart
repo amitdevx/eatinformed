@@ -14,10 +14,22 @@ import 'text_folding.dart';
 
 typedef ScanRequestHandler = Future<Map<String, dynamic>> Function(String imageBase64, String idempotencyKey);
 typedef EnrichPanelHandler =
-    Future<Map<String, dynamic>> Function(String baseScanId, String panelType, String imageBase64, String idempotencyKey);
+    Future<Map<String, dynamic>> Function(
+      String baseScanId,
+      String panelType,
+      String imageBase64,
+      String idempotencyKey,
+    );
 typedef HistoryRequestHandler =
     Future<Map<String, dynamic>> Function(String method, {String? cursor, String? id});
 typedef QuotaRequestHandler = Future<Map<String, dynamic>> Function();
+
+class FoodHistoryChanged implements Exception {
+  const FoodHistoryChanged();
+
+  @override
+  String toString() => 'History changed. Refresh the list.';
+}
 
 class FoodScanFailure implements Exception {
   const FoodScanFailure(
@@ -34,7 +46,8 @@ class FoodScanFailure implements Exception {
   final String? requestId;
   final String? retryDisposition;
 
-  String get displayMessage => requestId == null || requestId!.isEmpty ? message : '$message (Ref: $requestId)';
+  String get displayMessage =>
+      requestId == null || requestId!.isEmpty ? message : '$message (Ref: $requestId)';
 
   @override
   String toString() => message;
@@ -76,6 +89,7 @@ class AdditiveCatalogEntry {
     required this.code,
     required this.category,
     required this.foldedName,
+    required this.nameAliases,
     required this.normalizedCodes,
   });
 
@@ -83,14 +97,12 @@ class AdditiveCatalogEntry {
   final String code;
   final String category;
   final String foldedName;
+  final List<String> nameAliases;
   final Set<String> normalizedCodes;
 }
 
 class AdditiveInspection {
-  const AdditiveInspection({
-    required this.matchedEntries,
-    required this.unrecognizedCodes,
-  });
+  const AdditiveInspection({required this.matchedEntries, required this.unrecognizedCodes});
 
   final List<AdditiveCatalogEntry> matchedEntries;
   final List<String> unrecognizedCodes;
@@ -145,7 +157,10 @@ class _AdditiveCatalog {
     final folded = foldText(name).trim();
     final aliases = <String>{};
     if (folded.isNotEmpty) aliases.add(folded);
-    final withoutParen = folded.replaceAll(RegExp(r'\s*\([^)]*\)'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final withoutParen = folded
+        .replaceAll(RegExp(r'\s*\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     if (withoutParen.isNotEmpty && withoutParen.contains('/')) {
       final parts = withoutParen.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
       final tailWords = parts.isNotEmpty ? parts.last.split(' ') : const <String>[];
@@ -167,7 +182,45 @@ class _AdditiveCatalog {
         aliases.add(inner);
       }
     }
+    if (folded.contains('sodium hydrogen carbonate')) {
+      aliases.add('sodium bicarbonate');
+    }
     return aliases.toList();
+  }
+
+  static Future<List<AdditiveCatalogEntry>> getCatalog() async {
+    await load();
+    return List<AdditiveCatalogEntry>.unmodifiable(_entries ?? const []);
+  }
+
+  /// Catalog screen search matching folded aliases, INS/E normalized codes, and categories
+  /// consistently with scanner additive detection while avoiding false nutrient hits (MF-005).
+  static bool matchesSearchQuery(AdditiveCatalogEntry entry, String rawQuery) {
+    final q = foldText(rawQuery.trim());
+    if (q.isEmpty) return true;
+    final foldedCategory = foldText(entry.category);
+    if (entry.foldedName.contains(q) || foldedCategory.contains(q)) return true;
+    if (entry.nameAliases.any((alias) => alias.contains(q))) return true;
+    final compactQuery = q.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (compactQuery.isNotEmpty) {
+      if (entry.nameAliases.any(
+        (alias) => alias.replaceAll(RegExp(r'[^a-z0-9]'), '').contains(compactQuery),
+      )) {
+        return true;
+      }
+    }
+    if (!q.startsWith('vitamin')) {
+      final codeCore = normalizeCodeCore(q);
+      final looksLikeCode =
+          RegExp(r'^(?:e|ins)\s*[\-]?\s*[0-9]').hasMatch(q) ||
+          RegExp(r'^[0-9]{3,4}[a-z]*$').hasMatch(codeCore);
+      if (looksLikeCode && codeCore.isNotEmpty) {
+        if (entry.normalizedCodes.any((c) => c == codeCore || c.startsWith(codeCore))) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   static Future<void> load() async {
@@ -195,6 +248,7 @@ class _AdditiveCatalog {
         code: code,
         category: category,
         foldedName: foldText(name),
+        nameAliases: _buildNameAliases(name),
         normalizedCodes: extractNormalizedCodes(code),
       );
     }).toList();
@@ -252,19 +306,23 @@ class _AdditiveCatalog {
   /// Matches ingredients against known additives with normalized INS/E codes (UI-036, EI-021).
   static List<String> matchAdditives(List<String> ingredients) {
     final result = inspect(ingredients);
-    return [
-      for (final e in result.matchedEntries) e.name,
-      ...result.unrecognizedCodes,
-    ];
+    return [for (final e in result.matchedEntries) e.name, ...result.unrecognizedCodes];
   }
 }
 
 class FoodHistoryPage {
-  const FoodHistoryPage({required this.scans, this.nextCursor, this.totalScans, this.lifetimeScans});
+  const FoodHistoryPage({
+    required this.scans,
+    this.nextCursor,
+    this.totalScans,
+    this.lifetimeScans,
+    this.historyEpoch,
+  });
   final List<FoodScanResult> scans;
   final String? nextCursor;
   final int? totalScans;
   final int? lifetimeScans;
+  final int? historyEpoch;
 }
 
 class FoodScanService {
@@ -272,8 +330,15 @@ class FoodScanService {
   static final FoodScanService instance = FoodScanService._();
 
   /// Inspects extracted ingredients & server tags against normalized E/INS catalog (UI-036).
-  static AdditiveInspection inspectAdditives(List<String> ingredients, {List<String> serverAdditives = const []}) =>
-      _AdditiveCatalog.inspect(ingredients, serverAdditives: serverAdditives);
+  static AdditiveInspection inspectAdditives(
+    List<String> ingredients, {
+    List<String> serverAdditives = const [],
+  }) => _AdditiveCatalog.inspect(ingredients, serverAdditives: serverAdditives);
+
+  static Future<List<AdditiveCatalogEntry>> getAdditiveCatalog() => _AdditiveCatalog.getCatalog();
+
+  static bool matchesAdditiveSearchQuery(AdditiveCatalogEntry entry, String query) =>
+      _AdditiveCatalog.matchesSearchQuery(entry, query);
 
   /// Ensures bundled additive catalog is loaded before synchronous inspection.
   static Future<void> ensureAdditiveCatalogLoaded() => _AdditiveCatalog.load();
@@ -339,7 +404,8 @@ class FoodScanService {
     }
     final ingredientsList = (data['ingredients'] as List?)?.map((e) => e.toString()).toList() ?? [];
     final rawWarnings = (data['warnings'] as List?)?.map((e) => e.toString()).toList() ?? [];
-    final serverAdditives = (data['additives'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
+    final serverAdditives =
+        (data['additives'] as List?)?.map((e) => e.toString()).toList() ?? const <String>[];
     final localDerived = _AdditiveCatalog.matchAdditives(ingredientsList);
     final derivedAdditives = <String>{...serverAdditives, ...localDerived}.toList();
     final evidence = data['allergenEvidence'] is Map ? data['allergenEvidence'] as Map : const {};
@@ -369,8 +435,12 @@ class FoodScanService {
     }
     final rawBrand = data['brand']?.toString().trim();
     final isSummary = data['isSummary'] == true;
-    final rawLabelDetails = data['labelDetails'] is Map ? Map<String, dynamic>.from(data['labelDetails'] as Map) : null;
-    final rawLabelSummary = data['labelDetailsSummary'] is Map ? Map<String, dynamic>.from(data['labelDetailsSummary'] as Map) : null;
+    final rawLabelDetails = data['labelDetails'] is Map
+        ? Map<String, dynamic>.from(data['labelDetails'] as Map)
+        : null;
+    final rawLabelSummary = data['labelDetailsSummary'] is Map
+        ? Map<String, dynamic>.from(data['labelDetailsSummary'] as Map)
+        : null;
     final rev = (data['revision'] as num?)?.toInt() ?? (rawLabelDetails?['revision'] as num?)?.toInt() ?? 1;
     return FoodScanResult(
       scanId: scanId,
@@ -402,7 +472,9 @@ class FoodScanService {
       isSummary: isSummary,
       summaryIngredientCount: isSummary ? (data['ingredientCount'] as num?)?.toInt() : null,
       summaryWarningCount: isSummary ? (data['warningCount'] as num?)?.toInt() : null,
-      summaryHasAdditives: isSummary ? (data['hasAdditives'] is bool ? data['hasAdditives'] as bool : null) : null,
+      summaryHasAdditives: isSummary
+          ? (data['hasAdditives'] is bool ? data['hasAdditives'] as bool : null)
+          : null,
       scannedAt:
           scannedAtOverride ??
           DateTime.tryParse(data['scannedAt'] as String? ?? '')?.toLocal() ??
@@ -429,14 +501,18 @@ class FoodScanService {
     final warnings = result['warnings'];
     final evidence = result['allergenEvidence'];
     final nutrition = result['nutrition'];
-    final hasContains = evidence is Map &&
+    final hasContains =
+        evidence is Map &&
         ((evidence['containsStatements'] is List && (evidence['containsStatements'] as List).isNotEmpty) ||
-            (evidence['mayContainStatements'] is List && (evidence['mayContainStatements'] as List).isNotEmpty));
-    final hasNutrition = nutrition is Map &&
+            (evidence['mayContainStatements'] is List &&
+                (evidence['mayContainStatements'] as List).isNotEmpty));
+    final hasNutrition =
+        nutrition is Map &&
         ((nutrition['nutrients'] is List && (nutrition['nutrients'] as List).isNotEmpty) ||
             (nutrition['rawText'] is String && (nutrition['rawText'] as String).trim().isNotEmpty));
     final ld = result['labelDetails'];
-    final hasV2Details = ld is Map &&
+    final hasV2Details =
+        ld is Map &&
         ((ld['nutritionTables'] is List && (ld['nutritionTables'] as List).isNotEmpty) ||
             (ld['ingredientsRaw'] is String && (ld['ingredientsRaw'] as String).trim().isNotEmpty));
     return nonGenericName ||
@@ -479,15 +555,24 @@ class FoodScanService {
       nextCursor: response['nextCursor'] is String ? response['nextCursor'] as String : null,
       totalScans: response['totalScans'] is int ? response['totalScans'] as int : null,
       lifetimeScans: response['lifetimeScans'] is int ? response['lifetimeScans'] as int : null,
+      historyEpoch: response['historyEpoch'] is int ? response['historyEpoch'] as int : null,
     );
   }
 
   Future<FoodHistoryPage> loadHistory({String? cursor, bool summary = true}) async {
-    final token = await FoodAuthService.instance.ensureAuthenticatedSession(
-      allowGuestCreation: FoodRepository.instance.account.isGuest,
-    );
-    final ownerUid = FoodRepository.instance.account.uid;
-    final ownerGeneration = FoodRepository.instance.accountGeneration;
+    final repo = FoodRepository.instance;
+    final owner = repo.account;
+    final ownerUid = owner.uid;
+    final ownerGeneration = repo.accountGeneration;
+    if (owner.isGuest && ownerUid == 'guest-local' && testHistoryHandler == null) {
+      return const FoodHistoryPage(scans: []);
+    }
+    final token = testHistoryHandler == null
+        ? await FoodAuthService.instance.ensureAuthenticatedSession()
+        : '';
+    if (ownerGeneration != repo.accountGeneration) {
+      throw StateError('Account changed. Refresh History.');
+    }
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
@@ -505,11 +590,15 @@ class FoodScanService {
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) {
       throw const FormatException('Invalid scan record.');
     }
-    final token = await FoodAuthService.instance.ensureAuthenticatedSession(
-      allowGuestCreation: FoodRepository.instance.account.isGuest,
-    );
-    final ownerUid = FoodRepository.instance.account.uid;
-    final ownerGeneration = FoodRepository.instance.accountGeneration;
+    final repo = FoodRepository.instance;
+    final ownerUid = repo.account.uid;
+    final ownerGeneration = repo.accountGeneration;
+    final token = testHistoryHandler == null
+        ? await FoodAuthService.instance.ensureAuthenticatedSession()
+        : '';
+    if (ownerGeneration != repo.accountGeneration) {
+      throw StateError('Account changed. Refresh History to view this scan.');
+    }
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
@@ -530,20 +619,32 @@ class FoodScanService {
     return decodeScanResult(map, scanIdOverride: scanId, scannedAtOverride: scannedAt);
   }
 
-  Future<void> deleteHistoryScan(String scanId) async {
-    final token = await FoodAuthService.instance.ensureAuthenticatedSession(
-      allowGuestCreation: FoodRepository.instance.account.isGuest,
-    );
-    final ownerUid = FoodRepository.instance.account.uid;
+  Future<int?> deleteHistoryScan(String scanId) async {
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(scanId)) throw Exception('Invalid scan record.');
-    if (testHistoryHandler != null) {
-      await testHistoryHandler!('DELETE', id: scanId);
-    } else {
-      await _historyRequest('DELETE', token, id: scanId);
-    }
-    if (FoodRepository.instance.account.uid != ownerUid) {
-      throw Exception('Account changed. Refresh History before deleting a scan.');
-    }
+    final repo = FoodRepository.instance;
+    final generation = repo.accountGeneration;
+    final token = await FoodAuthService.instance.ensureAuthenticatedSession();
+    if (generation != repo.accountGeneration) throw StateError('Account changed. Refresh History.');
+    final response = testHistoryHandler != null
+        ? await testHistoryHandler!('DELETE', id: scanId)
+        : await _historyRequest('DELETE', token, id: scanId);
+    if (generation != repo.accountGeneration) throw StateError('Account changed. Refresh History.');
+    return response['totalScans'] is int ? response['totalScans'] as int : null;
+  }
+
+  Future<({int? epoch, int? total})> deleteAllServerHistory() async {
+    final repo = FoodRepository.instance;
+    final generation = repo.accountGeneration;
+    final token = await FoodAuthService.instance.ensureAuthenticatedSession();
+    if (generation != repo.accountGeneration) throw StateError('Account changed. Refresh History.');
+    final response = testHistoryHandler != null
+        ? await testHistoryHandler!('DELETE', id: 'ALL')
+        : await _historyRequest('DELETE', token, deleteAll: true);
+    if (generation != repo.accountGeneration) throw StateError('Account changed. Refresh History.');
+    return (
+      epoch: response['historyEpoch'] is int ? response['historyEpoch'] as int : null,
+      total: response['totalScans'] is int ? response['totalScans'] as int : null,
+    );
   }
 
   Future<FoodQuotaStatus> loadQuotaStatus() async {
@@ -591,9 +692,12 @@ class FoodScanService {
     String? cursor,
     String? id,
     bool summary = false,
+    bool deleteAll = false,
   }) async {
     final String query;
-    if (method == 'DELETE') {
+    if (method == 'DELETE' && deleteAll) {
+      query = '?all=true';
+    } else if (method == 'DELETE') {
       query = '?id=${Uri.encodeQueryComponent(id!)}';
     } else if (id != null) {
       query = '?id=${Uri.encodeQueryComponent(id)}';
@@ -610,6 +714,9 @@ class FoodScanService {
       headers: {'Authorization': 'Bearer $token'},
     );
     final decoded = result.body;
+    if (result.statusCode == 409 && decoded['code'] == 'history_changed') {
+      throw const FoodHistoryChanged();
+    }
     if (result.statusCode != 200) {
       throw Exception(decoded['error'] is String ? decoded['error'] as String : 'History request failed.');
     }
@@ -720,9 +827,14 @@ class FoodScanService {
     required String baseScanId,
     required String panelType,
     String? idempotencyKey,
+    bool confirmConflict = false,
   }) async {
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGeneration = FoodRepository.instance.accountGeneration;
+    // Check size metadata before reading full bytes into RAM (D7-022).
+    final fileSize = await imageFile.length();
+    if (fileSize <= 0) throw Exception('Selected image file is empty');
+    if (fileSize > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
     final source = await imageFile.readAsBytes();
     if (source.isEmpty) throw Exception('Selected image file is empty');
     if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
@@ -746,14 +858,12 @@ class FoodScanService {
       final resp = await FoodHttpClient.requestJson(
         'POST',
         Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan/enrich'),
-        headers: {
-          'Idempotency-Key': key,
-          'Authorization': 'Bearer $token',
-        },
+        headers: {'Idempotency-Key': key, 'Authorization': 'Bearer $token'},
         jsonBody: {
           'baseScanId': baseScanId,
           'panelType': panelType,
           'image': base64Data,
+          if (confirmConflict) 'confirmConflict': true,
         },
         connectionTimeout: const Duration(seconds: 15),
         requestTimeout: const Duration(seconds: 65),
@@ -809,10 +919,7 @@ class FoodScanService {
     final result = await FoodHttpClient.requestJson(
       'POST',
       Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan'),
-      headers: {
-        'Idempotency-Key': idempotencyKey,
-        'Authorization': 'Bearer $token',
-      },
+      headers: {'Idempotency-Key': idempotencyKey, 'Authorization': 'Bearer $token'},
       jsonBody: {'image': imageBase64},
       connectionTimeout: const Duration(seconds: 15),
       requestTimeout: const Duration(seconds: 65),
@@ -824,7 +931,8 @@ class FoodScanService {
         if (code == 'attempt_throttled') {
           final throttle = decoded['attemptThrottle'];
           final nextAt = decoded['nextAvailableAt'] ?? (throttle is Map ? throttle['nextAvailableAt'] : null);
-          final retrySec = decoded['retryAfterSeconds'] ?? (throttle is Map ? throttle['retryAfterSeconds'] : null);
+          final retrySec =
+              decoded['retryAfterSeconds'] ?? (throttle is Map ? throttle['retryAfterSeconds'] : null);
           if (nextAt is num) {
             final time = DateTime.fromMillisecondsSinceEpoch(nextAt.toInt()).toLocal();
             throw FoodScanFailure(

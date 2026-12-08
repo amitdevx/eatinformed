@@ -2557,8 +2557,7 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'جم، وائٹ بورڈ، پلیٹوں کی ترتیب کی تصویر لو۔ جو بھی یاد رکھنا ہو۔ یہ فون پر رہتی ہیں اور صرف تمہیں نظر آتی ہیں۔';
+  String get momentsEmptyHint => 'اپنے پاسپورٹ میں کھانوں یا کھانے کے پیکٹوں کی تصاویر شامل کریں۔';
 
   @override
   String get awardStreak100Line => 'لگاتار سو دن۔ یہ اب حوصلہ نہیں، یہ تمہاری پہچان ہے۔';

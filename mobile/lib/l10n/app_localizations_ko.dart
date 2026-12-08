@@ -2513,7 +2513,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint => '헬스장, 보드, 원판을 끼운 바 등 기억하고 싶은 것을 촬영하세요. 사진은 휴대전화에만 남고 본인만 볼 수 있습니다.';
+  String get momentsEmptyHint => '식사나 식품 포장 사진을 패스포트에 추가하세요.';
 
   @override
   String get awardStreak100Line => '100일 연속. 이제 동기가 아니라 습관입니다.';

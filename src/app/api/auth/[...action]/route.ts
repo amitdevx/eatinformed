@@ -203,12 +203,22 @@ export async function POST(request: NextRequest, context: Context) {
     if (!upstream.ok) {
       const providerCode = String(result.error?.message || 'UNKNOWN').split(' : ')[0];
       console.warn(JSON.stringify({ event: 'auth_provider_failure', requestId, status: upstream.status, code: providerCode }));
-      if (['OPERATION_NOT_ALLOWED', 'ADMIN_ONLY_OPERATION', 'CONFIGURATION_NOT_FOUND', 'API_KEY_INVALID', 'INVALID_API_KEY', 'PROJECT_NOT_FOUND'].includes(providerCode)) throw new ApiError(503, 'auth_provider_configuration', 'This sign-in method is unavailable. Please contact support.');
-      const conflict = result.error?.message === 'EMAIL_EXISTS';
-      if (isGoogle && upstream.status >= 500) {
-        // One-time challenge nonces remain intentionally consumed before upstream exchange (EI-102);
-        // callers must fetch a fresh challenge on retry.
-        throw new ApiError(503, 'auth_provider_unavailable', 'Google sign-in is temporarily unavailable. Start a fresh sign-in attempt.');
+      if (['OPERATION_NOT_ALLOWED', 'ADMIN_ONLY_OPERATION', 'CONFIGURATION_NOT_FOUND', 'API_KEY_INVALID', 'INVALID_API_KEY', 'PROJECT_NOT_FOUND'].includes(providerCode)) {
+        throw new ApiError(503, 'auth_provider_configuration', 'This sign-in method is unavailable. Please contact support.');
+      }
+      if (['USER_DISABLED', 'USER_NOT_FOUND', 'INVALID_REFRESH_TOKEN', 'TOKEN_EXPIRED'].includes(providerCode)) {
+        throw new ApiError(401, 'invalid_credentials', 'Your session is invalid or expired. Please sign in again.');
+      }
+      const conflict = providerCode === 'EMAIL_EXISTS';
+      if (upstream.status >= 500) {
+        // Transient upstream errors must not masquerade as 401 dead credentials (UF-006).
+        throw new ApiError(
+          503,
+          'auth_provider_unavailable',
+          isGoogle
+            ? 'Google sign-in is temporarily unavailable. Start a fresh sign-in attempt.'
+            : 'Authentication service is temporarily unavailable. Please retry.',
+        );
       }
       throw new ApiError(conflict ? 409 : upstream.status === 429 ? 429 : 401, conflict ? 'account_exists' : 'authentication_failed', conflict ? 'This account already exists. Sign in to it; guest records will remain separate.' : 'Authentication failed. Check your details or try again later.');
     }
@@ -233,6 +243,13 @@ export async function POST(request: NextRequest, context: Context) {
     }
     stage = 'load_identity';
     const user = await adminAuth.getUser(claims.uid);
+
+    if (adminDb) {
+      const deletedSnap = await adminDb.collection('deletedAccounts').doc(claims.uid).get();
+      if (deletedSnap.exists) {
+        throw new ApiError(409, 'account_deleting', 'This account has been deleted.');
+      }
+    }
 
     if (googleGuestUid && !existingGoogleAccount && claims.uid !== googleGuestUid) {
       throw new ApiError(409, 'account_link_failed', 'Google could not be linked to this guest account. Your guest data is unchanged; try another Google account or switch accounts explicitly.');

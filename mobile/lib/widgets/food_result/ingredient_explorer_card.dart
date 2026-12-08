@@ -42,22 +42,31 @@ class _IngredientExplorerCardState extends State<IngredientExplorerCard> {
     super.dispose();
   }
 
-  bool _matchesFilter(LabelIngredientNode node) {
-    if (_query.isNotEmpty && !node.rawText.toLowerCase().contains(_query)) {
-      return false;
-    }
-    return switch (_filter) {
-      _IngredientFilter.all => true,
-      _IngredientFilter.withPercent => node.percent != null || node.children.any((c) => c.percent != null),
-      _IngredientFilter.additives =>
-        node.additiveCodes.isNotEmpty || node.categories.contains('Additives & Flavourings'),
-      _IngredientFilter.allergenTerms => node.categories.contains('Dairy, Soy & Egg') ||
+  bool _matchesSelfFilterOnly(LabelIngredientNode node) => switch (_filter) {
+    _IngredientFilter.all => true,
+    _IngredientFilter.withPercent => node.percent != null,
+    _IngredientFilter.additives =>
+      node.additiveCodes.isNotEmpty || node.categories.contains('Additives & Flavourings'),
+    _IngredientFilter.allergenTerms =>
+      node.categories.contains('Dairy, Soy & Egg') ||
           node.categories.contains('Fruits, Nuts & Seeds') ||
-          RegExp(r'\b(wheat|barley|oats|rye|soy|milk|egg|peanut|almond|sesame|mustard|fish|shellfish)\b',
-                  caseSensitive: false)
-              .hasMatch(node.rawText),
-    };
+          RegExp(
+            r'\b(wheat|barley|oats|rye|soy|milk|egg|peanut|almond|sesame|mustard|fish|shellfish)\b',
+            caseSensitive: false,
+          ).hasMatch(node.rawText),
+  };
+
+  bool _nodeOrDescendantMatches(LabelIngredientNode node) {
+    final queryOk = _query.isEmpty || node.rawText.toLowerCase().contains(_query);
+    final filterOk = _matchesSelfFilterOnly(node);
+    if (queryOk && filterOk) return true;
+    return node.children.any(_nodeOrDescendantMatches);
   }
+
+  bool _hasMatchingDescendant(LabelIngredientNode node) =>
+      node.children.any(_nodeOrDescendantMatches);
+
+  bool _matchesFilter(LabelIngredientNode node) => _nodeOrDescendantMatches(node);
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +236,10 @@ class _IngredientExplorerCardState extends State<IngredientExplorerCard> {
               for (var i = 0; i < visibleNodes.length; i++)
                 _IngredientNodeRow(
                   node: visibleNodes[i],
-                  expanded: _expandedIds.contains(visibleNodes[i].id),
+                  expanded:
+                      _expandedIds.contains(visibleNodes[i].id) ||
+                      ((_query.isNotEmpty || _filter != _IngredientFilter.all) &&
+                          _hasMatchingDescendant(visibleNodes[i])),
                   reduceMotion: reduceMotion,
                   gc: gc,
                   onToggle: visibleNodes[i].children.isEmpty

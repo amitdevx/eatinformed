@@ -19,6 +19,7 @@ import '../widgets/photo_source_sheet.dart';
 import '../widgets/ui_kit.dart';
 
 import '../widgets/local_image.dart';
+import '../models/food_contracts.dart';
 
 class MomentsScreen extends StatefulWidget {
   const MomentsScreen({super.key});
@@ -31,13 +32,41 @@ class _MomentsScreenState extends State<MomentsScreen> {
   bool _busy = false;
   bool _grouped = false;
 
+  @override
+  void initState() {
+    super.initState();
+    momentsStore.ensureLoaded();
+  }
+
   Future<void> _add() async {
     if (_busy) return;
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
     setState(() => _busy = true);
-    await addMomentsFrom(source);
-    if (mounted) setState(() => _busy = false);
+    final generation = FoodRepository.instance.accountGeneration;
+    try {
+      final source = await pickPhotoSource(context);
+      if (source == null || !mounted || generation != FoodRepository.instance.accountGeneration) return;
+      final res = await addMomentsFrom(source);
+      if (!mounted) return;
+      if (res.failed > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              res.failed == 1
+                  ? 'Could not import photo into Moments.'
+                  : 'Could not import ${res.failed} photos into Moments.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not open photo picker. Please try again.')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _open(Moment moment) => openMoment(context, moment);
@@ -53,7 +82,9 @@ class _MomentsScreenState extends State<MomentsScreen> {
   }
 
   Future<void> _removePicked() async {
-    final n = momentsStore.momentPicks.length;
+    final selected = momentsStore.momentPicks.toList();
+    final generation = FoodRepository.instance.accountGeneration;
+    final n = selected.length;
     final ok = await askConfirm(
       context,
       title: n == 1 ? t.deletePhotoTitle : t.deletePhotosTitle(n),
@@ -61,7 +92,14 @@ class _MomentsScreenState extends State<MomentsScreen> {
       confirmLabel: t.delete,
       danger: true,
     );
-    if (ok) momentsStore.deleteMoments([...momentsStore.momentPicks]);
+    if (ok && mounted && generation == FoodRepository.instance.accountGeneration) {
+      final deletedOk = await momentsStore.deleteMoments(selected);
+      if (!deletedOk && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Deleted photos could not be synced cleanly on this device.')),
+        );
+      }
+    }
   }
 
   Widget _picked(AppColors gc, Moment moment, Widget child) {
@@ -98,50 +136,92 @@ class _MomentsScreenState extends State<MomentsScreen> {
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    final shots = momentsStore.momentsNewest;
-    final picks = momentsStore.momentPicks.length;
+    return ListenableBuilder(
+      listenable: momentsStore,
+      builder: (context, _) {
+        final shots = momentsStore.momentsNewest;
+        final picks = momentsStore.momentPicks.length;
+        final storeError = momentsStore.loadError ?? momentsStore.saveError;
 
-    return RiseScope(
-      id: 'moments',
-      once: false,
-      child: SheetPage(
-        title: t.photosCard,
-        eyebrow: picks > 0 ? t.photosSelected(picks) : t.profile,
-        onBack: appSettings.backFromMoments,
-        actions: picks > 0
-            ? [
-                RoundAction(
-                  onTap: _removePicked,
-                  label: t.delete,
-                  child: Icon(PhosphorIconsRegular.trash, size: 17, color: gc.danger),
+        return RiseScope(
+          id: 'moments',
+          once: false,
+          child: SheetPage(
+            title: t.photosCard,
+            eyebrow: picks > 0 ? t.photosSelected(picks) : t.profile,
+            onBack: appSettings.backFromMoments,
+            actions: picks > 0
+                ? [
+                    RoundAction(
+                      onTap: _removePicked,
+                      label: t.delete,
+                      child: Icon(PhosphorIconsRegular.trash, size: 17, color: gc.danger),
+                    ),
+                    RoundAction(
+                      onTap: momentsStore.clearMomentPicks,
+                      label: t.cancel,
+                      child: Icon(PhosphorIconsRegular.x, size: 17, color: gc.text),
+                    ),
+                  ]
+                : [
+                    RoundAction(
+                      onTap: () => setState(() => _grouped = !_grouped),
+                      label: t.photosCard,
+                      child: Icon(
+                        _grouped ? PhosphorIconsRegular.squaresFour : PhosphorIconsRegular.rows,
+                        size: 17,
+                        color: gc.text,
+                      ),
+                    ),
+                    RoundAction(
+                      onTap: _add,
+                      label: t.snapNow,
+                      child: Icon(PhosphorIconsRegular.camera, size: 17, color: gc.text),
+                    ),
+                  ],
+            slivers: [
+              if (storeError != null)
+                SliverToBoxAdapter(
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: gc.bgRaised,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: gc.danger.withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(PhosphorIconsRegular.warningCircle, size: 18, color: gc.danger),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            storeError,
+                            style: AppTheme.f(12.5, weight: FontWeight.w600, color: gc.textSecondary),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => momentsStore.ensureLoaded(forceRetry: true),
+                          child: Text(
+                            'Retry',
+                            style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.accent),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                RoundAction(
-                  onTap: momentsStore.clearMomentPicks,
-                  label: t.cancel,
-                  child: Icon(PhosphorIconsRegular.x, size: 17, color: gc.text),
-                ),
-              ]
-            : [
-                RoundAction(
-                  onTap: () => setState(() => _grouped = !_grouped),
-                  label: t.photosCard,
-                  child: Icon(_grouped ? PhosphorIconsRegular.squaresFour : PhosphorIconsRegular.rows,
-                      size: 17, color: gc.text),
-                ),
-                RoundAction(
-                  onTap: _add,
-                  label: t.snapNow,
-                  child: Icon(PhosphorIconsRegular.camera, size: 17, color: gc.text),
-                ),
-              ],
-        slivers: shots.isEmpty
-            ? [SliverToBoxAdapter(child: Rise(index: 0, child: _empty(gc)))]
-            : [
+              if (shots.isEmpty)
+                SliverToBoxAdapter(child: Rise(index: 0, child: _empty(gc)))
+              else ...[
                 SliverToBoxAdapter(child: Rise(index: 0, child: _stats(gc, shots))),
                 const SliverToBoxAdapter(child: SizedBox(height: 22)),
                 if (_grouped) ..._byDate(gc, shots) else _plainGrid(gc, shots),
               ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -150,23 +230,39 @@ class _MomentsScreenState extends State<MomentsScreen> {
     final month = shots.where((m) => m.date.year == now.year && m.date.month == now.month).length;
     final days = {for (final m in shots) DateTime(m.date.year, m.date.month, m.date.day)}.length;
     Widget cell(String value, String label) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            RollIn(value, style: AppTheme.f(26, weight: FontWeight.w800, color: gc.text, height: 1.05)),
-            const SizedBox(height: 5),
-            Text(label.toUpperCase(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.f(10.5, weight: FontWeight.w700, color: gc.textSecondary, letterSpacing: 1.0, height: 1.25)),
-          ]),
-        );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RollIn(
+            value,
+            style: AppTheme.f(26, weight: FontWeight.w800, color: gc.text, height: 1.05),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label.toUpperCase(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.f(
+              10.5,
+              weight: FontWeight.w700,
+              color: gc.textSecondary,
+              letterSpacing: 1.0,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(color: gc.bgRaised, borderRadius: BorderRadius.circular(24)),
-      child: Row(children: [
-        cell('${shots.length}', t.photosCard),
-        cell('$month', t.momentsThisMonth),
-        cell('$days', t.momentsDays),
-      ]),
+      child: Row(
+        children: [
+          cell('${shots.length}', t.photosCard),
+          cell('$month', t.momentsThisMonth),
+          cell('$days', t.momentsDays),
+        ],
+      ),
     );
   }
 
@@ -249,13 +345,18 @@ class _MomentsScreenState extends State<MomentsScreen> {
         children: [
           Icon(PhosphorIconsRegular.camera, size: 36, color: gc.textSecondary),
           const SizedBox(height: 14),
-          Text(t.momentsEmptyTitle, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
+          Text(
+            t.momentsEmptyTitle,
+            style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text),
+          ),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(t.momentsEmptyHint,
-                textAlign: TextAlign.center,
-                style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45)),
+            child: Text(
+              t.momentsEmptyHint,
+              textAlign: TextAlign.center,
+              style: AppTheme.body(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45),
+            ),
           ),
           const SizedBox(height: 18),
           GhostButton(label: t.snapNow, icon: PhosphorIconsRegular.camera, onTap: _add),
@@ -269,51 +370,88 @@ class _MomentsScreenState extends State<MomentsScreen> {
     return GestureDetector(
       onTap: () => _press(moment),
       onLongPress: () => _hold(moment),
-      child: _picked(gc, moment, ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Hero(
-              tag: moment.file,
-              flightShuttleBuilder: _photoFlight(path),
-              child: FileThumb(path, errorBuilder: (_, _, _) => ColoredBox(color: gc.bgRaised2)),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                color: Colors.black.withValues(alpha: 0.45),
-                child: Text(t.shortDate(moment.date),
-                    textAlign: TextAlign.center,
-                    style: AppTheme.f(10.5, weight: FontWeight.w600, color: Colors.white)),
+      child: _picked(
+        gc,
+        moment,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Hero(
+                tag: moment.file,
+                flightShuttleBuilder: _photoFlight(path),
+                child: FileThumb(
+                  path,
+                  errorBuilder: (_, _, _) => ColoredBox(
+                    color: gc.bgRaised2,
+                    child: Center(
+                      child: Icon(PhosphorIconsRegular.imageBroken, size: 22, color: gc.textTertiary),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  color: Colors.black.withValues(alpha: 0.45),
+                  child: Text(
+                    t.shortDate(moment.date),
+                    textAlign: TextAlign.center,
+                    style: AppTheme.f(10.5, weight: FontWeight.w600, color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }
 
-Future<void> addMomentsFrom(ImageSource source, {DateTime? date}) async {
+Future<({int added, int failed})> addMomentsFrom(ImageSource source, {DateTime? date}) async {
+  final generation = FoodRepository.instance.accountGeneration;
+  var added = 0;
+  var failed = 0;
   try {
     if (source == ImageSource.gallery) {
       final shots = await ImagePicker().pickMultiImage(maxWidth: 1440, maxHeight: 1920, imageQuality: 88);
       for (final shot in shots) {
-        await momentsStore.addMoment(shot.path, date: date);
+        if (generation != FoodRepository.instance.accountGeneration) break;
+        if (await momentsStore.addMoment(shot.path, date: date)) {
+          added++;
+        } else {
+          failed++;
+        }
       }
-      return;
+      return (added: added, failed: failed);
     }
-    final shot = await ImagePicker().pickImage(source: source, maxWidth: 1440, maxHeight: 1920, imageQuality: 88);
-    if (shot == null) return;
-    await momentsStore.addMoment(shot.path, date: date);
-  } catch (_) {}
+    final shot = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1440,
+      maxHeight: 1920,
+      imageQuality: 88,
+    );
+    if (shot == null || generation != FoodRepository.instance.accountGeneration) {
+      return (added: 0, failed: 0);
+    }
+    if (await momentsStore.addMoment(shot.path, date: date)) {
+      added++;
+    } else {
+      failed++;
+    }
+  } catch (_) {
+    failed++;
+  }
+  return (added: added, failed: failed);
 }
 
-HeroFlightShuttleBuilder _photoFlight(String path) => (_, animation, _, _, _) => AnimatedBuilder(
+HeroFlightShuttleBuilder _photoFlight(String path) =>
+    (_, animation, _, _, _) => AnimatedBuilder(
       animation: animation,
       builder: (_, _) => ClipRRect(
         borderRadius: BorderRadius.circular(ui.lerpDouble(18, 22, animation.value)!),
@@ -330,13 +468,15 @@ Future<void> openMoment(BuildContext context, Moment moment) async {
     await precacheImage(localImage(path), context);
   } catch (_) {}
   if (!context.mounted) return;
-  await Navigator.of(context).push(PageRouteBuilder<void>(
-    opaque: false,
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 280),
-    reverseTransitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, animation, _) => _PhotoView(moment: moment, path: path, animation: animation),
-  ));
+  await Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, animation, _) => _PhotoView(moment: moment, path: path, animation: animation),
+    ),
+  );
 }
 
 class _PhotoView extends StatelessWidget {

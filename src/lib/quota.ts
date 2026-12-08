@@ -26,15 +26,16 @@ export function isServiceFailureRefundable(status: number) {
 }
 
 export function quotaStatus(events: Event[], guest: boolean, now: number, customLimit?: number) {
-  const limit = customLimit ?? (guest ? GUEST_QUOTA_LIMIT : MEMBER_QUOTA_LIMIT);
+  const isGuest = Boolean(guest);
+  const limit = customLimit ?? (isGuest ? GUEST_QUOTA_LIMIT : MEMBER_QUOTA_LIMIT);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new ApiError(503, 'quota_unavailable', 'Scan limits are unavailable.');
-  const windowMs = guest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
+  const windowMs = isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
   const active = events.filter(e => e.at > now - windowMs).sort((a, b) => a.at - b.at);
   const remaining = Math.max(0, limit - active.length);
   const nextAvailableAt = remaining ? null : active[active.length - limit].at + windowMs;
   return { allowed: remaining > 0, limit, remaining, windowSeconds: windowMs / 1000,
     nextAvailableAt, retryAfterSeconds: nextAvailableAt ? Math.max(1, Math.ceil((nextAvailableAt - now) / 1000)) : 0,
-    isGuest: guest, windowDurationSeconds: windowMs / 1000, nextAvailableScanTimestamp: nextAvailableAt };
+    isGuest, windowDurationSeconds: windowMs / 1000, nextAvailableScanTimestamp: nextAvailableAt };
 }
 
 export function toAttemptThrottle(attemptQuota: ReturnType<typeof quotaStatus>) {
@@ -83,9 +84,12 @@ export class ScanStore {
   }
   async recordRejectedAttempt(identity: Identity, key: string) {
     const user = this.user(identity.uid);
+    const deletedRef = this.db.collection('deletedAccounts').doc(identity.uid);
     return this.db.runTransaction(async tx => {
-      const account = await tx.get(user);
-      if (account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      const [account, deleted] = await tx.getAll(user, deletedRef);
+      if (deleted.exists || account.data()?.deletingAt) {
+        throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      }
       const now = this.clock();
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
       const attemptEvents: Event[] = (account.data()?.attemptEvents || account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
@@ -108,7 +112,11 @@ export class ScanStore {
     return this.db.runTransaction(async tx => {
       const [account, previous, deletedSnap, profileSnap] = await tx.getAll(user, op, deletedRef, profileRef);
       if (deletedSnap.exists || account.data()?.deletingAt) throw new ApiError(409, 'account_deleting', 'This account is being deleted.');
+      if (account.data()?.clearingHistory) {
+        throw new ApiError(409, 'history_clear_pending', 'Wait for history deletion to finish before scanning.');
+      }
       const now = this.clock();
+      const currentHistoryEpoch = Number(account.data()?.historyEpoch || 0);
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
       let events: Event[] = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
       const attemptEvents: Event[] = (account.data()?.attemptEvents || account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
@@ -133,6 +141,18 @@ export class ScanStore {
           return { id: op.id, quota: nextQuota, attemptQuota, attemptThrottle, throttledBy: null, replay: response, status: 504 };
         }
         if (data.state === 'pending') throw new ApiError(409, 'scan_in_progress', 'This scan is still processing. Retry with the same request key.');
+        const opEpoch = Number(data.historyEpoch || 0);
+        if (data.status === 200 && opEpoch < currentHistoryEpoch) {
+          return {
+            id: op.id,
+            quota,
+            attemptQuota,
+            attemptThrottle,
+            throttledBy: null,
+            replay: { status: 'error', code: 'scan_deleted', operationState: 'complete', retryDisposition: 'new_attempt', error: 'This scan was deleted.' },
+            status: 410,
+          };
+        }
         if (data.status === 200 && typeof data.historyId === 'string' && !data.response) {
           const historySnap = await tx.get(user.collection('history').doc(data.historyId));
           const historyData = historySnap.exists ? (historySnap.data()?.data as Record<string, unknown> | undefined) : undefined;
@@ -188,6 +208,7 @@ export class ScanStore {
         hash,
         state: 'pending',
         createdAt: now,
+        historyEpoch: currentHistoryEpoch,
         expiresAt: Timestamp.fromMillis(now + OPERATION_REPLAY_TTL_MS),
       });
       const nextCustomerQuota = quotaStatus(events, identity.isGuest, now);
@@ -211,8 +232,24 @@ export class ScanStore {
     const data = opSnap.data()!;
     if (data.state !== 'complete') return null;
     const now = this.clock();
+    const currentHistoryEpoch = Number(accountSnap.data()?.historyEpoch || 0);
+    const opEpoch = Number(data.historyEpoch || 0);
     const quota = quotaStatus(accountSnap.data()?.events || [], identity.isGuest, now);
     const profileMilestones = (profileSnap.data()?.milestones as Record<string, string> | undefined) || undefined;
+    if (data.status === 200 && opEpoch < currentHistoryEpoch) {
+      return {
+        status: 410,
+        payload: {
+          status: 'error',
+          code: 'scan_deleted',
+          operationState: 'complete',
+          retryDisposition: 'new_attempt',
+          error: 'This scan was deleted.',
+          quota,
+          customerQuota: quota,
+        },
+      };
+    }
     if (data.status === 200 && typeof data.historyId === 'string' && !data.response) {
       const historySnap = await user.collection('history').doc(data.historyId).get();
       const historyData = historySnap.exists ? (historySnap.data()?.data as Record<string, unknown> | undefined) : undefined;
@@ -270,6 +307,37 @@ export class ScanStore {
       if (operation.data()?.state !== 'pending') throw new ApiError(409, 'operation_completed', 'This scan has already completed.');
       const now = this.clock();
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
+      const operationData = operation.data()!;
+      const currentHistoryEpoch = Number(account.data()?.historyEpoch || 0);
+      const opEpoch = Number(operationData.historyEpoch || 0);
+      const expiresAt = typeof operationData.createdAt === 'number'
+        ? operationData.createdAt + OPERATION_REPLAY_TTL_MS
+        : now + OPERATION_REPLAY_TTL_MS;
+
+      if (status === 200 && opEpoch !== currentHistoryEpoch) {
+        const refundedEvents = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs && e.id !== op.id);
+        tx.set(user, { events: refundedEvents }, { merge: true });
+        const clearedQuota = quotaStatus(refundedEvents, identity.isGuest, now);
+        const fencedPayload = {
+          status: 'error',
+          schemaVersion: 1,
+          code: 'history_cleared_during_scan',
+          error: 'Scan history was cleared while this analysis ran. Start a new scan.',
+          retryDisposition: 'new_attempt',
+          operationState: 'complete',
+          quota: clearedQuota,
+          customerQuota: clearedQuota,
+          historyEpoch: currentHistoryEpoch,
+        };
+        tx.update(op, {
+          state: 'complete',
+          response: fencedPayload,
+          status: 409,
+          expiresAt: Timestamp.fromMillis(expiresAt),
+        });
+        return fencedPayload;
+      }
+
       const refundCredit = options.refundCredit === true || isServiceFailureRefundable(status);
       let nextEvents: Event[] = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs);
       if (refundCredit) {
@@ -280,10 +348,6 @@ export class ScanStore {
       const nextTotalScans = (account.data()?.totalScans || 0) + (status === 200 ? 1 : 0);
       const nextLifetimeScans = (account.data()?.lifetimeScans ?? account.data()?.totalScans ?? 0) + (status === 200 ? 1 : 0);
       const scannedAtIso = new Date(operation.data()!.createdAt).toISOString();
-      const operationData = operation.data()!;
-      const expiresAt = typeof operationData.createdAt === 'number'
-        ? operationData.createdAt + OPERATION_REPLAY_TTL_MS
-        : now + OPERATION_REPLAY_TTL_MS;
 
       let nextMilestones = { ...((profile.data()?.milestones as Record<string, string> | undefined) || {}) };
       let canonicalAdditivePayload: Record<string, unknown> = {};
@@ -397,9 +461,35 @@ export class ScanStore {
       const now = this.clock();
       const retentionMs = identity.isGuest ? GUEST_WINDOW_MS : MEMBER_WINDOW_MS;
       const operationData = operation.data()!;
+      const currentHistoryEpoch = Number(account.data()?.historyEpoch || 0);
+      const opEpoch = Number(operationData.historyEpoch || 0);
       const expiresAt = typeof operationData.createdAt === 'number'
         ? operationData.createdAt + OPERATION_REPLAY_TTL_MS
         : now + OPERATION_REPLAY_TTL_MS;
+
+      if (opEpoch !== currentHistoryEpoch) {
+        const refundedEvents = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs && e.id !== op.id);
+        tx.set(user, { events: refundedEvents }, { merge: true });
+        const clearedQuota = quotaStatus(refundedEvents, identity.isGuest, now);
+        const fencedPayload = {
+          status: 'error',
+          schemaVersion: 1,
+          code: 'history_cleared_during_scan',
+          error: 'Scan history was cleared while this enrichment ran.',
+          retryDisposition: 'new_attempt',
+          operationState: 'complete',
+          quota: clearedQuota,
+          customerQuota: clearedQuota,
+          historyEpoch: currentHistoryEpoch,
+        };
+        tx.update(op, {
+          state: 'complete',
+          response: fencedPayload,
+          status: 409,
+          expiresAt: Timestamp.fromMillis(expiresAt),
+        });
+        return { status: 409, payload: fencedPayload };
+      }
 
       if (!baseHistorySnap.exists) {
         const refundedEvents = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs && e.id !== op.id);
@@ -453,12 +543,39 @@ export class ScanStore {
       const existingData = (existingRow.data && typeof existingRow.data === 'object' ? existingRow.data : existingRow) as Record<string, unknown>;
       const parsedBase = ProductAnalysisOutputSchema.parse(existingData);
       const parsedIncoming = ProductAnalysisOutputSchema.parse(options.response);
-      const merged = mergeMultiPanelAnalysis(parsedBase, parsedIncoming, {
-        panelId: op.id,
-        panelType: options.panelType,
-        capturedAt: new Date(operationData.createdAt || now).toISOString(),
-        allergens: options.allergens,
-      });
+      let merged: ReturnType<typeof mergeMultiPanelAnalysis>;
+      try {
+        merged = mergeMultiPanelAnalysis(parsedBase, parsedIncoming, {
+          panelId: op.id,
+          panelType: options.panelType,
+          capturedAt: new Date(operationData.createdAt || now).toISOString(),
+          allergens: options.allergens,
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'panel_limit_reached') {
+          const refundedEvents = (account.data()?.events || []).filter((e: Event) => e.at > now - retentionMs && e.id !== op.id);
+          tx.set(user, { events: refundedEvents }, { merge: true });
+          const limitQuota = quotaStatus(refundedEvents, identity.isGuest, now);
+          const limitPayload = {
+            status: 'error',
+            schemaVersion: 1,
+            code: 'panel_limit_reached',
+            error: err.message,
+            retryDisposition: 'new_attempt',
+            operationState: 'complete',
+            quota: limitQuota,
+            customerQuota: limitQuota,
+          };
+          tx.update(op, {
+            state: 'complete',
+            response: limitPayload,
+            status: 422,
+            expiresAt: Timestamp.fromMillis(expiresAt),
+          });
+          return { status: 422, payload: limitPayload };
+        }
+        throw err;
+      }
 
       const nextMilestones = { ...((profile.data()?.milestones as Record<string, string> | undefined) || {}) };
       if (!nextMilestones.additive_detective && merged.hasAdditives) {

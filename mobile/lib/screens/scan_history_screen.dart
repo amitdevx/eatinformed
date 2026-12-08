@@ -29,6 +29,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   String? _historyError;
   bool _loadingHistory = true;
   bool _loadingMore = false;
+  bool _clearingServerHistory = false;
   int _historyGeneration = 0;
   final Set<String> _deletingScanIds = {};
   String? _openingScanId;
@@ -47,24 +48,31 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
 
   Future<void> _openScanDetail(BuildContext context, FoodScanResult scan) async {
     if (_openingScanId != null) return;
+    final repo = FoodRepository.instance;
+    final ownerUid = repo.account.uid;
+    final ownerGen = repo.accountGeneration;
+    final historyGen = repo.historyGeneration;
+    bool isCurrent() =>
+        context.mounted &&
+        repo.account.uid == ownerUid &&
+        repo.accountGeneration == ownerGen &&
+        repo.historyGeneration == historyGen;
     if (!scan.isSummary) {
-      final hydrated = await FoodRepository.instance.ensureScanDetailLoaded(scan.scanId) ?? scan;
-      if (!context.mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: hydrated)));
+      final hydrated = await repo.ensureScanDetailLoaded(scan.scanId) ?? scan;
+      if (!context.mounted || !isCurrent()) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: hydrated)));
       return;
     }
-    final ownerUid = FoodRepository.instance.account.uid;
-    final ownerGen = FoodRepository.instance.accountGeneration;
     setState(() => _openingScanId = scan.scanId);
     try {
       final detail = await FoodScanService.instance.loadHistoryDetail(scan.scanId);
-      if (!context.mounted ||
-          FoodRepository.instance.account.uid != ownerUid ||
-          FoodRepository.instance.accountGeneration != ownerGen) {
-        return;
-      }
-      FoodRepository.instance.mergeHistoryDetail(detail);
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: detail)));
+      if (!context.mounted || !isCurrent()) return;
+      repo.mergeHistoryDetail(detail);
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: detail)));
     } catch (error) {
       if (!context.mounted) return;
       final gc = context.gc;
@@ -83,10 +91,11 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   }
 
   Future<void> _loadHistory({required bool replace}) async {
-    if (_loadingMore || (!replace && _nextCursor == null)) return;
+    if (_clearingServerHistory || _loadingMore || (!replace && _nextCursor == null)) return;
     final generation = ++_historyGeneration;
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGen = FoodRepository.instance.accountGeneration;
+    final repoHistoryGen = FoodRepository.instance.historyGeneration;
     final cursor = replace ? null : _nextCursor;
     setState(() {
       _loadingHistory = replace;
@@ -94,11 +103,17 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       _historyError = null;
     });
     try {
+      if (ownerUid == 'guest-local') {
+        await FoodRepository.instance.ensureHistoryLoaded();
+        if (mounted && generation == _historyGeneration) setState(() => _nextCursor = null);
+        return;
+      }
       final page = await FoodScanService.instance.loadHistory(cursor: cursor, summary: true);
       if (!mounted ||
           generation != _historyGeneration ||
           FoodRepository.instance.account.uid != ownerUid ||
-          FoodRepository.instance.accountGeneration != ownerGen) {
+          FoodRepository.instance.accountGeneration != ownerGen ||
+          FoodRepository.instance.historyGeneration != repoHistoryGen) {
         return;
       }
       FoodRepository.instance.applyServerHistoryPage(
@@ -107,8 +122,22 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         hasMore: page.nextCursor != null,
         totalScans: page.totalScans,
         lifetimeScans: page.lifetimeScans,
+        historyEpoch: page.historyEpoch,
       );
       setState(() => _nextCursor = page.nextCursor);
+    } on FoodHistoryChanged catch (error) {
+      if (!mounted ||
+          generation != _historyGeneration ||
+          FoodRepository.instance.accountGeneration != ownerGen ||
+          FoodRepository.instance.historyGeneration != repoHistoryGen) {
+        return;
+      }
+      if (!replace) {
+        _loadingMore = false;
+        await _loadHistory(replace: true);
+      } else {
+        setState(() => _historyError = error.toString());
+      }
     } catch (error) {
       if (mounted && generation == _historyGeneration) {
         setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
@@ -123,12 +152,30 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     }
   }
 
-  Future<void> _deleteScan(BuildContext context, String scanId, String name) async {
-    if (!_deletingScanIds.add(scanId)) return;
-    if (mounted) setState(() {});
+  Future<void> _deleteScan(BuildContext context, FoodScanResult scan) async {
+    final scanId = scan.scanId;
+    final name = scan.productName;
+    if (_clearingServerHistory || !_deletingScanIds.add(scanId)) return;
+    _historyGeneration++;
+    FoodRepository.instance.advanceHistoryGeneration();
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
+    if (mounted) {
+      setState(() {
+        _loadingHistory = false;
+        _loadingMore = false;
+      });
+    }
     try {
-      await FoodScanService.instance.deleteHistoryScan(scanId);
-      FoodRepository.instance.deleteScan(scanId);
+      final total = scan.isLocalImport ? null : await FoodScanService.instance.deleteHistoryScan(scanId);
+      if (FoodRepository.instance.account.uid != ownerUid ||
+          FoodRepository.instance.accountGeneration != ownerGen) {
+        return;
+      }
+      await FoodRepository.instance.deleteScan(scanId);
+      if (total != null && FoodRepository.instance.accountGeneration == ownerGen) {
+        FoodRepository.instance.updateServerTotalScans(total);
+      }
     } catch (error) {
       if (!context.mounted) return;
       final gc = context.gc;
@@ -136,7 +183,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            'Could not delete $name from server history. ${error.toString().replaceFirst('Exception: ', '')}',
+            'Could not finish deleting $name. ${error.toString().replaceFirst('Exception: ', '')}',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
@@ -147,19 +194,23 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     }
   }
 
-  void _confirmDelete(BuildContext context, String scanId, String name) {
+  void _confirmDelete(BuildContext context, FoodScanResult scan) {
+    final confirmationOwner = FoodRepository.instance.accountGeneration;
     final gc = context.gc;
+    final isLocalOnly = scan.isLocalImport;
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          t.foodHistoryDeleteConfirmTitle,
+          isLocalOnly ? 'Remove Local Import?' : t.foodHistoryDeleteConfirmTitle,
           style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
         ),
         content: Text(
-          t.foodHistoryDeleteConfirmBody(name),
+          isLocalOnly
+              ? 'This removes the imported local copy of "${scan.productName}" from this device only.'
+              : t.foodHistoryDeleteConfirmBody(scan.productName),
           style: AppTheme.f(14, color: gc.textSecondary),
         ),
         actions: [
@@ -177,23 +228,29 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         ],
       ),
     ).then((confirmed) {
-      if (confirmed == true && context.mounted) _deleteScan(context, scanId, name);
+      if (confirmed == true &&
+          context.mounted &&
+          confirmationOwner == FoodRepository.instance.accountGeneration) {
+        _deleteScan(context, scan);
+      }
     });
   }
 
-  void _confirmClearCache(BuildContext context) {
+  Future<void> _confirmClearCache(BuildContext context) async {
+    final confirmationOwner = FoodRepository.instance.accountGeneration;
     final gc = context.gc;
-    showDialog<bool>(
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          'Clear Local Cache?',
+          'Clear Downloaded Cache?',
           style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
         ),
         content: Text(
-          'This removes saved scan results from this device. Server records are unchanged.',
+          'Removes downloaded scan copies from this device. Your server history, notes, favorites, and manual corrections stay intact.',
           style: AppTheme.f(14, color: gc.textSecondary),
         ),
         actions: [
@@ -204,19 +261,132 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
-              'Clear',
+              'Clear Cache',
+              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || confirmationOwner != FoodRepository.instance.accountGeneration) {
+      return;
+    }
+    _historyGeneration++;
+    _loadingHistory = false;
+    _loadingMore = false;
+    try {
+      await FoodRepository.instance.clearLocalCache();
+      if (mounted) {
+        setState(() => _nextCursor = null);
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text(
+              'Downloaded cache cleared; server records kept.',
+              style: AppTheme.f(13, color: gc.text),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text('Could not clear cache: $e', style: AppTheme.f(13, color: gc.text)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteAllServerHistory(BuildContext context) async {
+    if (_clearingServerHistory || _deletingScanIds.isNotEmpty) return;
+    final confirmationOwner = FoodRepository.instance.accountGeneration;
+    final gc = context.gc;
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gc.bgRaised,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Delete All Server History?',
+          style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
+        ),
+        content: Text(
+          'Permanently removes all saved scans from your server account history and clears them from this device. Quota & lifetime milestones are preserved.',
+          style: AppTheme.f(14, color: gc.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t.cancel, style: AppTheme.f(14, color: gc.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Delete All',
               style: AppTheme.f(14, weight: FontWeight.w700, color: gc.danger),
             ),
           ),
         ],
       ),
-    ).then((confirmed) {
-      if (confirmed == true && mounted) {
+    );
+    if (confirmed != true || !mounted || confirmationOwner != FoodRepository.instance.accountGeneration) {
+      return;
+    }
+    if (_clearingServerHistory || _deletingScanIds.isNotEmpty) return;
+    _historyGeneration++;
+    FoodRepository.instance.advanceHistoryGeneration();
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
+    setState(() {
+      _clearingServerHistory = true;
+      _loadingHistory = true;
+      _loadingMore = false;
+      _historyError = null;
+    });
+    try {
+      final deletion = await FoodScanService.instance.deleteAllServerHistory();
+      if (!mounted ||
+          FoodRepository.instance.account.uid != ownerUid ||
+          FoodRepository.instance.accountGeneration != ownerGen) {
+        return;
+      }
+      await FoodRepository.instance.clearServerHistoryLocal(
+        historyEpoch: deletion.epoch,
+        totalScans: deletion.total,
+      );
+      if (mounted) {
+        setState(() => _nextCursor = null);
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text('All server scan history deleted.', style: AppTheme.f(13, color: gc.text)),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: gc.bgRaised,
+            content: Text(
+              'Could not delete all server history. ${error.toString().replaceFirst('Exception: ', '')}',
+              style: AppTheme.f(13, color: gc.text),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
         setState(() {
-          FoodRepository.instance.clearLocalCache();
+          _clearingServerHistory = false;
+          _loadingHistory = false;
         });
       }
-    });
+    }
   }
 
   @override
@@ -246,7 +416,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                 RoundAction(
                   label: t.foodClearCache,
                   onTap: () => _confirmClearCache(context),
-                  child: Icon(PhosphorIconsRegular.broom, size: 17, color: gc.danger),
+                  child: Icon(PhosphorIconsRegular.broom, size: 17, color: gc.text),
+                ),
+              if (FoodRepository.instance.account.uid != 'guest-local')
+                RoundAction(
+                  label: 'Delete all server history',
+                  onTap: () => _confirmDeleteAllServerHistory(context),
+                  child: Icon(PhosphorIconsRegular.trash, size: 17, color: gc.danger),
                 ),
             ],
             slivers: [
@@ -283,7 +459,10 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                               style: AppTheme.body(13, color: gc.textSecondary),
                             ),
                           ),
-                          TextButton(onPressed: () => _loadHistory(replace: true), child: const Text('Retry')),
+                          TextButton(
+                            onPressed: () => _loadHistory(replace: true),
+                            child: const Text('Retry'),
+                          ),
                         ],
                       ),
                     ),
@@ -303,7 +482,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(child: Image.asset('assets/img/ux-empty-history.webp', width: 76, height: 76, excludeFromSemantics: true)),
+                        Center(
+                          child: Image.asset(
+                            'assets/img/ux-empty-history.webp',
+                            width: 76,
+                            height: 76,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
                         const SizedBox(height: 18),
                         Text(
                           t.foodNoAnalyzedProducts,
@@ -327,6 +513,17 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                   ),
                 )
               else if (allScans.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      FoodRepository.instance.serverTotalScans != null
+                          ? '${FoodRepository.instance.serverTotalScans} on server · ${allScans.length} loaded on device'
+                          : '${allScans.length} loaded on device',
+                      style: AppTheme.caption(12, color: gc.textSecondary),
+                    ),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: SearchField(
                     controller: _searchController,
@@ -380,9 +577,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     itemBuilder: (context, index) {
                       final scan = filtered[index];
                       final dateLabel = DateFormat.yMMMd(intlLocale).format(scan.scannedAt);
-                      final sourceLabel = scan.isSummary ? 'Synced' : 'Cached detail';
+                      final sourceLabel = scan.isLocalImport
+                          ? 'Local import only'
+                          : scan.isSummary
+                          ? 'Synced'
+                          : 'Cached detail';
                       final summaryParts = [
-                        if (scan.effectiveWarningCount > 0) t.foodHistoryWarningsCount(scan.effectiveWarningCount),
+                        if (scan.effectiveWarningCount > 0)
+                          t.foodHistoryWarningsCount(scan.effectiveWarningCount),
                         t.foodHistoryIngredientsCount(scan.effectiveIngredientCount),
                         if (scan.effectiveHasAdditives) t.foodAdditives,
                       ];
@@ -407,38 +609,43 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: (scan.effectiveWarningCount > 0 ||
+                                    color:
+                                        (scan.effectiveWarningCount > 0 ||
                                             scan.containsStatements.isNotEmpty ||
                                             scan.allergenEvidenceStatus == 'unreadable' ||
                                             scan.allergenEvidenceStatus == 'partial')
                                         ? gc.warn.withValues(alpha: 0.14)
                                         : scan.mayContainStatements.isNotEmpty
-                                            ? gc.info.withValues(alpha: 0.14)
-                                            : gc.bgRaised2,
+                                        ? gc.info.withValues(alpha: 0.14)
+                                        : gc.bgRaised2,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: _openingScanId == scan.scanId
                                       ? Padding(
                                           padding: const EdgeInsets.all(12),
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: gc.primaryAction),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: gc.primaryAction,
+                                          ),
                                         )
                                       : Icon(
                                           scan.effectiveWarningCount > 0 || scan.containsStatements.isNotEmpty
                                               ? PhosphorIconsRegular.warningOctagon
                                               : scan.mayContainStatements.isNotEmpty
-                                                  ? PhosphorIconsRegular.info
-                                                  : (scan.allergenEvidenceStatus == 'unreadable' ||
-                                                          scan.allergenEvidenceStatus == 'partial')
-                                                      ? PhosphorIconsRegular.warning
-                                                      : PhosphorIconsRegular.fileText,
-                                          color: (scan.effectiveWarningCount > 0 ||
+                                              ? PhosphorIconsRegular.info
+                                              : (scan.allergenEvidenceStatus == 'unreadable' ||
+                                                    scan.allergenEvidenceStatus == 'partial')
+                                              ? PhosphorIconsRegular.warning
+                                              : PhosphorIconsRegular.fileText,
+                                          color:
+                                              (scan.effectiveWarningCount > 0 ||
                                                   scan.containsStatements.isNotEmpty ||
                                                   scan.allergenEvidenceStatus == 'unreadable' ||
                                                   scan.allergenEvidenceStatus == 'partial')
                                               ? gc.warn
                                               : scan.mayContainStatements.isNotEmpty
-                                                  ? gc.info
-                                                  : gc.textSecondary,
+                                              ? gc.info
+                                              : gc.textSecondary,
                                           size: 22,
                                         ),
                                 ),
@@ -460,7 +667,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                         scan.productName,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.f(15.5, weight: FontWeight.w700, color: gc.text, height: 1.2),
+                                        style: AppTheme.f(
+                                          15.5,
+                                          weight: FontWeight.w700,
+                                          color: gc.text,
+                                          height: 1.2,
+                                        ),
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
@@ -482,7 +694,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 ),
                                 Semantics(
                                   button: true,
-                                  label: 'Delete ${scan.productName} from server history',
+                                  label: scan.isLocalImport
+                                      ? 'Remove local import ${scan.productName}'
+                                      : 'Delete ${scan.productName} from server history',
                                   child: IconButton(
                                     constraints: const BoxConstraints(
                                       minWidth: AppSpacing.minTarget,
@@ -494,10 +708,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                             child: CircularProgressIndicator(strokeWidth: 2),
                                           )
                                         : Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textSecondary),
-                                    tooltip: 'Delete scan from server history',
+                                    tooltip: scan.isLocalImport
+                                        ? 'Remove local import'
+                                        : 'Delete scan from server history',
                                     onPressed: _deletingScanIds.contains(scan.scanId)
                                         ? null
-                                        : () => _confirmDelete(context, scan.scanId, scan.productName),
+                                        : () => _confirmDelete(context, scan),
                                   ),
                                 ),
                               ],

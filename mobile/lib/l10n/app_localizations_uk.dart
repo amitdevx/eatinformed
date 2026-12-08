@@ -2571,8 +2571,7 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Сфотографуй зал, дошку, зібрану штангу, усе, що хочеш запам’ятати. Фото залишаються на телефоні й видимі лише тобі.';
+  String get momentsEmptyHint => 'Додавайте до свого паспорта фотографії страв або упаковок продуктів.';
 
   @override
   String get awardStreak100Line => 'Сто днів поспіль. Це вже не мотивація, а звичка.';

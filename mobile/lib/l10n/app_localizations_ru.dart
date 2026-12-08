@@ -2651,8 +2651,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Сфотографируй зал, доску с планом или собранную штангу — всё, что хочешь запомнить. Фото останутся в телефоне, и видишь их только ты.';
+  String get momentsEmptyHint => 'Добавляйте в свой паспорт фотографии блюд или упаковок продуктов.';
 
   @override
   String get awardStreak100Line => 'Сто дней подряд. Это уже не мотивация, это ты.';

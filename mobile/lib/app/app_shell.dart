@@ -78,12 +78,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   (String, AccountState, bool, bool) _computeGateKey() {
     final acc = FoodRepository.instance.account;
-    return (
-      acc.uid,
-      acc.state,
-      FoodRepository.instance.isCurrentAccountOnboarded,
-      appSettings.onboarded,
-    );
+    return (acc.uid, acc.state, FoodRepository.instance.isCurrentAccountOnboarded, appSettings.onboarded);
   }
 
   @override
@@ -164,13 +159,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       _pendingOpenRoute = route;
       return;
     }
-    if (!appSettings.onboarded) return;
+    final repo = FoodRepository.instance;
+    final acc = repo.account;
+    if (!appSettings.onboarded ||
+        !acc.isActiveSession ||
+        (acc.state == AccountState.signedIn && !acc.isGuest && !repo.isCurrentAccountOnboarded)) {
+      return;
+    }
     if (route == 'play' || route == 'scan') showScannerSheet(context);
   }
 
   Future<void> _offerLiteMode() async {
     if (appSettings.lowEndAsked || !appSettings.blurOn || !appSettings.onboarded) return;
-    if (!await DeviceKind.isLowEnd() || !mounted) return;
+    final repo = FoodRepository.instance;
+    final generation = repo.accountGeneration;
+    if (!repo.account.isActiveSession ||
+        !await DeviceKind.isLowEnd() ||
+        !mounted ||
+        generation != repo.accountGeneration) {
+      return;
+    }
     appSettings.markLowEndAsked();
     final off = await askConfirm(
       context,
@@ -195,20 +203,54 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     return false;
   }
 
+  void _handleAccountBoundaryChange(
+    (String, AccountState, bool, bool) prev,
+    (String, AccountState, bool, bool) next,
+  ) {
+    final (prevUid, prevState, _, _) = prev;
+    final (nextUid, nextState, _, _) = next;
+    final becameSignedOut = nextState == AccountState.signedOut || nextState == AccountState.expired;
+    // Guest promotion to an anonymous Firebase UID keeps the active guest flow mounted.
+    final isSameGuestPromotion =
+        prevUid == 'guest-local' && prevState == AccountState.guest && nextState == AccountState.guest;
+    final uidSwitched = prevUid != nextUid && prevUid != 'signed-out' && !isSameGuestPromotion;
+    final leftSignedIn =
+        (prevState == AccountState.signedIn || prevState == AccountState.guest) && becameSignedOut;
+    if (!becameSignedOut && !uidSwitched && !leftSignedIn) return;
+    appSettings.resetRoute('home');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _gateKey.$1 != nextUid || _gateKey.$2 != nextState) return;
+      final nav = Navigator.maybeOf(context, rootNavigator: true);
+      if (nav != null && nav.canPop()) {
+        nav.popUntil((route) => route.isFirst);
+      }
+      final localNav = Navigator.maybeOf(context);
+      if (localNav != null && localNav.canPop()) {
+        localNav.popUntil((route) => route.isFirst);
+      }
+    });
+  }
+
   void _onSettingsGateCheck() {
     final next = _computeGateKey();
     if (next != _gateKey && mounted) {
+      final prev = _gateKey;
       setState(() => _gateKey = next);
+      _handleAccountBoundaryChange(prev, next);
     }
   }
 
   void _onRepoGateCheck() {
-    if (appSettings.onboarded && FoodRepository.instance.milestoneUnlockNotifier.value != null) {
+    if (appSettings.onboarded &&
+        FoodRepository.instance.account.isActiveSession &&
+        FoodRepository.instance.milestoneUnlockNotifier.value != null) {
       _onMilestoneUnlocked();
     }
     final next = _computeGateKey();
     if (next != _gateKey && mounted) {
+      final prev = _gateKey;
       setState(() => _gateKey = next);
+      _handleAccountBoundaryChange(prev, next);
     }
   }
 
@@ -228,8 +270,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   void _syncSnap() => scheduleMicrotask(() {
     if (!mounted) return;
-    final on = appSettings.route == 'nutrition' &&
-        (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
+    final on =
+        appSettings.route == 'nutrition' && (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
     if (on == _snap.allowSnapshotting) {
       if (!on) _snapLater?.cancel();
       return;
@@ -328,13 +370,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   @override
   Widget build(BuildContext context) {
-    final (_, accountState, accountOnboarded, deviceOnboarded) = _gateKey;
+    final (accountUid, accountState, accountOnboarded, deviceOnboarded) = _gateKey;
     final needsDeviceSetup = !deviceOnboarded;
     final account = FoodRepository.instance.account;
-    final needsAccountSetup =
-        accountState == AccountState.signedIn && !account.isGuest && !accountOnboarded;
-    if (needsDeviceSetup || needsAccountSetup) {
-      return OnboardingScreen(initialStep: needsDeviceSetup ? 0 : 2);
+    final needsAuthEntry = !account.isActiveSession;
+    final needsAccountSetup = accountState == AccountState.signedIn && !account.isGuest && !accountOnboarded;
+    if (needsDeviceSetup) {
+      return const OnboardingScreen(key: ValueKey('onboarding-device'), initialStep: 0);
+    }
+    if (needsAuthEntry) {
+      return OnboardingScreen(
+        key: ValueKey('onboarding-auth-$accountUid-${accountState.name}'),
+        initialStep: 1,
+      );
+    }
+    if (needsAccountSetup) {
+      return OnboardingScreen(key: ValueKey('onboarding-setup-$accountUid'), initialStep: 2);
     }
     final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
 
@@ -560,8 +611,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     'about' => t.about,
     'health' => t.healthTitle,
     'nutrition' => t.nutrition,
-    _ when appSettings.route.startsWith('preferences/') =>
-      SettingsScreen.sectionTitleOf(appSettings.route.substring(12)),
+    _ when appSettings.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(
+      appSettings.route.substring(12),
+    ),
     _ => null,
   };
 

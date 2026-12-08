@@ -2510,8 +2510,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Potret gym, papan tulis, susunan pelat. Apa pun yang ingin kamu ingat. Semua tetap di ponsel dan hanya kamu yang melihatnya.';
+  String get momentsEmptyHint => 'Tambahkan foto hidangan atau kemasan makanan ke paspor Anda.';
 
   @override
   String get awardStreak100Line => 'Seratus hari berturut-turut. Ini bukan lagi motivasi, ini sudah dirimu.';

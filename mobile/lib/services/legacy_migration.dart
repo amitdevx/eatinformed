@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../state/moments_store.dart';
 import 'local_store.dart';
 import 'merged_ids.dart';
 
@@ -70,6 +71,13 @@ class LegacyMigration {
 
     final decoded = Store.decodeState(sourceRaw);
     if (decoded.isEmpty) {
+      if (sourceRaw.trim() == '{}') {
+        await prefs.setString(journalKey, 'done:$currentVersion');
+        if (hasLegacyGymMane) {
+          await prefs.remove(legacyGymManeKey);
+        }
+        return false;
+      }
       await prefs.setString(journalKey, 'pending:$currentVersion');
       return false;
     }
@@ -89,9 +97,13 @@ class LegacyMigration {
     final momentsList = remapped['moments'];
     if (momentsList is List && momentsList.isNotEmpty) {
       final momentsJson = jsonEncode(Store.finite(momentsList));
-      if (!await prefs.setString(momentsKey, momentsJson)) {
-        return false;
-      }
+      final guestKey = MomentsStore.scopedStorageKey('guest-local');
+      // GymMane photos predate Food accounts and belong to the device-local guest.
+      final canScopeToGuest =
+          (monoRaw == null || monoRaw.isEmpty) &&
+          (prefs.getString(guestKey) == null || prefs.getString(guestKey) == momentsJson);
+      final key = canScopeToGuest ? guestKey : momentsKey;
+      if (!await prefs.setString(key, momentsJson)) return false;
     }
 
     final legacyArchive = extractLegacyArchive(remapped);
