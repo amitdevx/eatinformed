@@ -102,49 +102,47 @@ class _AllergyEditorState extends State<AllergyEditor> {
         ),
         const SizedBox(height: 8),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: gc.bgRaised,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _error != null ? gc.danger : gc.border, width: 1.2),
+              child: Container(
+                height: AppSpacing.minTarget,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: gc.bgRaised,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _error != null ? gc.danger : gc.border, width: 1.2),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: TextField(
+                  controller: _customController,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: AppTheme.f(14, weight: FontWeight.w600, color: gc.text),
+                  decoration: AppTheme.embeddedInputDecoration(
+                    hintText: 'e.g. Corn, Casein, MSG',
+                    hintStyle: AppTheme.f(14, color: gc.textSecondary),
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: TextField(
-                    controller: _customController,
-                    style: AppTheme.f(14, weight: FontWeight.w600, color: gc.text),
-                    decoration: InputDecoration(
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText: 'e.g. Corn, Casein, MSG',
-                      hintStyle: AppTheme.f(14, color: gc.textSecondary),
-                    ),
-                    onSubmitted: (_) => _addCustom(),
-                  ),
+                  onSubmitted: (_) => _addCustom(),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             Pressable(
               onTap: _addCustom,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: AppSpacing.minTarget, minWidth: AppSpacing.minTarget),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: gc.accent,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'Add',
-                    style: AppTheme.f(14, weight: FontWeight.w700, color: gc.onAccent),
-                  ),
+              child: Container(
+                height: AppSpacing.minTarget,
+                constraints: const BoxConstraints(minWidth: AppSpacing.minTarget),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: gc.accent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  'Add',
+                  style: AppTheme.f(14, weight: FontWeight.w700, color: gc.onAccent),
                 ),
               ),
             ),

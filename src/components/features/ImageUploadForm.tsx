@@ -42,7 +42,13 @@ export function CheckPageClient() {
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [analysisData, setAnalysisData] = useState<ProductAnalysisOutput | null>(null);
+  const [analysis, setAnalysis] = useState<{ data: ProductAnalysisOutput; ownerUid: string | null } | null>(null);
+  const analysisData = analysis && (analysis.ownerUid === null || analysis.ownerUid === user?.uid)
+    ? analysis.data
+    : null;
+  const setAnalysisData = useCallback((data: ProductAnalysisOutput | null, ownerUid: string | null = null) => {
+    setAnalysis(data ? { data, ownerUid } : null);
+  }, []);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
@@ -52,9 +58,15 @@ export function CheckPageClient() {
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const [historyReloadToken, setHistoryReloadToken] = useState(0);
   const [clearingHistory, setClearingHistory] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [deletingScanIds, setDeletingScanIds] = useState<string[]>([]);
+  const [pendingDeleteScan, setPendingDeleteScan] = useState<HistoryItem | null>(null);
+  const [historySearch, setHistorySearch] = useState('');
   const activeHistoryUid = useRef<string | null>(user?.uid ?? null);
   activeHistoryUid.current = user?.uid ?? null;
+  const prevUidRef = useRef<string | null>(user?.uid ?? null);
   const activeScanController = useRef<AbortController | null>(null);
+  const enrichController = useRef<AbortController | null>(null);
   const historyGeneration = useRef(0);
   const historyController = useRef<AbortController | null>(null);
   const loadMoreGeneration = useRef(0);
@@ -67,6 +79,7 @@ export function CheckPageClient() {
   const [authResumeTick, setAuthResumeTick] = useState(0);
   const [openAuthModal, setOpenAuthModal] = useState(false);
   const scanKey = useRef<{ uid: string; image: string; key: string } | null>(null);
+  const enrichKey = useRef<{ uid: string; scanId: string; panelType: string; image: string; key: string } | null>(null);
   const fileReadGeneration = useRef(0);
   const enrichInputRef = useRef<HTMLInputElement>(null);
   const pendingEnrichType = useRef<'nutrition' | 'ingredients' | null>(null);
@@ -78,12 +91,15 @@ export function CheckPageClient() {
     if (sampleParam) {
       const found = SAMPLE_PRODUCTS.find((p) => p.id === sampleParam);
       if (found) {
+        detailController.current?.abort();
+        detailGeneration.current++;
+        setSelectedScanId(null);
         setAnalysisData(found.data);
         setImagePreviewUrl(null);
         setError(null);
       }
     }
-  }, [searchParams]);
+  }, [searchParams, setAnalysisData]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -149,7 +165,7 @@ export function CheckPageClient() {
       controller.abort();
       loadMoreController.current?.abort();
     };
-  }, [user, searchParams, historyReloadToken]);
+  }, [user, searchParams, historyReloadToken, setAnalysisData]);
 
   const handleLoadMoreHistory = async () => {
     if (!user || !historyCursor || historyLoadingMore) return;
@@ -167,6 +183,19 @@ export function CheckPageClient() {
         headers: { Authorization: `Bearer ${token}` },
         signal: controller.signal,
       });
+      if (response.status === 409 && (await response.json().catch(() => null))?.code === 'history_changed') {
+        if (
+          !controller.signal.aborted &&
+          activeHistoryUid.current === ownerUid &&
+          generation === historyGeneration.current &&
+          myLoadMoreGen === loadMoreGeneration.current
+        ) {
+          setSelectedScanId(null);
+          setAnalysisData(null);
+          setHistoryReloadToken(value => value + 1);
+        }
+        return;
+      }
       if (!response.ok) throw new Error('Could not load older scan history. Retry.');
       const page: { items: HistoryItem[]; nextCursor: string | null } = await response.json();
       if (
@@ -198,14 +227,37 @@ export function CheckPageClient() {
   };
 
   useEffect(() => {
+    const nextUid = user?.uid ?? null;
+    const prevUid = prevUidRef.current;
+    prevUidRef.current = nextUid;
     activeScanController.current?.abort();
+    enrichController.current?.abort();
     scanGeneration.current++;
+    fileReadGeneration.current++;
+    if (prevUid !== null) {
+      pendingScanAfterAuth.current = null;
+      awaitAuthForPendingScan.current = false;
+      setOpenAuthModal(false);
+    }
     detailController.current?.abort();
     detailGeneration.current++;
+    scanKey.current = null;
+    enrichKey.current = null;
+    pendingEnrichType.current = null;
+    setSelectedScanId(null);
+    if (prevUid !== null || !awaitAuthForPendingScan.current) {
+      setImagePreviewUrl(null);
+    }
+    setConfirmClearAll(false);
+    setPendingDeleteScan(null);
+    setClearingHistory(false);
+    setDeletingScanIds([]);
+    setHistorySearch('');
     setIsLoading(false);
     setError(null);
     return () => {
       activeScanController.current?.abort();
+      enrichController.current?.abort();
       detailController.current?.abort();
     };
   }, [user?.uid]);
@@ -372,6 +424,7 @@ export function CheckPageClient() {
   const processFile = (file: File | null | undefined) => {
     if (file) {
       const generation = ++fileReadGeneration.current;
+      const ownerUid = activeHistoryUid.current;
       if (file.size > 10 * 1024 * 1024) {
         toast({ variant: 'destructive', title: 'Image Too Large', description: 'Choose an image smaller than 10 MB.' });
         return;
@@ -386,10 +439,10 @@ export function CheckPageClient() {
         return;
       }
       const reader = new FileReader();
-      reader.onloadend = () => {
+      reader.onload = () => {
         const dataUri = reader.result as string;
         resizeAndCompressImage(dataUri, (compressedUri) => {
-          if (generation !== fileReadGeneration.current) return;
+          if (generation !== fileReadGeneration.current || ownerUid !== activeHistoryUid.current) return;
           setImagePreviewUrl(compressedUri);
         });
       };
@@ -588,7 +641,7 @@ export function CheckPageClient() {
             throw new Error('The server did not return a valid saved scan record. Please retry.');
           }
           setSelectedScanId(data.scanId);
-          setAnalysisData(data);
+          setAnalysisData(data, ownerUid);
           saveToHistory(data, photoDataUri);
           scanKey.current = null;
           clearDeadline();
@@ -674,7 +727,7 @@ export function CheckPageClient() {
       });
     }
     setIsLoading(false);
-  }, [user, toast, saveToHistory, stopCameraStream]);
+  }, [user, toast, saveToHistory, stopCameraStream, setAnalysisData]);
 
   // ponytail: resume a pending scan only after React commits the authenticated user state
   useEffect(() => {
@@ -690,9 +743,11 @@ export function CheckPageClient() {
   const handleReset = () => {
     stopCameraStream();
     detailController.current?.abort();
+    enrichController.current?.abort();
     detailGeneration.current++;
     fileReadGeneration.current++;
     scanKey.current = null;
+    enrichKey.current = null;
     setSelectedScanId(null);
     setImagePreviewUrl(null);
     setAnalysisData(null);
@@ -704,7 +759,9 @@ export function CheckPageClient() {
 
   const handleSelectSample = (sample: SampleProduct) => {
     detailController.current?.abort();
+    enrichController.current?.abort();
     detailGeneration.current++;
+    setSelectedScanId(null);
     setError(null);
     setImagePreviewUrl(null);
     setAnalysisData(sample.data);
@@ -724,7 +781,7 @@ export function CheckPageClient() {
     setImagePreviewUrl(item.imagePreviewUrl || null);
     if (item.data) {
       setIsLoading(false);
-      setAnalysisData(item.data);
+      setAnalysisData(item.data, user?.uid ?? null);
       toast({
         title: `Restored ${item.productName || 'Scan'}`,
         description: 'Loaded from your recent scan history.',
@@ -752,7 +809,7 @@ export function CheckPageClient() {
       if (!resp.ok) throw new Error('Could not load full scan report.');
       const body = await resp.json();
       if (!stillValid()) return;
-      setAnalysisData(body.item);
+      setAnalysisData(body.item, ownerUid);
       toast({
         title: `Restored ${item.productName || 'Scan'}`,
         description: 'Loaded from your recent scan history.',
@@ -773,19 +830,37 @@ export function CheckPageClient() {
     if (!user || clearingHistory) return;
     const ownerUid = user.uid;
     const generation = ++historyGeneration.current;
+    loadMoreGeneration.current++;
+    detailGeneration.current++;
+    scanGeneration.current++;
     historyController.current?.abort();
+    loadMoreController.current?.abort();
+    detailController.current?.abort();
+    enrichController.current?.abort();
+    activeScanController.current?.abort();
+    setIsLoading(false);
+    setConfirmClearAll(false);
     setClearingHistory(true);
+    setHistoryLoading(false);
+    setHistoryLoadingMore(false);
     try {
       const token = await user.getIdToken();
+      if (activeHistoryUid.current !== ownerUid || generation !== historyGeneration.current) return;
       const response = await fetch('/api/history?all=true', {
         method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Could not delete every scan. Refresh and retry.');
       if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
         scanKey.current = null;
+        enrichKey.current = null;
         setRecentScans([]);
         setHistoryCursor(null);
         setHistoryError(null);
+        if (selectedScanId) {
+          setSelectedScanId(null);
+          setAnalysisData(null);
+          setImagePreviewUrl(null);
+        }
         toast({ title: 'History Cleared', description: 'Your saved scans have been deleted.' });
       }
     } catch (error) {
@@ -794,7 +869,47 @@ export function CheckPageClient() {
         toast({ title: 'Could not clear history', description: error instanceof Error ? error.message : 'Please retry.' });
       }
     } finally {
-      setClearingHistory(false);
+      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
+        setClearingHistory(false);
+      }
+    }
+  };
+
+  const handleDeleteScanItem = async (item: HistoryItem) => {
+    if (!user || deletingScanIds.includes(item.id)) return;
+    const ownerUid = user.uid;
+    const generation = historyGeneration.current;
+    setPendingDeleteScan(null);
+    setDeletingScanIds(prev => [...prev, item.id]);
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(`/api/history?id=${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || 'Could not delete scan.');
+      }
+      if (activeHistoryUid.current === ownerUid && generation === historyGeneration.current) {
+        setRecentScans(prev => prev.filter(s => s.id !== item.id));
+        if (selectedScanId === item.id) {
+          setSelectedScanId(null);
+          setAnalysisData(null);
+          setImagePreviewUrl(null);
+        }
+        toast({ title: 'Scan Deleted', description: `${item.productName || 'Saved scan'} removed from server history.` });
+      }
+    } catch (err) {
+      if (activeHistoryUid.current === ownerUid) {
+        toast({
+          variant: 'destructive',
+          title: 'Could not delete scan',
+          description: err instanceof Error ? err.message : 'Please retry.',
+        });
+      }
+    } finally {
+      setDeletingScanIds(prev => prev.filter(id => id !== item.id));
     }
   };
 
@@ -807,47 +922,102 @@ export function CheckPageClient() {
     enrichInputRef.current?.click();
   }, [user, selectedScanId, toast]);
 
+  const prepareUploadImageDataUri = useCallback(
+    (file: File) =>
+      new Promise<string>((resolve, reject) => {
+        if (file.size > 10 * 1024 * 1024) {
+          reject(new Error('Choose an image smaller than 10 MB.'));
+          return;
+        }
+        const acceptedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+        if (!acceptedTypes.includes(file.type)) {
+          reject(new Error('Please upload a PNG, JPG, or WEBP image.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUri = String(reader.result);
+          resizeAndCompressImage(dataUri, compressed => resolve(compressed));
+        };
+        reader.onerror = () => reject(new Error('Could not read selected panel photo.'));
+        reader.readAsDataURL(file);
+      }),
+    [],
+  );
+
   const handleEnrichFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     const panelType = pendingEnrichType.current;
     pendingEnrichType.current = null;
-    if (!file || !panelType || !user || !selectedScanId) return;
+    const targetScanId = selectedScanId;
+    if (!file || !panelType || !user || !targetScanId) return;
     const ownerUid = user.uid;
     const myGen = ++scanGeneration.current;
+    enrichController.current?.abort();
+    const controller = new AbortController();
+    enrichController.current = controller;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 90_000);
+    const stillValid = () =>
+      !controller.signal.aborted && activeHistoryUid.current === ownerUid && scanGeneration.current === myGen;
+
     setIsLoading(true);
     setError(null);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('Could not read selected panel photo.'));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await prepareUploadImageDataUri(file);
+      if (!stillValid()) { clearTimeout(timeoutId); return; }
       const token = await user.getIdToken();
-      if (activeHistoryUid.current !== ownerUid || scanGeneration.current !== myGen) return;
+      if (!stillValid()) { clearTimeout(timeoutId); return; }
+
+      if (
+        !enrichKey.current ||
+        enrichKey.current.uid !== ownerUid ||
+        enrichKey.current.scanId !== targetScanId ||
+        enrichKey.current.panelType !== panelType ||
+        enrichKey.current.image !== dataUrl
+      ) {
+        enrichKey.current = { uid: ownerUid, scanId: targetScanId, panelType, image: dataUrl, key: crypto.randomUUID() };
+      }
+
       const resp = await fetch('/api/scan/enrich', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': enrichKey.current.key,
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ baseScanId: selectedScanId, panelType, image: dataUrl }),
+        body: JSON.stringify({ baseScanId: targetScanId, panelType, image: dataUrl }),
+        signal: controller.signal,
       });
       const data = await resp.json();
-      if (activeHistoryUid.current !== ownerUid || scanGeneration.current !== myGen) return;
+      clearTimeout(timeoutId);
+      if (!stillValid()) return;
       if (!resp.ok || data.status !== 'success') {
+        if (resp.status < 500 && scanRetryPolicy(resp.status, data) === 'new-attempt') {
+          enrichKey.current = null;
+        }
         throw new Error(data.error || 'Could not enrich scan with extra panel.');
       }
-      setAnalysisData(data);
+      enrichKey.current = null;
+      setAnalysisData(data, ownerUid);
       setRecentScans(prev =>
-        prev.map(item => (item.id === selectedScanId ? { ...item, productName: data.productName || item.productName, data } : item)),
+        prev.map(item => (item.id === targetScanId ? { ...item, productName: data.productName || item.productName, data } : item)),
       );
       toast({ title: 'Panel Added', description: `Merged ${panelType} panel (Revision ${data.revision ?? 2}).` });
     } catch (err) {
+      clearTimeout(timeoutId);
+      if (controller.signal.aborted && !timedOut) return;
       if (activeHistoryUid.current === ownerUid && scanGeneration.current === myGen) {
-        toast({ variant: 'destructive', title: 'Enrichment Failed', description: err instanceof Error ? err.message : 'Retry with a clearer photo.' });
+        const msg = timedOut
+          ? 'Panel upload timed out. Retry with the same photo to check completion.'
+          : err instanceof Error
+            ? err.message
+            : 'Retry with a clearer photo.';
+        toast({ variant: 'destructive', title: 'Enrichment Failed', description: msg });
       }
     } finally {
       if (activeHistoryUid.current === ownerUid && scanGeneration.current === myGen) {
@@ -869,7 +1039,7 @@ export function CheckPageClient() {
         <input
           ref={enrichInputRef}
           type="file"
-          accept="image/*"
+          accept="image/png, image/jpeg, image/webp"
           className="hidden"
           onChange={handleEnrichFileSelected}
         />
@@ -1112,16 +1282,33 @@ export function CheckPageClient() {
                 {recentScans.length}
               </span>
             </div>
-            {recentScans.length > 0 && <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClearHistory}
-              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5 mr-1" />
-              Delete all history
-            </Button>}
+            {recentScans.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={clearingHistory}
+                onClick={() => setConfirmClearAll(true)}
+                className="h-7 px-2.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-full transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5 mr-1" />
+                {clearingHistory ? 'Clearing…' : 'Delete all history'}
+              </Button>
+            )}
           </div>
+          {recentScans.length > 0 && (
+            <div className="mb-3 space-y-1">
+              <Input
+                value={historySearch}
+                onChange={e => setHistorySearch(e.target.value)}
+                placeholder="Search loaded scans by product or brand..."
+                aria-label="Search loaded scans"
+                className="h-9 text-xs rounded-xl"
+              />
+              <p className="text-[11px] text-muted-foreground px-1">
+                Searches loaded scan summaries{historyCursor ? ' (load older scans for full history)' : ''}.
+              </p>
+            </div>
+          )}
           {historyLoading && recentScans.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">Loading scan history…</p>}
           {historyError && <div role="alert" className="mb-3 flex items-center justify-between gap-3 text-sm text-destructive">
             <span>{historyError}</span>
@@ -1129,39 +1316,64 @@ export function CheckPageClient() {
           </div>}
           {!historyLoading && !historyError && recentScans.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No completed scans are saved to this account yet.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {recentScans.map((scan) => (
-              <button
-                key={scan.id}
-                type="button"
-                onClick={() => handleSelectHistoryItem(scan)}
-                className="flex items-center justify-between p-3.5 rounded-2xl border border-border bg-muted/20 hover:bg-muted/60 transition-all text-left group"
-              >
-                <div className="min-w-0 pr-2">
-                  <p className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                    {scan.productName}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                    {scan.brand ? `${scan.brand} - ` : ''}{new Date(scan.timestamp).toLocaleDateString()}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {scan.novaGroup && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-foreground border border-border">
-                      NOVA {scan.novaGroup}
-                    </span>
-                  )}
-                  <span className={cn(
-                    "text-xs font-bold px-2.5 py-0.5 rounded-full border",
-                    scan.rating === null ? "bg-muted text-muted-foreground border-border" :
-                    scan.rating >= 4 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25" :
-                    scan.rating >= 2.5 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25" :
-                    "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25"
-                  )}>
-                    {scan.rating !== null ? `${scan.rating.toFixed(1)} / 5` : 'Unrated'}
-                  </span>
-                </div>
-              </button>
-            ))}
+            {recentScans
+              .filter(scan => {
+                const q = historySearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  (scan.productName || '').toLowerCase().includes(q) ||
+                  (scan.brand || '').toLowerCase().includes(q)
+                );
+              })
+              .map((scan) => {
+                const isDeleting = deletingScanIds.includes(scan.id);
+                return (
+                  <div
+                    key={scan.id}
+                    className="flex items-center justify-between p-2.5 pl-3.5 rounded-2xl border border-border bg-muted/20 hover:bg-muted/60 transition-all group"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectHistoryItem(scan)}
+                      className="min-w-0 pr-2 flex-1 text-left"
+                    >
+                      <p className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                        {scan.productName}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                        {scan.brand ? `${scan.brand} - ` : ''}{new Date(scan.timestamp).toLocaleDateString()}
+                      </p>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {scan.novaGroup && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-foreground border border-border">
+                          NOVA {scan.novaGroup}
+                        </span>
+                      )}
+                      <span className={cn(
+                        "text-xs font-bold px-2.5 py-0.5 rounded-full border",
+                        scan.rating === null ? "bg-muted text-muted-foreground border-border" :
+                        scan.rating >= 4 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25" :
+                        scan.rating >= 2.5 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25" :
+                        "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25"
+                      )}>
+                        {scan.rating !== null ? `${scan.rating.toFixed(1)} / 5` : 'Unrated'}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={isDeleting || clearingHistory}
+                        aria-label={`Delete ${scan.productName || 'scan'}`}
+                        onClick={() => setPendingDeleteScan(scan)}
+                        className="h-7 w-7 rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
           </div>
           {historyCursor && (
             <Button variant="outline" onClick={handleLoadMoreHistory} disabled={historyLoadingMore} className="mt-4 w-full rounded-full">
@@ -1197,6 +1409,44 @@ export function CheckPageClient() {
               setAuthResumeTick((t) => t + 1);
             }}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmClearAll} onOpenChange={setConfirmClearAll}>
+        <DialogContent className="sm:max-w-md p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold">Delete All Server History?</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              This permanently removes all saved scans from your server account history. This cannot be undone. Your quota and lifetime scan count remain unchanged.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => setConfirmClearAll(false)} disabled={clearingHistory}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleClearHistory} disabled={clearingHistory}>
+              {clearingHistory ? 'Deleting…' : 'Delete All History'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(pendingDeleteScan)} onOpenChange={open => { if (!open) setPendingDeleteScan(null); }}>
+        <DialogContent className="sm:max-w-md p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold">Delete Saved Scan?</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">
+              Permanently remove &ldquo;{pendingDeleteScan?.productName || 'this scan'}&rdquo; from your server scan history?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => setPendingDeleteScan(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => { if (pendingDeleteScan) void handleDeleteScanItem(pendingDeleteScan); }}>
+              Delete Scan
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

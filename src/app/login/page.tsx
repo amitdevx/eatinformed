@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/context/AuthContext';
 import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EatInformedLogo } from '@/components/icons/EatInformedLogo';
 import Link from 'next/link';
 
@@ -13,6 +13,13 @@ export default function LoginPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const isInitialMount = useRef(true);
+  const [deletion, setDeletion] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setDeletion(params.get('deleted') === '1' ? 'complete' : params.get('deletion'));
+    setExpired(params.get('expired') === '1');
+  }, []);
 
   // ponytail: only redirect if already authenticated on initial page load; never unmount AuthForm during active submission
   useEffect(() => {
@@ -48,6 +55,14 @@ export default function LoginPage() {
             <CardDescription className="text-xs text-muted-foreground">Sign in to your account to continue</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
+            {deletion === 'complete' && <p role="status" className="mb-4 text-sm">Your account has been permanently deleted.</p>}
+            {deletion === 'pending' && (
+              <p role="status" className="mb-4 text-sm">
+                Account deletion is pending. <Link href="/support" className="underline">Resume deletion in Support</Link>.
+              </p>
+            )}
+            {expired && <p role="status" className="mb-4 text-sm">Your session expired. Sign in again.</p>}
+
             <AuthForm initialTab="login" onAuthSuccess={() => router.push('/check')} />
           </CardContent>
         </Card>

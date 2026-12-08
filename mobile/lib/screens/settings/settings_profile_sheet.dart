@@ -76,6 +76,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         : appSettings.profileHandle,
   );
   bool _saving = false;
+  bool _pickingMedia = false;
 
   @override
   void dispose() {
@@ -121,11 +122,10 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                   style: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.text),
                   cursorColor: gc.accent,
                   textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    isCollapsed: true,
-                    border: InputBorder.none,
+                  decoration: AppTheme.embeddedInputDecoration(
                     hintText: kDefaultName,
                     hintStyle: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.textTertiary),
+                    isCollapsed: true,
                   ),
                 ),
               ),
@@ -144,11 +144,10 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                         controller: _handle,
                         style: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.text),
                         cursorColor: gc.accent,
-                        decoration: InputDecoration(
-                          isCollapsed: true,
-                          border: InputBorder.none,
+                        decoration: AppTheme.embeddedInputDecoration(
                           hintText: appSettings.profileHandle,
                           hintStyle: AppTheme.f(15.5, weight: FontWeight.w600, color: gc.textTertiary),
+                          isCollapsed: true,
                         ),
                       ),
                     ),
@@ -313,35 +312,53 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   }
 
   Future<void> _pickBanner() async {
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
-
-    final shot = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 900,
-      imageQuality: 82,
-    );
-    if (shot == null) return;
-    final bytes = await shot.readAsBytes();
-    if (!mounted) return;
-    _up(() => appSettings.setProfileBanner(bytes));
+    if (_pickingMedia || _saving) return;
+    _pickingMedia = true;
+    try {
+      final source = await pickPhotoSource(context);
+      if (source == null || !mounted) return;
+      final shot = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 900,
+        imageQuality: 82,
+      );
+      if (shot == null || !mounted) return;
+      final bytes = await shot.readAsBytes();
+      if (!mounted) return;
+      _up(() => appSettings.setProfileBanner(bytes));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load cover photo: $e')));
+      }
+    } finally {
+      _pickingMedia = false;
+    }
   }
 
   Future<void> _pickPhoto() async {
-    final source = await pickPhotoSource(context);
-    if (source == null) return;
-
-    final shot = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 80,
-    );
-    if (shot == null) return;
-    final bytes = await shot.readAsBytes();
-    if (!mounted) return;
-    _up(() => appSettings.setProfilePhoto(bytes));
+    if (_pickingMedia || _saving) return;
+    _pickingMedia = true;
+    try {
+      final source = await pickPhotoSource(context);
+      if (source == null || !mounted) return;
+      final shot = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 80,
+      );
+      if (shot == null || !mounted) return;
+      final bytes = await shot.readAsBytes();
+      if (!mounted) return;
+      _up(() => appSettings.setProfilePhoto(bytes));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load profile photo: $e')));
+      }
+    } finally {
+      _pickingMedia = false;
+    }
   }
 
   Widget _badgeDots(AppColors gc) {

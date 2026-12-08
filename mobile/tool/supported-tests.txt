@@ -12,6 +12,7 @@ test/food_result_intelligence_v2_test.dart
 test/food_scan_service_test.dart
 test/food_ui_audit_geometry_test.dart
 test/legacy_session_startup_test.dart
+test/food_identity_storage_and_ui_regression_test.dart
 test/native_google_auth_test.dart
 test/scanner_honesty_test.dart
 test/scanner_lifecycle_test.dart

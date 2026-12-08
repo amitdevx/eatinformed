@@ -13,9 +13,10 @@ import { createEnrichHandler } from '../src/lib/scan-enrich-service';
 import { ProductAnalysisOutputSchema } from '../src/ai/flows/product-analysis-types';
 import { POST as authPost, GET as authGet } from '../src/app/api/auth/[...action]/route';
 import { GET as historyGet, DELETE as historyDelete } from '../src/app/api/history/route';
-import { PATCH as profilePatch, PUT as profilePut, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
+import { GET as profileGet, PATCH as profilePatch, PUT as profilePut, POST as profileExport, DELETE as profileDelete } from '../src/app/api/profile/route';
 import { GET as scanGet } from '../src/app/api/scan/route';
 import { ApiError } from '../src/lib/api-error';
+import { executeProfileDeletion } from '../src/lib/account-deletion';
 import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '../src/lib/google-auth-challenges';
 import { ensureGoogleProfile } from '../src/lib/google-profile';
 import { DEFAULT_GOOGLE_WEB_CLIENT_ID } from '../src/lib/google-auth';
@@ -52,6 +53,29 @@ test('history cursors survive deletion of the cursor record and stop at the last
   assert.equal(second.status, 200);
   assert.equal((await second.json()).items.length, 1);
 });
+test('a history cursor issued before bulk deletion cannot page through new history', async () => {
+  const guest = await login();
+  const account = adminDb!.collection('scanAccounts').doc(guest.user.uid);
+  const history = account.collection('history');
+  await history.doc('a'.repeat(64)).set({ timestamp: 20 });
+  await history.doc('b'.repeat(64)).set({ timestamp: 10 });
+  const first = await historyGet(req('/api/history?limit=1', guest.token, undefined, 'GET'));
+  const page = await first.json();
+  assert.equal(first.status, 200);
+  assert.ok(page.nextCursor);
+
+  const clear = await historyDelete(req('/api/history?all=true', guest.token, undefined, 'DELETE'));
+  assert.equal(clear.status, 200);
+  await history.doc('c'.repeat(64)).set({ timestamp: 30 });
+
+  const stale = await historyGet(req(`/api/history?cursor=${encodeURIComponent(page.nextCursor)}`, guest.token, undefined, 'GET'));
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, 'history_changed');
+  const refreshed = await historyGet(req('/api/history?limit=1', guest.token, undefined, 'GET'));
+  assert.equal(refreshed.status, 200);
+  assert.equal((await refreshed.json()).items[0].timestamp, 30);
+});
+
 function req(path: string, token?: string, body?: unknown, method = 'POST', extra: Record<string,string> = {}) {
   return new NextRequest(origin + path, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...extra }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
@@ -860,4 +884,339 @@ test('LI-11: multi-panel enrichment merges atomically, preserves conflicts, repl
 
   const histDocs = await adminDb!.collection('scanAccounts').doc(owner.user.uid).collection('history').get();
   assert.equal(histDocs.size, 1);
+});
+
+test('UF-021/UF-022/AUD-005/D7-023: bulk history clear bumps historyEpoch, creates tombstones, fences in-flight scans, and exposes revision/epoch summary', async () => {
+  const user = await login(true);
+  const jpeg = await sharp({ create: { width: 24, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validImage = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+
+  const scanHandler = createScanHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'success',
+      productName: 'Bulk Clear Oats',
+      ingredients: ['Oats'],
+      allergenEvidence: { containsStatements: [], mayContainStatements: [], status: 'readable' },
+    }),
+  );
+
+  // 1. Complete a scan before bulk clear.
+  const k1 = `bulk-1-${randomUUID()}`;
+  const r1 = await scanHandler(req('/api/scan', user.token, { image: validImage }, 'POST', { 'idempotency-key': k1 }));
+  assert.equal(r1.status, 200);
+  const j1 = await r1.json();
+
+  // Check summary includes revision & historyEpoch
+  const summaryResp = await historyGet(req('/api/history?view=summary&limit=25', user.token, undefined, 'GET'));
+  assert.equal(summaryResp.status, 200);
+  const summaryJson = await summaryResp.json();
+  assert.equal(typeof summaryJson.historyEpoch, 'number');
+  assert.equal(summaryJson.items[0].revision, 1);
+
+  // 2. Simulate pre-clear ScanStore reservation racing a bulk delete.
+  const store = new ScanStore(adminDb!);
+  const inflightKey = `inflight-${randomUUID()}`;
+  const memberIdentity = { uid: user.user.uid, isGuest: false };
+  const reserveRes = await store.reserve(memberIdentity, inflightKey, 'dummy-hash');
+  assert.equal(reserveRes.status, 202);
+
+  // Bulk delete all history
+  const bulkResp = await historyDelete(req('/api/history?all=true', user.token, undefined, 'DELETE'));
+  assert.equal(bulkResp.status, 200);
+  const bulkJson = await bulkResp.json();
+  assert.equal(bulkJson.totalScans, 0);
+  assert.ok(bulkJson.historyEpoch > summaryJson.historyEpoch);
+
+  // DeletedHistory tombstone exists for j1.scanId
+  const tombstone = await adminDb!
+    .collection('scanAccounts')
+    .doc(user.user.uid)
+    .collection('deletedHistory')
+    .doc(j1.scanId)
+    .get();
+  assert.equal(tombstone.exists, true);
+
+  // Replaying pre-clear key k1 returns 410 scan_deleted (never recreates).
+  const staleReplay = await scanHandler(req('/api/scan', user.token, { image: validImage }, 'POST', { 'idempotency-key': k1 }));
+  assert.equal(staleReplay.status, 410);
+
+  // Completing pre-clear reserved operation fences write (`history_cleared_during_scan`) and refunds credit!
+  const fenced = await store.finish(
+    memberIdentity,
+    inflightKey,
+    {
+      status: 'success',
+      scanId: `${inflightKey}-scan`.padEnd(64, '0').slice(0, 64),
+      timestamp: Date.now(),
+      productName: 'Race Item',
+      ingredients: ['Oats'],
+    },
+    200,
+  );
+  assert.equal((fenced as { code?: string }).code, 'history_cleared_during_scan');
+  assert.equal(typeof profileGet, 'function');
+
+  // Post-clear scan still works cleanly!
+  const k2 = `bulk-post-${randomUUID()}`;
+  const r2 = await scanHandler(req('/api/scan', user.token, { image: validImage }, 'POST', { 'idempotency-key': k2 }));
+  assert.equal(r2.status, 200);
+});
+
+test('Member deletion expires the browser session cookie and remote guest deletion completes', async () => {
+  // Fresh member can delete their account & triggers deletedAccounts marker + auth removal.
+  const member = await login(true);
+  await profilePatch(req('/api/profile', member.token, { name: 'Delete Me', handle: `del_${randomUUID().slice(0, 8)}` }, 'PATCH'));
+
+  const loginResponse = await authPost(req('/api/auth/login', undefined, { idToken: member.token }), {
+    params: Promise.resolve({ action: ['login'] }),
+  });
+  assert.equal(loginResponse.status, 200);
+  const session = loginResponse.cookies.get('session');
+  assert.ok(session?.value);
+  const delResp = await profileDelete(req('/api/profile', undefined, undefined, 'DELETE', {
+    cookie: `session=${session.value}`,
+  }));
+  assert.equal(delResp.status, 200);
+  assert.equal(delResp.cookies.get('session')?.maxAge, 0);
+  assert.equal(delResp.cookies.get('session')?.path, '/');
+  assert.equal(delResp.headers.get('cache-control'), 'no-store');
+  const staleCookie = { cookie: `session=${session.value}` };
+  const profileAfterDeletion = await profileGet(req('/api/profile', undefined, undefined, 'GET', staleCookie));
+  assert.equal(profileAfterDeletion.status, 401);
+  const historyAfterDeletion = await historyGet(req('/api/history', undefined, undefined, 'GET', staleCookie));
+  assert.equal(historyAfterDeletion.status, 401);
+  const delJson = await delResp.json();
+  assert.equal(delJson.uid, member.user.uid);
+
+  const marker = await adminDb!.collection('deletedAccounts').doc(member.user.uid).get();
+  assert.equal(marker.exists, true);
+  assert.equal(marker.data()?.status, 'complete');
+
+  // Guest account deletion is also supported cleanly (AUD-008).
+  const guest = await login(false);
+  const guestDel = await profileDelete(req('/api/profile', guest.token, undefined, 'DELETE'));
+  assert.equal(guestDel.status, 200);
+});
+
+test('A persisted deletion key resumes cleanup after Auth is disabled and replays completion', async () => {
+  const member = await login(true);
+  const uid = member.user.uid;
+  const receipt = randomUUID().replaceAll('-', '');
+  const options = { db: adminDb!, auth: adminAuth!, initialReceipt: receipt };
+  const identity = { uid, isGuest: false, authTime: Math.floor(Date.now() / 1000) };
+
+  await assert.rejects(
+    executeProfileDeletion({ ...options, identity: { ...identity, authTime: identity.authTime - 601 } }),
+    (error: unknown) => error instanceof ApiError && error.code === 'recent_login_required',
+  );
+  const mismatch = await profileDelete(req('/api/profile', member.token, undefined, 'DELETE', {
+    'x-deletion-uid': 'different-owner',
+    'x-deletion-key': receipt,
+  }));
+  assert.equal(mismatch.status, 403);
+
+  const interrupted = await executeProfileDeletion({
+    ...options,
+    identity,
+    hooks: { onBeforeAuthDelete: () => { throw new Error('Injected interruption'); } },
+  });
+  assert.equal(interrupted.status, 'pending');
+  assert.equal((await adminAuth!.getUser(uid)).disabled, true);
+
+  const otherAccount = await login(false);
+  const otherSession = await adminAuth!.createSessionCookie(otherAccount.token, { expiresIn: 86400000 });
+  const sendReceipt = (key: string) => profileDelete(req('/api/profile', undefined, undefined, 'DELETE', {
+    'x-deletion-uid': uid,
+    'x-deletion-receipt': key,
+    cookie: `session=${otherSession}`,
+  }));
+  assert.equal((await sendReceipt(randomUUID())).status, 401);
+  for (let i = 0; i < 2; i++) {
+    const resumed = await sendReceipt(receipt);
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.headers.has('set-cookie'), false);
+    assert.equal((await resumed.json()).uid, uid);
+  }
+  assert.equal((await adminAuth!.verifySessionCookie(otherSession, true)).uid, otherAccount.user.uid);
+  await assert.rejects(adminAuth!.getUser(uid), { code: 'auth/user-not-found' });
+  await assert.rejects(
+    new ScanStore(adminDb!).recordRejectedAttempt(identity, 'late-invalid-upload'),
+    (error: unknown) => error instanceof ApiError && error.code === 'account_deleting',
+  );
+  assert.equal((await adminDb!.collection('scanAccounts').doc(uid).get()).exists, false);
+});
+
+test('Deletion marker commit failure leaves the account active and allows authenticated retry', async () => {
+  const member = await login(true);
+  const uid = member.user.uid;
+  const receipt = randomUUID().replaceAll('-', '');
+  const identity = { uid, isGuest: false, authTime: Math.floor(Date.now() / 1000) };
+  const profile = adminDb!.collection('profiles').doc(uid);
+  const scanAccount = adminDb!.collection('scanAccounts').doc(uid);
+  const marker = adminDb!.collection('deletedAccounts').doc(uid);
+  await profile.set({ name: 'Member' });
+  await scanAccount.set({ lifetimeScans: 1 });
+
+  await assert.rejects(executeProfileDeletion({
+    db: adminDb!,
+    auth: adminAuth!,
+    identity,
+    initialReceipt: receipt,
+    hooks: { onBeforeMarkerCommit: () => { throw new Error('Injected marker write failure'); } },
+  }), /Injected marker write failure/);
+  assert.equal((await marker.get()).exists, false);
+  assert.deepEqual((await profile.get()).data(), { name: 'Member' });
+  assert.deepEqual((await scanAccount.get()).data(), { lifetimeScans: 1 });
+  assert.equal((await adminAuth!.getUser(uid)).disabled, false);
+  assert.equal((await profileGet(req('/api/profile', member.token, undefined, 'GET'))).status, 200);
+
+  const receiptOnly = await profileDelete(req('/api/profile', undefined, undefined, 'DELETE', {
+    'x-deletion-uid': uid,
+    'x-deletion-receipt': receipt,
+  }));
+  assert.equal(receiptOnly.status, 401);
+  assert.equal((await receiptOnly.json()).code, 'invalid_deletion_receipt');
+
+  const retry = await profileDelete(req('/api/profile', member.token, undefined, 'DELETE', {
+    'x-deletion-uid': uid,
+    'x-deletion-key': receipt,
+  }));
+  assert.equal(retry.status, 200);
+  assert.equal((await retry.json()).uid, uid);
+  assert.equal((await marker.get()).get('status'), 'complete');
+  assert.equal((await profile.get()).exists, false);
+  assert.equal((await scanAccount.get()).exists, false);
+  await assert.rejects(adminAuth!.getUser(uid), { code: 'auth/user-not-found' });
+});
+
+for (const [stage, phase] of Object.entries({
+  onBeforeHandleClear: 'before releasing the handle',
+  onBeforeCollectionsClear: 'before clearing account collections',
+  onBeforeProfileRemove: 'before removing the profile',
+  onBeforeAuthDisable: 'before disabling authentication',
+  onAfterAuthDelete: 'after deleting the Auth user but before recording completion',
+})) {
+  test(`Account deletion resumes if interrupted ${phase}`, async () => {
+    const member = await login(true);
+    const uid = member.user.uid;
+    const handle = `del_${randomUUID().slice(0, 8)}`;
+    const receipt = randomUUID().replaceAll('-', '');
+    const profile = adminDb!.collection('profiles').doc(uid);
+    const scanAccount = adminDb!.collection('scanAccounts').doc(uid);
+    const marker = adminDb!.collection('deletedAccounts').doc(uid);
+    const claim = adminDb!.collection('handles').doc(handle);
+    assert.equal((await profilePatch(req('/api/profile', member.token, { name: 'Delete Me', handle }, 'PATCH'))).status, 200);
+    await scanAccount.collection('history').doc('fixture').set({ timestamp: Date.now() });
+
+    const interrupted = await executeProfileDeletion({
+      db: adminDb!,
+      auth: adminAuth!,
+      identity: { uid, isGuest: false, authTime: Math.floor(Date.now() / 1000) },
+      initialReceipt: receipt,
+      hooks: { [stage]: () => { throw new Error('Injected interruption'); } },
+    });
+    assert.equal(interrupted.status, 'pending');
+    assert.equal((await marker.get()).get('status'), 'pending');
+    const profileUpdate = await profilePatch(req('/api/profile', member.token, { name: 'New Name' }, 'PATCH'));
+    if (stage === 'onAfterAuthDelete') {
+      await assert.rejects(adminAuth!.getUser(uid), { code: 'auth/user-not-found' });
+      assert.equal(profileUpdate.status, 401);
+    } else {
+      assert.equal(profileUpdate.status, 409);
+    }
+
+    const resumed = await profileDelete(req('/api/profile', undefined, undefined, 'DELETE', {
+      'x-deletion-uid': uid,
+      'x-deletion-receipt': receipt,
+    }));
+    assert.equal(resumed.status, 200);
+    assert.equal((await marker.get()).get('status'), 'complete');
+    assert.equal((await profile.get()).exists, false);
+    assert.equal((await claim.get()).exists, false);
+    assert.equal((await scanAccount.collection('history').limit(1).get()).empty, true);
+    await assert.rejects(adminAuth!.getUser(uid), { code: 'auth/user-not-found' });
+  });
+}
+
+test('An interrupted history clear fences reads and new scans and preserves lifetime counts on resume', async () => {
+  const guest = await login(false);
+  const id = 'a'.repeat(64);
+  const account = adminDb!.collection('scanAccounts').doc(guest.user.uid);
+  await account.set({ historyEpoch: 3, clearingHistory: true, totalScans: 0, lifetimeScans: 8 });
+  await account.collection('history').doc(id).set({ id, timestamp: Date.now() });
+  const history = await historyGet(req('/api/history', guest.token, undefined, 'GET'));
+  assert.equal(history.status, 409);
+  assert.equal((await history.json()).code, 'history_clear_pending');
+  await assert.rejects(
+    new ScanStore(adminDb!).reserve({ uid: guest.user.uid, isGuest: true }, 'new-scan', 'hash'),
+    (error: unknown) => error instanceof ApiError && error.code === 'history_clear_pending',
+  );
+
+  const clear = await historyDelete(req('/api/history?all=true', guest.token, undefined, 'DELETE'));
+  assert.equal(clear.status, 200);
+  assert.equal((await clear.json()).historyEpoch, 3);
+  const after = await historyGet(req('/api/history', guest.token, undefined, 'GET'));
+  assert.equal(after.status, 200);
+  const body = await after.json();
+  assert.deepEqual(body.items, []);
+  assert.equal(body.totalScans, 0);
+  assert.equal(body.lifetimeScans, 8);
+  const staleExport = await profileExport(req('/api/profile?historyEpoch=2', guest.token, {}, 'POST'));
+  assert.equal(staleExport.status, 409);
+  assert.equal((await staleExport.json()).code, 'history_changed');
+});
+
+test('UF-031: paginated /api/profile export supports historyDone and operationsDone cursors cleanly', async () => {
+  const user = await login(true);
+  const exportResp = await profileExport(req('/api/profile?historyDone=true&operationsDone=true', user.token, {}, 'POST'));
+  assert.equal(exportResp.status, 200);
+  const data = await exportResp.json();
+  assert.equal(data.historyDone, true);
+  assert.equal(data.operationsDone, true);
+  assert.equal(data.truncated, false);
+});
+
+test('Export exhausts operation and history pages independently, then bulk clear retains quota and lifetime', async () => {
+  const guest = await login(false);
+  const account = adminDb!.collection('scanAccounts').doc(guest.user.uid);
+  const now = Date.now();
+  const events = [{ id: 'retained-usage', at: now }];
+  await account.set({ totalScans: 501, lifetimeScans: 640, events });
+  for (let start = 0; start < 501; start += 100) {
+    const batch = adminDb!.batch();
+    for (let i = start; i < Math.min(start + 100, 501); i++) {
+      const id = i.toString(16).padStart(64, '0');
+      batch.set(account.collection('history').doc(id), { id, timestamp: now - i });
+      if (i < 499) {
+        batch.set(account.collection('operations').doc(id), { status: 200, state: 'complete', historyId: id });
+      }
+    }
+    await batch.commit();
+  }
+
+  const first = await profileExport(req('/api/profile', guest.token, {}, 'POST'));
+  assert.equal(first.status, 200);
+  const page = await first.json();
+  assert.equal(page.history.length, 500);
+  assert.equal(page.operations.length, 499);
+  assert.equal(page.operationsDone, true);
+  assert.equal(page.historyDone, false);
+  const second = await profileExport(req(
+    `/api/profile?operationsDone=true&historyEpoch=${page.historyEpoch}&historyCursor=${page.nextHistoryCursor}`,
+    guest.token, {}, 'POST',
+  ));
+  assert.equal(second.status, 200);
+  const last = await second.json();
+  assert.equal(last.history.length, 1);
+  assert.deepEqual(last.operations, []);
+  assert.equal(last.historyDone, true);
+  assert.equal(new Set([...page.history, ...last.history].map(row => row.id)).size, 501);
+
+  const cleared = await historyDelete(req('/api/history?all=true', guest.token, undefined, 'DELETE'));
+  assert.equal(cleared.status, 200);
+  assert.equal((await account.collection('history').get()).empty, true);
+  const after = (await account.get()).data()!;
+  assert.equal(after.totalScans, 0);
+  assert.equal(after.lifetimeScans, 640);
+  assert.deepEqual(after.events, events);
 });

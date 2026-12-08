@@ -52,7 +52,7 @@ jobs:
       - name: Generate localizations
         run: flutter gen-l10n
       - name: Run complete compatibility suite (legacy GymMane scope documented in test/LEGACY_TESTS.md)
-        continue-on-error: true
+        shell: bash
         run: flutter test --reporter expanded | tee compatibility-suite.log
       - name: Upload compatibility test report
         if: always()

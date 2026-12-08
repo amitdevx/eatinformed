@@ -2573,8 +2573,7 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'जिम, व्हाइटबोर्ड, प्लेटों की सेटिंग, कुछ भी जो याद रखना हो, उसकी फ़ोटो लो। ये फ़ोन पर रहती हैं और सिर्फ़ तुम देखते हो।';
+  String get momentsEmptyHint => 'अपने पासपोर्ट में खाने या खाने के पैकेट की फ़ोटो जोड़ें।';
 
   @override
   String get awardStreak100Line => 'लगातार सौ दिन। अब यह मोटिवेशन नहीं, यह तुम हो।';

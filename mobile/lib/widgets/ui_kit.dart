@@ -174,6 +174,7 @@ class SearchField extends StatelessWidget {
     this.color,
     this.focusNode,
     this.semanticsLabel,
+    this.onTap,
   });
 
   final TextEditingController controller;
@@ -182,75 +183,96 @@ class SearchField extends StatelessWidget {
   final Color? color;
   final FocusNode? focusNode;
   final String? semanticsLabel;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
-    return Semantics(
+    Widget buildShell(bool hasFocus) => Semantics(
       textField: true,
       label: semanticsLabel ?? hint,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTarget),
         child: Container(
-          padding: const EdgeInsetsDirectional.only(start: 16, end: 4, top: 4, bottom: 4),
+          height: AppSpacing.minTarget,
+          padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
           decoration: BoxDecoration(
             color: color ?? gc.bgRaised,
             borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: gc.border),
+            border: Border.all(
+              color: hasFocus ? gc.accent.withValues(alpha: 0.72) : gc.border,
+              width: hasFocus ? 1.4 : 1.0,
+            ),
           ),
-          child: Row(children: [
-            SvgPathIcon(Ic.search, size: AppSpacing.inlineIconSize, color: gc.textSecondary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                focusNode: focusNode,
-                controller: controller,
-                onChanged: onChanged,
-                style: AppTheme.f(14, weight: FontWeight.w500, color: gc.text),
-                cursorColor: gc.accent,
-                decoration: InputDecoration(
-                  filled: false,
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  hintText: hint,
-                  hintStyle: AppTheme.f(14, weight: FontWeight.w500, color: gc.textSecondary),
+          child: Row(
+            children: [
+              SvgPathIcon(Ic.search, size: AppSpacing.inlineIconSize, color: gc.textSecondary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  focusNode: focusNode,
+                  controller: controller,
+                  onTap: onTap,
+                  onChanged: onChanged,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: AppTheme.f(14, weight: FontWeight.w500, color: gc.text),
+                  cursorColor: gc.accent,
+                  decoration: AppTheme.embeddedInputDecoration(
+                    hintText: hint,
+                    hintStyle: AppTheme.f(14, weight: FontWeight.w500, color: gc.textSecondary),
+                    isCollapsed: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
                 ),
               ),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) => value.text.isEmpty
-                  ? const SizedBox(width: 12)
-                  : Semantics(
-                      button: true,
-                      label: MaterialLocalizations.of(context).deleteButtonTooltip,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          controller.clear();
-                          onChanged('');
-                        },
-                        child: SizedBox(
-                          width: AppSpacing.minTarget,
-                          height: AppSpacing.minTarget,
-                          child: Center(
-                            child: Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(color: gc.bgRaised2, shape: BoxShape.circle),
-                              child: Center(child: SvgPathIcon(Ic.close, size: 10, color: gc.textSecondary)),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) {
+                  final hasText = value.text.isNotEmpty;
+                  // Constant 48x48 trailing slot avoids capsule height jumps on text entry (MF-008).
+                  return SizedBox(
+                    width: AppSpacing.minTarget,
+                    height: AppSpacing.minTarget,
+                    child: IgnorePointer(
+                      ignoring: !hasText,
+                      child: ExcludeSemantics(
+                        excluding: !hasText,
+                        child: Opacity(
+                          opacity: hasText ? 1.0 : 0.0,
+                          child: Semantics(
+                            button: true,
+                            label: MaterialLocalizations.of(context).deleteButtonTooltip,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                controller.clear();
+                                onChanged('');
+                              },
+                              child: Center(
+                                child: Container(
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(color: gc.bgRaised2, shape: BoxShape.circle),
+                                  child: Center(child: SvgPathIcon(Ic.close, size: 10, color: gc.textSecondary)),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-            ),
-          ]),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
+    );
+    if (focusNode == null) return buildShell(false);
+    return ListenableBuilder(
+      listenable: focusNode!,
+      builder: (context, _) => buildShell(focusNode!.hasFocus),
     );
   }
 }

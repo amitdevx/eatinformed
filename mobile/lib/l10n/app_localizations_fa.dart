@@ -2560,8 +2560,7 @@ class AppLocalizationsFa extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'از باشگاه، وایت‌بورد، چیدمان وزنه عکس بگیر، هرچه می‌خواهی یادت بماند. روی گوشی می‌مانند و فقط تو می‌بینی‌شان.';
+  String get momentsEmptyHint => 'عکس غذاها یا بسته‌بندی مواد غذایی را به گذرنامه‌تان اضافه کنید.';
 
   @override
   String get awardStreak100Line => 'صد روز پشت‌سرهم. دیگر انگیزه نیست، خودتی.';

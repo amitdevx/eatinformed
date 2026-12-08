@@ -52,8 +52,21 @@ class FoodAccount {
     );
   }
 
+  /// Returns true if the account is signed out.
+  bool get isSignedOut => state == AccountState.signedOut || uid == 'signed-out';
+
+  /// Returns true if the account session has expired or needs reauth.
+  bool get isExpired => state == AccountState.expired;
+
+  /// Returns true if the account is a signed-in non-guest member.
+  bool get isSignedInMember => !isGuest && !isSignedOut && !isExpired && uid.isNotEmpty;
+
+  /// Returns true if there is an active guest or member session.
+  bool get isActiveSession =>
+      state == AccountState.guest || state == AccountState.signedIn || state == AccountState.offline;
+
   /// Returns true if the account is a guest or signed-out (not eligible for achievements).
-  bool get isGuestOrSignedOut => isGuest || state == AccountState.signedOut;
+  bool get isGuestOrSignedOut => isGuest || isSignedOut || isExpired;
 
   Map<String, dynamic> toJson() => {
     'uid': uid,

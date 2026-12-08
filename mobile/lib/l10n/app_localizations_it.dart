@@ -2570,8 +2570,7 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Fotografa la palestra, la lavagna, come hai caricato il bilanciere… quello che vuoi ricordare. Restano sul telefono e le vedi solo tu.';
+  String get momentsEmptyHint => 'Aggiungi al tuo passaporto foto di pasti o confezioni alimentari.';
 
   @override
   String get awardStreak100Line => 'Cento giorni di fila. Quella non è più motivazione, quello sei tu.';

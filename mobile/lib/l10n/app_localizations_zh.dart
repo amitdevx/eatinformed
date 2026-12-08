@@ -2468,7 +2468,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint => '拍下健身房、白板、杠铃的配重……任何你想记住的东西。照片只留在手机里，只有你能看到。';
+  String get momentsEmptyHint => '将餐食或食品包装的照片添加到你的护照。';
 
   @override
   String get awardStreak100Line => '连续一百天。这已经不是靠动力，而是你本来的样子。';
@@ -10501,7 +10501,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get momentsEmptyHint => '拍下健身房、白板、上好槓片的槓鈴，任何你想記住的東西。照片留在手機上，只有你看得到。';
+  String get momentsEmptyHint => '將餐點或食品包裝的照片加入你的護照。';
 
   @override
   String get awardStreak100Line => '連續一百天。這已不只是動力，而是習慣。';

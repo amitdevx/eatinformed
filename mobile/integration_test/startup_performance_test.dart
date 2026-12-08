@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -5,6 +6,7 @@ import 'package:eatinformed/app/eatinformed_app.dart';
 import 'package:eatinformed/app/startup_coordinator.dart';
 import 'package:eatinformed/main.dart' show initializeAppStateForTest;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -15,21 +17,35 @@ double _percentile(List<double> sorted, double pct) {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('Launch V3.1 device profile benchmark: capture UI/raster FrameTimings and startup stages', (
     tester,
   ) async {
     final timings = <FrameTiming>[];
-    void onTimings(List<FrameTiming> batch) => timings.addAll(batch);
+    final measuredFrames = Completer<void>();
+    void onTimings(List<FrameTiming> batch) {
+      timings.addAll(batch);
+      if (timings.isNotEmpty && !measuredFrames.isCompleted) measuredFrames.complete();
+    }
+
     SchedulerBinding.instance.addTimingsCallback(onTimings);
     addTearDown(() => SchedulerBinding.instance.removeTimingsCallback(onTimings));
 
     final coordinator = StartupCoordinator(initialize: initializeAppStateForTest);
     addTearDown(coordinator.dispose);
+    final revealed = Completer<void>();
+    void onStartupChanged() {
+      if (coordinator.overlayRemoved && !revealed.isCompleted) revealed.complete();
+    }
+
+    coordinator.addListener(onStartupChanged);
+    addTearDown(() => coordinator.removeListener(onStartupChanged));
 
     await tester.pumpWidget(EatInformedApp(coordinator: coordinator));
-    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await revealed.future.timeout(const Duration(seconds: 60));
+    await measuredFrames.future.timeout(const Duration(seconds: 10));
 
     final buildMs = timings.map((t) => t.buildDuration.inMicroseconds / 1000.0).toList()..sort();
     final rasterMs = timings.map((t) => t.rasterDuration.inMicroseconds / 1000.0).toList()..sort();
@@ -64,5 +80,7 @@ void main() {
     print('LAUNCH_V3_1_PERF=${jsonEncode(summary)}');
 
     expect(coordinator.overlayRemoved, isTrue);
+    expect(timings, isNotEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

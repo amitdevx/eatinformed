@@ -682,6 +682,25 @@ class AppSettings extends ChangeNotifier {
     'foodAvoidPalmOil': foodAvoidPalmOil,
   };
 
+  /// Clear owner-scoped profile identity and route history while preserving device theme/motion settings.
+  void clearProfileForSignOut() {
+    _saveDebounce?.cancel();
+    _saveDebounce = null;
+    profile = Profile()..since = _today();
+    _photoBytes = null;
+    _photoCacheKey = null;
+    _bannerBytes = null;
+    _bannerCacheKey = null;
+    momentsStore.clearInMemoryForSignOut(notify: false);
+    _routeStack.clear();
+    route = 'home';
+    _dirty = true;
+    persistIfDirty();
+    navRevision.value++;
+    visualRevision.value++;
+    notifyListeners();
+  }
+
   void resetAllData() {
     _saveDebounce?.cancel();
     _saveDebounce = null;
@@ -714,7 +733,7 @@ class AppSettings extends ChangeNotifier {
     momentsStore.reset(notify: false);
     _routeStack.clear();
     route = 'home';
-    onboarded = true;
+    onboarded = false;
     _dirty = true;
     persistIfDirty();
     lookRevision.value++;

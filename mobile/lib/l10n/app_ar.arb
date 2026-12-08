@@ -698,7 +698,7 @@
   "momentCount": "{n} صور",
   "photosSelected": "{n} محددة",
   "deletePhotosTitle": "حذف {n} صور؟",
-  "momentsEmptyHint": "التقط صورة للنادي أو اللوح أو بار محمّل، أي شيء تريد تذكره. تبقى الصور على هاتفك ولا يراها سواك.",
+  "momentsEmptyHint": "أضف صور الوجبات أو عبوات الطعام إلى جوازك.",
   "awardStreak100Line": "مئة يوم متتالية. لم يعد الأمر دافعًا، بل أصبح عادة.",
   "coverLabel": "الغلاف",
   "removeCover": "إزالة الغلاف",

@@ -2505,7 +2505,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint => 'ジム、ホワイトボード、プレートを付けたバーなど、残しておきたいものを撮影。写真は端末内に残り、自分だけが見られます。';
+  String get momentsEmptyHint => '食事や食品パッケージの写真をパスポートに追加しましょう。';
 
   @override
   String get awardStreak100Line => '100日連続。もうモチベーションではなく習慣です。';

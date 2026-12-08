@@ -107,6 +107,9 @@ function buildNameAliases(name: string): string[] {
       aliases.add(inner);
     }
   }
+  if (folded.includes('sodium hydrogen carbonate')) {
+    aliases.add('sodium bicarbonate');
+  }
   return Array.from(aliases);
 }
 

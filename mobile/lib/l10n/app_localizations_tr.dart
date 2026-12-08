@@ -2580,8 +2580,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Spor salonunun, tahtanın, yüklü bir barın fotoğrafını çek. Hatırlamak istediğin her şey olabilir. Telefonda kalır ve yalnızca sen görürsün.';
+  String get momentsEmptyHint => 'Yemek veya gıda ambalajı fotoğraflarını pasaportuna ekle.';
 
   @override
   String get awardStreak100Line => 'Yüz gün üst üste. Bu artık motivasyon değil, alışkanlık.';

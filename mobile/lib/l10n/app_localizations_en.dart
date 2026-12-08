@@ -2572,8 +2572,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Snap the gym, the whiteboard, a plate setup. Anything you want to remember. They stay on the phone and only you see them.';
+  String get momentsEmptyHint => 'Add photos of meals or food packages to your Passport.';
 
   @override
   String get awardStreak100Line =>

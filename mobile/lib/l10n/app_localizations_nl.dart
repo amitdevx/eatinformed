@@ -2578,8 +2578,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Maak een foto van de sportschool, het bord, een geladen stang. Alles wat je wilt onthouden. Het blijft op je telefoon en alleen jij ziet het.';
+  String get momentsEmptyHint => 'Voeg foto’s van maaltijden of voedselverpakkingen toe aan je paspoort.';
 
   @override
   String get awardStreak100Line => 'Honderd dagen op rij. Dit is geen motivatie meer, dit is een gewoonte.';

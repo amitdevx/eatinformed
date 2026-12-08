@@ -2583,8 +2583,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Fotografiere das Fitnessstudio, das Whiteboard, eine Scheiben-Kombination. Alles, woran du dich erinnern möchtest. Die Fotos bleiben auf dem Handy und nur du kannst sie sehen.';
+  String get momentsEmptyHint => 'Füge deinem Pass Fotos von Mahlzeiten oder Lebensmittelverpackungen hinzu.';
 
   @override
   String get awardStreak100Line =>

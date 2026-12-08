@@ -155,4 +155,31 @@ class AppTheme {
     double height = 1.15,
   }) =>
       f(size, weight: weight, color: color, letterSpacing: letterSpacing, height: height);
+
+  /// Borderless input decoration for text fields embedded inside custom group cards or capsules (D7-002).
+  static InputDecoration embeddedInputDecoration({
+    String? hintText,
+    TextStyle? hintStyle,
+    EdgeInsetsGeometry contentPadding = EdgeInsets.zero,
+    bool isCollapsed = false,
+    bool isDense = false,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    hintText: hintText,
+    hintStyle: hintStyle,
+    filled: false,
+    fillColor: Colors.transparent,
+    isCollapsed: isCollapsed,
+    isDense: isDense,
+    contentPadding: contentPadding,
+    prefixIcon: prefixIcon,
+    suffixIcon: suffixIcon,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+  );
 }

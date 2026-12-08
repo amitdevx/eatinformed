@@ -62,6 +62,13 @@ class FoodAccountMedia {
     AppSettings.mediaFilesActive = true;
     appSettings.onPersistMedia = () => persistCurrent().catchError((Object _) {});
     final prefs = await SharedPreferences.getInstance();
+    if (uid.isEmpty || uid == 'signed-out') {
+      _withApplying(appSettings.clearProfilePhoto);
+      _withApplying(appSettings.clearProfileBanner);
+      await prefs.remove(_owner);
+      _loadedUid = null;
+      return;
+    }
     final legacyAvatar = appSettings.profile.photo, legacyCover = appSettings.profile.banner;
     final previous = prefs.getString(_owner);
     if (previous == uid) {
@@ -237,20 +244,43 @@ class FoodAccountMedia {
     _loadedUid = uid;
   });
 
+  /// Removes stored avatar and cover media exclusively for [uid] (AUD-002, AUD-015).
+  static Future<void> clearUid(String uid) => _serialize(() async {
+    if (uid.isEmpty || uid == 'signed-out') return;
+    filesActive = true;
+    AppSettings.mediaFilesActive = true;
+    final prefs = await SharedPreferences.getInstance();
+    for (final path in [await _getAvatarPath(uid), await _getCoverPath(uid)]) {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
+    if (!await prefs.remove(_avatarKey(uid)) || !await prefs.remove(_coverKey(uid))) {
+      throw StateError('Could not clear locally saved profile media.');
+    }
+    if (prefs.getString(_owner) == uid) {
+      _withApplying(appSettings.clearProfilePhoto);
+      _withApplying(appSettings.clearProfileBanner);
+      await prefs.remove(_owner);
+      _loadedUid = null;
+    }
+  });
+
   static Future<void> clearCurrent() => _serialize(() async {
     filesActive = true;
     AppSettings.mediaFilesActive = true;
     final prefs = await SharedPreferences.getInstance();
     final uid = prefs.getString(_owner);
-    if (uid != null) {
+    if (uid != null && uid.isNotEmpty && uid != 'signed-out') {
       for (final path in [await _getAvatarPath(uid), await _getCoverPath(uid)]) {
         final file = File(path);
         if (await file.exists()) await file.delete();
       }
+      await prefs.remove(_avatarKey(uid));
+      await prefs.remove(_coverKey(uid));
     }
     _withApplying(appSettings.clearProfilePhoto);
     _withApplying(appSettings.clearProfileBanner);
-    await prefs.setString(_owner, 'guest-local');
+    await prefs.remove(_owner);
     _loadedUid = null;
   });
 }

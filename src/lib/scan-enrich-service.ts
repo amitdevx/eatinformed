@@ -7,7 +7,7 @@ import { isNimConfigured } from '@/ai/nim';
 import { ApiError } from './api-error';
 import { adminDb } from './firebase-admin';
 import { prevalidateImageUri, validateImagePayload } from './image-validation';
-import { enrichAnalysisWithLabelDetails } from './label/build-label-details';
+import { enrichAnalysisWithLabelDetails, MAX_PANELS_PER_SCAN, MAX_SERVINGS_PER_SCAN, MAX_TABLES_PER_SCAN } from './label/build-label-details';
 import { getScanStore } from './quota';
 import { authenticate, checkOrigin, readJson, type Identity } from './request';
 import { apiFailure } from './scan-service';
@@ -137,6 +137,19 @@ export function createEnrichHandler(analyze = analyzeProduct) {
         if (!baseDoc.exists) {
           preProviderRefund = true;
           throw new ApiError(404, 'not_found', 'Base scan record was not found for this account.');
+        }
+        const existingRow = baseDoc.data()!;
+        const existingData = (existingRow.data && typeof existingRow.data === 'object' ? existingRow.data : existingRow) as Record<string, unknown>;
+        const existingLabel = existingData.labelDetails && typeof existingData.labelDetails === 'object'
+          ? (existingData.labelDetails as Record<string, unknown>)
+          : null;
+        if (
+          (Array.isArray(existingLabel?.sourcePanels) && existingLabel.sourcePanels.length >= MAX_PANELS_PER_SCAN) ||
+          (Array.isArray(existingLabel?.nutritionTables) && existingLabel.nutritionTables.length >= MAX_TABLES_PER_SCAN) ||
+          (Array.isArray(existingLabel?.servingDefinitions) && existingLabel.servingDefinitions.length >= MAX_SERVINGS_PER_SCAN)
+        ) {
+          preProviderRefund = true;
+          throw new ApiError(422, 'panel_limit_reached', 'This scan already reached the maximum number of attached panels or nutrition tables.');
         }
 
         const image = await validateImagePayload(parsed.data.image, false);

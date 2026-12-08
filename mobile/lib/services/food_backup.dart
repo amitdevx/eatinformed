@@ -35,6 +35,7 @@ List<FoodScanResult> validateFoodBackup(Map<String, dynamic> data, String uid) {
 }
 
 Future<void> restoreFoodBackup(Map<String, dynamic> data, FoodRepository repository) async {
+  final generation = repository.accountGeneration;
   final scans = validateFoodBackup(data, repository.account.uid);
   final earned = _validateMilestones(data);
   final allergies = FoodAllergies.fromJson(data['allergies'] as Map<String, dynamic>);
@@ -43,7 +44,7 @@ Future<void> restoreFoodBackup(Map<String, dynamic> data, FoodRepository reposit
   try {
     await repository.persistLocalSnapshot();
   } catch (_) {
-    repository.restoreInMemorySnapshot(previous);
+    if (generation == repository.accountGeneration) repository.restoreInMemorySnapshot(previous);
     rethrow;
   }
 }
@@ -63,8 +64,11 @@ Map<String, DateTime> _validateMilestones(Map<String, dynamic> data) {
     }
     final id = item['id'] == 'grocery_pro' ? 'label_master' : item['id'] as String;
     final date = DateTime.tryParse(item['earnedAt'] as String);
-    if (!supported.contains(id) || result.containsKey(id) || date == null ||
-        date.isAfter(now) || date.millisecondsSinceEpoch < 0) {
+    if (!supported.contains(id) ||
+        result.containsKey(id) ||
+        date == null ||
+        date.isAfter(now) ||
+        date.millisecondsSinceEpoch < 0) {
       throw const FormatException('Invalid milestone metadata.');
     }
     result[id] = date;

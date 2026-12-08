@@ -2573,8 +2573,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'Zrób zdjęcie siłowni, tablicy, załadowanej sztangi. Czegokolwiek, co chcesz zapamiętać. Zostaje na telefonie i tylko ty je widzisz.';
+  String get momentsEmptyHint => 'Dodaj do paszportu zdjęcia posiłków lub opakowań żywności.';
 
   @override
   String get awardStreak100Line => 'Sto dni z rzędu. To już nie motywacja, to nawyk.';

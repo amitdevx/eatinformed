@@ -18,6 +18,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/allergy_editor.dart';
 import '../widgets/app_background.dart';
+import '../widgets/email_auth_dialog.dart';
 import '../widgets/entrance.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/speed_panel.dart';
@@ -49,10 +50,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _wide = false;
   Uint8List? _draftPhoto;
   int _authOpId = 0;
+  late Future<({String uid, String receipt})?> _pendingDeletion;
+  bool _isResumingDeletion = false;
 
   @override
   void initState() {
     super.initState();
+    _pendingDeletion = FoodAuthService.instance.getPendingDeletionReceipt();
     _blur = appSettings.blurOn;
     _motion = !appSettings.calmMotion;
     _fine = appSettings.fineOn;
@@ -82,11 +86,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => _isSigningIn = true);
     try {
       final current = FoodRepository.instance.account;
-      if (!current.isGuest) await FoodAuthService.instance.signOut();
-      // Create local guest account without network (EI-009).
-      // Network session will be created lazily when Scan/History is opened.
       if (!current.isGuest) {
-        await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+        await FoodAuthService.instance.startLocalGuestSession();
       }
       _allergies = FoodRepository.instance.allergies;
       if (mounted) {
@@ -111,8 +112,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
+  Future<void> _handleEmailSignIn(AppColors gc) async {
+    if (_isSigningIn) return;
+    final opId = ++_authOpId;
+    setState(() => _isSigningIn = true);
+    try {
+      final serverAcc = await showEmailAuthDialog(context);
+      if (!mounted || opId != _authOpId || serverAcc == null) return;
+      await FoodAccountMedia.switchTo(serverAcc.uid);
+      if (!mounted || opId != _authOpId) return;
+      final conflict = FoodAuthService.instance.pendingAllergyConflict;
+      if (conflict != null) {
+        final importGuest = await _promptAllergyConflict(gc, conflict);
+        if (importGuest != null) {
+          await FoodAuthService.instance.resolveAllergyConflict(importGuest: importGuest);
+        }
+        if (!mounted || opId != _authOpId) return;
+      }
+      _allergies = FoodRepository.instance.allergies;
+      if (serverAcc.name.isNotEmpty) appSettings.updateProfile(name: serverAcc.name);
+      if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
+      _name.text = serverAcc.name;
+      setState(() => _isSigningIn = false);
+      if (FoodRepository.instance.isCurrentAccountOnboarded) {
+        appSettings.completeOnboarding();
+      } else {
+        _go(2);
+      }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
+  }
+
+  void _requireAuthChoice() {
+    if (!mounted) return;
+    if (_index < 1) {
+      _go(1);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: context.gc.bgRaised,
+        content: Text(
+          'Sign in with Google or Email, or choose Continue as Guest first.',
+          style: AppTheme.f(13, color: context.gc.text),
+        ),
+      ),
+    );
+  }
+
   Future<void> _finish() async {
     if (_isSigningIn) return;
+    final current = FoodRepository.instance.account;
+    if (!current.isActiveSession) {
+      _requireAuthChoice();
+      return;
+    }
     setState(() => _isSigningIn = true);
     final typed = _name.text.trim();
     try {
@@ -126,10 +180,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (saved.name.isNotEmpty) appSettings.updateProfile(name: saved.name);
         appSettings.setProfileHandle(saved.handle);
       } else if (typed.isNotEmpty) {
-        final saved = await FoodAuthService.instance.saveProfile(
-          name: typed,
-          handle: account.handle,
-        );
+        final saved = await FoodAuthService.instance.saveProfile(name: typed, handle: account.handle);
         appSettings.updateProfile(name: saved.name);
       }
       appSettings.setBlur(_blur);
@@ -141,9 +192,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       await FoodRepository.instance.markAccountOnboarded();
       appSettings.completeOnboarding();
       unawaited(
-        FoodRepository.instance.markWelcome().then((_) => FoodAuthService.instance.syncCurrentAccountMilestones()).catchError((Object e) {
-          debugPrint('Welcome milestone persistence deferred: $e');
-        }),
+        FoodRepository.instance
+            .markWelcome()
+            .then((_) => FoodAuthService.instance.syncCurrentAccountMilestones())
+            .catchError((Object e) {
+              debugPrint('Welcome milestone persistence deferred: $e');
+            }),
       );
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
         await GraphicsMode.restartWith(_graphicsCompat);
@@ -370,7 +424,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : _index == 4 && appSettings.profile.photo.isEmpty
           ? t.onbPhotoLater
           : t.next,
-      onTap: _isSigningIn ? null : () => _index == _last ? _finish() : _go(_index + 1),
+      onTap: _isSigningIn
+          ? null
+          : () {
+              if (_index == _last) {
+                _finish();
+              } else if (_index == 1 && !FoodRepository.instance.account.isActiveSession) {
+                _requireAuthChoice();
+              } else {
+                _go(_index + 1);
+              }
+            },
     );
     return Padding(
       padding: _wide ? const EdgeInsets.fromLTRB(44, 8, 44, 32) : const EdgeInsets.fromLTRB(24, 8, 24, 22),
@@ -413,55 +477,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hero != null) ...[
-                () {
-                  final h = (box.maxHeight * 0.3).clamp(120.0, 250.0);
-                  return _in(
-                    0,
-                    SizedBox(
-                      height: h,
-                      child: Center(child: hero(h)),
+              children: [
+                if (hero != null) ...[
+                  () {
+                    final h = (box.maxHeight * 0.3).clamp(120.0, 250.0);
+                    return _in(
+                      0,
+                      SizedBox(
+                        height: h,
+                        child: Center(child: hero(h)),
+                      ),
+                    );
+                  }(),
+                  const SizedBox(height: 22),
+                ],
+                _in(
+                  0,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: _label(gc, t.onbStep(step + 1, _last + 1)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _in(
+                  1,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      title,
+                      style: AppTheme.f(30, weight: FontWeight.w800, color: gc.text, height: 1.12),
                     ),
-                  );
-                }(),
-                const SizedBox(height: 22),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _in(
+                  2,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      why,
+                      style: AppTheme.f(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 26),
+                _in(3, child),
               ],
-              _in(
-                0,
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 4),
-                  child: _label(gc, t.onbStep(step, _last)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _in(
-                1,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    title,
-                    style: AppTheme.f(30, weight: FontWeight.w800, color: gc.text, height: 1.12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              _in(
-                2,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    why,
-                    style: AppTheme.f(13.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.45),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 26),
-              _in(3, child),
-            ],
+            ),
           ),
-        ),
-      );
+        );
       },
     );
   }
@@ -495,7 +559,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _in(0, _label(gc, t.onbStep(step, _last))),
+                      _in(0, _label(gc, t.onbStep(step + 1, _last + 1))),
                       const SizedBox(height: 14),
                       _in(
                         1,
@@ -556,10 +620,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _label(AppColors gc, String text) => Text(
-    text.toUpperCase(),
-    style: AppTheme.label(10.5, color: gc.textSecondary, letterSpacing: 1.4),
-  );
+  Widget _label(AppColors gc, String text) =>
+      Text(text.toUpperCase(), style: AppTheme.label(10.5, color: gc.textSecondary, letterSpacing: 1.4));
 
   Widget _group(AppColors gc, List<Widget> rows) {
     return Container(
@@ -684,84 +746,84 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _in(
-                0,
-                Center(
-                  child: Image.asset(
-                    'assets/img/eatinformed_logo.png',
-                    color: gc.text,
-                    height: 196,
-                    opacity: const AlwaysStoppedAnimation(0.9),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 26),
-              _in(
-                1,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    t.welcomeKicker.toUpperCase(),
-                    style: AppTheme.f(
-                      10.5,
-                      weight: FontWeight.w700,
-                      color: gc.textTertiary,
-                      letterSpacing: 1.4,
+              children: [
+                _in(
+                  0,
+                  Center(
+                    child: Image.asset(
+                      'assets/img/eatinformed_logo.png',
+                      color: gc.text,
+                      height: 196,
+                      opacity: const AlwaysStoppedAnimation(0.9),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              _in(
-                2,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    'EatInformed',
-                    style: AppTheme.f(44, weight: FontWeight.w800, color: gc.text, height: 1),
+                const SizedBox(height: 26),
+                _in(
+                  1,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      t.welcomeKicker.toUpperCase(),
+                      style: AppTheme.f(
+                        10.5,
+                        weight: FontWeight.w700,
+                        color: gc.textTertiary,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _in(
-                3,
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    'Analyze readable food labels and review the information extracted from them.',
-                    style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5),
+                const SizedBox(height: 8),
+                _in(
+                  2,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'EatInformed',
+                      style: AppTheme.f(44, weight: FontWeight.w800, color: gc.text, height: 1),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              _in(
-                4,
-                _group(gc, [
-                  _promise(
-                    gc,
-                    PhosphorIconsRegular.scan,
-                    'Analyze the label',
-                    'Capture a label or choose a photo for analysis.',
+                const SizedBox(height: 12),
+                _in(
+                  3,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'Analyze readable food labels and review the information extracted from them.',
+                      style: AppTheme.f(14.5, weight: FontWeight.w500, color: gc.textSecondary, height: 1.5),
+                    ),
                   ),
-                  _promise(
-                    gc,
-                    PhosphorIconsRegular.shieldCheck,
-                    'Review the evidence',
-                    'Always check the original packaging for allergens.',
-                  ),
-                  _promise(
-                    gc,
-                    PhosphorIconsRegular.user,
-                    'Make it yours',
-                    'Your name and photo are optional.',
-                  ),
-                ]),
-              ),
-            ],
+                ),
+                const SizedBox(height: 22),
+                _in(
+                  4,
+                  _group(gc, [
+                    _promise(
+                      gc,
+                      PhosphorIconsRegular.scan,
+                      'Analyze the label',
+                      'Capture a label or choose a photo for analysis.',
+                    ),
+                    _promise(
+                      gc,
+                      PhosphorIconsRegular.shieldCheck,
+                      'Review the evidence',
+                      'Always check the original packaging for allergens.',
+                    ),
+                    _promise(
+                      gc,
+                      PhosphorIconsRegular.user,
+                      'Make it yours',
+                      'Your name and photo are optional.',
+                    ),
+                  ]),
+                ),
+              ],
+            ),
           ),
-        ),
-      );
+        );
       },
     );
   }
@@ -802,14 +864,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         throw UnsupportedError('Google Sign-In is only available on Android.');
       }
 
-      final guestToken = FoodRepository.instance.account.isGuest
-          ? await FoodAuthService.instance.createGuestSession()
+      final repo = FoodRepository.instance;
+      final previous = repo.account;
+      final generation = repo.accountGeneration;
+      final guestToken = previous.isGuest && previous.uid != 'guest-local'
+          ? await FoodAuthService.instance.getSessionToken()
           : null;
-      if (!mounted || opId != _authOpId) return;
+      if (!mounted || opId != _authOpId || generation != repo.accountGeneration) return;
       final nonce = await FoodAuthService.instance.createGoogleChallenge(guestToken: guestToken);
-      if (!mounted || opId != _authOpId) return;
+      if (!mounted || opId != _authOpId || generation != repo.accountGeneration) return;
       final res = await NativeGoogleAuth.instance.signIn(nonce: nonce, forcePicker: true);
-      if (!mounted || opId != _authOpId) return;
+      if (!mounted || opId != _authOpId || generation != repo.accountGeneration) return;
       if (res == null) {
         // User dismissed/canceled the account chooser. Stay on screen.
         return;
@@ -823,8 +888,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       );
       if (!mounted || opId != _authOpId) return;
 
-      await FoodRepository.instance.setAccount(serverAcc);
-      if (!mounted || opId != _authOpId) return;
       await FoodAccountMedia.switchTo(serverAcc.uid);
       if (!mounted || opId != _authOpId) return;
       final conflict = FoodAuthService.instance.pendingAllergyConflict;
@@ -898,11 +961,40 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Import Guest', style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent)),
+            child: Text(
+              'Import Guest',
+              style: AppTheme.f(14, weight: FontWeight.w700, color: gc.accent),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _resumeAccountDeletion() async {
+    setState(() => _isResumingDeletion = true);
+    try {
+      await FoodAuthService.instance.deleteAccountOnServer();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Account permanently deleted')));
+      }
+    } catch (error) {
+      if (mounted) {
+        final message = error is MobileAuthHttpException
+            ? error.message
+            : 'Could not confirm account deletion. Try again.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResumingDeletion = false;
+          _pendingDeletion = FoodAuthService.instance.getPendingDeletionReceipt();
+        });
+      }
+    }
   }
 
   Widget _accountStep(AppColors gc) {
@@ -962,10 +1054,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          Pressable(
+            onTap: _isSigningIn ? null : () => _handleEmailSignIn(gc),
+            child: Container(
+              height: 52,
+              decoration: BoxDecoration(
+                color: gc.bgRaised,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gc.border, width: 1.5),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(PhosphorIconsBold.envelopeSimple, size: 20, color: gc.text),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Continue with Email',
+                    style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           PrimaryButton(
             label: 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
             onTap: _isSigningIn ? null : _continueAsGuest,
+          ),
+          FutureBuilder<({String uid, String receipt})?>(
+            future: _pendingDeletion,
+            builder: (context, pending) {
+              if (pending.hasError) return const Text('Could not read pending account deletion.');
+              if (!pending.hasData) return const SizedBox.shrink();
+              return TextButton(
+                onPressed: _isSigningIn || _isResumingDeletion ? null : _resumeAccountDeletion,
+                child: Text(_isResumingDeletion ? 'Resuming deletion…' : 'Resume account deletion'),
+              );
+            },
           ),
         ],
       ),
@@ -1064,10 +1190,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
                   cursorColor: gc.accent,
                   onSubmitted: (_) => _go(3),
-                  decoration: InputDecoration(
+                  decoration: AppTheme.embeddedInputDecoration(
                     hintText: t.onbNameHint,
                     hintStyle: AppTheme.f(17, weight: FontWeight.w600, color: gc.textTertiary),
-                    border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 20),
                   ),
                 ),

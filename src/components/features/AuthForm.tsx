@@ -11,6 +11,7 @@ import {
   signInWithPopup,
   signInWithCredential,
   signInAnonymously,
+  signOut,
   GoogleAuthProvider,
   setPersistence,
   browserLocalPersistence
@@ -78,8 +79,11 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
     const response = await fetch('/api/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }),
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Could not establish your server session. Please try again.');
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (auth) await signOut(auth).catch(() => {});
+      throw new Error(result.error || 'Could not establish your server session. Please try again.');
+    }
     onAuthSuccess();
   };
 
@@ -88,6 +92,7 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       setError("Firebase is not configured. Please check your environment variables.");
       return;
     }
+    const priorGuestUid = auth.currentUser?.isAnonymous ? auth.currentUser.uid : null;
     setIsProcessing(true);
     setError(null);
     try {
@@ -97,14 +102,22 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       const userCredential = action === 'signUp'
         ? auth.currentUser?.isAnonymous ? await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password)) : await createUserWithEmailAndPassword(auth, email, password)
         : await signInWithEmailAndPassword(auth, email, password);
-      
-      await createUserProfileDocument(userCredential.user);
-      const idToken = await userCredential.user.getIdToken();
-      await handleAuthSuccess(idToken);
-      
+
+      try {
+        await createUserProfileDocument(userCredential.user);
+        const idToken = await userCredential.user.getIdToken();
+        await handleAuthSuccess(idToken);
+      } catch (sessionErr) {
+        await signOut(auth).catch(() => {});
+        throw sessionErr;
+      }
+
+      const switchedFromGuest = priorGuestUid !== null && userCredential.user.uid !== priorGuestUid;
       toast({
         title: action === 'signUp' ? 'Account Created!' : 'Signed In!',
-        description: 'You have been successfully logged in.',
+        description: switchedFromGuest
+          ? 'Signed into your member account. Previous guest scans stay under the guest ID.'
+          : 'You have been successfully logged in.',
       });
     } catch (err) {
       const msg = formatAuthError(err);
@@ -119,6 +132,7 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       setError("Firebase is not configured. Please check your environment variables.");
       return;
     }
+    const priorGuestUid = auth.currentUser?.isAnonymous ? auth.currentUser.uid : null;
     setIsProcessing(true);
     setError(null);
     try {
@@ -126,6 +140,7 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
       // Set persistence to 'local' to survive browser restarts
       await setPersistence(auth, browserLocalPersistence);
       let result;
+      let switchedFromGuest = false;
       if (auth.currentUser?.isAnonymous) {
         try {
           result = await linkWithPopup(auth.currentUser, provider);
@@ -135,20 +150,28 @@ export function AuthForm({ onAuthSuccess, initialTab = 'login' }: AuthFormProps)
           const credential = GoogleAuthProvider.credentialFromError(error as FirebaseError);
           if (!credential) throw error;
           // The selected Google identity already owns a member account. Sign in to
-          // that account; the anonymous account's data remains under its own UID.
+          // that account; the anonymous account's data remains under its own UID (UF-034).
           result = await signInWithCredential(auth, credential);
+          switchedFromGuest = priorGuestUid !== null && result.user.uid !== priorGuestUid;
         }
       } else {
         result = await signInWithPopup(auth, provider);
       }
-      
-      await createUserProfileDocument(result.user);
-      const idToken = await result.user.getIdToken();
-      await handleAuthSuccess(idToken);
-      
+
+      try {
+        await createUserProfileDocument(result.user);
+        const idToken = await result.user.getIdToken();
+        await handleAuthSuccess(idToken);
+      } catch (sessionErr) {
+        await signOut(auth).catch(() => {});
+        throw sessionErr;
+      }
+
       toast({
         title: 'Signed In with Google!',
-        description: 'You have been successfully logged in.',
+        description: switchedFromGuest
+          ? 'Signed into your existing Google account. Any previous guest scans stay separate under the guest session.'
+          : 'You have been successfully logged in.',
       });
     } catch (err) {
       const msg = formatAuthError(err);

@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
+import '../services/food_scan_service.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -21,29 +20,13 @@ class AdditivesScreen extends StatefulWidget {
 
 class _AdditivesScreenState extends State<AdditivesScreen> {
   final TextEditingController _searchController = TextEditingController();
-  late Future<List<Map<String, dynamic>>> _items = _load();
+  late Future<List<AdditiveCatalogEntry>> _items = FoodScanService.getAdditiveCatalog();
   String _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _load() async {
-    final text = await rootBundle.loadString('assets/data/additives.json');
-    return (jsonDecode(text) as List).cast<Map<String, dynamic>>();
-  }
-
-  String _normalizeInsEQuery(String raw) {
-    final trimmed = raw.trim().toLowerCase().replaceAll(RegExp(r'[\s\-\(\)]'), '');
-    if (trimmed.startsWith('ins') && trimmed.length > 3) {
-      return trimmed.substring(3);
-    }
-    if (trimmed.startsWith('e') && RegExp(r'^e[0-9]').hasMatch(trimmed)) {
-      return trimmed.substring(1);
-    }
-    return trimmed;
   }
 
   @override
@@ -72,7 +55,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          FutureBuilder<List<Map<String, dynamic>>>(
+          FutureBuilder<List<AdditiveCatalogEntry>>(
             future: _items,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -105,7 +88,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                         GhostButton(
                           label: 'Retry',
                           icon: PhosphorIconsRegular.arrowClockwise,
-                          onTap: () => setState(() => _items = _load()),
+                          onTap: () => setState(() => _items = FoodScanService.getAdditiveCatalog()),
                         ),
                       ],
                     ),
@@ -121,18 +104,9 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                   ),
                 );
               }
-              final wordAndDigitFilter = RegExp(r'[^\p{L}\p{N}]', unicode: true);
-              final compactQuery = _query.replaceAll(wordAndDigitFilter, '');
-              final insNormalized = _normalizeInsEQuery(_query);
-              final items = snapshot.data!.where((item) {
-                if (_query.isEmpty) return true;
-                final haystack = '${item['name']} ${item['code'] ?? ''} ${item['category']}'.toLowerCase();
-                final compactHaystack = haystack.replaceAll(wordAndDigitFilter, '');
-                final compactCode = (item['code'] as String? ?? '').toLowerCase().replaceAll(wordAndDigitFilter, '');
-                return haystack.contains(_query) ||
-                    (compactQuery.isNotEmpty && compactHaystack.contains(compactQuery)) ||
-                    (insNormalized.isNotEmpty && compactCode.contains(insNormalized));
-              }).toList();
+              final items = snapshot.data!
+                  .where((item) => FoodScanService.matchesAdditiveSearchQuery(item, _query))
+                  .toList();
               if (items.isEmpty) {
                 return SliverToBoxAdapter(
                   child: SoftCard(
@@ -172,9 +146,9 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  final name = item['name'] as String;
-                  final code = item['code'] as String?;
-                  final category = item['category'] as String?;
+                  final name = item.name;
+                  final code = item.code.isEmpty ? null : item.code;
+                  final category = item.category.isEmpty ? null : item.category;
                   final subtitle = [code, category].whereType<String>().where((v) => v.isNotEmpty).join(' · ');
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),

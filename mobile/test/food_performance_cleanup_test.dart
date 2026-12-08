@@ -57,8 +57,10 @@ void main() {
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('eatinformed-perf-test-');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProvider, (call) async => tempDir.path);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      pathProvider,
+      (call) async => tempDir.path,
+    );
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await MediaStore.init();
@@ -88,53 +90,56 @@ void main() {
     expect(legacy.toJson()['w'], 62.0);
   });
 
-  test('LegacyMigration migrates gymmane_v1 atomically, is idempotent, and preserves on write failure', () async {
-    final legacyPayload = jsonEncode({
-      'profile': {'name': 'Athlete', 'badge': 'gold'},
-      'theme': 'amoled',
-      'onboarded': true,
-      'language': 'es',
-      'moments': [
-        {'d': '2026-01-01T12:00:00.000Z', 'f': 'moment_1.jpg'},
-      ],
-      'routines': [
-        {'id': 'r1', 'name': 'Push'},
-      ],
-    });
+  test(
+    'LegacyMigration migrates gymmane_v1 atomically, is idempotent, and preserves on write failure',
+    () async {
+      final legacyPayload = jsonEncode({
+        'profile': {'name': 'Athlete', 'badge': 'gold'},
+        'theme': 'amoled',
+        'onboarded': true,
+        'language': 'es',
+        'moments': [
+          {'d': '2026-01-01T12:00:00.000Z', 'f': 'moment_1.jpg'},
+        ],
+        'routines': [
+          {'id': 'r1', 'name': 'Push'},
+        ],
+      });
 
-    // Write failure aborts migration and preserves gymmane_v1.
-    SharedPreferences.setMockInitialValues({'gymmane_v1': legacyPayload});
-    final originalStore = SharedPreferencesStorePlatform.instance;
-    SharedPreferencesStorePlatform.instance = _TrackingPrefsStore(
-      originalStore,
-      failKeyPrefix: LegacyMigration.settingsKey,
-    );
-    try {
+      // Write failure aborts migration and preserves gymmane_v1.
+      SharedPreferences.setMockInitialValues({'gymmane_v1': legacyPayload});
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _TrackingPrefsStore(
+        originalStore,
+        failKeyPrefix: LegacyMigration.settingsKey,
+      );
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        expect(await LegacyMigration.migrateIfNeeded(prefs), isFalse);
+        expect(prefs.getString('gymmane_v1'), legacyPayload);
+        expect(prefs.getString(LegacyMigration.journalKey), 'pending:1');
+      } finally {
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+
+      // Successful migration writes split keys cleanly, deletes gymmane_v1, and skips on rerun.
+      SharedPreferences.setMockInitialValues({'gymmane_v1': legacyPayload});
+      await appSettings.loadFastBoot();
       final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('gymmane_v1'), isNull);
+      expect(prefs.getString(LegacyMigration.journalKey), 'done:1');
+      expect(appSettings.themePref, 'amoled');
+      expect(appSettings.language, 'es');
+      expect(appSettings.onboarded, isTrue);
+      expect(appSettings.profile.name, 'Shopper'); // Neutralizes legacy 'Athlete' placeholder.
+      expect(LegacyMigration.loadLegacyArchive(prefs)['routines'], isNotEmpty);
+
+      await momentsStore.ensureLoaded();
+      expect(momentsStore.moments.single.file, 'moment_1.jpg');
+
       expect(await LegacyMigration.migrateIfNeeded(prefs), isFalse);
-      expect(prefs.getString('gymmane_v1'), legacyPayload);
-      expect(prefs.getString(LegacyMigration.journalKey), 'pending:1');
-    } finally {
-      SharedPreferencesStorePlatform.instance = originalStore;
-    }
-
-    // Successful migration writes split keys cleanly, deletes gymmane_v1, and skips on rerun.
-    SharedPreferences.setMockInitialValues({'gymmane_v1': legacyPayload});
-    await appSettings.loadFastBoot();
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('gymmane_v1'), isNull);
-    expect(prefs.getString(LegacyMigration.journalKey), 'done:1');
-    expect(appSettings.themePref, 'amoled');
-    expect(appSettings.language, 'es');
-    expect(appSettings.onboarded, isTrue);
-    expect(appSettings.profile.name, 'Shopper'); // Neutralizes legacy 'Athlete' placeholder.
-    expect(LegacyMigration.loadLegacyArchive(prefs)['routines'], isNotEmpty);
-
-    await momentsStore.ensureLoaded();
-    expect(momentsStore.moments.single.file, 'moment_1.jpg');
-
-    expect(await LegacyMigration.migrateIfNeeded(prefs), isFalse);
-  });
+    },
+  );
 
   test('FoodRepository uses incremental keyed storage, lazy detail hydration, and cached views', () async {
     final repo = FoodRepository.instance;
@@ -221,45 +226,46 @@ void main() {
     expect(appSettings.profileBanner, [44, 55, 66]);
   });
 
-  test('AppSettings persists only when dirty and keeps navigation aliases isolated from look rebuilds', () async {
-    SharedPreferences.setMockInitialValues({});
-    final originalStore = SharedPreferencesStorePlatform.instance;
-    final tracker = _TrackingPrefsStore(originalStore);
-    SharedPreferencesStorePlatform.instance = tracker;
-    addTearDown(() => SharedPreferencesStorePlatform.instance = originalStore);
+  test(
+    'AppSettings persists only when dirty and keeps navigation aliases isolated from look rebuilds',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final tracker = _TrackingPrefsStore(originalStore);
+      SharedPreferencesStorePlatform.instance = tracker;
+      addTearDown(() => SharedPreferencesStorePlatform.instance = originalStore);
 
-    await appSettings.loadFastBoot();
-    tracker.writtenKeys.clear();
+      await appSettings.loadFastBoot();
+      tracker.writtenKeys.clear();
 
-    // Idle lifecycle flush writes nothing when not dirty.
-    expect(await appSettings.persistIfDirty(), isTrue);
-    expect(tracker.writtenKeys, isEmpty);
+      // Idle lifecycle flush writes nothing when not dirty.
+      expect(await appSettings.persistIfDirty(), isTrue);
+      expect(tracker.writtenKeys, isEmpty);
 
-    // Navigation changes do not bump lookRevision or mark settings dirty.
-    final beforeLook = appSettings.lookRevision.value;
-    appSettings.pushRoute('progress');
-    expect(appSettings.route, 'history');
-    appSettings.pushRoute('exercises');
-    expect(appSettings.route, 'additives');
-    appSettings.pushRoute('settings');
-    expect(appSettings.route, 'passport');
-    expect(appSettings.lookRevision.value, beforeLook);
-    expect(await appSettings.persistIfDirty(), isTrue);
-    expect(tracker.writtenKeys, isEmpty);
+      // Navigation changes do not bump lookRevision or mark settings dirty.
+      final beforeLook = appSettings.lookRevision.value;
+      appSettings.pushRoute('progress');
+      expect(appSettings.route, 'history');
+      appSettings.pushRoute('exercises');
+      expect(appSettings.route, 'additives');
+      appSettings.pushRoute('settings');
+      expect(appSettings.route, 'passport');
+      expect(appSettings.lookRevision.value, beforeLook);
+      expect(await appSettings.persistIfDirty(), isTrue);
+      expect(tracker.writtenKeys, isEmpty);
 
-    // Changing theme marks dirty and persists once, then clears dirty flag.
-    appSettings.setThemePref('amoled');
-    expect(appSettings.lookRevision.value, beforeLook + 1);
-    expect(await appSettings.persistIfDirty(), isTrue);
-    expect(tracker.writtenKeys, contains('flutter.${LegacyMigration.settingsKey}'));
-    tracker.writtenKeys.clear();
-    expect(await appSettings.persistIfDirty(), isTrue);
-    expect(tracker.writtenKeys, isEmpty);
-  });
+      // Changing theme marks dirty and persists once, then clears dirty flag.
+      appSettings.setThemePref('amoled');
+      expect(appSettings.lookRevision.value, beforeLook + 1);
+      expect(await appSettings.persistIfDirty(), isTrue);
+      expect(tracker.writtenKeys, contains('flutter.${LegacyMigration.settingsKey}'));
+      tracker.writtenKeys.clear();
+      expect(await appSettings.persistIfDirty(), isTrue);
+      expect(tracker.writtenKeys, isEmpty);
+    },
+  );
 
-  testWidgets('Backup ZIP export/restore preserves FoodRepository + AppSettings without FitState bloat', (
-    tester,
-  ) async {
+  test('Backup ZIP restores staged scan data and device preferences', () async {
     final repo = FoodRepository.instance;
     await repo.reset();
     await repo.setAccount(const FoodAccount(uid: 'zip-user', isGuest: true));
@@ -287,10 +293,7 @@ void main() {
   });
 
   testWidgets('BrandWordmark bounds painter caches cleanly across many viewport sizes', (tester) async {
-    final controller = AnimationController(
-      vsync: tester,
-      duration: BrandRevealTimings.totalDuration,
-    );
+    final controller = AnimationController(vsync: tester, duration: BrandRevealTimings.totalDuration);
     addTearDown(controller.dispose);
 
     for (var i = 0; i < 22; i++) {

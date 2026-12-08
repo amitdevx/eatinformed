@@ -21,13 +21,20 @@ bool looksLikeZip(Uint8List b) =>
     b.length > 4 && b[0] == 0x50 && b[1] == 0x4B && (b[2] == 0x03 || b[2] == 0x05 || b[2] == 0x07);
 
 Future<Uint8List> buildBackupZip() async {
+  final repo = FoodRepository.instance;
+  final generation = repo.accountGeneration;
+  void checkOwner() {
+    if (!repo.account.isActiveSession || generation != repo.accountGeneration) {
+      throw StateError('Account changed. Restart the backup.');
+    }
+  }
+
+  checkOwner();
   await momentsStore.ensureLoaded();
   await FoodRepository.instance.hydrateAllDetails();
 
-  final prefs = await SharedPreferences.getInstance();
-  final legacyArchive = LegacyMigration.loadLegacyArchive(prefs);
+  checkOwner();
   final data = <String, dynamic>{
-    ...legacyArchive,
     ...appSettings.toJson(),
     'moments': momentsStore.toJsonList(),
     'foodAccountData': exportFoodBackup(FoodRepository.instance),
@@ -58,13 +65,11 @@ Future<Uint8List> buildBackupZip() async {
     archive.addFile(ArchiveFile.noCompress(path, bytes.length, bytes));
     momentMedia[moment.file] = path;
   }
+  checkOwner();
   data['momentMedia'] = momentMedia;
 
   archive.addFile(
-    ArchiveFile.string(
-      kBackupJsonEntry,
-      const JsonEncoder.withIndent('  ').convert(Store.finite(data)),
-    ),
+    ArchiveFile.string(kBackupJsonEntry, const JsonEncoder.withIndent('  ').convert(Store.finite(data))),
   );
   return ZipEncoder().encodeBytes(archive);
 }
@@ -87,32 +92,32 @@ bool isValidBackupZip(Uint8List zipBytes) {
 Future<bool> importBackupJson(String raw) async {
   final map = Store.instance.tryParse(raw);
   if (map == null) return false;
-  return _applyDecodedBackup(map);
+  return _applyDecodedBackup(map, generation: FoodRepository.instance.accountGeneration);
 }
 
 Future<bool> _applyDecodedBackup(
   Map<String, dynamic> data, {
+  required int generation,
   Map<String, String>? restoredMoments,
   String? restoredBgPhoto,
 }) async {
+  final repo = FoodRepository.instance;
+  if (generation != repo.accountGeneration || !repo.account.isActiveSession) return false;
   final foodData = data['foodAccountData'];
   if (foodData != null) {
-    try {
-      validateFoodBackup(foodData as Map<String, dynamic>, FoodRepository.instance.account.uid);
-    } catch (_) {
-      return false;
-    }
+    if (foodData is! Map<String, dynamic>) return false;
+    await restoreFoodBackup(foodData, repo);
+    if (generation != repo.accountGeneration) return false;
   }
 
   final nextMap = Map<String, dynamic>.from(data);
+  if (foodData == null) nextMap['profile'] = appSettings.profile.toJson();
   if (restoredBgPhoto != null && restoredBgPhoto.isNotEmpty) {
     nextMap['bgPhoto'] = restoredBgPhoto;
   }
-  appSettings.applyFromMap(nextMap);
-  appSettings.persistNow();
 
   final rawMoments = nextMap['moments'];
-  if (rawMoments is List) {
+  if (rawMoments is List && foodData != null) {
     final remappedMoments = [
       for (final item in rawMoments)
         if (item is Map)
@@ -122,7 +127,7 @@ Future<bool> _applyDecodedBackup(
               'f': restoredMoments[item['f']],
           },
     ];
-    momentsStore.loadFromList(remappedMoments);
+    if (!await momentsStore.restoreOwned(remappedMoments, generation: generation)) return false;
   }
 
   final legacyArchive = LegacyMigration.extractLegacyArchive(nextMap);
@@ -130,13 +135,15 @@ Future<bool> _applyDecodedBackup(
     await LegacyMigration.saveLegacyArchive(legacyArchive);
   }
 
-  if (foodData is Map<String, dynamic>) {
-    await restoreFoodBackup(foodData, FoodRepository.instance);
-  }
-  return true;
+  if (generation != repo.accountGeneration) return false;
+  appSettings.applyFromMap(nextMap);
+  await appSettings.persistIfDirty();
+  return generation == repo.accountGeneration;
 }
 
 Future<bool> restoreBackupZip(Uint8List zipBytes) async {
+  final repo = FoodRepository.instance;
+  final generation = repo.accountGeneration;
   final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(zipBytes);
@@ -164,7 +171,6 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
     }
   }
 
-  final previous = MediaStore.names();
   final added = <String>[];
 
   String? restoredBgPhoto;
@@ -179,9 +185,11 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
   }
 
   final wantedMoments = <String, String>{};
-  ((data['momentMedia'] as Map?) ?? {}).forEach((k, v) {
-    if (k is String && v is String && v.isNotEmpty) wantedMoments[k] = v;
-  });
+  if (foodData != null) {
+    ((data['momentMedia'] as Map?) ?? {}).forEach((k, v) {
+      if (k is String && v is String && v.isNotEmpty) wantedMoments[k] = v;
+    });
+  }
   final restoredMoments = <String, String>{};
   for (final e in wantedMoments.entries) {
     final bytes = archive.findFile(e.value)?.readBytes();
@@ -195,6 +203,7 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
 
   final ok = await _applyDecodedBackup(
     data,
+    generation: generation,
     restoredMoments: restoredMoments,
     restoredBgPhoto: restoredBgPhoto,
   );
@@ -204,14 +213,12 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
     }
     return false;
   }
-  final kept = {...restoredMoments.values, ?restoredBgPhoto};
-  for (final name in previous) {
-    if (!kept.contains(name)) await MediaStore.delete(name);
-  }
   return true;
 }
 
 Future<bool?> mergeBackupZip(Uint8List zipBytes, {required bool incomingNewer}) async {
+  final repo = FoodRepository.instance;
+  final generation = repo.accountGeneration;
   final Archive archive;
   final Map<String, dynamic> incoming;
   try {
@@ -230,27 +237,28 @@ Future<bool?> mergeBackupZip(Uint8List zipBytes, {required bool incomingNewer}) 
   await FoodRepository.instance.hydrateAllDetails();
 
   final prefs = await SharedPreferences.getInstance();
-  final local = jsonDecode(
-    jsonEncode(
-      Store.finite({
-        ...LegacyMigration.loadLegacyArchive(prefs),
-        ...appSettings.toJson(),
-        'moments': momentsStore.toJsonList(),
-      }),
-    ),
-  ) as Map<String, dynamic>;
+  final local =
+      jsonDecode(
+            jsonEncode(
+              Store.finite({
+                ...LegacyMigration.loadLegacyArchive(prefs),
+                ...appSettings.toJson(),
+                'moments': momentsStore.toJsonList(),
+              }),
+            ),
+          )
+          as Map<String, dynamic>;
 
   final foodData = incoming['foodAccountData'];
-  if (foodData != null) {
-    try {
-      validateFoodBackup(foodData as Map<String, dynamic>, FoodRepository.instance.account.uid);
-    } catch (_) {
-      return null;
-    }
+  if (foodData == null || generation != repo.accountGeneration) return null;
+  try {
+    validateFoodBackup(foodData as Map<String, dynamic>, repo.account.uid);
+  } catch (_) {
+    return null;
   }
 
   final added = <String>[];
-  final have = MediaStore.names();
+  final have = momentsStore.moments.map((moment) => moment.file).toSet();
   final momentMedia = (incoming['momentMedia'] as Map?) ?? const {};
   final renamedMoments = <String, String>{};
   for (final e in momentMedia.entries) {
@@ -266,15 +274,12 @@ Future<bool?> mergeBackupZip(Uint8List zipBytes, {required bool incomingNewer}) 
   }
 
   final merged = mergeStates(local, incoming, incomingNewer: incomingNewer);
-  if (sameState(local, merged) && added.isEmpty && foodData == null) return false;
 
   final out = renameStrings(merged, renamedMoments) as Map<String, dynamic>;
-  if (foodData is Map<String, dynamic>) {
-    final mergedFood = Map<String, dynamic>.from(foodData);
-    if (!incomingNewer) mergedFood['allergies'] = FoodRepository.instance.allergies.toJson();
-    out['foodAccountData'] = mergedFood;
-  }
-  final applied = await _applyDecodedBackup(out);
+  final mergedFood = Map<String, dynamic>.from(foodData);
+  if (!incomingNewer) mergedFood['allergies'] = repo.allergies.toJson();
+  out['foodAccountData'] = mergedFood;
+  final applied = await _applyDecodedBackup(out, generation: generation);
   if (applied) return true;
   for (final name in added) {
     await MediaStore.delete(name);

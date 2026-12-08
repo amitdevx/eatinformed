@@ -2560,8 +2560,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get momentsEmptyHint =>
-      'التقط صورة للنادي أو اللوح أو بار محمّل، أي شيء تريد تذكره. تبقى الصور على هاتفك ولا يراها سواك.';
+  String get momentsEmptyHint => 'أضف صور الوجبات أو عبوات الطعام إلى جوازك.';
 
   @override
   String get awardStreak100Line => 'مئة يوم متتالية. لم يعد الأمر دافعًا، بل أصبح عادة.';

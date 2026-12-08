@@ -85,7 +85,13 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
 
     final restoredAcc = authResult.account;
     if (restoredAcc == null) {
-      await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+      if (authResult.wasRevoked) {
+        await FoodRepository.instance.setAccount(
+          FoodAccount.signedOut.copyWith(state: AccountState.expired),
+        );
+      } else {
+        await FoodRepository.instance.setAccount(FoodAccount.signedOut);
+      }
     } else {
       await FoodRepository.instance.setAccount(restoredAcc);
     }

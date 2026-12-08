@@ -20,6 +20,7 @@ import '../widgets/file_thumb.dart';
 import '../widgets/food_medal_shelf.dart';
 import '../widgets/glass.dart';
 import '../models/food_contracts.dart';
+import 'moments_screen.dart' show addMomentsFrom;
 import '../widgets/name_ticker.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/profile_avatar.dart';
@@ -88,6 +89,13 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     }
   }
 
+  void _cancelPull() {
+    if (_opening || _pull.value <= 0) return;
+    _from = _pull.value;
+    _armed = false;
+    _back.forward(from: 0);
+  }
+
   Future<void> _release(PointerEvent _) async {
     if (_opening || _pull.value <= 0) return;
     if (_pull.value >= _reach) {
@@ -98,17 +106,16 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
       showProfileSheet(context);
       return;
     }
-    _from = _pull.value;
-    _armed = false;
-    _back.forward(from: 0);
+    _cancelPull();
   }
 
   Future<void> _pickBanner() async {
     if (_busy) return;
+    final generation = FoodRepository.instance.accountGeneration;
     setState(() => _busy = true);
     try {
       final source = await pickPhotoSource(context);
-      if (source == null) return;
+      if (source == null || generation != FoodRepository.instance.accountGeneration) return;
       final shot = await ImagePicker().pickImage(
         source: source,
         maxWidth: 1600,
@@ -116,7 +123,9 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         imageQuality: 82,
       );
       if (shot == null) return;
-      appSettings.setProfileBanner(await shot.readAsBytes());
+      final bytes = await shot.readAsBytes();
+      if (!mounted || generation != FoodRepository.instance.accountGeneration) return;
+      appSettings.setProfileBanner(bytes);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -130,25 +139,24 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Future<void> _snapshot() async {
     if (_busy) return;
+    final generation = FoodRepository.instance.accountGeneration;
     setState(() => _busy = true);
+    var failedCount = 0;
     try {
       final source = await pickPhotoSource(context);
-      if (source == null) return;
-      if (source == ImageSource.gallery) {
-        final shots = await ImagePicker().pickMultiImage(maxWidth: 1440, maxHeight: 1920, imageQuality: 88);
-        for (final shot in shots) {
-          await momentsStore.addMoment(shot.path);
-        }
-        return;
+      if (source == null || !mounted || generation != FoodRepository.instance.accountGeneration) return;
+      failedCount = (await addMomentsFrom(source)).failed;
+      if (failedCount > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              failedCount == 1
+                  ? 'Could not add this photo to Moments. Please try again.'
+                  : 'Could not add $failedCount photos to Moments.',
+            ),
+          ),
+        );
       }
-      final shot = await ImagePicker().pickImage(
-        source: source,
-        maxWidth: 1440,
-        maxHeight: 1920,
-        imageQuality: 88,
-      );
-      if (shot == null) return;
-      await momentsStore.addMoment(shot.path);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -247,7 +255,12 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                                 children: [
                                   Text(
                                     guardLine,
-                                    style: AppTheme.body(13.5, weight: FontWeight.w600, color: gc.text, height: 1.4),
+                                    style: AppTheme.body(
+                                      13.5,
+                                      weight: FontWeight.w600,
+                                      color: gc.text,
+                                      height: 1.4,
+                                    ),
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
@@ -288,11 +301,15 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       const SizedBox(height: AppSpacing.cardGap),
                       Rise(
                         index: 4,
-                        child: _box(
-                          gc,
-                          title: 'Moments',
-                          onMore: appSettings.goMoments,
-                          child: _photosTile(context, _photoCards(context, gc)),
+                        child: ListenableBuilder(
+                          listenable: momentsStore,
+                          builder: (context, _) => _box(
+                            gc,
+                            title: 'Moments',
+                            count: momentsStore.momentCount > 0 ? '${momentsStore.momentCount}' : null,
+                            onMore: appSettings.goMoments,
+                            child: _photosTile(context, _photoCards(context, gc)),
+                          ),
                         ),
                       ),
                     ],
@@ -307,7 +324,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     return Listener(
       onPointerMove: _move,
       onPointerUp: _release,
-      onPointerCancel: _release,
+      onPointerCancel: (_) => _cancelPull(),
       child: AnimatedBuilder(
         animation: _pull,
         child: scroll,
@@ -626,7 +643,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
 
   Widget _photoFan(AppColors gc, bool big) {
     final shots = momentsStore.momentsNewest.take(4).map((m) => m.file).toList();
-    final w = big ? 168.0 : 104.0, h = big ? 222.0 : 136.0;
     return Semantics(
       button: true,
       label: shots.isEmpty ? t.addPhoto : t.photosCard,
@@ -635,15 +651,21 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         scale: 0.97,
         child: LayoutBuilder(
           builder: (context, box) {
+            final maxW = box.maxWidth.isFinite ? box.maxWidth : 320.0;
+            final w = math.min(big ? 168.0 : 104.0, maxW * 0.42).clamp(68.0, 168.0);
+            final h = (w * 1.31).roundToDouble();
             const n = 4;
-            final step = math.min(w * 0.8, (box.maxWidth - w) / (n - 1));
-            final pad = math.max(0.0, (box.maxWidth - w - step * (n - 1)) / 2);
+            final available = math.max(0.0, maxW - w);
+            final step = math.min(w * 0.78, available / (n - 1));
+            final pad = math.max(0.0, (maxW - w - step * (n - 1)) / 2);
+            // Bounded non-positioned spacer keeps populated Stack finite while allowing empty prompt growth at 2x textScale (D7-001).
             return ConstrainedBox(
-              constraints: BoxConstraints(minHeight: h + 20),
+              constraints: BoxConstraints(minHeight: h + 24),
               child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
+                  SizedBox(width: double.infinity, height: h + 24),
                   Positioned.fill(
                     child: Stack(
                       clipBehavior: Clip.none,
@@ -671,9 +693,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                           color: gc.bgRaised,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: gc.border),
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14),
-                          ],
+                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14)],
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -730,15 +750,28 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     );
   }
 
-  Widget _shot(AppColors gc, String file) => _frame(
-    gc,
-    FileThumb(
-      MediaStore.pathFor(file) ?? '',
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (_, _, _) => ColoredBox(color: gc.bgRaised2),
-    ),
-  );
+  Widget _shot(AppColors gc, String file) {
+    final path = MediaStore.pathFor(file) ?? '';
+    return _frame(
+      gc,
+      path.isEmpty
+          ? ColoredBox(
+              color: gc.bgRaised2,
+              child: Center(child: Icon(PhosphorIconsRegular.imageBroken, size: 20, color: gc.textTertiary)),
+            )
+          : FileThumb(
+              path,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, _, _) => ColoredBox(
+                color: gc.bgRaised2,
+                child: Center(
+                  child: Icon(PhosphorIconsRegular.imageBroken, size: 20, color: gc.textTertiary),
+                ),
+              ),
+            ),
+    );
+  }
 
   Widget _ghost(AppColors gc) => Opacity(opacity: 0.5, child: _frame(gc, ColoredBox(color: gc.bgRaised)));
 }
@@ -822,164 +855,164 @@ class _ProfileHeader extends SliverPersistentHeaderDelegate {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: bannerBottom,
-          child: ValueListenableBuilder<double>(
-            valueListenable: pull,
-            builder: (_, v, child) {
-              final p = (v / reach).clamp(0.0, 1.0);
-              if (p <= 0) return Opacity(opacity: 1 - gone, child: child);
-              final sigma = 14 * p;
-              final zoomed = Transform.scale(
-                scale: 1 + 0.35 * p,
-                alignment: Alignment.topCenter,
-                child: child,
-              );
-              return Opacity(
-                opacity: ((1 - gone) * (1 - p)).clamp(0.0, 1.0),
-                child: blurEffects
-                    ? ImageFiltered(
-                        imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                        child: zoomed,
-                      )
-                    : zoomed,
-              );
-            },
-            child: GestureDetector(
-              onTap: onBanner,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: gc.bgRaised,
-                      image: DecorationImage(
-                        image: bytes == null ? kDefaultBanner : MemoryImage(bytes),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.35),
-                            Colors.black.withValues(alpha: 0),
-                            gc.bg.withValues(alpha: 0.35 + 0.65 * shrunk),
-                            gc.bg,
-                          ],
-                          stops: const [0, 0.3, 0.72, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (bar > 0)
           Positioned(
             left: 0,
             right: 0,
             top: 0,
-            height: minExtent,
-            child: IgnorePointer(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Opacity(
-                    opacity: bar,
-                    child: DecoratedBox(
+            height: bannerBottom,
+            child: ValueListenableBuilder<double>(
+              valueListenable: pull,
+              builder: (_, v, child) {
+                final p = (v / reach).clamp(0.0, 1.0);
+                if (p <= 0) return Opacity(opacity: 1 - gone, child: child);
+                final sigma = 14 * p;
+                final zoomed = Transform.scale(
+                  scale: 1 + 0.35 * p,
+                  alignment: Alignment.topCenter,
+                  child: child,
+                );
+                return Opacity(
+                  opacity: ((1 - gone) * (1 - p)).clamp(0.0, 1.0),
+                  child: blurEffects
+                      ? ImageFiltered(
+                          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                          child: zoomed,
+                        )
+                      : zoomed,
+                );
+              },
+              child: GestureDetector(
+                onTap: onBanner,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        color: gc.bg.withValues(alpha: 0.94),
-                        border: Border(bottom: BorderSide(color: gc.border.withValues(alpha: 0.5))),
+                        color: gc.bgRaised,
+                        image: DecorationImage(
+                          image: bytes == null ? kDefaultBanner : MemoryImage(bytes),
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
-                  ),
-                  Opacity(
-                    opacity: bar,
-                    child: EdgeBlur(height: minExtent, sigma: 12),
-                  ),
-                ],
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.35),
+                              Colors.black.withValues(alpha: 0),
+                              gc.bg.withValues(alpha: 0.35 + 0.65 * shrunk),
+                              gc.bg,
+                            ],
+                            stops: const [0, 0.3, 0.72, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        PositionedDirectional(
-          top: top + 5,
-          end: 12,
-          child: _round(PhosphorIconsRegular.gearSix, appSettings.goPreferences, toolbarMode: bar > 0.5),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: bannerBottom - 9,
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: fade,
-              child: Center(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: pull,
-                  builder: (_, v, _) => CustomPaint(
-                    size: const Size(44, 18),
-                    painter: _GrabberPainter(
-                      Curves.easeOutCubic.transform((v / 64).clamp(0.0, 1.0)),
-                      gc.text,
+          if (bar > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: minExtent,
+              child: IgnorePointer(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Opacity(
+                      opacity: bar,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: gc.bg.withValues(alpha: 0.94),
+                          border: Border(bottom: BorderSide(color: gc.border.withValues(alpha: 0.5))),
+                        ),
+                      ),
+                    ),
+                    Opacity(
+                      opacity: bar,
+                      child: EdgeBlur(height: minExtent, sigma: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          PositionedDirectional(
+            top: top + 5,
+            end: 12,
+            child: _round(PhosphorIconsRegular.gearSix, appSettings.goPreferences, toolbarMode: bar > 0.5),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: bannerBottom - 9,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: fade,
+                child: Center(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: pull,
+                    builder: (_, v, _) => CustomPaint(
+                      size: const Size(44, 18),
+                      painter: _GrabberPainter(
+                        Curves.easeOutCubic.transform((v / 64).clamp(0.0, 1.0)),
+                        gc.text,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          left: 20,
-          top: avatarTop,
-          child: ValueListenableBuilder<double>(
-            valueListenable: pull,
-            builder: (_, v, child) => Opacity(opacity: v > 0 ? 0 : fade, child: child),
-            child: const ProfileAvatar(size: _avatar),
+          Positioned(
+            left: 20,
+            top: avatarTop,
+            child: ValueListenableBuilder<double>(
+              valueListenable: pull,
+              builder: (_, v, child) => Opacity(opacity: v > 0 ? 0 : fade, child: child),
+              child: const ProfileAvatar(size: _avatar),
+            ),
           ),
-        ),
-        Positioned(
-          right: 20,
-          top: avatarTop + _avatar - 42,
-          child: Opacity(
-            opacity: fade,
-            child: IgnorePointer(ignoring: fade < 0.5, child: _editPill()),
-          ),
-        ),
-        Positioned(
-          left: 20,
-          right: 20,
-          top: avatarTop + _avatar + 14,
-          child: IgnorePointer(
-            ignoring: fade < 0.2,
-            child: Opacity(opacity: fade, child: _full(p)),
-          ),
-        ),
-        Positioned(
-          left: 72,
-          right: 72,
-          top: top + 6,
-          height: 48,
-          child: IgnorePointer(
+          Positioned(
+            right: 20,
+            top: avatarTop + _avatar - 42,
             child: Opacity(
-              opacity: bar,
-              child: Transform.translate(
-                offset: Offset(0, 8 * (1 - bar)),
-                child: Center(child: _compact(p)),
+              opacity: fade,
+              child: IgnorePointer(ignoring: fade < 0.5, child: _editPill()),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            top: avatarTop + _avatar + 14,
+            child: IgnorePointer(
+              ignoring: fade < 0.2,
+              child: Opacity(opacity: fade, child: _full(p)),
+            ),
+          ),
+          Positioned(
+            left: 72,
+            right: 72,
+            top: top + 6,
+            height: 48,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: bar,
+                child: Transform.translate(
+                  offset: Offset(0, 8 * (1 - bar)),
+                  child: Center(child: _compact(p)),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }

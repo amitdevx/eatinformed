@@ -671,17 +671,40 @@ export default function ResultsDisplay(props: ResultsDisplayProps) {
                     Source photo is stored only on the device session that captured it; history records retain extracted label text for privacy.
                   </p>
                 )}
-                {props.onEnrichPanel && analysisData.labelDetails.completeness?.missingNutritionPanel && (
-                  <div className="pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="rounded-xl text-xs"
-                      onClick={() => props.onEnrichPanel?.('nutrition')}
-                    >
-                      Add nutrition panel photo (uses 1 scan credit)
-                    </Button>
+                {Array.isArray(analysisData.labelDetails.multiPanelConflicts) && analysisData.labelDetails.multiPanelConflicts.length > 0 && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1">
+                    <div className="font-semibold text-amber-700 dark:text-amber-300">Multi-panel review notes</div>
+                    {analysisData.labelDetails.multiPanelConflicts.map((c, idx) => (
+                      <p key={`${c.panelId}-${c.field}-${idx}`} className="text-[11px] text-amber-800 dark:text-amber-200">
+                        {c.quarantined ? 'Quarantined mismatch' : 'Conflict'} on {c.field}: kept &ldquo;{c.previousValue}&rdquo;, saw &ldquo;{c.incomingValue}&rdquo;.
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {props.onEnrichPanel && (analysisData.labelDetails.completeness?.missingNutritionPanel || analysisData.labelDetails.completeness?.missingIngredients) && (
+                  <div className="pt-1 flex flex-wrap gap-2">
+                    {analysisData.labelDetails.completeness?.missingNutritionPanel && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl text-xs"
+                        onClick={() => props.onEnrichPanel?.('nutrition')}
+                      >
+                        Add nutrition panel photo (uses 1 scan credit)
+                      </Button>
+                    )}
+                    {analysisData.labelDetails.completeness?.missingIngredients && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl text-xs"
+                        onClick={() => props.onEnrichPanel?.('ingredients')}
+                      >
+                        Add ingredients panel photo (uses 1 scan credit)
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
