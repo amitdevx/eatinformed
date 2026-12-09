@@ -100,7 +100,7 @@ test('D7-018: multi-panel enrichment remaps colliding servingId references on in
   assert.ok(servingIds.includes(incomingCol.servingId!));
 });
 
-test('D7-019: incompatible product identity or pack size quarantines enrichment unless confirmConflict is set', () => {
+test('D7-019: incompatible product identity or pack size quarantines enrichment even when a legacy client confirms', () => {
   const baseAnalysis = ProductAnalysisOutputSchema.parse({
     status: 'success',
     productName: 'Dark Chocolate Bar',
@@ -144,10 +144,12 @@ test('D7-019: incompatible product identity or pack size quarantines enrichment 
 
   const forced = mergeMultiPanelAnalysis(baseAnalysis, wrongProductPanel, {
     panelType: 'nutrition',
-    panelId: 'panel_wrong',
+    panelId: 'panel_legacy_override',
     confirmConflict: true,
   });
-  assert.equal(forced.labelDetails!.sourcePanels.at(-1)?.quarantined ?? false, false);
+  assert.equal(forced.labelDetails!.sourcePanels.at(-1)?.quarantined, true);
+  assert.deepEqual(forced.ingredients, baseAnalysis.ingredients);
+  assert.deepEqual(forced.labelDetails!.nutritionTables, quarantined.labelDetails!.nutritionTables);
   assert.ok(forced.labelDetails!.multiPanelConflicts?.some(c => c.field === 'productName'));
 });
 

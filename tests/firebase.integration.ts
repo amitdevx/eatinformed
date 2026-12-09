@@ -1280,15 +1280,16 @@ test('D7-019: /api/scan/enrich quarantines mismatched panels, binds confirmConfl
   );
   assert.equal(conflictKeyReuse.status, 409);
 
-  // Fresh idempotency key with confirmConflict=true merges explicitly.
+  // Legacy clients can still send the flag, but conflicting evidence stays quarantined.
   const confirmResp = await mismatchedHandler(
     req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage, confirmConflict: true }, 'POST', { 'idempotency-key': `confirm-${randomUUID()}` }),
   );
   assert.equal(confirmResp.status, 200);
   const cJson = await confirmResp.json();
-  assert.equal(cJson.panelQuarantined, false);
+  assert.equal(cJson.panelQuarantined, true);
   assert.equal(cJson.revision, 3);
-  assert.equal(cJson.labelDetails.nutritionTables.length, 1);
+  assert.deepEqual(cJson.labelDetails.nutritionTables, []);
+  assert.equal(cJson.productName, qJson.productName);
 });
 
 test('UF-006: /api/auth/mobile refresh maps upstream 502 HTML/5xx to 503 auth_provider_unavailable and INVALID_REFRESH_TOKEN to 401', async () => {

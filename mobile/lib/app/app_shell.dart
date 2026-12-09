@@ -33,6 +33,7 @@ import '../widgets/glass.dart';
 import '../widgets/liquid_notch.dart';
 import '../widgets/ui_kit.dart';
 import 'desktop.dart';
+import 'onboarding_gate.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.onFirstFrameReady, this.startupRevealedListenable});
@@ -159,10 +160,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
       return;
     }
     final repo = FoodRepository.instance;
-    final acc = repo.account;
-    if (!appSettings.onboarded ||
-        !acc.isActiveSession ||
-        (acc.state == AccountState.signedIn && !acc.isGuest && !repo.isCurrentAccountOnboarded)) {
+    if (!appSettings.onboarded || !hasOnboardingSession(repo) || needsAccountOnboarding(repo)) {
       return;
     }
     if (route == 'play' || route == 'scan') showScannerSheet(context);
@@ -350,11 +348,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   @override
   Widget build(BuildContext context) {
-    final (accountUid, accountState, accountOnboarded, deviceOnboarded) = _gateKey;
+    final (accountUid, accountState, _, deviceOnboarded) = _gateKey;
     final needsDeviceSetup = !deviceOnboarded;
-    final account = FoodRepository.instance.account;
-    final needsAuthEntry = !account.isActiveSession;
-    final needsAccountSetup = accountState == AccountState.signedIn && !account.isGuest && !accountOnboarded;
+    final repo = FoodRepository.instance;
+    final needsAuthEntry = !hasOnboardingSession(repo);
+    final needsAccountSetup = needsAccountOnboarding(repo);
     if (needsDeviceSetup) {
       return const OnboardingScreen(key: ValueKey('onboarding-device'), initialStep: 0);
     }
@@ -789,6 +787,13 @@ class _NavBarState extends State<_NavBar> {
     if (target != null && target != _routes.indexOf(appSettings.route)) _go(target);
   }
 
+  void _dragCancel() {
+    setState(() {
+      _dragX = null;
+      _hover = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(height: height, child: _bar(context, height));
@@ -855,7 +860,7 @@ class _NavBarState extends State<_NavBar> {
                   if (_dragX != null) _dragEnd();
                 },
                 onHorizontalDragCancel: () {
-                  if (_dragX != null) _dragEnd();
+                  if (_dragX != null) _dragCancel();
                 },
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -955,44 +960,47 @@ class _NavBarState extends State<_NavBar> {
       button: true,
       selected: selected,
       label: label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onTapDown: (_) => setState(() => _pressed = index),
-        onTapUp: (_) => setState(() => _pressed = null),
-        onTapCancel: () => setState(() => _pressed = null),
-        onLongPressStart: (d) {
-          HapticFeedback.mediumImpact();
-          _dragTo(slotLeft + d.localPosition.dx);
+      child: Listener(
+        // Flutter's long-press cancel callback only runs before acceptance.
+        onPointerCancel: (_) {
+          if (_dragX != null) _dragCancel();
         },
-        onLongPressMoveUpdate: (d) => _dragTo(slotLeft + d.localPosition.dx),
-        onLongPressEnd: (_) => _dragEnd(),
-        onLongPressCancel: () {
-          if (_dragX != null) _dragEnd();
-        },
-        child: AnimatedScale(
-          scale: pressed ? 0.85 : (lifted ? 1.08 : 1),
-          duration: Duration(milliseconds: pressed ? 110 : 340),
-          curve: pressed ? Curves.easeOut : Curves.easeOutBack,
-          child: SizedBox(
-            width: _geom.itemWidth,
-            height: height,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: selected ? 1 : 0, end: selected ? 1 : 0),
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              builder: (context, v, _) => Stack(
-                alignment: Alignment.center,
-                children: [
-                  Opacity(
-                    opacity: 0.7 * (1 - v),
-                    child: Icon(icon, size: 24, color: gc.text),
-                  ),
-                  Opacity(
-                    opacity: v,
-                    child: Icon(iconFill, size: 24, color: gc.text),
-                  ),
-                ],
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          onTapDown: (_) => setState(() => _pressed = index),
+          onTapUp: (_) => setState(() => _pressed = null),
+          onTapCancel: () => setState(() => _pressed = null),
+          onLongPressStart: (d) {
+            HapticFeedback.mediumImpact();
+            _dragTo(slotLeft + d.localPosition.dx);
+          },
+          onLongPressMoveUpdate: (d) => _dragTo(slotLeft + d.localPosition.dx),
+          onLongPressEnd: (_) => _dragEnd(),
+          child: AnimatedScale(
+            scale: pressed ? 0.85 : (lifted ? 1.08 : 1),
+            duration: Duration(milliseconds: pressed ? 110 : 340),
+            curve: pressed ? Curves.easeOut : Curves.easeOutBack,
+            child: SizedBox(
+              width: _geom.itemWidth,
+              height: height,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: selected ? 1 : 0, end: selected ? 1 : 0),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                builder: (context, v, _) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Opacity(
+                      opacity: 0.7 * (1 - v),
+                      child: Icon(icon, size: 24, color: gc.text),
+                    ),
+                    Opacity(
+                      opacity: v,
+                      child: Icon(iconFill, size: 24, color: gc.text),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

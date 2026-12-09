@@ -133,6 +133,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('cancelling a horizontal or long-press tab drag clears the preview', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    final home = find.byIcon(PhosphorIconsFill.house).last;
+    final history = find.bySemanticsLabel('Scan History').last;
+    final start = tester.getCenter(home);
+    final target = tester.getCenter(history);
+    for (final longPress in [false, true]) {
+      final gesture = await tester.startGesture(start);
+      if (longPress) {
+        await tester.pump(const Duration(milliseconds: 600));
+      } else {
+        await gesture.moveBy(const Offset(24, 0));
+      }
+      await gesture.moveTo(target);
+      await tester.pump();
+      expect(fit.route, 'home');
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(fit.route, 'home');
+    }
+
+    final completed = await tester.startGesture(start);
+    await completed.moveBy(const Offset(24, 0));
+    await completed.moveTo(target);
+    await completed.up();
+    await tester.pumpAndSettle();
+    expect(fit.route, 'history');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('legacy workout awards never overlay the food app', (tester) async {
     fit.pendingAwards.clear();
     await tester.pumpWidget(const EatInformedApp());

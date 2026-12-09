@@ -22,6 +22,7 @@ void main() {
     );
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
+    await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
     FoodAuthService.instance.testChallengeHandler = (_) async => 'n' * 64;
     FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
       'status': 'success',
@@ -40,6 +41,10 @@ void main() {
     );
   });
   testWidgets('returning guest keeps its UID and allergies when resuming onboarding', (tester) async {
+    tester.view.physicalSize = const Size(393, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await Store.instance.init();
     fit.onboarded = false;
     fit.lowEndAsked = true;
@@ -51,10 +56,61 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue as Guest'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Guest'));
     await tester.pumpAndSettle();
+    expect(find.text('What should we call you?'), findsOneWidget);
     expect(repo.account.uid, 'returning-guest');
     expect(repo.allergies.items, ['Milk']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('fast onboarding swipes, Next and Skip cannot bypass account choice', (tester) async {
+    await Store.instance.init();
+    fit.onboarded = false;
+    fit.lowEndAsked = true;
+    await FoodRepository.instance.setAccount(FoodAccount.signedOut);
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    final pages = find.byType(PageView);
+    await tester.fling(pages, const Offset(-650, 0), 3500);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+
+    await tester.fling(pages, const Offset(-650, 0), 3500);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
+    expect(fit.onboarded, isFalse);
+    expect(FoodRepository.instance.account.isSignedOut, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a returning device requires setup after choosing a fresh local guest', (tester) async {
+    tester.view.physicalSize = const Size(393, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await Store.instance.init();
+    fit.onboarded = true;
+    fit.lowEndAsked = true;
+    final repo = FoodRepository.instance;
+    await repo.setAccount(FoodAccount.signedOut);
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue as Guest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as Guest'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What should we call you?'), findsOneWidget);
+    expect(repo.isCurrentAccountOnboarded, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('food_local_guest_active'), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -70,7 +126,7 @@ void main() {
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
     final pages = tester.widget<PageView>(find.byType(PageView));
-    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 6);
+    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 2);
     expect(fit.places.length, places);
 
     // Verify Welcome step on page 0
