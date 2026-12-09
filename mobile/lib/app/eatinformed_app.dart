@@ -23,6 +23,7 @@ class EatInformedApp extends StatefulWidget {
     this.destinationStallDelay = BrandRevealTimings.destinationStallDuration,
     this.destinationBuilder,
     this.waitForFirstFrame,
+    this.onPostRevealWarmup,
   });
 
   final Future<void> Function()? initialize;
@@ -33,6 +34,7 @@ class EatInformedApp extends StatefulWidget {
   final DestinationBuilder? destinationBuilder;
   @visibleForTesting
   final Future<void> Function()? waitForFirstFrame;
+  final VoidCallback? onPostRevealWarmup;
 
   @override
   State<EatInformedApp> createState() => _EatInformedAppState();
@@ -67,6 +69,7 @@ class _EatInformedAppState extends State<EatInformedApp> {
         initialize: widget.initializeTyped!,
         advisoryDelay: widget.advisoryDelay,
         destinationStallDelay: widget.destinationStallDelay,
+        onOverlaySettled: widget.onPostRevealWarmup,
       );
       _ownsCoordinator = true;
       return;
@@ -79,6 +82,7 @@ class _EatInformedAppState extends State<EatInformedApp> {
         },
         advisoryDelay: widget.advisoryDelay,
         destinationStallDelay: widget.destinationStallDelay,
+        onOverlaySettled: widget.onPostRevealWarmup,
       );
       _ownsCoordinator = true;
     }

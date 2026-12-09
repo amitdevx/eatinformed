@@ -211,6 +211,47 @@ class _MomentsScreenState extends State<MomentsScreen> {
                     ),
                   ),
                 ),
+              if (momentsStore.hasLegacyMomentsToAdopt)
+                SliverToBoxAdapter(
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: gc.bgRaised,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: gc.accent.withValues(alpha: 0.4)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Found ${momentsStore.legacyAdoptionCount} saved photo moment${momentsStore.legacyAdoptionCount == 1 ? '' : 's'} from an earlier version.',
+                          style: AppTheme.f(13, weight: FontWeight.w700, color: gc.text),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Keep previous photos private by explicitly adopting them into this account or dismissing this prompt.',
+                          style: AppTheme.f(12, color: gc.textSecondary, height: 1.35),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: () => momentsStore.dismissLegacyMomentsPrompt(),
+                              child: const Text('Not Now'),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              onPressed: () => momentsStore.adoptLegacyMomentsForCurrentOwner(),
+                              child: const Text('Adopt to Account'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (shots.isEmpty)
                 SliverToBoxAdapter(child: Rise(index: 0, child: _empty(gc)))
               else ...[

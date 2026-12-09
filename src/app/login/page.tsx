@@ -15,10 +15,12 @@ export default function LoginPage() {
   const isInitialMount = useRef(true);
   const [deletion, setDeletion] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
+  const [logoutPartial, setLogoutPartial] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setDeletion(params.get('deleted') === '1' ? 'complete' : params.get('deletion'));
     setExpired(params.get('expired') === '1');
+    setLogoutPartial(params.get('logout_partial') === '1');
   }, []);
 
   // ponytail: only redirect if already authenticated on initial page load; never unmount AuthForm during active submission
@@ -62,6 +64,11 @@ export default function LoginPage() {
               </p>
             )}
             {expired && <p role="status" className="mb-4 text-sm">Your session expired. Sign in again.</p>}
+            {logoutPartial && (
+              <p role="status" className="mb-4 text-sm text-amber-600 dark:text-amber-400">
+                Signed out on this browser; server session cleanup could not finish because the server was unreachable.
+              </p>
+            )}
 
             <AuthForm initialTab="login" onAuthSuccess={() => router.push('/check')} />
           </CardContent>

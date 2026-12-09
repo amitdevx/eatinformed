@@ -138,9 +138,10 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
 
   Future<void> _handleEnrichPanel(String panelType) async {
     if (_enriching || _result.isFixture) return;
-    if (widget.onEnrichPanel != null) {
-      setState(() => _enriching = true);
-      try {
+    setState(() => _enriching = true);
+    final gc = context.gc;
+    try {
+      if (widget.onEnrichPanel != null) {
         final updated = await widget.onEnrichPanel!(_result, panelType);
         if (updated != null &&
             mounted &&
@@ -148,24 +149,18 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
             FoodRepository.instance.accountGeneration == _ownerGeneration) {
           setState(() => _result = updated);
         }
-      } finally {
-        if (mounted) setState(() => _enriching = false);
+        return;
       }
-      return;
-    }
 
-    // Disclose 1-credit enrichment cost before capturing/uploading another panel (D7-024).
-    final approved = await askConfirm(
-      context,
-      title: 'Add ${panelType[0].toUpperCase()}${panelType.substring(1)} Panel?',
-      body: 'Adding another panel photo analyzes it with your existing scan and uses 1 scan credit.',
-      confirmLabel: 'Choose Photo (1 Credit)',
-    );
-    if (!approved || !mounted) return;
+      // Disclose 1-credit enrichment cost before capturing/uploading another panel (D7-024).
+      final approved = await askConfirm(
+        context,
+        title: 'Add ${panelType[0].toUpperCase()}${panelType.substring(1)} Panel?',
+        body: 'Adding another panel photo analyzes it with your existing scan and uses 1 scan credit.',
+        confirmLabel: 'Choose Photo (1 Credit)',
+      );
+      if (!approved || !mounted) return;
 
-    setState(() => _enriching = true);
-    final gc = context.gc;
-    try {
       final source = await pickPhotoSource(context);
       if (source == null || !mounted) return;
       final picker = ImagePicker();
@@ -215,20 +210,54 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
           FoodRepository.instance.accountGeneration != _ownerGeneration) {
         return;
       }
-      // Preserve primary image path & per-panel local photo metadata on enriched result (D7-029).
+
+      var isQuarantined = _isLatestPanelQuarantined(submission.result);
+      if (isQuarantined && mounted) {
+        final forceMerge = await askConfirm(
+          context,
+          title: 'Different Product Details Detected',
+          body:
+              'The extra $panelType panel appears to belong to a different product or pack size and was quarantined unmerged. Merge it into this report anyway (uses 1 scan credit)?',
+          confirmLabel: 'Merge Anyway',
+        );
+        if (forceMerge && mounted) {
+          _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
+          submission = await FoodScanService.instance.enrichScanPanel(
+            File(picked.path),
+            baseScanId: _result.scanId,
+            panelType: panelType,
+            idempotencyKey: _pendingEnrichKey,
+            confirmConflict: true,
+          );
+          isQuarantined = _isLatestPanelQuarantined(submission.result);
+        }
+      }
+      if (!mounted ||
+          FoodRepository.instance.account.uid != _ownerUid ||
+          FoodRepository.instance.accountGeneration != _ownerGeneration) {
+        return;
+      }
+
+      // Preserve primary image path & durable per-panel photos keyed by unique panel ID (D7-029).
       final existingPanelImages = Map<String, dynamic>.from(
         (_result.labelDetails?['localPanelImages'] as Map?) ?? const {},
       );
       if (_result.imagePath != null && _result.imagePath!.isNotEmpty) {
-        existingPanelImages.putIfAbsent('primary', () => _result.imagePath!);
+        existingPanelImages.putIfAbsent(
+          'primary',
+          () => {'panelId': 'primary', 'panelType': 'primary', 'path': _result.imagePath!},
+        );
       }
-      existingPanelImages[panelType] = picked.path;
+      final newPanelImages = submission.result.labelDetails?['localPanelImages'];
+      if (newPanelImages is Map) {
+        existingPanelImages.addAll(Map<String, dynamic>.from(newPanelImages));
+      }
       final mergedDetails = {
         ...?submission.result.labelDetails,
         'localPanelImages': existingPanelImages,
       };
       final hydrated = submission.result.copyWith(
-        imagePath: _result.imagePath ?? picked.path,
+        imagePath: _result.imagePath ?? submission.result.imagePath,
         labelDetails: mergedDetails,
       );
       _pendingEnrichKey = null;
@@ -240,7 +269,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            'Added $panelType panel cleanly (Rev ${hydrated.revision}).',
+            isQuarantined
+                ? 'Additional $panelType panel quarantined without merging values.'
+                : 'Added $panelType panel cleanly (Rev ${hydrated.revision}).',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
@@ -262,6 +293,17 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
     } finally {
       if (mounted) setState(() => _enriching = false);
     }
+  }
+
+  bool _isLatestPanelQuarantined(FoodScanResult scan) {
+    final details = scan.labelDetails;
+    if (details == null) return false;
+    if (details['panelQuarantined'] == true) return true;
+    final panels = details['sourcePanels'];
+    if (panels is List && panels.isNotEmpty && panels.last is Map) {
+      return (panels.last as Map)['quarantined'] == true;
+    }
+    return false;
   }
 
   @override

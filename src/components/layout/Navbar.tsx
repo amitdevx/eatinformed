@@ -60,8 +60,8 @@ const AuthButton = ({ isMobile = false, onAction }: { isMobile?: boolean; onActi
 
   const handleSignOut = async () => {
     onAction?.();
-    await terminateWebSession(auth);
-    router.replace('/login');
+    const { sdkSignedOut, cookieCleared } = await terminateWebSession(auth);
+    router.replace(!sdkSignedOut || !cookieCleared ? '/login?logout_partial=1' : '/login');
   };
 
   if (loading) {

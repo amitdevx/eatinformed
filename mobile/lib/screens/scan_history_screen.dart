@@ -1,10 +1,13 @@
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
+import '../services/food_account_media.dart';
 import '../services/food_scan_service.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
@@ -30,6 +33,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   bool _loadingHistory = true;
   bool _loadingMore = false;
   bool _clearingServerHistory = false;
+  bool _hydratingSearchDetails = false;
   int _historyGeneration = 0;
   final Set<String> _deletingScanIds = {};
   String? _openingScanId;
@@ -176,6 +180,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       if (total != null && FoodRepository.instance.accountGeneration == ownerGen) {
         FoodRepository.instance.updateServerTotalScans(total);
       }
+      unawaited(FoodAccountMedia.purgePanelEvidence(ownerUid, scanId: scanId));
     } catch (error) {
       if (!context.mounted) return;
       final gc = context.gc;
@@ -354,9 +359,18 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           FoodRepository.instance.accountGeneration != ownerGen) {
         return;
       }
+      final serverIds = [
+        for (final s in FoodRepository.instance.scans)
+          if (!s.isLocalImport) s.scanId,
+      ];
       await FoodRepository.instance.clearServerHistoryLocal(
         historyEpoch: deletion.epoch,
         totalScans: deletion.total,
+      );
+      unawaited(
+        Future.wait([
+          for (final sid in serverIds) FoodAccountMedia.purgePanelEvidence(ownerUid, scanId: sid),
+        ]),
       );
       if (mounted) {
         setState(() => _nextCursor = null);
@@ -389,6 +403,44 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     }
   }
 
+  Future<void> _hydrateSummaryScansForSearch() async {
+    if (_hydratingSearchDetails || _clearingServerHistory) return;
+    final ownerUid = FoodRepository.instance.account.uid;
+    final ownerGen = FoodRepository.instance.accountGeneration;
+    final repoHistoryGen = FoodRepository.instance.historyGeneration;
+    final historyGen = _historyGeneration;
+    final targets = FoodRepository.instance.scans
+        .where((s) => s.isSummary && s.ingredients.isEmpty && !s.isLocalImport)
+        .take(25)
+        .toList();
+    if (targets.isEmpty) return;
+    setState(() => _hydratingSearchDetails = true);
+    try {
+      for (final item in targets) {
+        if (!mounted ||
+            historyGen != _historyGeneration ||
+            FoodRepository.instance.account.uid != ownerUid ||
+            FoodRepository.instance.accountGeneration != ownerGen ||
+            FoodRepository.instance.historyGeneration != repoHistoryGen) {
+          return;
+        }
+        try {
+          final detail = await FoodScanService.instance.loadHistoryDetail(item.scanId);
+          if (!mounted ||
+              historyGen != _historyGeneration ||
+              FoodRepository.instance.account.uid != ownerUid ||
+              FoodRepository.instance.accountGeneration != ownerGen ||
+              FoodRepository.instance.historyGeneration != repoHistoryGen) {
+            return;
+          }
+          FoodRepository.instance.mergeHistoryDetail(detail);
+        } catch (_) {}
+      }
+    } finally {
+      if (mounted) setState(() => _hydratingSearchDetails = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
@@ -397,6 +449,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       listenable: FoodRepository.instance,
       builder: (context, _) {
         final allScans = FoodRepository.instance.scans;
+        final summaryOnlyCount = allScans.where((s) => s.isSummary && s.ingredients.isEmpty).length;
+        final scopeParts = <String>[
+          'Searching names & brands across ${allScans.length} loaded scan${allScans.length == 1 ? '' : 's'}',
+          if (_nextCursor != null) 'load more for older history',
+          if (summaryOnlyCount > 0)
+            '$summaryOnlyCount unopened summary record${summaryOnlyCount == 1 ? '' : 's'} exclude full ingredients until loaded',
+        ];
         final filtered = allScans.where((s) {
           if (_searchQuery.isEmpty) return true;
           final q = _searchQuery.toLowerCase();
@@ -533,13 +592,27 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                if (_searchQuery.isNotEmpty && _nextCursor != null)
+                if (_searchQuery.isNotEmpty && (_nextCursor != null || summaryOnlyCount > 0))
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Searching ${allScans.length} loaded scans. Load more below to include older history.',
-                        style: AppTheme.caption(12, color: gc.textSecondary),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              scopeParts.join(' · '),
+                              style: AppTheme.caption(12, color: gc.textSecondary),
+                            ),
+                          ),
+                          if (summaryOnlyCount > 0) ...[
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: _hydratingSearchDetails ? null : _hydrateSummaryScansForSearch,
+                              child: Text(_hydratingSearchDetails ? 'Loading...' : 'Search ingredients'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

@@ -102,15 +102,18 @@ class StartupCoordinator extends ChangeNotifier {
     required StartupInitializer initialize,
     Duration advisoryDelay = BrandRevealTimings.watchdogDuration,
     Duration destinationStallDelay = BrandRevealTimings.destinationStallDuration,
+    VoidCallback? onOverlaySettled,
   }) : _initialize = initialize,
        _advisoryDelay = advisoryDelay,
-       _destinationStallDelay = destinationStallDelay {
+       _destinationStallDelay = destinationStallDelay,
+       _onOverlaySettled = onOverlaySettled {
     _clock.start();
   }
 
   final StartupInitializer _initialize;
   final Duration _advisoryDelay;
   final Duration _destinationStallDelay;
+  final VoidCallback? _onOverlaySettled;
   final Stopwatch _clock = Stopwatch();
   final Map<String, int> stageTimingsMs = {};
 
@@ -231,6 +234,7 @@ class StartupCoordinator extends ChangeNotifier {
     _destinationState = StartupDestinationState.revealed;
     stageTimingsMs['overlay_removed_ms'] = _clock.elapsedMilliseconds;
     notifyListeners();
+    _onOverlaySettled?.call();
   }
 
   /// Retries critical initialization once settled/safely cancelled; never replays reveal.

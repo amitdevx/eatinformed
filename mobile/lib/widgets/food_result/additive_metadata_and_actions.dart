@@ -273,6 +273,67 @@ class EvidenceAndActionsSection extends StatefulWidget {
 
 class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
   bool _showEvidencePhoto = false;
+  List<({String id, String label, String path})> _availablePhotos = const [];
+  String? _selectedPhotoId;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshLocalPhotos();
+  }
+
+  @override
+  void didUpdateWidget(covariant EvidenceAndActionsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.result.scanId != widget.result.scanId ||
+        oldWidget.result.imagePath != widget.result.imagePath ||
+        oldWidget.result.revision != widget.result.revision ||
+        oldWidget.result.labelDetails != widget.result.labelDetails) {
+      _refreshLocalPhotos();
+    }
+  }
+
+  Future<void> _refreshLocalPhotos() async {
+    final result = widget.result;
+    final rawCandidates = <({String id, String label, String path})>[];
+    final seenPaths = <String>{};
+    final rawMap = result.labelDetails?['localPanelImages'];
+    if (rawMap is Map) {
+      var idx = 1;
+      for (final entry in rawMap.entries) {
+        final key = entry.key.toString();
+        final value = entry.value;
+        String? path;
+        String label = key;
+        if (value is String) {
+          path = value;
+        } else if (value is Map) {
+          path = value['path'] as String?;
+          final panelType = value['panelType'] as String? ?? key;
+          label = panelType == 'primary' ? 'Primary photo' : '$panelType #$idx';
+        }
+        if (path != null && path.isNotEmpty && seenPaths.add(path)) {
+          rawCandidates.add((id: key, label: label, path: path));
+          idx++;
+        }
+      }
+    }
+    if (result.imagePath != null && result.imagePath!.isNotEmpty && seenPaths.add(result.imagePath!)) {
+      rawCandidates.insert(0, (id: 'primary', label: 'Primary photo', path: result.imagePath!));
+    }
+    final existsFlags = await Future.wait([for (final c in rawCandidates) File(c.path).exists()]);
+    final candidates = <({String id, String label, String path})>[
+      for (var i = 0; i < rawCandidates.length; i++)
+        if (existsFlags[i]) rawCandidates[i],
+    ];
+    if (!mounted) return;
+    setState(() {
+      _availablePhotos = candidates;
+      if (_selectedPhotoId == null || !candidates.any((p) => p.id == _selectedPhotoId)) {
+        _selectedPhotoId = candidates.isNotEmpty ? candidates.first.id : null;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,8 +343,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     final sameAccount = FoodRepository.instance.account.uid == widget.ownerUid;
     final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
     final annotation = FoodRepository.instance.annotationFor(result.scanId);
-    final hasLocalPhoto =
-        result.imagePath != null && result.imagePath!.isNotEmpty && File(result.imagePath!).existsSync();
+    final hasLocalPhoto = _availablePhotos.isNotEmpty;
+    final activePhoto = _availablePhotos.where((p) => p.id == _selectedPhotoId).firstOrNull ??
+        (_availablePhotos.isNotEmpty ? _availablePhotos.first : null);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Column(
@@ -374,7 +436,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                               child: Text(
                                 _showEvidencePhoto
                                     ? 'Hide source photo preview'
-                                    : (hasLocalPhoto ? 'Inspect local label photo' : 'Photo availability'),
+                                    : (hasLocalPhoto
+                                          ? 'Inspect ${_availablePhotos.length > 1 ? '${_availablePhotos.length} local label photos' : 'local label photo'}'
+                                          : 'Photo availability'),
                                 style: AppTheme.f(12.5, weight: FontWeight.w700, color: gc.text),
                               ),
                             ),
@@ -392,14 +456,35 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                     : Padding(
                         key: const ValueKey('evidence-photo'),
                         padding: const EdgeInsets.only(top: 12),
-                        child: hasLocalPhoto
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: InteractiveViewer(
-                                  minScale: 1.0,
-                                  maxScale: 4.0,
-                                  child: Image.file(File(result.imagePath!), fit: BoxFit.contain),
-                                ),
+                        child: activePhoto != null
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_availablePhotos.length > 1)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 10),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final p in _availablePhotos)
+                                            ChoiceChip(
+                                              label: Text(p.label),
+                                              selected: p.id == activePhoto.id,
+                                              onSelected: (_) => setState(() => _selectedPhotoId = p.id),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InteractiveViewer(
+                                      minScale: 1.0,
+                                      maxScale: 4.0,
+                                      child: Image.file(File(activePhoto.path), fit: BoxFit.contain),
+                                    ),
+                                  ),
+                                ],
                               )
                             : Container(
                                 padding: const EdgeInsets.all(12),

@@ -26,6 +26,10 @@ class FoodRepository extends ChangeNotifier {
   final Map<String, String> _persistedIndexSigs = {};
   bool _historyLoaded = false;
   Future<void>? _historyLoadFuture;
+  bool _pendingLegacyScanMigration = false;
+  bool _pendingLegacyAnnMigration = false;
+  bool _identityHydrated = true;
+  int _transitionSeq = 0;
 
   FoodAllergies _allergies = const FoodAllergies();
   bool _allergiesEdited = false;
@@ -115,6 +119,8 @@ class FoodRepository extends ChangeNotifier {
   Object? get welcomePersistenceError => _welcomePersistenceError;
   String? get storagePersistenceError => _storagePersistenceError;
   bool get isHistoryLoaded => _historyLoaded;
+  bool get identityHydrated => _identityHydrated;
+  bool get hasPendingLegacyMigration => _pendingLegacyScanMigration || _pendingLegacyAnnMigration;
   int get dataRevision => _dataRevision;
 
   void _touchScans() {
@@ -255,6 +261,10 @@ class FoodRepository extends ChangeNotifier {
     });
   }
 
+  /// Waits for queued storage writes to settle during automated tests.
+  @visibleForTesting
+  Future<void> flushStorageForTest() => _queueStorage(() async {});
+
   void _loadAccountStateMap(Map<String, dynamic> state) {
     if (state['allergies'] is Map<String, dynamic>) {
       _allergies = FoodAllergies.fromJson(state['allergies'] as Map<String, dynamic>);
@@ -394,7 +404,10 @@ class FoodRepository extends ChangeNotifier {
             for (final scan in _scans) {
               _persistedIndexSigs[scan.scanId] = scan.indexSignature();
             }
+            _pendingLegacyScanMigration = false;
             await prefs.remove(_key('food_scans', uid));
+          } else if (generation == _accountGeneration) {
+            _pendingLegacyScanMigration = true;
           }
         }
       }
@@ -446,7 +459,10 @@ class FoodRepository extends ChangeNotifier {
             }
             if (annMigrationOk && generation == _accountGeneration) {
               _persistedAnnIds.addAll(entries.keys);
+              _pendingLegacyAnnMigration = false;
               await prefs.remove(_key('food_annotations', uid));
+            } else if (generation == _accountGeneration) {
+              _pendingLegacyAnnMigration = true;
             }
           }
         }
@@ -572,10 +588,12 @@ class FoodRepository extends ChangeNotifier {
   }) {
     final uid = _account.uid;
     final generation = _accountGeneration;
+    final completingLegacyMigration = _pendingLegacyScanMigration;
     final evicted = _trimInMemoryScans();
     final toDelete = {...deletedIds, ...evicted};
+    final effectiveUpserted = completingLegacyMigration ? _scans : upserted;
     final itemPayloads = <String, String>{
-      for (final scan in upserted)
+      for (final scan in effectiveUpserted)
         if (!scan.isSummary && !toDelete.contains(scan.scanId))
           _scanItemKey(uid, scan.scanId): jsonEncode(scan.toJson()),
     };
@@ -599,6 +617,7 @@ class FoodRepository extends ChangeNotifier {
       }
       final indexChanged =
           forceIndexWrite ||
+          completingLegacyMigration ||
           nextSigs.length != _persistedIndexSigs.length ||
           nextSigs.entries.any((entry) => _persistedIndexSigs[entry.key] != entry.value);
       if (indexChanged) {
@@ -618,7 +637,13 @@ class FoodRepository extends ChangeNotifier {
         if (epoch != null && prefs.getInt(epochKey) != epoch && !await prefs.setInt(epochKey, epoch)) {
           throw StateError('Local device storage declined the history epoch.');
         }
-        await prefs.remove(_key('food_scans', uid));
+        if (!completingLegacyMigration ||
+            summaries.every((scan) => scan.isSummary || itemPayloads.containsKey(_scanItemKey(uid, scan.scanId)))) {
+          if (!await prefs.remove(_key('food_scans', uid))) {
+            throw StateError('Local device storage declined legacy cleanup.');
+          }
+          _pendingLegacyScanMigration = false;
+        }
         if (_storagePersistenceError != null) {
           _storagePersistenceError = null;
           notifyListeners();
@@ -632,8 +657,18 @@ class FoodRepository extends ChangeNotifier {
     });
   }
 
-  Future<void> setAccount(FoodAccount acc) async {
+  /// Atomically switches active owner only after staging and hydrating its identity
+  /// preferences so listeners never observe an unhydrated transition state (UF-004, D7-015).
+  Future<void> setAccount(FoodAccount acc, {bool loadHistory = true}) async {
+    final transition = ++_transitionSeq;
     final changed = _account.uid != acc.uid;
+    if (changed) {
+      _identityHydrated = false;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (transition != _transitionSeq) return;
+
+    // Stage identity preferences before mutating published state or notifying listeners.
     _account = acc;
     final generation = ++_accountGeneration;
     if (changed) {
@@ -644,6 +679,8 @@ class FoodRepository extends ChangeNotifier {
       _persistedIndexSigs.clear();
       _historyLoaded = false;
       _historyLoadFuture = null;
+      _pendingLegacyScanMigration = false;
+      _pendingLegacyAnnMigration = false;
       advanceHistoryGeneration();
       _historyEpoch = null;
       _serverTotalScans = null;
@@ -659,9 +696,6 @@ class FoodRepository extends ChangeNotifier {
       _touchAnnotations();
       _touchMilestones();
     }
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    if (generation != _accountGeneration) return;
     // Use distinct persistence schema for each account state (EI-017).
     if (acc.state == AccountState.signedOut) {
       await prefs.remove('auth_user');
@@ -669,10 +703,19 @@ class FoodRepository extends ChangeNotifier {
     } else if (acc.isGuest) {
       await prefs.remove('auth_user');
     }
-    if (!changed) return;
+    if (transition != _transitionSeq || generation != _accountGeneration) return;
+    if (changed) {
+      try {
+        _loadIdentityPrefsFor(prefs, acc.uid);
+      } catch (e) {
+        debugPrint('Could not load account-scoped identity prefs: $e');
+      }
+    }
+    _identityHydrated = true;
+    notifyListeners();
+    if (!changed || !loadHistory) return;
     if (generation != _accountGeneration) return;
     try {
-      _loadIdentityPrefsFor(prefs, acc.uid);
       await _loadHistoryForUid(acc.uid, generation);
     } catch (e) {
       debugPrint('Could not load account-scoped food data: $e');
@@ -776,7 +819,9 @@ class FoodRepository extends ChangeNotifier {
         if (existing != null && scan.revision < existing.revision) {
           continue;
         }
-        // Preserve already loaded full details only when summary revision matches (D7-023).
+        // Preserve already loaded full details only when summary revision matches (D7-023),
+        // and preserve owner-local panel photos across server refreshes (D7-029).
+        final existingPanelImages = existing?.labelDetails?['localPanelImages'];
         if (scan.isSummary && existing != null && !existing.isSummary && scan.revision <= existing.revision) {
           final updated = existing.copyWith(isLocalImport: false);
           byId[scan.scanId] = updated;
@@ -785,10 +830,22 @@ class FoodRepository extends ChangeNotifier {
           if (scan.isSummary && existing != null && scan.revision > existing.revision) {
             _hydratedIds.remove(scan.scanId);
           }
+          Map<String, dynamic>? mergedLabelDetails = scan.labelDetails;
+          if (existingPanelImages is Map && existingPanelImages.isNotEmpty) {
+            final incomingPanelImages = scan.labelDetails?['localPanelImages'];
+            mergedLabelDetails = {
+              ...?scan.labelDetails,
+              'localPanelImages': {
+                ...Map<String, dynamic>.from(existingPanelImages),
+                if (incomingPanelImages is Map) ...Map<String, dynamic>.from(incomingPanelImages),
+              },
+            };
+          }
           // Server-returned records supersede any unverified local-import flag (EI-063).
           final resolved = scan.copyWith(
             isLocalImport: false,
             imagePath: scan.imagePath ?? existing?.imagePath,
+            labelDetails: mergedLabelDetails,
           );
           byId[scan.scanId] = resolved;
           if (!resolved.isSummary) {
@@ -819,10 +876,23 @@ class FoodRepository extends ChangeNotifier {
     if (existing != null && detail.revision < existing.revision) {
       return;
     }
+    final existingPanelImages = existing?.labelDetails?['localPanelImages'];
+    Map<String, dynamic>? mergedLabelDetails = detail.labelDetails;
+    if (existingPanelImages is Map && existingPanelImages.isNotEmpty) {
+      final incomingPanelImages = detail.labelDetails?['localPanelImages'];
+      mergedLabelDetails = {
+        ...?detail.labelDetails,
+        'localPanelImages': {
+          ...Map<String, dynamic>.from(existingPanelImages),
+          if (incomingPanelImages is Map) ...Map<String, dynamic>.from(incomingPanelImages),
+        },
+      };
+    }
     final resolved = detail.copyWith(
       isLocalImport: false,
       isSummary: false,
       imagePath: detail.imagePath ?? existing?.imagePath,
+      labelDetails: mergedLabelDetails,
     );
     if (index >= 0) {
       _scans[index] = resolved;
@@ -873,17 +943,36 @@ class FoodRepository extends ChangeNotifier {
     final uid = _account.uid;
     final generation = _accountGeneration;
     final ann = _annotations[scanId];
+    final completingLegacyAnn = _pendingLegacyAnnMigration;
     final itemJson = ann == null ? null : jsonEncode(ann.toJson());
+    final allAnnPayloads = completingLegacyAnn
+        ? <String, String>{
+            for (final entry in _annotations.entries) _annItemKey(uid, entry.key): jsonEncode(entry.value.toJson()),
+          }
+        : const <String, String>{};
     _queueStorage(() async {
       if (generation != _accountGeneration) return;
       final prefs = await SharedPreferences.getInstance();
       if (generation != _accountGeneration) return;
       final nextIds = Set<String>.of(_persistedAnnIds);
-      final indexChanged = itemJson != null ? nextIds.add(scanId) : nextIds.remove(scanId);
+      final bool indexChanged;
+      if (completingLegacyAnn) {
+        for (final entry in allAnnPayloads.entries) {
+          if (!await prefs.setString(entry.key, entry.value)) {
+            throw StateError('Local device storage declined the save.');
+          }
+        }
+        nextIds
+          ..clear()
+          ..addAll(_annotations.keys);
+        indexChanged = true;
+      } else {
+        indexChanged = itemJson != null ? nextIds.add(scanId) : nextIds.remove(scanId);
+      }
       final indexJson = indexChanged ? jsonEncode(nextIds.toList()) : null;
       if (itemJson == null) {
         await prefs.remove(_annItemKey(uid, scanId));
-      } else {
+      } else if (!completingLegacyAnn) {
         if (!await prefs.setString(_annItemKey(uid, scanId), itemJson)) {
           throw StateError('Local device storage declined the save.');
         }
@@ -893,6 +982,10 @@ class FoodRepository extends ChangeNotifier {
         if (!await prefs.setString(_key('food_ann_index', uid), indexJson)) {
           throw StateError('Local device storage declined the save.');
         }
+      }
+      if (completingLegacyAnn && generation == _accountGeneration) {
+        await prefs.remove(_key('food_annotations', uid));
+        _pendingLegacyAnnMigration = false;
       }
       if (generation == _accountGeneration) {
         _persistedAnnIds
@@ -1026,9 +1119,16 @@ class FoodRepository extends ChangeNotifier {
       if (generation != _accountGeneration) return;
       final prefs = await SharedPreferences.getInstance();
       if (generation != _accountGeneration) return;
-      for (final id in scanIdsToDrop) {
-        if (!await prefs.remove(_scanItemKey(uid, id))) {
-          throw StateError('Could not remove cached scan $id.');
+      final itemPrefix = 'food_scan_item_${uid}_';
+      final retainedIds = {for (final s in _scans) s.scanId};
+      final allCacheKeysToDrop = <String>{
+        for (final id in scanIdsToDrop) _scanItemKey(uid, id),
+        for (final k in prefs.getKeys())
+          if (k.startsWith(itemPrefix) && !retainedIds.contains(k.substring(itemPrefix.length))) k,
+      };
+      for (final key in allCacheKeysToDrop) {
+        if (!await prefs.remove(key)) {
+          throw StateError('Could not remove cached scan key $key.');
         }
       }
       if (remainingIndexJson == null) {
@@ -1077,8 +1177,17 @@ class FoodRepository extends ChangeNotifier {
       if (generation != _accountGeneration) return;
       final prefs = await SharedPreferences.getInstance();
       if (generation != _accountGeneration) return;
+      final itemPrefix = 'food_scan_item_${uid}_';
+      final retainedIds = {for (final s in _scans) s.scanId};
+      final allScanKeys = <String>{
+        for (final id in removedIds) _scanItemKey(uid, id),
+        for (final k in prefs.getKeys())
+          if (k.startsWith(itemPrefix) && !retainedIds.contains(k.substring(itemPrefix.length))) k,
+      };
+      for (final k in allScanKeys) {
+        await prefs.remove(k);
+      }
       for (final id in removedIds) {
-        await prefs.remove(_scanItemKey(uid, id));
         await prefs.remove(_annItemKey(uid, id));
       }
       if (!await prefs.setString(_key('food_scan_index', uid), remainingIndexJson) ||
@@ -1161,7 +1270,11 @@ class FoodRepository extends ChangeNotifier {
 
   Future<void> reset() async {
     final uid = _account.uid;
+    _transitionSeq++;
     _accountGeneration++;
+    _identityHydrated = true;
+    _pendingLegacyScanMigration = false;
+    _pendingLegacyAnnMigration = false;
     advanceHistoryGeneration();
     _scans.clear();
     _annotations.clear();

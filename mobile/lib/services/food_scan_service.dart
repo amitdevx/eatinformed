@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 
 import '../models/food_contracts.dart';
+import 'food_account_media.dart';
 import 'food_auth_service.dart';
 import 'food_http_client.dart';
 import 'text_folding.dart';
@@ -796,7 +797,30 @@ class FoodScanService {
       throw Exception('Account changed. Scan was not applied to this account.');
     }
 
-    final result = decodeScanResult(data, imagePath: imageFile.path);
+    final initialResult = decodeScanResult(data, imagePath: imageFile.path);
+    final rawPanels = initialResult.labelDetails?['sourcePanels'];
+    final primaryPanelId =
+        (rawPanels is List && rawPanels.isNotEmpty && rawPanels.first is Map && rawPanels.first['panelId'] is String)
+        ? rawPanels.first['panelId'] as String
+        : 'primary';
+    final durablePath =
+        await FoodAccountMedia.persistScanPanelEvidence(
+          uid: ownerUid,
+          scanId: initialResult.scanId,
+          panelId: primaryPanelId,
+          sourcePath: imageFile.path,
+        ) ??
+        imageFile.path;
+    final result = initialResult.copyWith(
+      imagePath: durablePath,
+      labelDetails: {
+        ...?initialResult.labelDetails,
+        'localPanelImages': {
+          ...?((initialResult.labelDetails?['localPanelImages'] as Map?)?.cast<String, dynamic>()),
+          primaryPanelId: {'panelId': primaryPanelId, 'panelType': 'primary', 'path': durablePath},
+        },
+      },
+    );
     final rawMilestones = data['milestones'];
     final serverMilestones = <String, DateTime>{};
     if (rawMilestones is Map) {
@@ -886,7 +910,33 @@ class FoodScanService {
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
-    final result = decodeScanResult(data, imagePath: imageFile.path);
+    final decoded = decodeScanResult(data, imagePath: imageFile.path);
+    final rawPanels = decoded.labelDetails?['sourcePanels'];
+    final latestPanel = (rawPanels is List && rawPanels.isNotEmpty && rawPanels.last is Map)
+        ? Map<String, dynamic>.from(rawPanels.last as Map)
+        : const <String, dynamic>{};
+    final panelId = (latestPanel['panelId'] is String && (latestPanel['panelId'] as String).isNotEmpty)
+        ? latestPanel['panelId'] as String
+        : '${panelType}_$key';
+    final durablePath =
+        await FoodAccountMedia.persistScanPanelEvidence(
+          uid: ownerUid,
+          scanId: decoded.scanId,
+          panelId: panelId,
+          sourcePath: imageFile.path,
+        ) ??
+        imageFile.path;
+    final result = decoded.copyWith(
+      imagePath: durablePath,
+      labelDetails: {
+        ...?decoded.labelDetails,
+        if (data['panelQuarantined'] is bool) 'panelQuarantined': data['panelQuarantined'],
+        'localPanelImages': {
+          ...?((decoded.labelDetails?['localPanelImages'] as Map?)?.cast<String, dynamic>()),
+          panelId: {'panelId': panelId, 'panelType': panelType, 'path': durablePath},
+        },
+      },
+    );
     final rawQuota = data['customerQuota'] ?? data['quota'];
     final rawThrottle = data['attemptThrottle'];
     return FoodScanSubmission(

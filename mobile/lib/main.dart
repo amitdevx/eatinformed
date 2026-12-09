@@ -31,7 +31,21 @@ Future<void> main() async {
     ),
   );
 
-  runApp(const EatInformedApp(initializeTyped: _initializeAppState));
+  await appSettings.peekStartupCalmMotion();
+
+  runApp(
+    const EatInformedApp(
+      initializeTyped: _initializeAppState,
+      onPostRevealWarmup: _warmOptionalAfterReveal,
+    ),
+  );
+}
+
+void _warmOptionalAfterReveal() {
+  unawaited(FoodRepository.instance.ensureHistoryLoaded());
+  unawaited(momentsStore.ensureLoaded());
+  unawaited(AppIcon.load());
+  unawaited(initializeDateFormatting().then((_) => markDateSymbolsReady()));
 }
 
 @visibleForTesting
@@ -88,12 +102,13 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
       if (authResult.wasRevoked) {
         await FoodRepository.instance.setAccount(
           FoodAccount.signedOut.copyWith(state: AccountState.expired),
+          loadHistory: false,
         );
       } else {
-        await FoodRepository.instance.setAccount(FoodAccount.signedOut);
+        await FoodRepository.instance.setAccount(FoodAccount.signedOut, loadHistory: false);
       }
     } else {
-      await FoodRepository.instance.setAccount(restoredAcc);
+      await FoodRepository.instance.setAccount(restoredAcc, loadHistory: false);
     }
 
     // Welcome milestone & onboarding reconciliation for verified/legacy accounts.
@@ -136,12 +151,6 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
   } finally {
     attempt.endUncancellableWork();
   }
-
-  // Defer optional background warming and non-critical history/moments hydration off startup path.
-  unawaited(FoodRepository.instance.ensureHistoryLoaded());
-  unawaited(momentsStore.ensureLoaded());
-  unawaited(AppIcon.load());
-  unawaited(initializeDateFormatting().then((_) => markDateSymbolsReady()));
 
   return StartupReadinessOutcome.ready(
     isOffline: FoodRepository.instance.account.state == AccountState.offline,
