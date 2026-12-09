@@ -835,7 +835,7 @@ test('LI-11: multi-panel enrichment merges atomically, preserves conflicts, repl
   const enrichHandler = createEnrichHandler(async () =>
     ProductAnalysisOutputSchema.parse({
       status: 'partial',
-      productName: 'Oat Cereal Variant',
+      productName: 'Oat-Cereal',
       rawExtraction: {
         coverage: { ingredients: 'not_seen', nutrition: 'readable', allergens: 'not_seen', identity: 'readable', pack: 'readable', metadata: 'not_seen' },
         pack: { netQuantityRaw: '200 g', drainedQuantityRaw: null, unitCountRaw: null, multipackUnitQuantityRaw: null, servingsPerContainerRaw: '5' },

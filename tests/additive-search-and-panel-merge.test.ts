@@ -151,6 +151,14 @@ test('D7-019: incompatible product identity or pack size quarantines enrichment 
   assert.deepEqual(forced.ingredients, baseAnalysis.ingredients);
   assert.deepEqual(forced.labelDetails!.nutritionTables, quarantined.labelDetails!.nutritionTables);
   assert.ok(forced.labelDetails!.multiPanelConflicts?.some(c => c.field === 'productName'));
+
+  const differentVariant = mergeMultiPanelAnalysis(baseAnalysis, {
+    ...wrongProductPanel,
+    productName: 'Dark Chocolate Bar With Almonds',
+    rawExtraction: { ...wrongProductPanel.rawExtraction!, pack: baseAnalysis.rawExtraction!.pack },
+  }, { panelType: 'ingredients', panelId: 'panel_variant' });
+  assert.equal(differentVariant.labelDetails!.sourcePanels.at(-1)?.quarantined, true);
+  assert.deepEqual(differentVariant.ingredients, baseAnalysis.ingredients);
 });
 
 test('D7-020: mergeMultiPanelAnalysis enforces bounded panels, tables, and servings limits', () => {

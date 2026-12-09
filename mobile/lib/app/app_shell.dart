@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
@@ -73,6 +74,49 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   bool _firstFrameReported = false;
   String? _pendingOpenRoute;
   late (String, AccountState, bool, bool) _gateKey;
+
+  static const _mainRoutes = ['home', 'history', 'additives', 'passport'];
+  String? _swipeRoute;
+  double _swipeDistance = 0;
+
+  bool _canSwipeMainContent(BuildContext context) {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    return _isStartupRevealed &&
+        appSettings.routeDepth == 0 &&
+        ModalRoute.isCurrentOf(context) == true &&
+        glassShown.value == 0 &&
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        focused?.findAncestorWidgetOfExactType<EditableText>() == null;
+  }
+
+  Widget _mainContent(BuildContext context, String route) {
+    final screen = _animatedScreen();
+    if (!_mainRoutes.contains(route) || appSettings.routeDepth != 0) return screen;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (_) {
+        _swipeRoute = _canSwipeMainContent(context) ? route : null;
+        _swipeDistance = 0;
+      },
+      onHorizontalDragUpdate: (details) => _swipeDistance += details.primaryDelta ?? 0,
+      onHorizontalDragCancel: () => _swipeRoute = null,
+      onHorizontalDragEnd: (_) {
+        final origin = _swipeRoute;
+        _swipeRoute = null;
+        if (origin != appSettings.route || _swipeDistance.abs() < 55 || !_canSwipeMainContent(context)) {
+          return;
+        }
+        final forwards = (_swipeDistance < 0) == (Directionality.of(context) == TextDirection.ltr);
+        final next = _mainRoutes.indexOf(route) + (forwards ? 1 : -1);
+        if (next >= 0 && next < _mainRoutes.length) {
+          [appSettings.goHome, appSettings.goScanHistory, appSettings.goAdditives, appSettings.goPassport][next]();
+        }
+      },
+      child: screen,
+    );
+  }
 
   bool get _isStartupRevealed => widget.startupRevealedListenable?.value ?? true;
 
@@ -419,7 +463,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
                                       wide: wide,
                                       child: NotificationListener<ScrollNotification>(
                                         onNotification: _onScroll,
-                                        child: RepaintBoundary(child: _animatedScreen()),
+                                        child: RepaintBoundary(child: _mainContent(context, route)),
                                       ),
                                     ),
                                   ),
