@@ -450,7 +450,7 @@ export const MAX_TABLES_PER_SCAN = 6;
 export const MAX_SERVINGS_PER_SCAN = 12;
 
 function normalizeIdentityPhrase(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return raw.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 }
 
 function areIncompatiblePackQuantities(aRaw?: string | null, bRaw?: string | null): boolean {
@@ -502,9 +502,7 @@ export function mergeMultiPanelAnalysis(
   const incompatibleName = Boolean(
     normBaseName &&
       normIncName &&
-      normBaseName !== normIncName &&
-      !normBaseName.includes(normIncName) &&
-      !normIncName.includes(normBaseName),
+      normBaseName !== normIncName,
   );
   const incompatiblePack = areIncompatiblePackQuantities(
     baseDetails.pack.netQuantityRaw,

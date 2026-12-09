@@ -169,6 +169,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('main content swipes skip Scanner and respect search focus and child routes', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const EatInformedApp());
+    await tester.pumpAndSettle();
+
+    Future<void> swipeLeft() async {
+      await tester.dragFrom(const Offset(310, 340), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+    }
+
+    await swipeLeft();
+    expect(fit.route, 'history');
+    await swipeLeft();
+    expect(fit.route, 'additives');
+
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    await swipeLeft();
+    expect(fit.route, 'additives');
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await swipeLeft();
+    expect(fit.route, 'passport');
+    expect(find.byType(ScannerSheet), findsNothing);
+
+    fit.goAbout();
+    await tester.pumpAndSettle();
+    await swipeLeft();
+    expect(find.byType(AboutScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('legacy workout awards never overlay the food app', (tester) async {
     fit.pendingAwards.clear();
     await tester.pumpWidget(const EatInformedApp());

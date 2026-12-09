@@ -302,14 +302,14 @@ void main() {
     for (var i = 0; i < 40; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
-      if (find.text('Different Product Details Detected').evaluate().isNotEmpty) break;
+      if (find.textContaining('quarantined without merging values').evaluate().isNotEmpty) break;
     }
     await tester.pumpAndSettle();
-    // Quarantined response triggers conflict confirmation dialog!
-    expect(find.text('Different Product Details Detected'), findsOneWidget);
-    await tester.tap(find.text('Cancel').last);
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await tester.pumpAndSettle();
+    expect(find.text('Merge Anyway'), findsNothing);
+    expect(enrichIdx, 2); // One request per photo, including the quarantined panel.
+    expect(repo.scans.first.ingredients, ['Oats']);
+    expect(repo.scans.first.productName, 'Oat Granola');
+    expect(repo.scans.first.labelDetails?['sourcePanels'].last['quarantined'], isTrue);
     expect(find.textContaining('quarantined without merging values'), findsOneWidget);
     expect(find.textContaining('cleanly'), findsNothing);
     expect(repo.scans.first.labelDetails?['localPanelImages']?.keys, containsAll(['panel-p1', 'panel-n1', 'panel-n2']));
