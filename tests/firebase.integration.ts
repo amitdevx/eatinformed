@@ -1220,3 +1220,102 @@ test('Export exhausts operation and history pages independently, then bulk clear
   assert.equal(after.lifetimeScans, 640);
   assert.deepEqual(after.events, events);
 });
+
+test('D7-019: /api/scan/enrich quarantines mismatched panels, binds confirmConflict in requestHash, and rejects unknown fields', async () => {
+  const owner = await login(true);
+  const jpeg = await sharp({ create: { width: 24, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const validImage = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+
+  const scanHandler = createScanHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'partial',
+      productName: 'Oat Cereal',
+      ingredients: ['Rolled oats (100%)'],
+      rawExtraction: {
+        coverage: { ingredients: 'readable', nutrition: 'not_seen', allergens: 'not_seen', identity: 'readable', pack: 'not_seen', metadata: 'not_seen' },
+        ingredientsRaw: 'Rolled oats (100%)',
+        ingredientsBasisRaw: 'product',
+        ingredientsBasisText: 'by final product mass',
+      },
+    }),
+  );
+  const initResp = await scanHandler(req('/api/scan', owner.token, { image: validImage }, 'POST', { 'idempotency-key': `init-${randomUUID()}` }));
+  assert.equal(initResp.status, 200);
+  const baseScanId = String((await initResp.json()).scanId);
+
+  const mismatchedHandler = createEnrichHandler(async () =>
+    ProductAnalysisOutputSchema.parse({
+      status: 'partial',
+      productName: 'Chocolate Cookie Bar',
+      rawExtraction: {
+        coverage: { ingredients: 'not_seen', nutrition: 'readable', allergens: 'not_seen', identity: 'readable', pack: 'readable', metadata: 'not_seen' },
+        pack: { netQuantityRaw: '50 g', drainedQuantityRaw: null, unitCountRaw: null, multipackUnitQuantityRaw: null, servingsPerContainerRaw: '1' },
+        servingDefinitions: [{ id: 's1', raw: '50 g', householdMeasureRaw: null, countRaw: null, unitRaw: null, metricRaw: '50 g', servingsPerContainerRaw: '1', prepState: 'as_sold', source: null }],
+        nutritionTables: [{ id: 't1', state: 'as_sold', columns: [{ id: 'c1', rawHeader: 'Per 100 g', basis: 'per100g', kind: 'amount' }], rows: [{ id: 'r1', name: 'Energy', unitRaw: 'kcal', cells: { c1: '540 kcal' } }] }],
+      },
+    }),
+  );
+
+  // Unknown extra field still rejected by strict schema.
+  const strictReject = await mismatchedHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage, unexpectedField: true }, 'POST', { 'idempotency-key': `strict-${randomUUID()}` }),
+  );
+  assert.equal(strictReject.status, 400);
+  assert.equal((await strictReject.json()).code, 'invalid_input');
+
+  // Unconfirmed conflict quarantines values without merging.
+  const qKey = `quar-${randomUUID()}`;
+  const quarantinedResp = await mismatchedHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage }, 'POST', { 'idempotency-key': qKey }),
+  );
+  assert.equal(quarantinedResp.status, 200);
+  const qJson = await quarantinedResp.json();
+  assert.equal(qJson.panelQuarantined, true);
+  assert.equal(qJson.productName, 'Oat Cereal');
+  assert.deepEqual(qJson.labelDetails.nutritionTables, []);
+
+  // Reusing the unconfirmed idempotency key with confirmConflict=true rejects hash mismatch (409).
+  const conflictKeyReuse = await mismatchedHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage, confirmConflict: true }, 'POST', { 'idempotency-key': qKey }),
+  );
+  assert.equal(conflictKeyReuse.status, 409);
+
+  // Fresh idempotency key with confirmConflict=true merges explicitly.
+  const confirmResp = await mismatchedHandler(
+    req('/api/scan/enrich', owner.token, { baseScanId, panelType: 'nutrition', image: validImage, confirmConflict: true }, 'POST', { 'idempotency-key': `confirm-${randomUUID()}` }),
+  );
+  assert.equal(confirmResp.status, 200);
+  const cJson = await confirmResp.json();
+  assert.equal(cJson.panelQuarantined, false);
+  assert.equal(cJson.revision, 3);
+  assert.equal(cJson.labelDetails.nutritionTables.length, 1);
+});
+
+test('UF-006: /api/auth/mobile refresh maps upstream 502 HTML/5xx to 503 auth_provider_unavailable and INVALID_REFRESH_TOKEN to 401', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    let mode: 'html502' | 'revoked401' = 'html502';
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('securetoken.googleapis.com')) {
+        if (mode === 'html502') {
+          return new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } });
+        }
+        return new Response(JSON.stringify({ error: { message: 'INVALID_REFRESH_TOKEN' } }), { status: 400, headers: { 'content-type': 'application/json' } });
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    const mobileCtx = { params: Promise.resolve({ action: ['mobile'] }) };
+    const r502 = await authPost(req('/api/auth/mobile', undefined, { type: 'refresh', refreshToken: 'r-token-1' }, 'POST'), mobileCtx);
+    assert.equal(r502.status, 503);
+    assert.equal((await r502.json()).code, 'auth_provider_unavailable');
+
+    mode = 'revoked401';
+    const r401 = await authPost(req('/api/auth/mobile', undefined, { type: 'refresh', refreshToken: 'r-token-1' }, 'POST'), mobileCtx);
+    assert.equal(r401.status, 401);
+    assert.equal((await r401.json()).code, 'invalid_credentials');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

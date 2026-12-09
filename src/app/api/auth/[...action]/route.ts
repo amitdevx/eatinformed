@@ -189,7 +189,7 @@ export async function POST(request: NextRequest, context: Context) {
       : { email: data.email, password: data.password, returnSecureToken: true, ...(data.type === 'link' ? { idToken: data.idToken } : {}) };
     stage = 'provider_exchange';
     let upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-    let result = await upstream.json();
+    let result = await upstream.json().catch(() => ({}));
     let existingGoogleAccount = false;
     const linkError = String(result.errorMessage || result.error?.message || '').split(' : ')[0];
     if (isGoogle && googleGuestUid && (result.needConfirmation === true || ['EMAIL_EXISTS', 'FEDERATED_USER_ID_ALREADY_LINKED'].includes(linkError))) {
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest, context: Context) {
       // that account without moving or deleting the separate guest's records.
       const { idToken: _guestProof, ...signInPayload } = payload as Record<string, unknown>;
       upstream = await fetch(`${endpoint}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signInPayload), signal: AbortSignal.timeout(8000) });
-      result = await upstream.json();
+      result = await upstream.json().catch(() => ({}));
       existingGoogleAccount = true;
     }
     if (!upstream.ok) {

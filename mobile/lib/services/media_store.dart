@@ -34,14 +34,14 @@ class MediaStore {
     return _dir == null ? null : '$_dir/$basename';
   }
 
-  static Future<String?> importFor(String exerciseId, String srcPath) async {
+  static Future<String?> importFor(String itemId, String srcPath) async {
     if (remote) {
       final bytes = await ServerLink.instance.fetchBytes(srcPath);
-      return bytes == null ? null : saveBytes(exerciseId, extOf(srcPath), bytes);
+      return bytes == null ? null : saveBytes(itemId, extOf(srcPath), bytes);
     }
     if (_dir == null) return null;
     try {
-      final base = _newName(exerciseId, extOf(srcPath));
+      final base = _newName(itemId, extOf(srcPath));
       await File(srcPath).copy('$_dir/$base');
       return base;
     } catch (_) {
@@ -49,14 +49,14 @@ class MediaStore {
     }
   }
 
-  static Future<String?> saveBytes(String exerciseId, String ext, Uint8List bytes) async {
+  static Future<String?> saveBytes(String itemId, String ext, Uint8List bytes) async {
     if (remote) {
-      final base = _newName(exerciseId, ext);
+      final base = _newName(itemId, ext);
       return await ServerLink.instance.putMedia(base, bytes) ? base : null;
     }
     if (_dir == null) return null;
     try {
-      final base = _newName(exerciseId, ext);
+      final base = _newName(itemId, ext);
       await File('$_dir/$base').writeAsBytes(bytes, flush: true);
       return base;
     } catch (_) {
@@ -118,8 +118,8 @@ class MediaStore {
 
   static int _seq = 0;
 
-  static String _newName(String exerciseId, String ext) =>
-      '$exerciseId-${DateTime.now().microsecondsSinceEpoch}-${_seq++}.$ext';
+  static String _newName(String itemId, String ext) =>
+      '$itemId-${DateTime.now().microsecondsSinceEpoch}-${_seq++}.$ext';
 
   static String extOf(String path) {
     final dot = path.lastIndexOf('.');

@@ -438,6 +438,7 @@ export class ScanStore {
       status: number;
       refundCredit?: boolean;
       allergens?: string[];
+      confirmConflict?: boolean;
     },
   ) {
     const user = this.user(identity.uid), op = this.operation(identity.uid, key);
@@ -550,6 +551,7 @@ export class ScanStore {
           panelType: options.panelType,
           capturedAt: new Date(operationData.createdAt || now).toISOString(),
           allergens: options.allergens,
+          confirmConflict: options.confirmConflict,
         });
       } catch (err) {
         if (err instanceof ApiError && err.code === 'panel_limit_reached') {
@@ -583,12 +585,16 @@ export class ScanStore {
         tx.set(profileRef, { milestones: nextMilestones }, { merge: true });
       }
 
+      const panelQuarantined =
+        merged.labelDetails?.sourcePanels?.some(panel => panel.panelId === op.id && panel.quarantined === true) ??
+        false;
       const completed = JSON.parse(JSON.stringify({
         ...existingData,
         ...merged,
         schemaVersion: 1,
         scanId: options.baseScanId,
         revision: merged.labelDetails?.revision ?? 2,
+        panelQuarantined,
         milestones: nextMilestones,
         operationState: 'complete',
         quota,

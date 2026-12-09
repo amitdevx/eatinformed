@@ -666,9 +666,18 @@ class FoodAuthService {
     final localScans = previousUid == 'guest-local'
         ? List<FoodScanResult>.of(repo.scans)
         : const <FoodScanResult>[];
-    if (previousUid == 'guest-local') await FoodAccountMedia.reassignGuest(previousUid, uid);
+    if (previousUid == 'guest-local') {
+      await FoodAccountMedia.reassignGuest(previousUid, uid);
+      await FoodAccountMedia.reassignPanelEvidence(previousUid, uid);
+    }
     _checkGeneration(generation);
     final prefs = await SharedPreferences.getInstance();
+    final promotedMoments =
+        previousUid == 'guest-local' &&
+        (prefs.getString(MomentsStore.scopedStorageKey(previousUid))?.isNotEmpty ?? false);
+    if (promotedMoments) {
+      await momentsStore.reassignOwner(previousUid, uid);
+    }
     await prefs.setString('food_guest_profile_$uid', jsonEncode(guestProfile));
     _checkGeneration(generation);
     await repo.adoptLocalGuest(
@@ -686,6 +695,10 @@ class FoodAuthService {
       onboarded: localOnboarded,
     );
     _checkGeneration(generation);
+    if (promotedMoments) {
+      await momentsStore.ensureLoaded();
+      _checkGeneration(generation);
+    }
   }
 
   Future<void> _storeSession(
@@ -834,37 +847,54 @@ class FoodAuthService {
     }
 
     if (snap.present && snap.valid && snap.isGuest == true && snap.uid != null) {
+      FoodAccount readGuestFromPrefs({AccountState state = AccountState.guest}) {
+        final guestProfileRaw = prefs.getString('food_guest_profile_${snap.uid}');
+        if (guestProfileRaw != null) {
+          try {
+            final guestProfile = jsonDecode(guestProfileRaw) as Map<String, dynamic>;
+            return FoodAccount(
+              uid: snap.uid!,
+              isGuest: true,
+              name: guestProfile['name'] as String? ?? 'Shopper',
+              handle: guestProfile['handle'] as String? ?? 'shopper',
+              photoUrl: guestProfile['photoUrl'] as String? ?? '',
+              state: state,
+            );
+          } catch (_) {}
+        }
+        return FoodAccount(uid: snap.uid!, isGuest: true, state: state);
+      }
+
       try {
         final token = await getSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
         if (token != null) {
-          final guestProfileRaw = prefs.getString('food_guest_profile_${snap.uid}');
-          if (guestProfileRaw != null) {
+          // Verify guest revocation/deletion against live profile when online (UF-005, UF-007).
+          if (testProfileHandler != null || testHandler == null) {
             try {
-              final guestProfile = jsonDecode(guestProfileRaw) as Map<String, dynamic>;
-              return AuthRestoreResult.restored(
-                FoodAccount(
-                  uid: snap.uid!,
-                  isGuest: true,
-                  name: guestProfile['name'] as String? ?? 'Shopper',
-                  handle: guestProfile['handle'] as String? ?? 'shopper',
-                  photoUrl: guestProfile['photoUrl'] as String? ?? '',
-                  state: AccountState.guest,
-                ),
-              );
-            } catch (_) {}
+              if (testProfileHandler != null) {
+                await testProfileHandler!('GET', token, null);
+              } else {
+                await _profileRequest('GET', token, null, timeout: refreshTimeout);
+              }
+            } on MobileAuthHttpException catch (e) {
+              if (e.isRevoked || e.isAccountDeleting) {
+                await _deleteAllSecureSessionKeys();
+                await prefs.remove('auth_user');
+                return const AuthRestoreResult.noSession(wasRevoked: true);
+              }
+              return AuthRestoreResult.restored(readGuestFromPrefs(state: AccountState.offline));
+            } catch (_) {
+              return AuthRestoreResult.restored(readGuestFromPrefs(state: AccountState.offline));
+            }
           }
-          return AuthRestoreResult.restored(FoodAccount(uid: snap.uid!, isGuest: true));
+          return AuthRestoreResult.restored(readGuestFromPrefs());
         }
       } on MobileAuthHttpException catch (e) {
         if (!e.isRevoked) {
-          return AuthRestoreResult.restored(
-            FoodAccount(uid: snap.uid!, isGuest: true, state: AccountState.offline),
-          );
+          return AuthRestoreResult.restored(readGuestFromPrefs(state: AccountState.offline));
         }
       } catch (_) {
-        return AuthRestoreResult.restored(
-          FoodAccount(uid: snap.uid!, isGuest: true, state: AccountState.offline),
-        );
+        return AuthRestoreResult.restored(readGuestFromPrefs(state: AccountState.offline));
       }
     }
 
@@ -960,9 +990,10 @@ class FoodAuthService {
           repository.setAllergies(FoodAllergies(items: normalizedRemote), edited: false);
         }
         _applyServerMilestones(user['milestones']);
-        final hasServerProfileHistory =
-            (user['milestones'] is Map && (user['milestones'] as Map).isNotEmpty) ||
-            normalizedRemote.isNotEmpty;
+        final serverOnboarded = user['onboarded'];
+        final hasServerProfileHistory = serverOnboarded is bool
+            ? serverOnboarded
+            : (user['milestones'] is Map && (user['milestones'] as Map).containsKey('welcome'));
         if (hasServerProfileHistory && !repository.isCurrentAccountOnboarded) {
           await repository.markAccountOnboarded();
         }
@@ -1191,6 +1222,7 @@ class FoodAuthService {
     await repo.purgeUid(deletedUid);
     await momentsStore.purgeOwner(deletedUid);
     await FoodAccountMedia.clearUid(deletedUid);
+    await FoodAccountMedia.purgePanelEvidence(deletedUid);
     await clearPendingDeletionReceipt();
     return deletedUid;
   }
@@ -1287,10 +1319,11 @@ class FoodAuthService {
           repo.setAllergies(pendingGuestAllergies, edited: true);
         }
         _applyServerMilestones(user['milestones']);
-        final hasServerProfileHistory =
-            (user['milestones'] is Map && (user['milestones'] as Map).isNotEmpty) ||
-            normalizedRemote.isNotEmpty ||
-            (previousAccount.isGuest && previousAccount.uid == uid && previousOnboarded);
+        final serverOnboarded = user['onboarded'];
+        final hasServerProfileHistory = serverOnboarded is bool
+            ? serverOnboarded
+            : ((user['milestones'] is Map && (user['milestones'] as Map).containsKey('welcome')) ||
+                  (previousAccount.isGuest && previousAccount.uid == uid && previousOnboarded));
         if (hasServerProfileHistory && !repo.isCurrentAccountOnboarded) {
           await repo.markAccountOnboarded();
         }

@@ -31,6 +31,7 @@ class MomentsStore extends ChangeNotifier {
   static final MomentsStore instance = MomentsStore._();
 
   static const storageKey = 'eatinformed_moments_v1';
+  static const legacyDismissedKey = 'eatinformed_moments_v1_dismissed_by';
   static String scopedStorageKey(String uid) => 'eatinformed_moments_v2_$uid';
 
   final List<Moment> moments = [];
@@ -42,6 +43,7 @@ class MomentsStore extends ChangeNotifier {
   Future<void> _mutationTail = Future<void>.value();
   String? _loadError;
   String? _saveError;
+  int _legacyAdoptionCount = 0;
   int _revision = 0;
   List<Moment>? _sortedCache;
   int _sortedRevision = -1;
@@ -52,6 +54,8 @@ class MomentsStore extends ChangeNotifier {
   String? get loadError => _loadError;
   String? get saveError => _saveError;
   int get momentCount => moments.length;
+  int get legacyAdoptionCount => _legacyAdoptionCount;
+  bool get hasLegacyMomentsToAdopt => _legacyAdoptionCount > 0 && _ownerUid != 'signed-out';
   String get ownerUid => _ownerUid;
 
   void _onRepoChanged() {
@@ -67,6 +71,7 @@ class MomentsStore extends ChangeNotifier {
       _loadInFlight = null;
       _loadError = null;
       _saveError = null;
+      _legacyAdoptionCount = 0;
       _revision++;
       notifyListeners();
     }
@@ -136,12 +141,14 @@ class MomentsStore extends ChangeNotifier {
           }
         }
       }
+      final legacyCount = _countValidLegacyMoments(prefs, uid);
       if (uid != _ownerUid || generation != _ownerGeneration) return;
       moments
         ..clear()
         ..addAll(parsed);
       momentPicks.clear();
       _sortedCache = null;
+      _legacyAdoptionCount = legacyCount;
       _loaded = true;
       _revision++;
       if (corruptEntries > 0) {
@@ -156,6 +163,115 @@ class MomentsStore extends ChangeNotifier {
       }
     }
   }
+
+  List<Moment> _parseMomentList(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    final out = <Moment>[];
+    for (final item in decoded) {
+      if (item is Map) {
+        try {
+          final m = Moment.fromJson(item.cast<String, dynamic>());
+          if (m.file.isNotEmpty) out.add(m);
+        } catch (_) {}
+      }
+    }
+    return out;
+  }
+
+  int _countValidLegacyMoments(SharedPreferences prefs, String uid) {
+    if (uid.isEmpty || uid == 'signed-out') return 0;
+    final dismissed = prefs.getStringList(legacyDismissedKey) ?? const <String>[];
+    if (dismissed.contains(uid)) return 0;
+    try {
+      return _parseMomentList(prefs.getString(storageKey)).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Explicitly adopts unclaimed legacy `eatinformed_moments_v1` entries into
+  /// the active owner's scoped `eatinformed_moments_v2_<uid>` store once confirmed.
+  Future<bool> adoptLegacyMomentsForCurrentOwner() {
+    final uid = _ownerUid;
+    final generation = _ownerGeneration;
+    return _queueMutation(() async {
+      await ensureLoaded();
+      if (!_matchesOwner(uid, generation)) return false;
+      final prefs = await SharedPreferences.getInstance();
+      final legacy = _parseMomentList(prefs.getString(storageKey));
+      if (legacy.isEmpty) {
+        if (_matchesOwner(uid, generation) && _legacyAdoptionCount != 0) {
+          _legacyAdoptionCount = 0;
+          notifyListeners();
+        }
+        return false;
+      }
+      final existingFiles = {for (final m in moments) m.file};
+      final merged = [...moments, for (final m in legacy) if (existingFiles.add(m.file)) m];
+      if (!await _persistFor(uid, generation, merged)) return false;
+      await prefs.remove(storageKey);
+      await prefs.remove(legacyDismissedKey);
+      if (_matchesOwner(uid, generation)) {
+        moments
+          ..clear()
+          ..addAll(merged);
+        _sortedCache = null;
+        _legacyAdoptionCount = 0;
+        _revision++;
+        notifyListeners();
+      }
+      return true;
+    });
+  }
+
+  Future<void> dismissLegacyMomentsPrompt() async {
+    final uid = _ownerUid;
+    if (uid.isEmpty || uid == 'signed-out') return;
+    final prefs = await SharedPreferences.getInstance();
+    final dismissed = Set<String>.from(prefs.getStringList(legacyDismissedKey) ?? const <String>[])..add(uid);
+    await prefs.setStringList(legacyDismissedKey, dismissed.toList());
+    if (_ownerUid == uid) {
+      _legacyAdoptionCount = 0;
+      notifyListeners();
+    }
+  }
+
+  /// Safely promotes a local guest's scoped Moments to a newly minted remote guest UID
+  /// without disturbing any unrelated account's Moments (UF-012, AUD-012).
+  Future<bool> reassignOwner(String fromUid, String toUid) => _queueMutation(() async {
+    if (fromUid.isEmpty || toUid.isEmpty || fromUid == toUid || fromUid == 'signed-out' || toUid == 'signed-out') {
+      return false;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final sourceKey = scopedStorageKey(fromUid);
+    final destKey = scopedStorageKey(toUid);
+    final sourceList = _parseMomentList(prefs.getString(sourceKey));
+    final destList = _parseMomentList(prefs.getString(destKey));
+    final combined = <Moment>[
+      ...destList,
+      for (final m in sourceList)
+        if (!destList.any((d) => d.file == m.file)) m,
+    ];
+    if (combined.isNotEmpty) {
+      final ok = await prefs.setString(destKey, jsonEncode([for (final m in combined) m.toJson()]));
+      if (!ok) return false;
+    }
+    await prefs.remove(sourceKey);
+    if (_ownerUid == fromUid || _ownerUid == toUid) {
+      _ownerUid = toUid;
+      _ownerGeneration = FoodRepository.instance.accountGeneration;
+      moments
+        ..clear()
+        ..addAll(combined);
+      _sortedCache = null;
+      _loaded = true;
+      _revision++;
+      notifyListeners();
+    }
+    return true;
+  });
 
   void loadFromList(List<dynamic>? rawList, {bool notify = true}) {
     moments

@@ -1007,7 +1007,20 @@ export function CheckPageClient() {
       setRecentScans(prev =>
         prev.map(item => (item.id === targetScanId ? { ...item, productName: data.productName || item.productName, data } : item)),
       );
-      toast({ title: 'Panel Added', description: `Merged ${panelType} panel (Revision ${data.revision ?? 2}).` });
+      const latestQuarantined =
+        data.panelQuarantined === true ||
+        (Array.isArray(data.labelDetails?.sourcePanels) &&
+          data.labelDetails.sourcePanels.length > 0 &&
+          data.labelDetails.sourcePanels[data.labelDetails.sourcePanels.length - 1]?.quarantined === true);
+      toast(
+        latestQuarantined
+          ? {
+              variant: 'destructive',
+              title: 'Panel Quarantined',
+              description: `Additional ${panelType} panel did not match this product identity or pack size and was saved unmerged.`,
+            }
+          : { title: 'Panel Added', description: `Merged ${panelType} panel (Revision ${data.revision ?? 2}).` },
+      );
     } catch (err) {
       clearTimeout(timeoutId);
       if (controller.signal.aborted && !timedOut) return;

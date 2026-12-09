@@ -16,6 +16,7 @@ const EnrichRequestSchema = z.object({
   baseScanId: z.string().regex(/^[a-f0-9]{64}$/),
   panelType: z.enum(['nutrition', 'ingredients', 'pack', 'other']),
   image: z.string(),
+  confirmConflict: z.boolean().optional(),
 }).strict();
 
 export function createEnrichHandler(analyze = analyzeProduct) {
@@ -76,7 +77,7 @@ export function createEnrichHandler(analyze = analyzeProduct) {
 
       stage = 'quota';
       const requestHash = createHash('sha256')
-        .update(`${parsed.data.baseScanId}:${parsed.data.panelType}:`)
+        .update(`${parsed.data.baseScanId}:${parsed.data.panelType}:${Boolean(parsed.data.confirmConflict)}:`)
         .update(parsed.data.image)
         .digest('hex');
 
@@ -190,6 +191,7 @@ export function createEnrichHandler(analyze = analyzeProduct) {
         status,
         refundCredit: preProviderRefund,
         allergens,
+        confirmConflict: parsed.data.confirmConflict,
       });
       return NextResponse.json(settled.payload, { status: settled.status, headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {

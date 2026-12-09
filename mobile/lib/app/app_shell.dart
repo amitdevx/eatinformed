@@ -69,7 +69,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
   final _appKey = GlobalKey();
   ui.Image? _blurred;
   bool _blurQueued = false;
-  bool _changedUnder = false;
   bool _firstFrameReported = false;
   String? _pendingOpenRoute;
   late (String, AccountState, bool, bool) _gateKey;
@@ -256,7 +255,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   void _onNavOrVisualChanged() {
     if (!mounted) return;
-    if (_snap.allowSnapshotting) _changedUnder = true;
     _syncSnap();
     if (_blurred != null) {
       _blurAgain?.cancel();
@@ -270,25 +268,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
 
   void _syncSnap() => scheduleMicrotask(() {
     if (!mounted) return;
-    final on =
-        appSettings.route == 'nutrition' && (glassOpen.value > 0 || (glassShown.value > 0 && !_changedUnder));
-    if (on == _snap.allowSnapshotting) {
-      if (!on) _snapLater?.cancel();
-      return;
-    }
-    if (on) {
-      if (_snapLater?.isActive ?? false) return;
-      _snapLater = Timer(const Duration(milliseconds: 420), () {
-        if (!mounted) return;
-        final still = appSettings.route == 'nutrition' && glassOpen.value > 0;
-        if (!still || _snap.allowSnapshotting) return;
-        _changedUnder = false;
-        _snap.allowSnapshotting = true;
-      });
-      return;
-    }
     _snapLater?.cancel();
-    _changedUnder = false;
     _snap.allowSnapshotting = false;
   });
 
@@ -599,47 +579,35 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     );
   }
 
-  String? _compactTitle() => switch (appSettings.route) {
-    'home' => t.longDate(DateTime.now()),
-    'history' || 'progress' => t.foodScanHistory,
-    'additives' || 'exercises' => t.foodAdditives,
-    'preferences' => t.settings,
-    'routines' => t.routines,
-    'tools' => t.tools,
-    'measures' => t.measures,
-    'awards' => t.awardsTitle,
-    'about' => t.about,
-    'health' => t.healthTitle,
-    'nutrition' => t.nutrition,
-    _ when appSettings.route.startsWith('preferences/') => SettingsScreen.sectionTitleOf(
-      appSettings.route.substring(12),
-    ),
-    _ => null,
+  String? _compactTitle() => switch (appSettings.activeRoute) {
+    AppRoute.home => t.longDate(DateTime.now()),
+    AppRoute.history => t.foodScanHistory,
+    AppRoute.additives => t.foodAdditives,
+    AppRoute.preferences =>
+      appSettings.preferencesSection != null ? SettingsScreen.sectionTitleOf(appSettings.preferencesSection!) : t.settings,
+    AppRoute.awards => t.awardsTitle,
+    AppRoute.about => t.about,
+    AppRoute.passport || AppRoute.moments => null,
   };
 
   Widget _screen() {
-    switch (appSettings.route) {
-      case 'progress':
-      case 'history':
+    switch (appSettings.activeRoute) {
+      case AppRoute.history:
         return const ScanHistoryScreen();
-      case 'additives':
-      case 'exercises':
+      case AppRoute.additives:
         return const AdditivesScreen();
-      case 'passport':
-      case 'settings':
+      case AppRoute.passport:
         return ProfileScreen();
-      case 'awards':
+      case AppRoute.awards:
         return const FoodAchievementsScreen();
-      case 'preferences':
-        return SettingsScreen();
-      case 'moments':
+      case AppRoute.preferences:
+        final section = appSettings.preferencesSection;
+        return section != null ? SettingsScreen(section: section) : SettingsScreen();
+      case AppRoute.moments:
         return const MomentsScreen();
-      case 'about':
+      case AppRoute.about:
         return AboutScreen();
-      default:
-        if (appSettings.route.startsWith('preferences/')) {
-          return SettingsScreen(section: appSettings.route.substring(12));
-        }
+      case AppRoute.home:
         return HomeScreen();
     }
   }
@@ -1033,7 +1001,7 @@ class _NavBarState extends State<_NavBar> {
     );
   }
 
-  void _play(BuildContext context) => showScannerSheet(context);
+  void _openScanner(BuildContext context) => showScannerSheet(context);
 
   Widget _fab(BuildContext context) {
     final gc = context.gc;
@@ -1041,7 +1009,7 @@ class _NavBarState extends State<_NavBar> {
       button: true,
       label: t.foodScanLabel,
       child: GestureDetector(
-        onTap: () => _play(context),
+        onTap: () => _openScanner(context),
         onLongPress: () => showScannerSheet(context),
         child: Container(
           width: _fabW,
@@ -1248,13 +1216,9 @@ class _Sidebar extends StatelessWidget {
 
   String _label(String id) => switch (id) {
     'home' => titleCase(t.home),
-    'history' || 'progress' => t.foodScanHistory,
-    'additives' || 'exercises' => t.foodAdditives,
-    'passport' || 'settings' => t.foodPassport,
-    'routines' => 'Shopping Lists',
-    'notes' => titleCase(t.journal),
-    'tools' => titleCase(t.tools),
-    'nutrition' => sentenceCase(t.nutrition),
+    'history' => t.foodScanHistory,
+    'additives' => t.foodAdditives,
+    'passport' => t.foodPassport,
     _ => titleCase(t.settings),
   };
 
@@ -1263,13 +1227,10 @@ class _Sidebar extends StatelessWidget {
       case 'home':
         appSettings.goHome();
       case 'history':
-      case 'progress':
         appSettings.goScanHistory();
       case 'additives':
-      case 'exercises':
         appSettings.goAdditives();
       case 'passport':
-      case 'settings':
         appSettings.goPassport();
       default:
         appSettings.goPassport();
@@ -1278,11 +1239,13 @@ class _Sidebar extends StatelessWidget {
   }
 
   String get _active {
-    final r = appSettings.route;
-    if (r.startsWith('preferences')) return 'preferences';
-    if (const ['progress', 'measures', 'timeline', 'compare', 'health'].contains(r)) return 'history';
-    if (const ['settings', 'awards', 'moments', 'passes', 'about', 'places'].contains(r)) return 'passport';
-    return r;
+    return switch (appSettings.activeRoute) {
+      AppRoute.preferences => 'preferences',
+      AppRoute.history => 'history',
+      AppRoute.passport || AppRoute.awards || AppRoute.moments || AppRoute.about => 'passport',
+      AppRoute.additives => 'additives',
+      AppRoute.home => 'home',
+    };
   }
 
   @override

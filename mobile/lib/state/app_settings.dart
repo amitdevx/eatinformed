@@ -15,6 +15,34 @@ import '../services/media_store.dart';
 import '../widgets/glass.dart';
 import 'moments_store.dart';
 
+/// Canonical EatInformed destinations separated from legacy compatibility aliases (D7-026, UF-033).
+enum AppRoute {
+  home,
+  history,
+  additives,
+  passport,
+  preferences,
+  awards,
+  moments,
+  about;
+
+  static AppRoute parse(String raw) {
+    final normalized = AppSettings.normalizeRoute(raw);
+    if (normalized.startsWith('preferences')) return AppRoute.preferences;
+    return switch (normalized) {
+      'home' => AppRoute.home,
+      'history' => AppRoute.history,
+      'additives' => AppRoute.additives,
+      'passport' => AppRoute.passport,
+      'preferences' => AppRoute.preferences,
+      'awards' => AppRoute.awards,
+      'moments' => AppRoute.moments,
+      'about' => AppRoute.about,
+      _ => AppRoute.home,
+    };
+  }
+}
+
 /// Scoped EatInformed settings, profile identity, and typed navigation state.
 /// Decoupled from legacy fitness tables so cold boot deserializes only ~400B of settings.
 class AppSettings extends ChangeNotifier {
@@ -33,6 +61,9 @@ class AppSettings extends ChangeNotifier {
 
   // Navigation state.
   String route = 'home';
+  AppRoute get activeRoute => AppRoute.parse(route);
+  String? get preferencesSection =>
+      route.startsWith('preferences/') ? route.substring('preferences/'.length) : null;
   final List<String> _routeStack = [];
   int get routeDepth => _routeStack.length;
 
@@ -44,21 +75,19 @@ class AppSettings extends ChangeNotifier {
 
   static String normalizeRoute(String raw) => routeAliases[raw] ?? raw;
 
-  bool get showNav => const [
-    'home',
-    'history',
-    'additives',
-    'passport',
-    'progress',
-    'exercises',
-    'settings',
-  ].contains(route);
+  bool get showNav => const {
+    AppRoute.home,
+    AppRoute.history,
+    AppRoute.additives,
+    AppRoute.passport,
+  }.contains(activeRoute);
 
   void goHome() => _setRoute('home', reset: true);
   void goScanHistory() => _setRoute('history', reset: true);
   void goAdditives() => _setRoute('additives', reset: true);
   void goPassport() => _setRoute('passport', reset: true);
-  void goSettings() => _setRoute('settings', reset: true);
+  @Deprecated('Use goPassport() or goPreferences() instead.')
+  void goSettings() => goPassport();
   void goPreferences() => pushRoute('preferences');
   void goAwards() => pushRoute('awards');
   void goMoments() {
@@ -117,26 +146,21 @@ class AppSettings extends ChangeNotifier {
   }
 
   bool handleBack() {
-    switch (route) {
-      case 'about':
+    switch (activeRoute) {
+      case AppRoute.about:
         backFromAbout();
-      case 'preferences':
+      case AppRoute.preferences:
         backFromPreferences();
-      case 'moments':
+      case AppRoute.moments:
         backFromMoments();
-      case 'awards':
+      case AppRoute.awards:
         backFromAwards();
-      case 'history':
-      case 'additives':
-      case 'passport':
-      case 'progress':
-      case 'exercises':
-      case 'settings':
+      case AppRoute.history:
+      case AppRoute.additives:
+      case AppRoute.passport:
         goHome();
-      case 'home':
+      case AppRoute.home:
         return false;
-      default:
-        popRoute();
     }
     return true;
   }
@@ -348,6 +372,21 @@ class AppSettings extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Best-effort pre-frame peek of saved Calm Motion and theme so Launch V3.1
+  /// resolves saved reduced-motion before the first reveal tick starts (LA-05, D7-016).
+  Future<void> peekStartupCalmMotion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw == null || raw.isEmpty) return;
+      final data = Store.decodeState(raw);
+      if (data['calm'] is bool) calmMotion = data['calm'] as bool;
+      if (data['theme'] is String && {'system', 'dark', 'amoled', 'light'}.contains(data['theme'])) {
+        themePref = data['theme'] as String;
+      }
+    } catch (_) {}
   }
 
   /// Fast EatInformed cold-start loader: migrates legacy stores if needed and

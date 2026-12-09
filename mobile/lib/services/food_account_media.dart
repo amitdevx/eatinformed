@@ -47,14 +47,114 @@ class FoodAccountMedia {
     return next;
   }
 
+  static Future<String> _resolveDocsRootPath() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      return dir.path;
+    } catch (_) {
+      return Directory.systemTemp.path;
+    }
+  }
+
   static Future<String> _getAvatarPath(String uid) async {
-    final dir = await getApplicationDocumentsDirectory();
-    return '${dir.path}/food_avatar_$uid.jpg';
+    final root = await _resolveDocsRootPath();
+    return '$root/food_avatar_$uid.jpg';
   }
 
   static Future<String> _getCoverPath(String uid) async {
-    final dir = await getApplicationDocumentsDirectory();
-    return '${dir.path}/food_cover_$uid.jpg';
+    final root = await _resolveDocsRootPath();
+    return '$root/food_cover_$uid.jpg';
+  }
+
+  static String _sanitizeSegment(String raw) => raw.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+
+  /// Persists a scan or multi-panel photo into durable owner-scoped storage keyed
+  /// by unique [panelId] so temporary picker caches never discard or overwrite panels (D7-029).
+  static Future<String?> persistScanPanelEvidence({
+    required String uid,
+    required String scanId,
+    required String panelId,
+    required String sourcePath,
+  }) async {
+    if (uid.isEmpty || uid == 'signed-out' || sourcePath.isEmpty) return null;
+    try {
+      final src = File(sourcePath);
+      if (!await src.exists()) return null;
+      final root = await _resolveDocsRootPath();
+      final extDot = sourcePath.lastIndexOf('.');
+      final rawExt = (extDot > 0 && extDot < sourcePath.length - 1)
+          ? sourcePath.substring(extDot + 1).toLowerCase()
+          : 'jpg';
+      final ext = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(rawExt) ? rawExt : 'jpg';
+      final dir = Directory('$root/food_panels/${_sanitizeSegment(uid)}/${_sanitizeSegment(scanId)}');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final targetPath = '${dir.path}/${_sanitizeSegment(panelId)}.$ext';
+      if (src.path == targetPath) return targetPath;
+      final tmp = File('$targetPath.${DateTime.now().microsecondsSinceEpoch}.tmp');
+      try {
+        final bytes = await src.readAsBytes();
+        await tmp.writeAsBytes(bytes, flush: true);
+        await tmp.rename(targetPath);
+      } finally {
+        if (await tmp.exists()) {
+          try {
+            await tmp.delete();
+          } catch (_) {}
+        }
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('food_panels_written_$uid', true);
+      return targetPath;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> reassignPanelEvidence(String fromUid, String toUid) async {
+    if (fromUid.isEmpty || toUid.isEmpty || fromUid == toUid) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('food_panels_written_$fromUid') != true) return;
+      final root = await _resolveDocsRootPath();
+      final fromDir = Directory('$root/food_panels/${_sanitizeSegment(fromUid)}');
+      if (!await fromDir.exists()) return;
+      final toDir = Directory('$root/food_panels/${_sanitizeSegment(toUid)}');
+      if (!await toDir.parent.exists()) await toDir.parent.create(recursive: true);
+      if (!await toDir.exists()) {
+        await fromDir.rename(toDir.path);
+      } else {
+        await for (final entity in fromDir.list(recursive: false)) {
+          if (entity is Directory) {
+            final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
+            final dest = Directory('${toDir.path}/$name');
+            if (!await dest.exists()) {
+              await entity.rename(dest.path);
+            }
+          }
+        }
+        if (await fromDir.exists()) await fromDir.delete(recursive: true);
+      }
+      await prefs.remove('food_panels_written_$fromUid');
+      await prefs.setBool('food_panels_written_$toUid', true);
+    } catch (_) {}
+  }
+
+  static Future<void> purgePanelEvidence(String uid, {String? scanId}) async {
+    if (uid.isEmpty || uid == 'signed-out') return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('food_panels_written_$uid') != true) return;
+      final root = await _resolveDocsRootPath();
+      final dir = scanId != null
+          ? Directory('$root/food_panels/${_sanitizeSegment(uid)}/${_sanitizeSegment(scanId)}')
+          : Directory('$root/food_panels/${_sanitizeSegment(uid)}');
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+      if (scanId == null) {
+        await prefs.remove('food_panels_written_$uid');
+      }
+    } catch (_) {}
   }
 
   static Future<void> switchTo(String uid, {bool adoptLegacy = true}) => _serialize(() async {

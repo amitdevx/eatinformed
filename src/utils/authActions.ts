@@ -16,9 +16,14 @@ export async function createUserProfileDocument(user: User) {
 export async function terminateWebSession(
   firebaseAuth: Auth | null | undefined,
   options: { revokeAll?: boolean } = {},
-): Promise<{ cookieCleared: boolean }> {
+): Promise<{ sdkSignedOut: boolean; cookieCleared: boolean }> {
+  let sdkSignedOut = true;
   if (firebaseAuth) {
-    await signOut(firebaseAuth).catch(() => {});
+    try {
+      await signOut(firebaseAuth);
+    } catch {
+      sdkSignedOut = false;
+    }
   }
   try {
     const response = await fetch('/api/auth/logout', {
@@ -28,8 +33,8 @@ export async function terminateWebSession(
         ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revokeAll: true }) }
         : {}),
     });
-    return { cookieCleared: response.ok };
+    return { sdkSignedOut, cookieCleared: response.ok };
   } catch {
-    return { cookieCleared: false };
+    return { sdkSignedOut, cookieCleared: false };
   }
 }
