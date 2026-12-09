@@ -21,30 +21,25 @@ export interface StructuredPreferenceMatch {
   message: string;
 }
 
-// Multi-word phrase matcher for custom allergens (EI-127).
-function matchPhrase(tokens: string[], phrase: string): boolean {
-  const phraseTokens = phrase.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 0);
-  if (phraseTokens.length === 0) return false;
-  for (let i = 0; i <= tokens.length - phraseTokens.length; i++) {
-    let match = true;
-    for (let j = 0; j < phraseTokens.length; j++) {
-      if (tokens[i + j] !== phraseTokens[j]) { match = false; break; }
-    }
-    if (match) return true;
-  }
-  return false;
+function tokenize(text: string): string[] {
+  return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+}
+
+function matchPhrase(tokens: string[], phrase: string[]): boolean {
+  return tokens.some((_, start) => phrase.every((token, offset) => token === tokens[start + offset]));
 }
 
 function matchedTerms(text: string[], aliasesToMatch: string[]): string[] {
-  const tokens = text.join(' ').normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t => t.length > 0);
-  const tokenSet = new Set(tokens);
-  return [...new Set(aliasesToMatch.filter(alias =>
-    alias.includes(' ') ? matchPhrase(tokens, alias) : tokenSet.has(alias),
-  ))];
+  // Each ingredient or declaration is its own evidence. A phrase cannot span entries.
+  const entries = text.map(tokenize);
+  return [...new Set(aliasesToMatch.filter(alias => {
+    const phrase = tokenize(alias);
+    return phrase.length > 0 && entries.some(entry => matchPhrase(entry, phrase));
+  }))];
 }
 
 function normalizePreferenceKey(preference: string): { raw: string; canonical: string; aliasList: string[] } {
-  const raw = preference.trim().toLowerCase();
+  const raw = tokenize(preference).join(' ');
   const singular = raw.endsWith('s') && !raw.endsWith('ss') ? raw.slice(0, -1) : raw;
   const canonical = aliases[raw] ? raw : aliases[singular] ? singular : raw;
   const aliasList = aliases[raw] ?? aliases[singular] ?? [raw];
