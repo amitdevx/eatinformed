@@ -79,7 +79,7 @@ test('missing Admin configuration fails closed for forged legacy guest token', a
   await assert.rejects(authenticate(new NextRequest('http://localhost/api/scan', { headers: { authorization: 'Bearer guest_public_signed_token' } })), { status: 503 });
 });
 
-import { preferenceWarnings } from '../src/lib/allergens';
+import { preferenceWarnings, structuredPreferenceMatches } from '../src/lib/allergens';
 test('allergen aliases use whole words and never promise safety', () => {
   assert.equal(preferenceWarnings(['nutmeg', 'coconut', 'eggplant'], ['egg', 'tree nut']).length, 0);
   assert.equal(preferenceWarnings(['whey powder', 'groundnuts'], ['milk', 'peanut']).length, 2);
@@ -115,6 +115,18 @@ test('allergen matching normalizes Unicode NFKC phrases', () => {
   assert.equal(preferenceWarnings(['Ｃｏｃｏｎｕｔ　ｏｉｌ'], ['coconut oil']).length, 1);
   assert.equal(preferenceWarnings(['Contains: tree nuts'], ['almond']).length, 0);
   assert.equal(preferenceWarnings([], ['tree nut'], ['Contains almonds']).length, 1);
+});
+
+test('custom allergen phrases stay within one evidence entry and retain statement tiers', () => {
+  const separated = structuredPreferenceMatches(
+    ['Coconut', 'Oil'], ['coconut oil'], ['Contains coconut', 'Oil'], ['May contain coconut-oil'],
+  );
+  assert.deepEqual(separated.map(match => match.category), ['may_contain']);
+  const both = structuredPreferenceMatches(
+    [], ['Ｃｏｃｏｎｕｔ－ｏｉｌ'], ['Contains coconut oil'], ['May contain coconut oil'],
+  );
+  assert.deepEqual(both.map(match => match.category), ['contains', 'may_contain']);
+  assert.equal(ProductAnalysisOutputSchema.parse({ status: 'partial' }).allergenEvidence.status, 'not_assessed');
 });
 
 test('checkOrigin allows configured production site without APP_ORIGIN and rejects forged origins', () => {
