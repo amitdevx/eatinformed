@@ -913,10 +913,19 @@ class FoodAuthService {
 
   /// Enters explicit local guest mode and clears signed-out sticky state.
   Future<void> startLocalGuestSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('explicit_signed_out');
-    await prefs.setBool('food_local_guest_active', true);
-    await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+    final generation = ++_authGeneration;
+    await _enqueueSessionWrite(() async {
+      _checkGeneration(generation);
+      final prefs = await SharedPreferences.getInstance();
+      await _deleteAllSecureSessionKeys();
+      _checkGeneration(generation);
+      if (!await prefs.setBool('food_local_guest_active', true) ||
+          !await prefs.remove('explicit_signed_out')) {
+        throw StateError('Could not save your guest choice.');
+      }
+      _checkGeneration(generation);
+      await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+    });
   }
 
   /// Signs in or registers an email/password account via `/api/auth/mobile` (UF-014).

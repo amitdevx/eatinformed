@@ -176,67 +176,18 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
         _pendingEnrichPanelType = panelType;
         _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
       }
-      FoodScanSubmission submission;
-      try {
-        submission = await FoodScanService.instance.enrichScanPanel(
-          File(picked.path),
-          baseScanId: _result.scanId,
-          panelType: panelType,
-          idempotencyKey: _pendingEnrichKey,
-        );
-      } on FoodScanFailure catch (e) {
-        if (e.code == 'panel_conflict' && mounted) {
-          final forceMerge = await askConfirm(
-            context,
-            title: 'Different Product Details Detected',
-            body: '${e.message} Merge this panel anyway?',
-            confirmLabel: 'Merge Anyway',
-          );
-          if (!forceMerge || !mounted) return;
-          _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
-          submission = await FoodScanService.instance.enrichScanPanel(
-            File(picked.path),
-            baseScanId: _result.scanId,
-            panelType: panelType,
-            idempotencyKey: _pendingEnrichKey,
-            confirmConflict: true,
-          );
-        } else {
-          rethrow;
-        }
-      }
+      final submission = await FoodScanService.instance.enrichScanPanel(
+        File(picked.path),
+        baseScanId: _result.scanId,
+        panelType: panelType,
+        idempotencyKey: _pendingEnrichKey,
+      );
       if (!mounted ||
           FoodRepository.instance.account.uid != _ownerUid ||
           FoodRepository.instance.accountGeneration != _ownerGeneration) {
         return;
       }
-
-      var isQuarantined = _isLatestPanelQuarantined(submission.result);
-      if (isQuarantined && mounted) {
-        final forceMerge = await askConfirm(
-          context,
-          title: 'Different Product Details Detected',
-          body:
-              'The extra $panelType panel appears to belong to a different product or pack size and was quarantined unmerged. Merge it into this report anyway (uses 1 scan credit)?',
-          confirmLabel: 'Merge Anyway',
-        );
-        if (forceMerge && mounted) {
-          _pendingEnrichKey = FoodScanService.instance.newSubmissionKey();
-          submission = await FoodScanService.instance.enrichScanPanel(
-            File(picked.path),
-            baseScanId: _result.scanId,
-            panelType: panelType,
-            idempotencyKey: _pendingEnrichKey,
-            confirmConflict: true,
-          );
-          isQuarantined = _isLatestPanelQuarantined(submission.result);
-        }
-      }
-      if (!mounted ||
-          FoodRepository.instance.account.uid != _ownerUid ||
-          FoodRepository.instance.accountGeneration != _ownerGeneration) {
-        return;
-      }
+      final isQuarantined = _isLatestPanelQuarantined(submission.result);
 
       // Preserve primary image path & durable per-panel photos keyed by unique panel ID (D7-029).
       final existingPanelImages = Map<String, dynamic>.from(

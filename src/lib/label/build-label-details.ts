@@ -476,6 +476,7 @@ export function mergeMultiPanelAnalysis(
     panelType: 'nutrition' | 'ingredients' | 'pack' | 'other';
     capturedAt?: string;
     allergens?: string[];
+    /** Accepted for compatibility with older enrichment clients. */
     confirmConflict?: boolean;
   },
 ): ProductAnalysisOutput {
@@ -509,7 +510,7 @@ export function mergeMultiPanelAnalysis(
     baseDetails.pack.netQuantityRaw,
     incDetails.pack.netQuantityRaw,
   );
-  const shouldQuarantine = !options.confirmConflict && (incompatibleName || incompatiblePack);
+  const shouldQuarantine = incompatibleName || incompatiblePack;
 
   if (nameDiffers) {
     conflicts.push({

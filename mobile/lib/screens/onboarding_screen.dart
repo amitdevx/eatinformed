@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../app/desktop.dart';
+import '../app/onboarding_gate.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/food_auth_service.dart';
@@ -34,9 +35,16 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  late final PageController _page = PageController(initialPage: widget.initialStep.clamp(0, 5));
+  late final PageController _page = PageController(initialPage: _index, keepPage: false);
   late final TextEditingController _name = TextEditingController();
-  late final ValueNotifier<int> _at = ValueNotifier<int>(widget.initialStep.clamp(0, 5));
+  late final ValueNotifier<int> _at = ValueNotifier<int>(widget.initialStep.clamp(0, _lastAvailable));
+  String? _chosenUid;
+  bool get _hasAccountChoice {
+    final repo = FoodRepository.instance;
+    return hasOnboardingSession(repo) && repo.account.uid == _chosenUid;
+  }
+
+  int get _lastAvailable => _hasAccountChoice ? _last : 1;
 
   int get _index => _at.value;
   int get _last => 5;
@@ -64,6 +72,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _graphicsCompat = GraphicsMode.compat;
     // Hydrate account-scoped allergy draft on both guest and member paths (EI-005).
     _allergies = FoodRepository.instance.allergies;
+    final repo = FoodRepository.instance;
+    if (widget.initialStep == 2 && hasOnboardingSession(repo)) {
+      _chosenUid = repo.account.uid;
+    }
   }
 
   @override
@@ -76,23 +88,42 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _go(int i) {
+    if (_isSigningIn || i < 0 || !_page.hasClients) return;
+    if (i > _lastAvailable) {
+      _requireAuthChoice();
+      return;
+    }
     _page.animateToPage(i, duration: const Duration(milliseconds: 340), curve: Curves.easeOutCubic);
   }
 
-  void _onPage(int i) => _at.value = i;
+  void _acceptAccountChoice(String uid) {
+    final repo = FoodRepository.instance;
+    if (!hasOnboardingSession(repo) || repo.account.uid != uid) return;
+    setState(() {
+      _chosenUid = uid;
+      _isSigningIn = false;
+    });
+    if (repo.isCurrentAccountOnboarded) {
+      appSettings.completeOnboarding();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _hasAccountChoice) _go(2);
+    });
+  }
 
   Future<void> _continueAsGuest() async {
     if (_isSigningIn) return;
     setState(() => _isSigningIn = true);
     try {
       final current = FoodRepository.instance.account;
-      if (!current.isGuest) {
+      if (!current.isGuest || current.uid == 'guest-local') {
         await FoodAuthService.instance.startLocalGuestSession();
       }
       _allergies = FoodRepository.instance.allergies;
       if (mounted) {
-        setState(() => _isSigningIn = false);
-        _go(2);
+        final account = FoodRepository.instance.account;
+        if (account.isGuest) _acceptAccountChoice(account.uid);
       }
     } catch (_) {
       if (mounted) {
@@ -133,12 +164,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (serverAcc.name.isNotEmpty) appSettings.updateProfile(name: serverAcc.name);
       if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
       _name.text = serverAcc.name;
-      setState(() => _isSigningIn = false);
-      if (FoodRepository.instance.isCurrentAccountOnboarded) {
-        appSettings.completeOnboarding();
-      } else {
-        _go(2);
-      }
+      _acceptAccountChoice(serverAcc.uid);
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -146,9 +172,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _requireAuthChoice() {
     if (!mounted) return;
-    if (_index < 1) {
-      _go(1);
-    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: context.gc.bgRaised,
@@ -162,8 +185,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _finish() async {
     if (_isSigningIn) return;
-    final current = FoodRepository.instance.account;
-    if (!current.isActiveSession) {
+    if (!_hasAccountChoice) {
       _requireAuthChoice();
       return;
     }
@@ -326,15 +348,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: PageView(
               controller: _page,
               physics: _isSigningIn ? const NeverScrollableScrollPhysics() : null,
-              onPageChanged: _onPage,
+              onPageChanged: (i) => _at.value = i,
               children: [
                 for (final page in [
                   _welcome(gc),
                   _accountStep(gc),
-                  _nameStep(gc),
-                  _allergiesStep(gc),
-                  _photoStep(gc),
-                  _speedStep(gc),
+                  if (_hasAccountChoice) ...[
+                    _nameStep(gc),
+                    _allergiesStep(gc),
+                    _photoStep(gc),
+                    _speedStep(gc),
+                  ],
                 ])
                   RepaintBoundary(child: page),
               ],
@@ -429,8 +453,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : () {
               if (_index == _last) {
                 _finish();
-              } else if (_index == 1 && !FoodRepository.instance.account.isActiveSession) {
-                _requireAuthChoice();
               } else {
                 _go(_index + 1);
               }
@@ -906,8 +928,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         appSettings.setProfileHandle(serverAcc.handle);
       }
       _name.text = serverAcc.name;
-      setState(() => _isSigningIn = false);
-      _go(2);
+      _acceptAccountChoice(serverAcc.uid);
     } on NativeGoogleAuthException catch (e) {
       if (mounted) {
         final message = e.code == 'configuration_error'
