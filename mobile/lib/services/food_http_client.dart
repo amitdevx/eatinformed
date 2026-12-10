@@ -19,6 +19,8 @@ class HttpRequestCancelToken {
     _listeners.add(listener);
   }
 
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
   void cancel() {
     if (_cancelled) return;
     _cancelled = true;
@@ -75,48 +77,74 @@ class FoodHttpClient {
     if (cancelToken?.isCancelled == true) {
       throw TimeoutException('Request cancelled before start');
     }
-    final client = _acquireClient(connectionTimeout);
-    final request = await client.openUrl(method, uri).timeout(requestTimeout);
-    cancelToken?.whenCancelled(() {
-      try {
-        request.abort(TimeoutException('Request cancelled'));
-      } catch (_) {}
-    });
-    request.headers.set('Accept', 'application/json');
-    headers?.forEach((key, value) => request.headers.set(key, value));
-    if (jsonBody != null) {
-      request.headers.set('Content-Type', 'application/json');
-      request.add(utf8.encode(jsonEncode(jsonBody)));
+    final elapsed = Stopwatch()..start();
+    final interrupted = Completer<Never>();
+    HttpClientRequest? request;
+    StreamIterator<List<int>>? stream;
+    var stopped = false;
+
+    void stop(String reason) {
+      if (stopped) return;
+      stopped = true;
+      interrupted.completeError(TimeoutException(reason));
+      request?.abort();
+      if (stream case final body?) unawaited(body.cancel());
     }
-    final HttpClientResponse response;
-    try {
-      response = await request.close().timeout(requestTimeout);
-    } on TimeoutException {
-      try {
-        request.abort();
-      } catch (_) {}
-      rethrow;
-    }
-    final builder = BytesBuilder(copy: false);
-    var totalBytes = 0;
-    await for (final chunk in response.timeout(requestTimeout)) {
-      totalBytes += chunk.length;
-      if (totalBytes > maxResponseBytes) {
-        request.abort();
-        throw const FormatException('Server response exceeded maximum allowed size.');
+
+    void cancel() => stop('Request cancelled');
+    final timer = Timer(requestTimeout, () => stop('Request deadline exceeded'));
+    final operation = () async {
+      final opened = await _acquireClient(connectionTimeout).openUrl(method, uri);
+      if (stopped) {
+        opened.abort();
+        throw TimeoutException('Request ended before connection opened');
       }
-      builder.add(chunk);
-    }
-    final raw = utf8.decode(builder.takeBytes());
-    final dynamic decoded;
+      request = opened;
+      opened.headers.set('Accept', 'application/json');
+      headers?.forEach((key, value) => opened.headers.set(key, value));
+      if (jsonBody != null) {
+        opened.headers.set('Content-Type', 'application/json');
+        opened.add(utf8.encode(jsonEncode(jsonBody)));
+      }
+      final response = await opened.close();
+      if (stopped) {
+        await response.listen(null).cancel();
+        throw TimeoutException('Request ended before response arrived');
+      }
+      final body = StreamIterator<List<int>>(response);
+      stream = body;
+      final builder = BytesBuilder(copy: false);
+      try {
+        while (await body.moveNext()) {
+          final chunk = body.current;
+          if (builder.length + chunk.length > maxResponseBytes) {
+            throw const FormatException('Server response exceeded maximum allowed size.');
+          }
+          builder.add(chunk);
+        }
+      } finally {
+        await body.cancel();
+        stream = null;
+      }
+      final dynamic decoded;
+      try {
+        decoded = jsonDecode(utf8.decode(builder.takeBytes()));
+      } on FormatException {
+        throw FormatException('Invalid JSON response (${response.statusCode}).');
+      }
+      if (elapsed.elapsed >= requestTimeout) throw TimeoutException('Request deadline exceeded');
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Invalid server response format');
+      }
+      return (statusCode: response.statusCode, body: decoded);
+    }();
+    final result = Future.any([operation, interrupted.future]);
+    cancelToken?.whenCancelled(cancel);
     try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      throw FormatException('Invalid JSON response (${response.statusCode}).');
+      return await result;
+    } finally {
+      timer.cancel();
+      cancelToken?.removeListener(cancel);
     }
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Invalid server response format');
-    }
-    return (statusCode: response.statusCode, body: decoded);
   }
 }

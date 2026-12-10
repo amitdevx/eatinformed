@@ -322,6 +322,41 @@ void main() {
     FoodHttpClient.reset();
   });
 
+  test('FoodHttpClient enforces one deadline even while response chunks arrive', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() async {
+      FoodHttpClient.reset();
+      await server.close(force: true);
+    });
+    server.listen((request) async {
+      try {
+        final response = request.response..bufferOutput = false;
+        response.write('{"value":"');
+        await response.flush();
+        for (var i = 0; i < 12; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          response.write('a');
+          await response.flush();
+        }
+        response.write('"}');
+        await response.close();
+      } on IOException {
+        // The client may close while the fixture is still sending.
+      }
+    });
+
+    await HttpOverrides.runWithHttpOverrides(() async {
+      await expectLater(
+        FoodHttpClient.requestJson(
+          'GET',
+          Uri.parse('http://127.0.0.1:${server.port}'),
+          requestTimeout: const Duration(milliseconds: 180),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+    }, _SocketHttpOverrides());
+  });
+
   test('scanImage invalidates normalized image cache when file contents change cleanly', () async {
     FoodAuthService.instance.testHandler = (body, {guestToken}) async => {
       'status': 'success',
@@ -617,6 +652,8 @@ class _FakeHttpResponse extends Stream<List<int>> implements HttpClientResponse 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+class _SocketHttpOverrides extends HttpOverrides {}
 
 class _FakeHttpHeaders implements HttpHeaders {
   @override
