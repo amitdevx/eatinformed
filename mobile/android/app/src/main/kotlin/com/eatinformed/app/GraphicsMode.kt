@@ -6,6 +6,7 @@ import android.content.Intent
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
+import android.os.Trace
 import kotlin.system.exitProcess
 
 object GraphicsMode {
@@ -21,7 +22,12 @@ object GraphicsMode {
     fun gpu(context: Context): String {
         val p = prefs(context)
         p.getString(KEY_GPU, null)?.let { return it }
-        val name = renderer()
+        val name = try {
+            Trace.beginSection("EatInformed EGL renderer probe")
+            renderer()
+        } finally {
+            Trace.endSection()
+        }
         p.edit().putString(KEY_GPU, name).commit()
         return name
     }
