@@ -45,6 +45,13 @@ export function apiFailure(
 export function createScanHandler(analyze = analyzeProduct) {
   return async (request: NextRequest) => {
     const requestId = randomUUID(), started = Date.now();
+    const stageMs: Record<string, number> = {};
+    let stageStarted = performance.now();
+    const mark = (name: string) => {
+      const now = performance.now();
+      stageMs[name] = Math.round(now - stageStarted);
+      stageStarted = now;
+    };
     let stage = 'authentication';
     let identity: Identity | null = null;
     let key: string | null = null;
@@ -52,6 +59,7 @@ export function createScanHandler(analyze = analyzeProduct) {
     try {
       checkOrigin(request);
       identity = await authenticate(request);
+      mark('authentication');
       stage = 'validation';
       const parsed = z.object({ image: z.string() }).strict().safeParse(await readJson(request));
       if (!parsed.success) throw new ApiError(400, 'invalid_input', 'Provide exactly one image.');
@@ -83,8 +91,10 @@ export function createScanHandler(analyze = analyzeProduct) {
         }
         throw new ApiError(pre.httpStatus, pre.code, pre.error);
       }
+      mark('validation');
       stage = 'quota';
       const reservation = await store.reserve(identity, key, createHash('sha256').update(parsed.data.image).digest('hex'));
+      mark('quota');
       if (reservation.replay) {
         return NextResponse.json(
           {
@@ -132,14 +142,17 @@ export function createScanHandler(analyze = analyzeProduct) {
         // A known failure after reservation must also finalize the attempt.
         const profile = await adminDb!.collection('profiles').doc(identity.uid).get();
         const allergens = profile.data()?.allergens || [];
+        mark('profile');
         // Full Sharp pixel decoding runs only after admission and rate-limit reservation.
         const image = await validateImagePayload(parsed.data.image, false);
+        mark('decode');
         if (!image.valid) {
           preProviderValidationFailure = true;
           throw new ApiError(image.httpStatus || 400, image.code || 'invalid_image', image.error || 'Invalid image.');
         }
         // Reserve ~8s of the 60s route budget for pre-work and final Firestore persistence (EI-124, RE-004).
         const validated = ProductAnalysisOutputSchema.safeParse(await analyze(image.normalized!, { requestId, deadline: started + 52_000 }));
+        mark('provider');
         if (!validated.success) throw new ApiError(502, 'invalid_ai_output', 'The analysis response was invalid.');
         const baseAnalysis = validated.data;
         if (baseAnalysis.status !== 'success') throw new ApiError(422, baseAnalysis.status === 'unreadable' ? 'label_unreadable' : 'no_food_data', 'No readable ingredients or nutrition panel were found. Try a clearer label photo.');
@@ -169,9 +182,11 @@ export function createScanHandler(analyze = analyzeProduct) {
         status = failure.status;
         result = await failure.json();
       }
+      mark('analysis');
       stage = 'persistence';
       const completed = await store.finish(identity, key, result, status, { refundCredit: preProviderValidationFailure });
-      console.info(JSON.stringify({ event: 'scan_complete', requestId, status, code: status === 200 ? 'success' : result.code, stage: status === 200 ? 'persistence' : 'analysis', durationMs: Date.now() - started }));
+      mark('persistence');
+      console.info(JSON.stringify({ event: 'scan_complete', requestId, status, code: status === 200 ? 'success' : result.code, stage: status === 200 ? 'persistence' : 'analysis', durationMs: Date.now() - started, stageMs }));
       return NextResponse.json(completed, { status, headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
       if (stage === 'persistence' && store && identity && key) {
@@ -183,7 +198,7 @@ export function createScanHandler(analyze = analyzeProduct) {
           );
         }
       }
-      console.warn(JSON.stringify({ event: 'scan_failed', requestId, stage, code: error instanceof ApiError ? error.code : 'internal_error', durationMs: Date.now() - started }));
+      console.warn(JSON.stringify({ event: 'scan_failed', requestId, stage, code: error instanceof ApiError ? error.code : 'internal_error', durationMs: Date.now() - started, stageMs }));
       return apiFailure(error, requestId, { stage });
     }
   };

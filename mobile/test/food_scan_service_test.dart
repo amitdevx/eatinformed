@@ -191,6 +191,22 @@ void main() {
     expect(result.scanId, 'c' * 64);
   });
 
+  test('normalizes plain and EXIF-rotated label images with the expected dimensions', () async {
+    for (final orientation in [null, 6]) {
+      final image = img.Image(width: 40, height: 24);
+      image.exif.imageIfd.orientation = orientation;
+      final file = File('${directory.path}/orientation-${orientation ?? 'plain'}.jpg');
+      await file.writeAsBytes(img.encodeJpg(image));
+      FoodScanService.instance.testHandler = (payload, _) async {
+        final output = img.decodeJpg(base64Decode(payload.split(',').last));
+        expect((output!.width, output.height), orientation == 6 ? (24, 40) : (40, 24));
+        expect(output.exif.imageIfd.orientation ?? 1, 1);
+        return {'status': 'success', 'scanId': 'e' * 64, 'productName': 'Label fixture'};
+      };
+      await FoodScanService.instance.scanImage(file);
+    }
+  });
+
   test('rejects unsuccessful or incomplete analysis without a saved result', () async {
     FoodScanService.instance.testHandler = (_, _) async => {
       'status': 'error',

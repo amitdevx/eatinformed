@@ -748,7 +748,7 @@ class FoodScanService {
       final source = await imageFile.readAsBytes();
       if (source.isEmpty) throw Exception('Selected image file is empty');
       if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
-      base64Data = await compute(_normalizeAndEncodeLabelPhoto, source);
+      base64Data = await _measureScanStage('normalize', () => compute(_normalizeAndEncodeLabelPhoto, source));
       _cachedImagePath = imageFile.path;
       _cachedImageLength = source.length;
       _cachedImageModified = stat.modified;
@@ -765,7 +765,7 @@ class FoodScanService {
     if (testHandler != null) {
       data = await testHandler!(base64Data, key);
     } else {
-      data = await _postScan(base64Data, key);
+      data = await _measureScanStage('submit', () => _postScan(base64Data, key));
     }
 
     if (FoodRepository.instance.account.uid != ownerUid ||
@@ -861,7 +861,7 @@ class FoodScanService {
     final source = await imageFile.readAsBytes();
     if (source.isEmpty) throw Exception('Selected image file is empty');
     if (source.length > 20 * 1024 * 1024) throw Exception('Choose a smaller label photo.');
-    final base64Data = await compute(_normalizeAndEncodeLabelPhoto, source);
+    final base64Data = await _measureScanStage('normalize', () => compute(_normalizeAndEncodeLabelPhoto, source));
     if (FoodRepository.instance.account.uid != ownerUid ||
         FoodRepository.instance.accountGeneration != ownerGeneration) {
       throw Exception('Account changed. Enrichment cancelled.');
@@ -1043,6 +1043,15 @@ bool _isRetryableWithoutNewAttempt(String? code) =>
     code == 'store_unavailable' ||
     code == 'profile_unavailable';
 
+Future<T> _measureScanStage<T>(String stage, Future<T> Function() operation) async {
+  final clock = Stopwatch()..start();
+  try {
+    return await operation();
+  } finally {
+    if (kReleaseMode) debugPrint('EatInformed scanner $stage-ms=${clock.elapsedMilliseconds}');
+  }
+}
+
 String _normalizeAndEncodeLabelPhoto(Uint8List source) {
   final output = _normalizeLabelPhoto(source);
   return 'data:image/jpeg;base64,${base64Encode(output)}';
@@ -1065,7 +1074,8 @@ Uint8List _normalizeLabelPhoto(Uint8List source) {
   if (decoded == null || decoded.width > 6000 || decoded.height > 6000) {
     throw Exception('The label photo is damaged or too large. Choose another.');
   }
-  final upright = img.bakeOrientation(decoded);
+  final orientation = decoded.exif.imageIfd.orientation;
+  final upright = orientation == null || orientation == 1 ? decoded : img.bakeOrientation(decoded);
   final longest = max(upright.width, upright.height);
   final resized = longest > 1600
       ? img.copyResize(
