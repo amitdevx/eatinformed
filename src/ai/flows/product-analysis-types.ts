@@ -5,7 +5,7 @@ const nullToUndefinedString = z.string().max(300).nullable().optional().transfor
 const boundedNullableString = (max = 300) =>
   z.string().max(max).nullable().optional().transform((v) => (v == null || v.trim() === '' ? null : v.trim()));
 
-export const LABEL_PROMPT_VERSION = 'v2.0.0';
+export const LABEL_PROMPT_VERSION = 'v2.0.1';
 
 function normalizeCoverageStatus(v: unknown): unknown {
   if (typeof v !== 'string') return v;

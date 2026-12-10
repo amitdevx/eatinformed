@@ -212,6 +212,22 @@ test('LI-09: rawExtraction rejects duplicate IDs, dangling cell column keys, and
   assert.equal(enrichedPlaceholder.labelDetails?.ingredientTree?.donutEligible, false);
 });
 
+test('The label extraction prompt tells the provider to preserve raw ingredients and honor coverage bounds', () => {
+  assert.match(EXTRACTION_SYSTEM_PROMPT_V2, /at most 300 characters per entry/);
+  assert.match(EXTRACTION_SYSTEM_PROMPT_V2, /full verbatim ingredient statement.*rawExtraction\.ingredientsRaw/);
+  assert.match(EXTRACTION_SYSTEM_PROMPT_V2, /coverage:\{ingredients:"not_seen",nutrition:"not_seen"/);
+
+  const parsed = ProductAnalysisOutputSchema.safeParse({
+    ingredients: ['x'.repeat(301)],
+    rawExtraction: { coverage: { ingredients: 'visible' } },
+  });
+  assert.equal(parsed.success, false);
+  if (!parsed.success) {
+    assert.ok(parsed.error.issues.some(issue => issue.code === 'too_big' && issue.path.join('.') === 'ingredients.0'));
+    assert.ok(parsed.error.issues.some(issue => issue.code === 'invalid_enum_value' && issue.path.join('.') === 'rawExtraction.coverage.ingredients'));
+  }
+});
+
 test('LI-07/LI-12: V2 prompt excludes personal preferences and v1 records backfill cleanly in memory', async () => {
   assert.equal(/allergies|user preference/i.test(EXTRACTION_SYSTEM_PROMPT_V2), false);
 
