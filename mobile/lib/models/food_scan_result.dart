@@ -95,6 +95,7 @@ class FoodScanResult {
     bool? summaryHasAdditives,
     DateTime? scannedAt,
     String? imagePath,
+    bool clearImagePath = false,
   }) => FoodScanResult(
     scanId: scanId ?? this.scanId,
     productName: productName ?? this.productName,
@@ -121,7 +122,7 @@ class FoodScanResult {
     summaryWarningCount: summaryWarningCount ?? this.summaryWarningCount,
     summaryHasAdditives: summaryHasAdditives ?? this.summaryHasAdditives,
     scannedAt: scannedAt ?? this.scannedAt,
-    imagePath: imagePath ?? this.imagePath,
+    imagePath: clearImagePath ? null : imagePath ?? this.imagePath,
   );
 
   /// Compact index representation written once per index update so list loads

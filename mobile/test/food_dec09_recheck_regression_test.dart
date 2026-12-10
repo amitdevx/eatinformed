@@ -257,7 +257,7 @@ void main() {
     // Scroll Evidence section into view so _refreshLocalPhotos finishes resolving disk files.
     final inspectBtn = find.textContaining('local label photo');
     await tester.scrollUntilVisible(find.textContaining('Source Evidence'), 300);
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 20 && inspectBtn.evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       await tester.pump();
     }
@@ -372,6 +372,20 @@ void main() {
       ),
     );
     expect(guestPanelPath, isNotNull);
+    FoodRepository.instance.addScan(_buildScan(
+      55,
+      imagePath: guestPanelPath,
+      labelDetails: {
+        'localPanelImages': {
+          'primary': {'panelType': 'primary', 'path': guestPanelPath},
+          'foreign': {'path': panelSrc.path},
+        },
+      },
+    ));
+    expect(await tester.runAsync(() => FoodAccountMedia.resolvePanelEvidence(
+      uid: 'another-owner', scanId: _hexScanId(55), path: guestPanelPath!,
+    )), isNull);
+
 
     FoodAuthService.instance.testHandler = (_, {guestToken}) async => {
       'status': 'success',
@@ -379,14 +393,41 @@ void main() {
       'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
       'user': {'uid': 'server-guest-55', 'isAnonymous': true},
     };
-    await tester.runAsync(() => FoodAuthService.instance.createGuestSession());
+    final destination = File('${tempDir.path}/food_panels/server-guest-55/${_hexScanId(55)}/primary.jpg');
+    destination.parent.createSync(recursive: true);
+    final collision = Link(destination.path)..createSync(panelSrc.path);
+    await tester.runAsync(() => expectLater(
+      FoodAuthService.instance.createGuestSession(), throwsA(isA<FileSystemException>()),
+    ));
+    expect(FoodRepository.instance.account.uid, 'guest-local');
+    final interruptedPrefs = await SharedPreferences.getInstance();
+    expect(interruptedPrefs.getString('food_pending_guest_adoption_uid'), 'server-guest-55');
+    collision.deleteSync();
+    destination.writeAsBytesSync([17, 42]);
+
+    final recovered = await tester.runAsync(() => FoodAuthService.instance.restoreStartupAccount());
+    expect(recovered?.account?.uid, 'server-guest-55');
+    expect(recovered?.account?.state, AccountState.offline);
     expect(FoodRepository.instance.account.uid, 'server-guest-55');
     expect(momentsStore.ownerUid, 'server-guest-55');
     expect(momentsStore.moments.length, 1);
     final promotedPrefs = await SharedPreferences.getInstance();
     expect(promotedPrefs.getString(MomentsStore.scopedStorageKey('server-guest-55')), isNotNull);
     expect(promotedPrefs.getString(MomentsStore.scopedStorageKey('guest-local')), isNull);
-    expect(File('${tempDir.path}/food_panels/server-guest-55/${_hexScanId(55)}/primary.jpg').existsSync(), isTrue);
+    expect(promotedPrefs.getString('food_pending_guest_adoption_uid'), isNull);
+    final expectedPath = '${destination.parent.path}/primary-guest.jpg';
+    expect(destination.readAsBytesSync(), [17, 42]);
+    expect(File(expectedPath).readAsBytesSync(), File(guestPanelPath!).readAsBytesSync());
+    expect(File(expectedPath).existsSync(), isTrue);
+    expect(File(guestPanelPath).existsSync(), isTrue);
+    final promoted = FoodRepository.instance.scans.single;
+    expect(promoted.imagePath, expectedPath);
+    expect(promoted.labelDetails!['localPanelImages'], {
+      'primary': {'panelType': 'primary', 'path': expectedPath},
+    });
+    expect(await tester.runAsync(() => FoodAccountMedia.resolvePanelEvidence(
+      uid: 'server-guest-55', scanId: _hexScanId(55), path: expectedPath,
+    )), isNotNull);
   });
 
   test('D7-012/D7-028: failed legacy scan and annotation migration preserves legacy blobs until complete commit', () async {

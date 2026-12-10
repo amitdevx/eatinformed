@@ -2,10 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/food_contracts.dart';
 import '../state/app_settings.dart';
 
 /// Keeps Passport avatar and cover local to the active account.
@@ -68,75 +69,138 @@ class FoodAccountMedia {
 
   static String _sanitizeSegment(String raw) => raw.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
 
-  /// Persists a scan or multi-panel photo into durable owner-scoped storage keyed
-  /// by unique [panelId] so temporary picker caches never discard or overwrite panels (D7-029).
+  static final _panelSegment = RegExp(r'^[A-Za-z0-9_-]+$');
+  static final _panelFilename = RegExp(r'^[A-Za-z0-9_-]+\.[a-z0-9]{2,5}$');
+
+  static Future<String?> resolvePanelEvidence({
+    required String uid,
+    required String scanId,
+    required String path,
+  }) async {
+    if (uid == 'signed-out' || !_panelSegment.hasMatch(uid) || !_panelSegment.hasMatch(scanId)) return null;
+    final filename = path.split('/').last;
+    if (!_panelFilename.hasMatch(filename)) return null;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final relative = 'food_panels/$uid/$scanId/$filename';
+      if (path != '${docs.path}/$relative') return null;
+      final canonicalRoot = await docs.resolveSymbolicLinks();
+      final canonical = await File(path).resolveSymbolicLinks();
+      if (canonical == '$canonicalRoot/$relative' && await File(canonical).exists()) return canonical;
+    } on Exception {
+      return null;
+    }
+    return null;
+  }
+
+  /// Saves evidence atomically under the owner and scan. Failed writes leave
+  /// the analysis usable without advertising a durable photo.
   static Future<String?> persistScanPanelEvidence({
     required String uid,
     required String scanId,
     required String panelId,
     required String sourcePath,
+    bool preserveExisting = false,
   }) async {
-    if (uid.isEmpty || uid == 'signed-out' || sourcePath.isEmpty) return null;
+    if (uid == 'signed-out' || ![uid, scanId, panelId].every(_panelSegment.hasMatch)) return null;
     try {
-      final src = File(sourcePath);
-      if (!await src.exists()) return null;
-      final root = await _resolveDocsRootPath();
-      final extDot = sourcePath.lastIndexOf('.');
-      final rawExt = (extDot > 0 && extDot < sourcePath.length - 1)
-          ? sourcePath.substring(extDot + 1).toLowerCase()
-          : 'jpg';
+      final source = File(sourcePath);
+      if (!await source.exists()) return null;
+      final docs = await getApplicationDocumentsDirectory();
+      final rawExt = source.uri.pathSegments.last.split('.').last.toLowerCase();
       final ext = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(rawExt) ? rawExt : 'jpg';
-      final dir = Directory('$root/food_panels/${_sanitizeSegment(uid)}/${_sanitizeSegment(scanId)}');
-      if (!await dir.exists()) await dir.create(recursive: true);
-      final targetPath = '${dir.path}/${_sanitizeSegment(panelId)}.$ext';
-      if (src.path == targetPath) return targetPath;
-      final tmp = File('$targetPath.${DateTime.now().microsecondsSinceEpoch}.tmp');
-      try {
-        final bytes = await src.readAsBytes();
-        await tmp.writeAsBytes(bytes, flush: true);
-        await tmp.rename(targetPath);
-      } finally {
-        if (await tmp.exists()) {
-          try {
-            await tmp.delete();
-          } catch (_) {}
+      final dir = Directory('${docs.path}/food_panels/$uid/$scanId');
+      await dir.create(recursive: true);
+      if (await dir.resolveSymbolicLinks() != '${await docs.resolveSymbolicLinks()}/food_panels/$uid/$scanId') return null;
+      var target = '${dir.path}/$panelId.$ext';
+      if (await FileSystemEntity.type(target, followLinks: false) == FileSystemEntityType.link) return null;
+      if (preserveExisting && await File(target).exists() && !await _samePanelBytes(source, File(target))) {
+        target = '${dir.path}/$panelId-guest.$ext';
+        if (await FileSystemEntity.type(target, followLinks: false) == FileSystemEntityType.link ||
+            (await File(target).exists() && !await _samePanelBytes(source, File(target)))) return null;
+      }
+      if (source.path != target && !(preserveExisting && await File(target).exists())) {
+        final staging = await dir.createTemp('.pending-');
+        try {
+          final tmp = await source.copy('${staging.path}/evidence');
+          await tmp.rename(target);
+        } finally {
+          await staging.delete(recursive: true);
         }
       }
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('food_panels_written_$uid', true);
-      return targetPath;
-    } catch (_) {
+      return await prefs.setBool('food_panels_written_$uid', true) ? target : null;
+    } on Exception {
       return null;
     }
   }
 
-  static Future<void> reassignPanelEvidence(String fromUid, String toUid) async {
-    if (fromUid.isEmpty || toUid.isEmpty || fromUid == toUid) return;
+  static Future<bool> _samePanelBytes(File source, File target) async {
+    if (await source.length() != await target.length()) return false;
+    final input = await source.open();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool('food_panels_written_$fromUid') != true) return;
-      final root = await _resolveDocsRootPath();
-      final fromDir = Directory('$root/food_panels/${_sanitizeSegment(fromUid)}');
-      if (!await fromDir.exists()) return;
-      final toDir = Directory('$root/food_panels/${_sanitizeSegment(toUid)}');
-      if (!await toDir.parent.exists()) await toDir.parent.create(recursive: true);
-      if (!await toDir.exists()) {
-        await fromDir.rename(toDir.path);
-      } else {
-        await for (final entity in fromDir.list(recursive: false)) {
-          if (entity is Directory) {
-            final name = entity.uri.pathSegments.where((s) => s.isNotEmpty).last;
-            final dest = Directory('${toDir.path}/$name');
-            if (!await dest.exists()) {
-              await entity.rename(dest.path);
-            }
+      final existing = await target.open();
+      try {
+        while (true) {
+          final bytes = await input.read(64 * 1024);
+          if (!listEquals(bytes, await existing.read(64 * 1024))) return false;
+          if (bytes.isEmpty) return true;
+        }
+      } finally {
+        await existing.close();
+      }
+    } finally {
+      await input.close();
+    }
+  }
+
+  /// Copies guest evidence before switching the repository owner. Keeping the
+  /// source makes an interrupted adoption safe to retry.
+  static Future<List<FoodScanResult>> copyGuestPanelEvidence(
+    List<FoodScanResult> scans,
+    String toUid,
+  ) async {
+    final migrated = <FoodScanResult>[];
+    for (final scan in scans) {
+      final copies = <String, String?>{};
+      Future<String?> copy(String path) async {
+        if (copies.containsKey(path)) return copies[path];
+        final source = await resolvePanelEvidence(uid: 'guest-local', scanId: scan.scanId, path: path);
+        if (source == null) return copies[path] = null;
+        final filename = source.split('/').last;
+        final copied = await persistScanPanelEvidence(
+          uid: toUid,
+          scanId: scan.scanId,
+          panelId: filename.substring(0, filename.lastIndexOf('.')),
+          sourcePath: source,
+          preserveExisting: true,
+        );
+        if (copied == null) throw FileSystemException('Could not copy guest scan evidence.');
+        return copies[path] = copied;
+      }
+      final imagePath = scan.imagePath;
+      final primary = imagePath == null ? null : await copy(imagePath);
+      final details = scan.labelDetails;
+      final panelImages = details?['localPanelImages'];
+      final panels = <String, dynamic>{};
+      if (panelImages is Map) {
+        for (final entry in panelImages.entries) {
+          final metadata = entry.value;
+          final original = metadata is Map ? metadata['path'] : metadata;
+          if (entry.key is! String || original is! String) continue;
+          final path = await copy(original);
+          if (path != null) {
+            panels[entry.key as String] = metadata is Map ? {...metadata, 'path': path} : path;
           }
         }
-        if (await fromDir.exists()) await fromDir.delete(recursive: true);
       }
-      await prefs.remove('food_panels_written_$fromUid');
-      await prefs.setBool('food_panels_written_$toUid', true);
-    } catch (_) {}
+      migrated.add(scan.copyWith(
+        imagePath: primary,
+        clearImagePath: primary == null,
+        labelDetails: details == null ? null : {...details, 'localPanelImages': panels},
+      ));
+    }
+    return migrated;
   }
 
   static Future<void> purgePanelEvidence(String uid, {String? scanId}) async {

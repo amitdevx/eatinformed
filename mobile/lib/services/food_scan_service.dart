@@ -437,7 +437,7 @@ class FoodScanService {
     final rawBrand = data['brand']?.toString().trim();
     final isSummary = data['isSummary'] == true;
     final rawLabelDetails = data['labelDetails'] is Map
-        ? Map<String, dynamic>.from(data['labelDetails'] as Map)
+        ? (Map<String, dynamic>.from(data['labelDetails'] as Map)..remove('localPanelImages'))
         : null;
     final rawLabelSummary = data['labelDetailsSummary'] is Map
         ? Map<String, dynamic>.from(data['labelDetailsSummary'] as Map)
@@ -798,7 +798,7 @@ class FoodScanService {
       throw Exception('Account changed. Scan was not applied to this account.');
     }
 
-    final initialResult = decodeScanResult(data, imagePath: imageFile.path);
+    final initialResult = decodeScanResult(data);
     final rawPanels = initialResult.labelDetails?['sourcePanels'];
     final primaryPanelId =
         (rawPanels is List && rawPanels.isNotEmpty && rawPanels.first is Map && rawPanels.first['panelId'] is String)
@@ -810,15 +810,13 @@ class FoodScanService {
           scanId: initialResult.scanId,
           panelId: primaryPanelId,
           sourcePath: imageFile.path,
-        ) ??
-        imageFile.path;
+        );
     final result = initialResult.copyWith(
       imagePath: durablePath,
       labelDetails: {
         ...?initialResult.labelDetails,
         'localPanelImages': {
-          ...?((initialResult.labelDetails?['localPanelImages'] as Map?)?.cast<String, dynamic>()),
-          primaryPanelId: {'panelId': primaryPanelId, 'panelType': 'primary', 'path': durablePath},
+          if (durablePath != null) primaryPanelId: {'panelId': primaryPanelId, 'panelType': 'primary', 'path': durablePath},
         },
       },
     );
@@ -911,7 +909,7 @@ class FoodScanService {
     try {
       await _AdditiveCatalog.load();
     } catch (_) {}
-    final decoded = decodeScanResult(data, imagePath: imageFile.path);
+    final decoded = decodeScanResult(data);
     final rawPanels = decoded.labelDetails?['sourcePanels'];
     final latestPanel = (rawPanels is List && rawPanels.isNotEmpty && rawPanels.last is Map)
         ? Map<String, dynamic>.from(rawPanels.last as Map)
@@ -925,16 +923,14 @@ class FoodScanService {
           scanId: decoded.scanId,
           panelId: panelId,
           sourcePath: imageFile.path,
-        ) ??
-        imageFile.path;
+        );
     final result = decoded.copyWith(
       imagePath: durablePath,
       labelDetails: {
         ...?decoded.labelDetails,
         if (data['panelQuarantined'] is bool) 'panelQuarantined': data['panelQuarantined'],
         'localPanelImages': {
-          ...?((decoded.labelDetails?['localPanelImages'] as Map?)?.cast<String, dynamic>()),
-          panelId: {'panelId': panelId, 'panelType': panelType, 'path': durablePath},
+          if (durablePath != null) panelId: {'panelId': panelId, 'panelType': panelType, 'path': durablePath},
         },
       },
     );
