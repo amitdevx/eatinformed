@@ -842,6 +842,60 @@ void main() {
       }
     }
 
+    for (final revoked in [false, true]) {
+      test('cached startup blocks credentials until a held profile check ${revoked ? 'revokes' : 'accepts'} the session', () async {
+        const member = FoodAccount(uid: 'cached-startup-member', isGuest: false, state: AccountState.signedIn);
+        SharedPreferences.setMockInitialValues({'auth_user': jsonEncode(member.toJson())});
+        FlutterSecureStorage.setMockInitialValues({
+          'auth_session': jsonEncode({
+            'v': 1,
+            'uid': member.uid,
+            'isGuest': false,
+            'token': 'cached-token',
+            'expiresAt': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch,
+          }),
+        });
+        final auth = FoodAuthService.instance;
+        final repo = FoodRepository.instance;
+        final started = Completer<void>();
+        final profile = Completer<Map<String, dynamic>>();
+        auth.testProfileHandler = (method, token, _) {
+          expect(method, 'GET');
+          expect(token, 'cached-token');
+          started.complete();
+          return profile.future;
+        };
+        addTearDown(() => auth.testProfileHandler = null);
+
+        final local = await auth.restoreStartupAccount();
+        expect(local.account?.uid, member.uid);
+        expect(local.account?.state, AccountState.offline);
+        expect(started.isCompleted, isFalse);
+        await repo.setAccount(local.account!, loadHistory: false);
+        auth.verifyStartupAccount();
+        await started.future.timeout(const Duration(seconds: 2));
+        expect(await auth.getSessionToken(), isNull);
+        await expectLater(auth.ensureGuestSession(), throwsStateError);
+
+        final resolved = Completer<void>();
+        final state = revoked ? AccountState.expired : AccountState.signedIn;
+        void listen() {
+          if (repo.account.state == state && !resolved.isCompleted) resolved.complete();
+        }
+        repo.addListener(listen);
+        addTearDown(() => repo.removeListener(listen));
+        if (revoked) {
+          profile.completeError(const MobileAuthHttpException(409, 'Deleting', code: 'account_deleting'));
+        } else {
+          profile.complete({'status': 'success'});
+        }
+        await resolved.future.timeout(const Duration(seconds: 2));
+        await Future<void>.delayed(Duration.zero);
+        expect(await auth.getSessionToken(), revoked ? isNull : 'cached-token');
+        expect(repo.account.uid, revoked ? 'signed-out' : member.uid);
+      });
+    }
+
     testWidgets(
       'G07/G10: Real main initializer restores offline member with allergies and enters AppShell without deleting credentials',
       (tester) async {

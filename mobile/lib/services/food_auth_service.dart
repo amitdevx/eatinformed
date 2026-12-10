@@ -124,6 +124,17 @@ class FoodAuthService {
   Future<String>? _guestInFlight;
   Future<void>? _sessionWrite;
   int _authGeneration = 0;
+  ({String uid, int generation})? _startupVerification;
+  Future<void>? _startupVerificationInFlight;
+  HttpRequestCancelToken? _startupVerificationCancel;
+  int? _startupCredentialBlockGeneration;
+
+  bool get _isStartupVerificationPending {
+    final pending = _startupVerification;
+    final account = FoodRepository.instance.account;
+    return pending != null && (pending.generation == _authGeneration ||
+        (account.uid == pending.uid && account.state == AccountState.offline));
+  }
   String? _allergiesSyncedUid;
   String? _welcomeSyncedUid;
   Object? _lastMilestoneSyncError;
@@ -232,6 +243,24 @@ class FoodAuthService {
     Duration refreshTimeout = const Duration(seconds: 8),
     HttpRequestCancelToken? cancelToken,
   }) async {
+    if (_startupCredentialBlockGeneration == _authGeneration) return null;
+    if (_isStartupVerificationPending) {
+      verifyStartupAccount();
+      return null;
+    }
+    final generation = _authGeneration;
+    final token = await _readUsableSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
+    return generation == _authGeneration &&
+            _startupCredentialBlockGeneration != generation &&
+            !_isStartupVerificationPending
+        ? token
+        : null;
+  }
+
+  Future<String?> _readUsableSessionToken({
+    required Duration refreshTimeout,
+    HttpRequestCancelToken? cancelToken,
+  }) async {
     final snap = await _readSessionSnapshot();
     if (!snap.valid) return null;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -241,16 +270,16 @@ class FoodAuthService {
     }
     final refresh = snap.refreshToken;
     if (refresh == null || refresh.isEmpty) return null;
-    _refreshInFlight ??= _refreshSession(
+    final refreshInFlight = _refreshInFlight ??= _refreshSession(
       refresh,
       expectedUid: snap.uid,
       timeout: refreshTimeout,
       cancelToken: cancelToken,
     );
     try {
-      return await _refreshInFlight;
+      return await refreshInFlight;
     } finally {
-      _refreshInFlight = null;
+      if (identical(_refreshInFlight, refreshInFlight)) _refreshInFlight = null;
     }
   }
 
@@ -345,6 +374,10 @@ class FoodAuthService {
   Future<String> ensureGuestSession() => ensureAuthenticatedSession(allowGuestCreation: true);
 
   Future<String> _ensureGuestSession(int generation) async {
+    if (_startupCredentialBlockGeneration == _authGeneration || _isStartupVerificationPending) {
+      verifyStartupAccount();
+      throw StateError('Your saved session is awaiting verification.');
+    }
     if (FoodRepository.instance.account.state == AccountState.signedOut) {
       throw Exception('Choose Continue as guest before starting a guest session.');
     }
@@ -752,12 +785,128 @@ class FoodAuthService {
     await prefs.remove('food_local_guest_active');
   }
 
+  /// Publishes only a locally consistent owner. All network credentials stay
+  /// behind the verification gate until the server accepts the saved session.
+  Future<AuthRestoreResult> restoreStartupAccount({HttpRequestCancelToken? cancelToken}) async {
+    final generation = _authGeneration;
+    _startupVerificationCancel?.cancel();
+    _startupVerificationInFlight = null;
+    _startupVerification = null;
+    _startupCredentialBlockGeneration = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final pendingDeletion = await getPendingDeletionReceipt();
+      _checkGeneration(generation);
+      if (pendingDeletion != null || prefs.getBool('explicit_signed_out') == true) {
+        _startupCredentialBlockGeneration = generation;
+        return const AuthRestoreResult.restored(FoodAccount.signedOut);
+      }
+      final snap = await _readSessionSnapshot();
+      _checkGeneration(generation);
+      final uid = snap.uid;
+      if (snap.fromEnvelope && snap.valid && uid != null && uid != 'signed-out' && uid != 'guest-local') {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final usable = snap.refreshToken != null || (snap.token != null && (snap.expiresAt ?? 0) > now + 60000);
+        FoodAccount? cached;
+        final userRaw = prefs.getString('auth_user');
+        if (snap.isGuest == true && userRaw == null) {
+          cached = _cachedGuest(prefs, uid);
+        } else if (snap.isGuest == false && userRaw != null) {
+          cached = _decodeCachedAccount(userRaw);
+        }
+        if (usable && cached != null && cached.uid == uid && cached.isGuest == snap.isGuest &&
+            cached.isActiveSession && !cached.isSignedOut) {
+          _startupVerification = (uid: uid, generation: _authGeneration);
+          return AuthRestoreResult.restored(cached.copyWith(state: AccountState.offline, isVerified: false));
+        }
+      }
+    } catch (e) {
+      return AuthRestoreResult.storageFailure(e);
+    }
+    return restoreAccount(cancelToken: cancelToken);
+  }
+
+  void verifyStartupAccount() {
+    final pending = _startupVerification;
+    final repo = FoodRepository.instance;
+    if (pending == null || pending.generation != _authGeneration ||
+        _startupVerificationInFlight != null || repo.account.uid != pending.uid) {
+      return;
+    }
+    final repoGeneration = repo.accountGeneration;
+    final cancel = HttpRequestCancelToken();
+    _startupVerificationCancel = cancel;
+    bool currentOwner() => !cancel.isCancelled &&
+        _authGeneration == pending.generation &&
+        repo.account.uid == pending.uid && repo.accountGeneration == repoGeneration;
+
+    final verification = () async {
+      final result = await restoreAccount(cancelToken: cancel);
+      if (!currentOwner()) return;
+      if (result.wasRevoked || result.status == AuthRestoreStatus.noSession) {
+        await repo.setAccount(FoodAccount.signedOut.copyWith(state: AccountState.expired), loadHistory: false);
+        if (_authGeneration == pending.generation && repo.account.isExpired &&
+            repo.accountGeneration == repoGeneration + 1) {
+          await FoodAccountMedia.switchTo('signed-out', adoptLegacy: false);
+        }
+        return;
+      }
+      final account = result.account;
+      if (account == null || account.uid != pending.uid || account.state == AccountState.offline) return;
+      await repo.setAccount(account, loadHistory: false);
+      if (_authGeneration == pending.generation && repo.account.uid == pending.uid &&
+          repo.accountGeneration == repoGeneration + 1) {
+        _startupVerification = null;
+      }
+    }();
+    _startupVerificationInFlight = verification;
+    unawaited(verification.catchError((Object e) {
+      debugPrint('Startup account verification failed: $e');
+    }).whenComplete(() {
+      if (identical(_startupVerificationInFlight, verification)) {
+        _startupVerificationInFlight = null;
+        _startupVerificationCancel = null;
+      }
+    }));
+  }
+
+  FoodAccount? _decodeCachedAccount(String raw) {
+    try {
+      return FoodAccount.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FoodAccount _cachedGuest(SharedPreferences prefs, String uid, {AccountState state = AccountState.guest}) {
+    final raw = prefs.getString('food_guest_profile_$uid');
+    final profile = raw == null ? null : _decodeCachedAccount(raw);
+    return FoodAccount(
+      uid: uid,
+      isGuest: true,
+      name: profile?.name ?? 'Shopper',
+      handle: profile?.handle ?? 'shopper',
+      photoUrl: profile?.photoUrl ?? '',
+      state: state,
+    );
+  }
+
   /// Retrieves previously persisted account with explicit distinction between
   /// valid cached/offline sessions, clean no-session installs, and storage errors.
   Future<AuthRestoreResult> restoreAccount({
     Duration refreshTimeout = const Duration(seconds: 8),
     HttpRequestCancelToken? cancelToken,
   }) async {
+    final generation = _authGeneration;
+    final repo = FoodRepository.instance;
+    final repoGeneration = repo.accountGeneration;
+    Future<void> discard() => _enqueueSessionWrite(() async {
+      if (cancelToken?.isCancelled == true || generation != _authGeneration ||
+          repo.accountGeneration != repoGeneration) return;
+      await _deleteAllSecureSessionKeys();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('auth_user');
+    });
     final SharedPreferences prefs;
     final _SessionSnapshot snap;
     try {
@@ -770,8 +919,7 @@ class FoodAuthService {
 
     if (snap.present && !snap.valid) {
       try {
-        await _deleteAllSecureSessionKeys();
-        await prefs.remove('auth_user');
+        await discard();
       } catch (e) {
         return AuthRestoreResult.storageFailure(e);
       }
@@ -793,17 +941,20 @@ class FoodAuthService {
       } catch (_) {
         // Damaged cached profile metadata: fail closed without guessing another user.
         try {
-          await _deleteAllSecureSessionKeys();
-          await prefs.remove('auth_user');
+          await discard();
         } catch (e) {
           return AuthRestoreResult.storageFailure(e);
         }
         return const AuthRestoreResult.noSession();
       }
+      if (snap.fromEnvelope && (!snap.valid || snap.uid != acc.uid || snap.isGuest != acc.isGuest)) {
+        await discard();
+        return const AuthRestoreResult.noSession(wasRevoked: true);
+      }
       if (!acc.isGuest) {
         String? token;
         try {
-          token = await getSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
+          token = await _readUsableSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
         } on MobileAuthHttpException catch (e) {
           if (!e.isRevoked) {
             return AuthRestoreResult.restored(acc.copyWith(state: AccountState.offline, isVerified: false));
@@ -814,15 +965,13 @@ class FoodAuthService {
           return AuthRestoreResult.restored(acc.copyWith(state: AccountState.offline, isVerified: false));
         }
         if (token == null || token.isEmpty) {
-          await _deleteAllSecureSessionKeys();
-          await prefs.remove('auth_user');
+          await discard();
           return const AuthRestoreResult.noSession(wasRevoked: true);
         }
         // Never pair one user's cached profile with another user's token.
         final currentSnap = await _readSessionSnapshot();
         if (!currentSnap.valid || currentSnap.uid != acc.uid || currentSnap.isGuest == true) {
-          await _deleteAllSecureSessionKeys();
-          await prefs.remove('auth_user');
+          await discard();
           return const AuthRestoreResult.noSession(wasRevoked: true);
         }
         // Online account revocation / deleting check when live profile check applies (UF-029).
@@ -835,8 +984,7 @@ class FoodAuthService {
             }
           } on MobileAuthHttpException catch (e) {
             if (e.isRevoked || e.isAccountDeleting) {
-              await _deleteAllSecureSessionKeys();
-              await prefs.remove('auth_user');
+              await discard();
               return const AuthRestoreResult.noSession(wasRevoked: true);
             }
             return AuthRestoreResult.restored(acc.copyWith(state: AccountState.offline, isVerified: false));
@@ -845,30 +993,17 @@ class FoodAuthService {
           }
         }
       }
-      return AuthRestoreResult.restored(acc);
+      return AuthRestoreResult.restored(
+        acc.isGuest ? acc : acc.copyWith(state: AccountState.signedIn),
+      );
     }
 
     if (snap.present && snap.valid && snap.isGuest == true && snap.uid != null) {
-      FoodAccount readGuestFromPrefs({AccountState state = AccountState.guest}) {
-        final guestProfileRaw = prefs.getString('food_guest_profile_${snap.uid}');
-        if (guestProfileRaw != null) {
-          try {
-            final guestProfile = jsonDecode(guestProfileRaw) as Map<String, dynamic>;
-            return FoodAccount(
-              uid: snap.uid!,
-              isGuest: true,
-              name: guestProfile['name'] as String? ?? 'Shopper',
-              handle: guestProfile['handle'] as String? ?? 'shopper',
-              photoUrl: guestProfile['photoUrl'] as String? ?? '',
-              state: state,
-            );
-          } catch (_) {}
-        }
-        return FoodAccount(uid: snap.uid!, isGuest: true, state: state);
-      }
+      FoodAccount readGuestFromPrefs({AccountState state = AccountState.guest}) =>
+          _cachedGuest(prefs, snap.uid!, state: state);
 
       try {
-        final token = await getSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
+        final token = await _readUsableSessionToken(refreshTimeout: refreshTimeout, cancelToken: cancelToken);
         if (token != null) {
           // Verify guest revocation/deletion against live profile when online (UF-005, UF-007).
           if (testProfileHandler != null || testHandler == null) {
@@ -880,8 +1015,7 @@ class FoodAuthService {
               }
             } on MobileAuthHttpException catch (e) {
               if (e.isRevoked || e.isAccountDeleting) {
-                await _deleteAllSecureSessionKeys();
-                await prefs.remove('auth_user');
+                await discard();
                 return const AuthRestoreResult.noSession(wasRevoked: true);
               }
               return AuthRestoreResult.restored(readGuestFromPrefs(state: AccountState.offline));
@@ -902,7 +1036,7 @@ class FoodAuthService {
 
     if (snap.present) {
       // Incomplete or member-without-metadata session cannot be restored safely.
-      await _deleteAllSecureSessionKeys();
+      await discard();
     }
     if (prefs.getBool('explicit_signed_out') == true) {
       return const AuthRestoreResult.restored(FoodAccount.signedOut);
@@ -916,6 +1050,7 @@ class FoodAuthService {
   /// Enters explicit local guest mode and clears signed-out sticky state.
   Future<void> startLocalGuestSession() async {
     final generation = ++_authGeneration;
+    _startupCredentialBlockGeneration = generation;
     await _enqueueSessionWrite(() async {
       _checkGeneration(generation);
       final prefs = await SharedPreferences.getInstance();
@@ -927,6 +1062,8 @@ class FoodAuthService {
       }
       _checkGeneration(generation);
       await FoodRepository.instance.setAccount(FoodAccount.defaultGuest);
+      _checkGeneration(generation);
+      _startupCredentialBlockGeneration = null;
     });
   }
 
@@ -1397,6 +1534,11 @@ class FoodAuthService {
   /// Clears stored session tokens and signs out.
   Future<void> signOut() async {
     final generation = ++_authGeneration;
+    _startupVerificationCancel?.cancel();
+    _startupVerificationInFlight = null;
+    _startupVerificationCancel = null;
+    _startupVerification = null;
+    _startupCredentialBlockGeneration = generation;
     _guestInFlight = null;
     _refreshInFlight = null;
     _allergiesSyncedUid = null;
@@ -1407,7 +1549,10 @@ class FoodAuthService {
       FoodRepository.instance.setAccount(FoodAccount.signedOut),
       _enqueueSessionWrite(_clearSession),
     ]);
-    if (generation == _authGeneration) await NativeGoogleAuth.instance.signOut();
+    if (generation == _authGeneration) {
+      _startupCredentialBlockGeneration = null;
+      await NativeGoogleAuth.instance.signOut();
+    }
   }
 
   Future<void> _clearSession() async {

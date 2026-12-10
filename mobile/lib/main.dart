@@ -16,7 +16,6 @@ import 'services/graphics_mode.dart';
 import 'services/food_auth_service.dart';
 import 'services/food_account_media.dart';
 import 'state/app_settings.dart';
-import 'state/moments_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,10 +41,12 @@ Future<void> main() async {
 }
 
 void _warmOptionalAfterReveal() {
-  unawaited(FoodRepository.instance.ensureHistoryLoaded());
-  unawaited(momentsStore.ensureLoaded());
-  unawaited(AppIcon.load());
-  unawaited(initializeDateFormatting().then((_) => markDateSymbolsReady()));
+  final binding = WidgetsBinding.instance;
+  binding.addPostFrameCallback((_) {
+    unawaited(FoodRepository.instance.ensureHistoryLoaded());
+    unawaited(AppIcon.load());
+  });
+  binding.ensureVisualUpdate();
 }
 
 @visibleForTesting
@@ -88,7 +89,7 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     }
 
     final previousAccount = FoodRepository.instance.account;
-    authResult = await FoodAuthService.instance.restoreAccount(cancelToken: attempt.cancelToken);
+    authResult = await FoodAuthService.instance.restoreStartupAccount(cancelToken: attempt.cancelToken);
     if (authResult.status == AuthRestoreStatus.storageFailure) {
       throw StartupFailureException(
         category: StartupFailureCategory.storage,
@@ -152,6 +153,7 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     attempt.endUncancellableWork();
   }
 
+  FoodAuthService.instance.verifyStartupAccount();
   return StartupReadinessOutcome.ready(
     isOffline: FoodRepository.instance.account.state == AccountState.offline,
   );
