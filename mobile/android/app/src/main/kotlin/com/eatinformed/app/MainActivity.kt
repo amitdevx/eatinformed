@@ -13,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var openChannel: MethodChannel? = null
+    private var startupReported = false
 
     override fun getFlutterShellArgs(): FlutterShellArgs {
         val args = super.getFlutterShellArgs()
@@ -50,6 +51,13 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(messenger, "eatinformed/device").setMethodCallHandler { call, result ->
             when (call.method) {
+                "reportStartupFullyDrawn" -> {
+                    if (!startupReported) {
+                        reportFullyDrawn()
+                        startupReported = true
+                    }
+                    result.success(null)
+                }
                 "isWatch" -> result.success(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
                 "isLowEnd" -> {
                     val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager

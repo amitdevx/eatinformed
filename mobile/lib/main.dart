@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -30,7 +31,7 @@ Future<void> main() async {
     ),
   );
 
-  await appSettings.peekStartupCalmMotion();
+  await _measureStartup('boot-preferences', appSettings.peekStartupCalmMotion);
 
   runApp(
     const EatInformedApp(
@@ -40,13 +41,35 @@ Future<void> main() async {
   );
 }
 
+Future<T> _measureStartup<T>(String stage, Future<T> Function() operation) async {
+  final clock = Stopwatch()..start();
+  try {
+    return await operation();
+  } finally {
+    if (kReleaseMode) debugPrint('EatInformed startup $stage-ms=${clock.elapsedMilliseconds}');
+  }
+}
+
 void _warmOptionalAfterReveal() {
   final binding = WidgetsBinding.instance;
   binding.addPostFrameCallback((_) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      unawaited(_reportStartupFullyDrawn());
+    }
     unawaited(FoodRepository.instance.ensureHistoryLoaded());
     unawaited(AppIcon.load());
   });
   binding.ensureVisualUpdate();
+}
+
+Future<void> _reportStartupFullyDrawn() async {
+  try {
+    await const MethodChannel('eatinformed/device').invokeMethod<void>('reportStartupFullyDrawn');
+  } on MissingPluginException {
+    // Other embeddings may have no Android startup reporting channel.
+  } on PlatformException catch (e) {
+    debugPrint('Could not report Android startup completion: ${e.code}');
+  }
 }
 
 @visibleForTesting
@@ -55,7 +78,7 @@ Future<StartupReadinessOutcome> initializeAppStateForTest(StartupAttemptContext 
 
 Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attempt) async {
   try {
-    await Store.instance.init();
+    await _measureStartup('local-store', Store.instance.init);
   } catch (e) {
     throw StartupFailureException(
       category: StartupFailureCategory.storage,
@@ -66,20 +89,25 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
 
   // Restore theme, locale, text scaling, onboarding, and calmMotion fast without
   // initializing heavyweight fitness state or decoding legacy workout tables.
-  await appSettings.loadFastBoot();
+  await _measureStartup('settings-and-migration', appSettings.loadFastBoot);
 
   final activeLocale = intlLocale;
   await Future.wait([
-    initializeDateFormatting(activeLocale).then((_) => markDateSymbolsReady(activeLocale)),
-    MediaStore.init(),
-    GraphicsMode.load(),
+    _measureStartup('locale-init', () => initializeDateFormatting(activeLocale).then(
+      (_) => markDateSymbolsReady(activeLocale),
+    )),
+    _measureStartup('media-directory', MediaStore.init),
+    _measureStartup('graphics-state', GraphicsMode.load),
   ]);
 
   attempt.beginUncancellableWork();
   final AuthRestoreResult authResult;
   try {
     try {
-      await FoodRepository.instance.loadCriticalIdentity(throwOnStorageError: true);
+      await _measureStartup(
+        'repository-identity',
+        () => FoodRepository.instance.loadCriticalIdentity(throwOnStorageError: true),
+      );
     } catch (e) {
       throw StartupFailureException(
         category: StartupFailureCategory.storage,
@@ -89,7 +117,10 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
     }
 
     final previousAccount = FoodRepository.instance.account;
-    authResult = await FoodAuthService.instance.restoreStartupAccount(cancelToken: attempt.cancelToken);
+    authResult = await _measureStartup(
+      'local-auth-readiness',
+      () => FoodAuthService.instance.restoreStartupAccount(cancelToken: attempt.cancelToken),
+    );
     if (authResult.status == AuthRestoreStatus.storageFailure) {
       throw StartupFailureException(
         category: StartupFailureCategory.storage,
@@ -145,10 +176,10 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
       if (restoredAcc.handle.isNotEmpty) appSettings.setProfileHandle(restoredAcc.handle);
     }
 
-    await FoodAccountMedia.switchTo(
+    await _measureStartup('account-media', () => FoodAccountMedia.switchTo(
       FoodRepository.instance.account.uid,
       adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
-    );
+    ));
   } finally {
     attempt.endUncancellableWork();
   }

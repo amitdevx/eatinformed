@@ -233,6 +233,7 @@ class StartupCoordinator extends ChangeNotifier {
     _overlayRemoved = true;
     _destinationState = StartupDestinationState.revealed;
     stageTimingsMs['overlay_removed_ms'] = _clock.elapsedMilliseconds;
+    if (kReleaseMode) debugPrint('EatInformed startup stages-ms=$stageTimingsMs');
     notifyListeners();
     _onOverlaySettled?.call();
   }
