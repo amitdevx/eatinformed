@@ -221,7 +221,27 @@ void main() {
     expect(appSettings.profilePhoto, isNull);
     expect(appSettings.profileBanner, isNull);
 
-    await FoodAccountMedia.switchTo('returning-user');
+    final repo = FoodRepository.instance;
+    const owner = FoodAccount(uid: 'returning-user', isGuest: true);
+    await repo.setAccount(owner, loadHistory: false);
+    await FoodAccountMedia.prepareStartup(owner.uid, adoptLegacy: false);
+    expect(appSettings.profilePhoto, isNull);
+    expect(appSettings.profileBanner, isNull);
+    await FoodAccountMedia.persistCurrent();
+    await FoodAccountMedia.hydratePreparedStartup();
+    expect(appSettings.profilePhoto, [11, 22, 33]);
+    expect(appSettings.profileBanner, [44, 55, 66]);
+
+    const nextOwner = FoodAccount(uid: 'another-media-owner', isGuest: true);
+    await repo.setAccount(nextOwner, loadHistory: false);
+    await FoodAccountMedia.prepareStartup(nextOwner.uid, adoptLegacy: false);
+    expect(appSettings.profilePhoto, isNull);
+    expect(appSettings.profileBanner, isNull);
+    await repo.setAccount(owner, loadHistory: false);
+    await FoodAccountMedia.hydratePreparedStartup();
+    expect(appSettings.profilePhoto, isNull);
+    expect(appSettings.profileBanner, isNull);
+    await FoodAccountMedia.switchTo(owner.uid);
     expect(appSettings.profilePhoto, [11, 22, 33]);
     expect(appSettings.profileBanner, [44, 55, 66]);
   });
