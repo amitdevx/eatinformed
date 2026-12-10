@@ -5,6 +5,11 @@ import { execFileSync } from 'node:child_process';
 import sharp from 'sharp';
 import { DocumentReference } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
+import { deleteApp, initializeApp } from 'firebase/app';
+import {
+  connectAuthEmulator, EmailAuthProvider, getAuth, linkWithCredential,
+  signInAnonymously, signInWithEmailAndPassword, signOut,
+} from 'firebase/auth';
 import { adminAuth, adminDb } from '../src/lib/firebase-admin';
 import { authenticate } from '../src/lib/request';
 import { ScanStore } from '../src/lib/quota';
@@ -369,6 +374,40 @@ test('profile PATCH returns the full canonical profile after a partial update', 
   assert.equal(body.profile.handle, (await profileRef.get()).data()?.handle);
   assert.deepEqual(body.profile.allergens, ['Peanuts', 'Soy']);
   assert.equal(body.profile.revision, 1);
+});
+
+test('Firebase email linking preserves the guest UID, profile and history across sign-in', async () => {
+  const name = randomUUID();
+  const app = initializeApp({ apiKey: 'demo-key', projectId: process.env.GCLOUD_PROJECT }, name);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, { disableWarnings: true });
+  try {
+    const guest = (await signInAnonymously(auth)).user;
+    const uid = guest.uid;
+    const scanId = 'a'.repeat(64);
+    await adminDb!.collection('profiles').doc(uid).set({ name: 'Guest profile' });
+    await adminDb!.collection('scanAccounts').doc(uid).collection('history').doc(scanId).set({
+      id: scanId, timestamp: Date.now(), productName: 'Guest scan',
+    });
+
+    const email = `${name}@example.test`;
+    const password = 'test-password-123';
+    const linked = await linkWithCredential(guest, EmailAuthProvider.credential(email, password));
+    assert.equal(linked.user.uid, uid);
+    await signOut(auth);
+
+    const member = (await signInWithEmailAndPassword(auth, email, password)).user;
+    assert.equal(member.uid, uid);
+    const token = await member.getIdToken();
+    const profile = await profileGet(req('/api/profile', token, undefined, 'GET'));
+    const history = await historyGet(req('/api/history', token, undefined, 'GET'));
+    assert.equal(profile.status, 200);
+    assert.equal(history.status, 200);
+    assert.deepEqual(await profile.json(), { uid, isGuest: false, profile: { name: 'Guest profile' } });
+    assert.equal((await history.json()).items[0].id, scanId);
+  } finally {
+    await deleteApp(app);
+  }
 });
 
 test('account export and deletion cover the canonical per-account scan collections', async () => {

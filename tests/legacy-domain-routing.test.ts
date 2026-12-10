@@ -23,7 +23,7 @@ test('Legacy public reads redirect to the canonical host with their path and que
 });
 
 test('Legacy API and auth callbacks stay on their original host', () => {
-  for (const path of ['/api', '/api/history', '/__/auth/handler', '/__/auth/iframe', '/mobile-auth', '/_next/static/app.js']) {
+  for (const path of ['/api', '/api/history', '/__/auth/handler', '/__/auth/iframe', '/mobile-auth', '/legacy-guest', '/_next/static/app.js']) {
     assert.equal(matches(path), false, path);
   }
   for (const method of ['POST', 'DELETE', 'OPTIONS']) {

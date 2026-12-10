@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { EatInformedLogo } from '@/components/icons/EatInformedLogo';
 import Link from 'next/link';
+import { LEGACY_GUEST_RECOVERY_URL } from '@/lib/constants';
 
 export default function LoginPage() {
   const { user, loading } = useAuth();
@@ -71,6 +72,9 @@ export default function LoginPage() {
             )}
 
             <AuthForm initialTab="login" onAuthSuccess={() => router.push('/check')} />
+            <p className="mt-4 text-center text-sm">
+              <a href={LEGACY_GUEST_RECOVERY_URL} className="text-primary underline">Recover a guest account from the old site</a>
+            </p>
           </CardContent>
         </Card>
       </div>

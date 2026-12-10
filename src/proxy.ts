@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [{
     // The old hostname must be a regular alias so installed APKs and OAuth callbacks still reach the backend.
-    source: '/((?!api(?:/|$)|__|_next|mobile-auth(?:/|$)).*)',
+    source: '/((?!api(?:/|$)|__|_next|(?:legacy-guest|mobile-auth)(?:/|$)).*)',
     has: [{ type: 'host', value: 'eatinformed\\.amitdevx\\.tech' }],
   }],
 };
