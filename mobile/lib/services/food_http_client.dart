@@ -82,17 +82,19 @@ class FoodHttpClient {
     HttpClientRequest? request;
     StreamIterator<List<int>>? stream;
     var stopped = false;
+    late final Timer timer;
 
     void stop(String reason) {
       if (stopped) return;
       stopped = true;
+      timer.cancel();
       interrupted.completeError(TimeoutException(reason));
       request?.abort();
       if (stream case final body?) unawaited(body.cancel());
     }
 
     void cancel() => stop('Request cancelled');
-    final timer = Timer(requestTimeout, () => stop('Request deadline exceeded'));
+    timer = Timer(requestTimeout, () => stop('Request deadline exceeded'));
     final operation = () async {
       final opened = await _acquireClient(connectionTimeout).openUrl(method, uri);
       if (stopped) {
