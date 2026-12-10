@@ -5,7 +5,7 @@ Map<String, dynamic> exportFoodBackup(FoodRepository repository) => {
   'version': 2,
   'ownerUid': repository.account.uid,
   'allergies': repository.allergies.toJson(),
-  'scans': repository.scans.map((scan) => scan.toJson()..remove('imagePath')).toList(),
+  'scans': repository.scans.map((scan) => _portableScan(scan.toJson())).toList(),
   // Include earned milestones with timestamps (EI-023).
   'milestones': repository
       .getMilestones()
@@ -13,6 +13,15 @@ Map<String, dynamic> exportFoodBackup(FoodRepository repository) => {
       .map((m) => {'id': m.id, 'earnedAt': m.earnedAt!.toIso8601String()})
       .toList(),
 };
+
+Map<String, dynamic> _portableScan(Map<String, dynamic> source) {
+  final scan = Map<String, dynamic>.of(source)..remove('imagePath');
+  final details = scan['labelDetails'];
+  if (details is Map) {
+    scan['labelDetails'] = Map<String, dynamic>.from(details)..remove('localPanelImages');
+  }
+  return scan;
+}
 
 List<FoodScanResult> validateFoodBackup(Map<String, dynamic> data, String uid) {
   if (data['version'] != 1 && data['version'] != 2 || data['ownerUid'] != uid) {
@@ -25,8 +34,7 @@ List<FoodScanResult> validateFoodBackup(Map<String, dynamic> data, String uid) {
   FoodAllergies.fromJson(data['allergies'] as Map<String, dynamic>);
   return raw.map((item) {
     if (item is! Map<String, dynamic>) throw const FormatException('Invalid scan.');
-    final json = Map<String, dynamic>.from(item)..remove('imagePath');
-    final scan = FoodScanResult.fromJson(json);
+    final scan = FoodScanResult.fromJson(_portableScan(item));
     if (scan.isFixture || !RegExp(r'^[a-f0-9]{64}$').hasMatch(scan.scanId)) {
       throw const FormatException('Invalid scan identifier.');
     }

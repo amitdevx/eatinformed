@@ -31,6 +31,34 @@ class _FailingWritePrefsStore extends SharedPreferencesStorePlatform {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('portable backups strip local evidence paths on export and import', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = FoodRepository.instance;
+    await repository.setAccount(const FoodAccount(uid: 'panel-backup-owner', isGuest: true));
+    final scan = FoodScanResult(
+      scanId: 'b' * 64,
+      productName: 'Test label',
+      scannedAt: DateTime(2026, 11, 30),
+      imagePath: '/another-owner/primary.jpg',
+      labelDetails: {
+        'sourcePanels': [{'panelId': 'primary'}],
+        'localPanelImages': {'primary': {'path': '/another-owner/panel.jpg'}},
+      },
+    );
+    repository.addScan(scan);
+
+    final backup = exportFoodBackup(repository);
+    final exported = (backup['scans'] as List).single as Map;
+    expect(exported.containsKey('imagePath'), isFalse);
+    expect((exported['labelDetails'] as Map).containsKey('localPanelImages'), isFalse);
+    expect(scan.labelDetails!['localPanelImages'], isNotNull);
+
+    final imported = validateFoodBackup({...backup, 'scans': [scan.toJson()]}, repository.account.uid).single;
+    expect(imported.imagePath, isNull);
+    expect(imported.labelDetails!['localPanelImages'], isNull);
+    expect(imported.labelDetails!['sourcePanels'], scan.labelDetails!['sourcePanels']);
+  });
+
   test('invalid milestone metadata rejects the whole backup before editing preferences', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = FoodRepository.instance;

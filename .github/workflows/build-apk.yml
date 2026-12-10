@@ -225,8 +225,25 @@ jobs:
             badging=$(aapt dump badging "$apk")
             package=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
             min_sdk=$(printf '%s\n' "$badging" | sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p")
+            if [[ "$package" != com.eatinformed.app || "$min_sdk" != 24 ]]; then
+              echo "::error::$(basename "$apk") has unexpected package ($package) or minSdk ($min_sdk)"
+              exit 1
+            fi
+            abis=$(printf '%s\n' "$badging" | sed -n 's/^native-code: //p' | tr -d "'" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort | paste -sd ' ' -)
+            case "$(basename "$apk")" in
+              app-release.apk) expected_abis="arm64-v8a armeabi-v7a x86_64" ;;
+              app-arm64-v8a-release.apk) expected_abis="arm64-v8a" ;;
+              app-armeabi-v7a-release.apk) expected_abis="armeabi-v7a" ;;
+              app-x86_64-release.apk) expected_abis="x86_64" ;;
+              *) echo "::error::Unexpected APK $apk"; exit 1 ;;
+            esac
+            if [[ "$abis" != "$expected_abis" ]]; then
+              echo "::error::$(basename "$apk") has unexpected ABIs ($abis)"
+              exit 1
+            fi
             echo "$(basename "$apk"): ${size_mb}MB package=$package minSdk=$min_sdk"
-            apksigner verify --print-certs "$apk" | sed -n '1,3p'
+            signing=$(apksigner verify --print-certs "$apk")
+            printf '%s\n' "$signing" | sed -n '1,3p'
           done
 
       - name: Rename universal APK

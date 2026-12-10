@@ -555,6 +555,7 @@ class FoodAuthService {
     Map<String, dynamic>? payload, {
     Duration timeout = const Duration(seconds: 20),
     Map<String, String>? extraHeaders,
+    HttpRequestCancelToken? cancelToken,
   }) async {
     final result = await FoodHttpClient.requestJson(
       method,
@@ -562,6 +563,7 @@ class FoodAuthService {
       headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token', ...?extraHeaders},
       jsonBody: (method == 'PATCH' || method == 'POST') ? (payload ?? const <String, dynamic>{}) : null,
       requestTimeout: timeout,
+      cancelToken: cancelToken,
     );
     final decoded = result.body;
     if (result.statusCode != 200) {
@@ -829,7 +831,7 @@ class FoodAuthService {
             if (testProfileHandler != null) {
               await testProfileHandler!('GET', token, null);
             } else {
-              await _profileRequest('GET', token, null, timeout: refreshTimeout);
+              await _profileRequest('GET', token, null, timeout: refreshTimeout, cancelToken: cancelToken);
             }
           } on MobileAuthHttpException catch (e) {
             if (e.isRevoked || e.isAccountDeleting) {
@@ -874,7 +876,7 @@ class FoodAuthService {
               if (testProfileHandler != null) {
                 await testProfileHandler!('GET', token, null);
               } else {
-                await _profileRequest('GET', token, null, timeout: refreshTimeout);
+                await _profileRequest('GET', token, null, timeout: refreshTimeout, cancelToken: cancelToken);
               }
             } on MobileAuthHttpException catch (e) {
               if (e.isRevoked || e.isAccountDeleting) {
