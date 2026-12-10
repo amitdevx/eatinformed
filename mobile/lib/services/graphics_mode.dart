@@ -10,7 +10,6 @@ class GraphicsMode {
 
   static bool available = false;
   static bool compat = false;
-  static bool detected = false;
 
   static Future<void> load() async {
     if (kIsWeb || !Platform.isAndroid) return;
@@ -20,7 +19,6 @@ class GraphicsMode {
           .timeout(const Duration(seconds: 2));
       if (state == null) return;
       compat = state['compat'] == true;
-      detected = state['detected'] == true;
       available = true;
     } catch (_) {
       available = false;

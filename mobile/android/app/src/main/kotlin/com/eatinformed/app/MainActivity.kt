@@ -28,7 +28,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "eatinformed/graphics").setMethodCallHandler { call, result ->
             when (call.method) {
                 "state" -> result.success(
-                    mapOf("compat" to GraphicsMode.compat(this), "detected" to GraphicsMode.detected(this)),
+                    mapOf("compat" to GraphicsMode.compat(this)),
                 )
                 "set" -> {
                     result.success(null)

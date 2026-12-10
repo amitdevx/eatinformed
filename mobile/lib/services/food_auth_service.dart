@@ -293,6 +293,7 @@ class FoodAuthService {
     final generation = _authGeneration;
     final ownCancel = cancelToken == null ? HttpRequestCancelToken() : null;
     final effectiveCancel = cancelToken ?? ownCancel!;
+    final clock = Stopwatch()..start();
     final Map<String, dynamic> data;
     try {
       data = testHandler != null
@@ -309,6 +310,10 @@ class FoodAuthService {
       // Only treat explicit 401/403 revocation as dead session; 429 and 5xx stay offline-capable.
       if (e.isRevoked) return null;
       rethrow;
+    } finally {
+      if (kReleaseMode && cancelToken != null) {
+        debugPrint('EatInformed startup session-refresh-ms=${clock.elapsedMilliseconds}');
+      }
     }
     _checkGeneration(generation);
     if (data['status'] != 'success') return null;
@@ -601,14 +606,22 @@ class FoodAuthService {
     Map<String, String>? extraHeaders,
     HttpRequestCancelToken? cancelToken,
   }) async {
-    final result = await FoodHttpClient.requestJson(
-      method,
-      Uri.parse('$defaultApiOrigin/api/profile'),
-      headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token', ...?extraHeaders},
-      jsonBody: (method == 'PATCH' || method == 'POST') ? (payload ?? const <String, dynamic>{}) : null,
-      requestTimeout: timeout,
-      cancelToken: cancelToken,
-    );
+    final clock = Stopwatch()..start();
+    final ({int statusCode, Map<String, dynamic> body}) result;
+    try {
+      result = await FoodHttpClient.requestJson(
+        method,
+        Uri.parse('$defaultApiOrigin/api/profile'),
+        headers: {if (token.isNotEmpty) 'Authorization': 'Bearer $token', ...?extraHeaders},
+        jsonBody: (method == 'PATCH' || method == 'POST') ? (payload ?? const <String, dynamic>{}) : null,
+        requestTimeout: timeout,
+        cancelToken: cancelToken,
+      );
+    } finally {
+      if (kReleaseMode && cancelToken != null) {
+        debugPrint('EatInformed startup profile-request-ms=${clock.elapsedMilliseconds}');
+      }
+    }
     final decoded = result.body;
     if (result.statusCode != 200) {
       throw MobileAuthHttpException(
