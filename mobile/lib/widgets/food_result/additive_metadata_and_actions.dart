@@ -336,7 +336,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
             return path == null ? null : (id: candidate.id, label: candidate.label, path: path);
           }))).nonNulls.toList();
     if (!mounted || !identical(result, widget.result) || repo.account.uid != owner ||
-        repo.accountGeneration != generation) return;
+        repo.accountGeneration != generation) {
+      return;
+    }
     setState(() {
       _availablePhotos = candidates;
       if (_selectedPhotoId == null || !candidates.any((p) => p.id == _selectedPhotoId)) {

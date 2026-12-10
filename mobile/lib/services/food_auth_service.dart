@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_contracts.dart';
 import '../state/moments_store.dart';
+import 'eatinformed_urls.dart';
 import 'native_google_auth.dart';
 import 'food_account_media.dart';
 import 'food_http_client.dart';
@@ -103,7 +104,7 @@ class FoodAuthService {
 
   static const String defaultApiOrigin = String.fromEnvironment(
     'EATINFORMED_API_ORIGIN',
-    defaultValue: 'https://eatinformed.amitdevx.tech',
+    defaultValue: EatInformedUrls.website,
   );
 
   /// Test hook to simulate backend responses in unit tests without network.
@@ -959,7 +960,9 @@ class FoodAuthService {
     final repoGeneration = repo.accountGeneration;
     Future<void> discard() => _enqueueSessionWrite(() async {
       if (cancelToken?.isCancelled == true || generation != _authGeneration ||
-          repo.accountGeneration != repoGeneration) return;
+          repo.accountGeneration != repoGeneration) {
+        return;
+      }
       await _deleteAllSecureSessionKeys();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('auth_user');

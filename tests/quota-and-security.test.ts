@@ -138,9 +138,9 @@ test('checkOrigin allows configured production site without APP_ORIGIN and rejec
     delete mutableEnv.APP_ORIGIN;
 
     assert.doesNotThrow(() =>
-      checkOrigin(new NextRequest('https://eatinformed.amitdevx.tech/api/auth/login', {
+      checkOrigin(new NextRequest('https://eatinformed.amitdevx.me/api/auth/login', {
         method: 'POST',
-        headers: { origin: 'https://eatinformed.amitdevx.tech' },
+        headers: { origin: 'https://eatinformed.amitdevx.me' },
       })),
     );
 
@@ -153,7 +153,7 @@ test('checkOrigin allows configured production site without APP_ORIGIN and rejec
     );
 
     assert.throws(
-      () => checkOrigin(new NextRequest('https://eatinformed.amitdevx.tech/api/auth/logout', {
+      () => checkOrigin(new NextRequest('https://eatinformed.amitdevx.me/api/auth/logout', {
         method: 'POST',
         headers: { 'sec-fetch-site': 'cross-site' },
       })),

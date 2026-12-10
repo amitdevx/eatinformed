@@ -11,6 +11,8 @@ import { SITE_URL, SITE_NAME } from '@/lib/constants';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  alternates: { canonical: "./" },
   title: `${SITE_NAME} | Food Product Analysis & Nutrition Intelligence`,
   description: 'Instant food product analysis. Snap or upload any food label to decode ingredients, nutrition facts, and NOVA processing levels.',
   openGraph: { images: [{ url: `${SITE_URL}/og-brand.png`, width: 1200, height: 630, alt: 'EatInformed' }] },

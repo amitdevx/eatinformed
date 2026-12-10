@@ -119,7 +119,9 @@ class FoodAccountMedia {
       if (preserveExisting && await File(target).exists() && !await _samePanelBytes(source, File(target))) {
         target = '${dir.path}/$panelId-guest.$ext';
         if (await FileSystemEntity.type(target, followLinks: false) == FileSystemEntityType.link ||
-            (await File(target).exists() && !await _samePanelBytes(source, File(target)))) return null;
+            (await File(target).exists() && !await _samePanelBytes(source, File(target)))) {
+          return null;
+        }
       }
       if (source.path != target && !(preserveExisting && await File(target).exists())) {
         final staging = await dir.createTemp('.pending-');

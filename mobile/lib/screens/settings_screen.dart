@@ -17,6 +17,7 @@ import '../models/food_contracts.dart';
 import '../services/app_icon.dart';
 import '../services/auto_backup.dart';
 import '../services/backup_zip.dart';
+import '../services/eatinformed_urls.dart';
 import '../services/file_share.dart';
 import '../services/food_account_media.dart';
 import '../services/food_auth_service.dart';
@@ -47,7 +48,7 @@ export 'settings/settings_profile_sheet.dart' show showProfileSheet;
 
 const _kBugUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20bug%20report';
 const _kFeatureUrl = 'mailto:support@eatinformed.com?subject=EatInformed%20feature%20request';
-const _kWebsiteUrl = 'https://eatinformed.amitdevx.tech';
+const _kWebsiteUrl = EatInformedUrls.website;
 final _settingsGoogleSignInPending = ValueNotifier<bool>(false);
 
 void _reconcileWelcomeLater() {
@@ -706,7 +707,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
             hints: [
-              'Visit eatinformed.com',
+              'Visit ${EatInformedUrls.host}',
               'Get help or share feedback',
               'Report an issue or bug',
               'Suggest an idea or feature',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/food_contracts.dart';
+import '../services/eatinformed_urls.dart';
 import '../services/food_auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -134,7 +135,7 @@ class _EmailAuthDialogState extends State<_EmailAuthDialog> {
             ),
             if (!_isSignUp)
               Text(
-                'Need a password reset? Use Forgot password at eatinformed.amitdevx.tech/login.',
+                'Need a password reset? Use Forgot password at ${EatInformedUrls.host}/login.',
                 style: AppTheme.f(11.5, weight: FontWeight.w500, color: gc.textTertiary),
               ),
           ],

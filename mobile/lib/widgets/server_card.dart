@@ -4,13 +4,14 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
+import '../services/eatinformed_urls.dart';
 import '../services/server/server_link.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'liquid_notch.dart';
 import 'ui_kit.dart';
 
-const _guideUrl = 'https://eatinformed.com/selfhost';
+const _guideUrl = '${EatInformedUrls.website}/selfhost';
 
 class ServerCard extends StatefulWidget {
   const ServerCard({super.key});

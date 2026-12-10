@@ -4,16 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
+import '../services/eatinformed_urls.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/sheet_page.dart';
 
-const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.1+144');
+const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.2+145');
 const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
 const _kAuthor = 'EatInformed Team';
-const _kAuthorUrl = 'https://eatinformed.amitdevx.tech';
+const _kAuthorUrl = EatInformedUrls.website;
 const _kSupportEmail = 'mailto:support@eatinformed.com';
 
 class AboutScreen extends StatelessWidget {
@@ -202,7 +203,7 @@ class AboutScreen extends StatelessWidget {
   Widget _credits(AppColors gc) {
     final rows = <(IconData, String, String, String, Color?)>[
       (PhosphorIconsFill.heart, 'Made with care by', _kAuthor, _kAuthorUrl, gc.accent),
-      (PhosphorIconsRegular.globe, 'Official Website', 'eatinformed.com', _kAuthorUrl, null),
+      (PhosphorIconsRegular.globe, 'Official Website', EatInformedUrls.host, _kAuthorUrl, null),
       (
         PhosphorIconsRegular.envelopeSimple,
         'Support & Inquiries',
