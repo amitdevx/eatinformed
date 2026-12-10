@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/l10n.dart';
 import '../../models/food_contracts.dart';
 import '../../services/food_scan_service.dart';
+import '../../services/food_account_media.dart';
 import '../../services/label_intelligence.dart';
 import '../../state/app_settings.dart';
 import '../../theme/app_colors.dart';
@@ -285,16 +286,21 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
   @override
   void didUpdateWidget(covariant EvidenceAndActionsSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.result.scanId != widget.result.scanId ||
+    if (oldWidget.ownerUid != widget.ownerUid ||
+        oldWidget.result.scanId != widget.result.scanId ||
         oldWidget.result.imagePath != widget.result.imagePath ||
         oldWidget.result.revision != widget.result.revision ||
         oldWidget.result.labelDetails != widget.result.labelDetails) {
+      _availablePhotos = const [];
       _refreshLocalPhotos();
     }
   }
 
   Future<void> _refreshLocalPhotos() async {
     final result = widget.result;
+    final repo = FoodRepository.instance;
+    final owner = widget.ownerUid;
+    final generation = repo.accountGeneration;
     final rawCandidates = <({String id, String label, String path})>[];
     final seenPaths = <String>{};
     final rawMap = result.labelDetails?['localPanelImages'];
@@ -308,8 +314,8 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
         if (value is String) {
           path = value;
         } else if (value is Map) {
-          path = value['path'] as String?;
-          final panelType = value['panelType'] as String? ?? key;
+          if (value['path'] is String) path = value['path'] as String;
+          final panelType = value['panelType'] is String ? value['panelType'] as String : key;
           label = panelType == 'primary' ? 'Primary photo' : '$panelType #$idx';
         }
         if (path != null && path.isNotEmpty && seenPaths.add(path)) {
@@ -321,12 +327,16 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     if (result.imagePath != null && result.imagePath!.isNotEmpty && seenPaths.add(result.imagePath!)) {
       rawCandidates.insert(0, (id: 'primary', label: 'Primary photo', path: result.imagePath!));
     }
-    final existsFlags = await Future.wait([for (final c in rawCandidates) File(c.path).exists()]);
-    final candidates = <({String id, String label, String path})>[
-      for (var i = 0; i < rawCandidates.length; i++)
-        if (existsFlags[i]) rawCandidates[i],
-    ];
-    if (!mounted) return;
+    final candidates = repo.account.uid != owner
+        ? <({String id, String label, String path})>[]
+        : (await Future.wait(rawCandidates.map((candidate) async {
+            final path = await FoodAccountMedia.resolvePanelEvidence(
+              uid: owner, scanId: result.scanId, path: candidate.path,
+            );
+            return path == null ? null : (id: candidate.id, label: candidate.label, path: path);
+          }))).nonNulls.toList();
+    if (!mounted || !identical(result, widget.result) || repo.account.uid != owner ||
+        repo.accountGeneration != generation) return;
     setState(() {
       _availablePhotos = candidates;
       if (_selectedPhotoId == null || !candidates.any((p) => p.id == _selectedPhotoId)) {
@@ -343,9 +353,10 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     final sameAccount = FoodRepository.instance.account.uid == widget.ownerUid;
     final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
     final annotation = FoodRepository.instance.annotationFor(result.scanId);
-    final hasLocalPhoto = _availablePhotos.isNotEmpty;
-    final activePhoto = _availablePhotos.where((p) => p.id == _selectedPhotoId).firstOrNull ??
-        (_availablePhotos.isNotEmpty ? _availablePhotos.first : null);
+    final hasLocalPhoto = sameAccount && _availablePhotos.isNotEmpty;
+    final activePhoto = hasLocalPhoto
+        ? (_availablePhotos.where((p) => p.id == _selectedPhotoId).firstOrNull ?? _availablePhotos.first)
+        : null;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Column(

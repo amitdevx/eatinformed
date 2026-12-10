@@ -113,6 +113,7 @@ class FoodAuthService {
   @visibleForTesting
   Future<String?> Function(String key)? testSecureRead;
   static const _secure = FlutterSecureStorage();
+  static const _guestAdoptionKey = 'food_pending_guest_adoption_uid';
   static const _legacySecureKeys = [
     'auth_token',
     'auth_refresh_token',
@@ -407,11 +408,21 @@ class FoodAuthService {
         (user['uid'] as String).isEmpty) {
       throw Exception('Guest session unavailable. Please retry.');
     }
-    await _storeSession(
-      data,
-      generation,
-      afterWrite: () => _adoptGuestIdentity(user['uid'] as String, generation),
-    );
+    final uid = user['uid'] as String;
+    await _enqueueSessionWrite(() async {
+      _checkGeneration(generation);
+      if (FoodRepository.instance.account.uid == 'guest-local') {
+        final prefs = await SharedPreferences.getInstance();
+        _checkGeneration(generation);
+        if (!await prefs.setString(_guestAdoptionKey, uid)) {
+          throw StateError('Could not record guest adoption.');
+        }
+      }
+      _checkGeneration(generation);
+      await _writeSession(data);
+      _checkGeneration(generation);
+      await _adoptGuestIdentity(uid, generation);
+    });
     _checkGeneration(generation);
     return data['token'] as String;
   }
@@ -681,6 +692,18 @@ class FoodAuthService {
     final repo = FoodRepository.instance;
     if (!repo.account.isGuest || repo.account.uid == uid) return;
     final previousUid = repo.account.uid;
+    final repoGeneration = repo.accountGeneration;
+    void checkGuestOwner() {
+      _checkGeneration(generation);
+      if (repo.accountGeneration != repoGeneration || repo.account.uid != previousUid) {
+        throw StateError('Guest owner changed during adoption.');
+      }
+    }
+    if (previousUid == 'guest-local') {
+      await repo.ensureHistoryLoaded(throwOnStorageError: true);
+      await repo.hydrateAllDetails();
+      checkGuestOwner();
+    }
     final localMilestones = <String, DateTime>{};
     if (previousUid == 'guest-local') {
       for (final milestone in repo.getMilestones()) {
@@ -698,14 +721,15 @@ class FoodAuthService {
     final localDraft = previousUid == 'guest-local' ? repo.allergies : const FoodAllergies();
     final localAllergiesEdited = previousUid == 'guest-local' && repo.allergiesEdited;
     final localOnboarded = previousUid == 'guest-local' && repo.isCurrentAccountOnboarded;
-    final localScans = previousUid == 'guest-local'
+    var localScans = previousUid == 'guest-local'
         ? List<FoodScanResult>.of(repo.scans)
         : const <FoodScanResult>[];
     if (previousUid == 'guest-local') {
+      localScans = await FoodAccountMedia.copyGuestPanelEvidence(localScans, uid);
+      checkGuestOwner();
       await FoodAccountMedia.reassignGuest(previousUid, uid);
-      await FoodAccountMedia.reassignPanelEvidence(previousUid, uid);
     }
-    _checkGeneration(generation);
+    checkGuestOwner();
     final prefs = await SharedPreferences.getInstance();
     final promotedMoments =
         previousUid == 'guest-local' &&
@@ -714,7 +738,7 @@ class FoodAuthService {
       await momentsStore.reassignOwner(previousUid, uid);
     }
     await prefs.setString('food_guest_profile_$uid', jsonEncode(guestProfile));
-    _checkGeneration(generation);
+    checkGuestOwner();
     await repo.adoptLocalGuest(
       account: FoodAccount(
         uid: uid,
@@ -733,6 +757,10 @@ class FoodAuthService {
     if (promotedMoments) {
       await momentsStore.ensureLoaded();
       _checkGeneration(generation);
+    }
+    if (previousUid == 'guest-local' && prefs.getString(_guestAdoptionKey) == uid &&
+        !await prefs.remove(_guestAdoptionKey)) {
+      throw StateError('Could not finish recording guest adoption.');
     }
   }
 
@@ -804,6 +832,22 @@ class FoodAuthService {
       final snap = await _readSessionSnapshot();
       _checkGeneration(generation);
       final uid = snap.uid;
+      if (snap.fromEnvelope && snap.valid && snap.isGuest == true && uid != null &&
+          uid != 'guest-local' && uid != 'signed-out' && prefs.getString(_guestAdoptionKey) == uid) {
+        await _enqueueSessionWrite(() async {
+          _checkGeneration(generation);
+          final current = await _readSessionSnapshot();
+          if (!current.valid || current.isGuest != true || current.uid != uid) {
+            throw StateError('The pending guest adoption no longer matches the session.');
+          }
+          final repo = FoodRepository.instance;
+          if (repo.account.uid != 'guest-local') {
+            await repo.setAccount(FoodAccount.defaultGuest, loadHistory: false);
+          }
+          await _adoptGuestIdentity(uid, generation);
+        });
+        _checkGeneration(generation);
+      }
       if (snap.fromEnvelope && snap.valid && uid != null && uid != 'signed-out' && uid != 'guest-local') {
         final now = DateTime.now().millisecondsSinceEpoch;
         final usable = snap.refreshToken != null || (snap.token != null && (snap.expiresAt ?? 0) > now + 60000);
@@ -1055,6 +1099,7 @@ class FoodAuthService {
       _checkGeneration(generation);
       final prefs = await SharedPreferences.getInstance();
       await _deleteAllSecureSessionKeys();
+      await prefs.remove(_guestAdoptionKey);
       _checkGeneration(generation);
       if (!await prefs.setBool('food_local_guest_active', true) ||
           !await prefs.remove('explicit_signed_out')) {
@@ -1561,6 +1606,7 @@ class FoodAuthService {
     await prefs.remove('auth_token');
     await prefs.remove('auth_refresh_token');
     await prefs.remove('auth_user');
+    await prefs.remove(_guestAdoptionKey);
     await prefs.remove('food_local_guest_active');
     if (!await prefs.setBool('explicit_signed_out', true)) {
       throw StateError('Could not save the signed-out state.');
