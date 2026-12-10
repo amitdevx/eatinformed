@@ -648,12 +648,12 @@ class FoodScanService {
     );
   }
 
-  Future<FoodQuotaStatus> loadQuotaStatus() async {
+  Future<FoodQuotaStatus> loadQuotaStatus({HttpRequestCancelToken? cancelToken}) async {
     final token = await FoodAuthService.instance.ensureAuthenticatedSession(
       allowGuestCreation: FoodRepository.instance.account.isGuest,
     );
     final ownerUid = FoodRepository.instance.account.uid;
-    final response = testQuotaHandler != null ? await testQuotaHandler!() : await _quotaRequest(token);
+    final response = testQuotaHandler != null ? await testQuotaHandler!() : await _quotaRequest(token, cancelToken: cancelToken);
     if (FoodRepository.instance.account.uid != ownerUid) {
       throw Exception('Account changed. Refresh the scan allowance.');
     }
@@ -672,11 +672,12 @@ class FoodScanService {
 
   Future<Map<String, dynamic>> loadQuota() async => (await loadQuotaStatus()).customerQuota;
 
-  Future<Map<String, dynamic>> _quotaRequest(String token) async {
+  Future<Map<String, dynamic>> _quotaRequest(String token, {HttpRequestCancelToken? cancelToken}) async {
     final result = await FoodHttpClient.requestJson(
       'GET',
       Uri.parse('${FoodAuthService.defaultApiOrigin}/api/scan?quota=true'),
       headers: {'Authorization': 'Bearer $token'},
+      cancelToken: cancelToken,
     );
     final decoded = result.body;
     if (result.statusCode != 200) {

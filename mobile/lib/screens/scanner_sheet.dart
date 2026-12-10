@@ -10,6 +10,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/food_contracts.dart';
 import '../services/food_scan_service.dart';
+import '../services/food_http_client.dart';
 import '../services/food_auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -56,6 +57,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
   bool _quotaUnavailable = false;
   int _quotaRequestEpoch = 0;
   Timer? _quotaResetTimer;
+  HttpRequestCancelToken? _quotaCancel;
 
   bool get _canDismiss => !_analyzing;
 
@@ -123,6 +125,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   Future<void> _loadQuota() async {
     final epoch = ++_quotaRequestEpoch;
+    _quotaCancel?.cancel();
+    final cancel = HttpRequestCancelToken();
+    _quotaCancel = cancel;
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGen = FoodRepository.instance.accountGeneration;
     if (mounted) {
@@ -132,7 +137,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       });
     }
     try {
-      final status = await FoodScanService.instance.loadQuotaStatus();
+      final status = await FoodScanService.instance.loadQuotaStatus(cancelToken: cancel);
       final afterUid = FoodRepository.instance.account.uid;
       final afterGen = FoodRepository.instance.accountGeneration;
       final adoptedGuest = ownerUid == 'guest-local' &&
@@ -182,6 +187,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _quotaCancel?.cancel();
     _quotaResetTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _disposeCamera();
