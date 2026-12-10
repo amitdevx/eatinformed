@@ -56,6 +56,8 @@ void _warmOptionalAfterReveal() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       unawaited(_reportStartupFullyDrawn());
     }
+    unawaited(_measureStartup('deferred-account-media', FoodAccountMedia.hydratePreparedStartup)
+      .catchError((Object e) => debugPrint('Could not hydrate startup profile media: $e')));
     unawaited(FoodRepository.instance.ensureHistoryLoaded());
     unawaited(AppIcon.load());
   });
@@ -176,7 +178,7 @@ Future<StartupReadinessOutcome> _initializeAppState(StartupAttemptContext attemp
       if (restoredAcc.handle.isNotEmpty) appSettings.setProfileHandle(restoredAcc.handle);
     }
 
-    await _measureStartup('account-media', () => FoodAccountMedia.switchTo(
+    await _measureStartup('account-media-owner', () => FoodAccountMedia.prepareStartup(
       FoodRepository.instance.account.uid,
       adoptLegacy: previousAccount.isGuest || restoredAcc?.uid == previousAccount.uid,
     ));

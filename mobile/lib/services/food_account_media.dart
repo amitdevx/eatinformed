@@ -21,10 +21,12 @@ class FoodAccountMedia {
   static bool filesActive = false;
   static bool _applyingMedia = false;
   static String? _loadedUid;
+  static String? _startupMediaUid;
 
   @visibleForTesting
   static void resetInMemoryStateForTest() {
     _loadedUid = null;
+    _startupMediaUid = null;
     filesActive = false;
     AppSettings.mediaFilesActive = false;
   }
@@ -221,11 +223,65 @@ class FoodAccountMedia {
     } catch (_) {}
   }
 
-  static Future<void> switchTo(String uid, {bool adoptLegacy = true}) => _serialize(() async {
+  static void _enableFileBackedMedia() {
     filesActive = true;
     AppSettings.mediaFilesActive = true;
     appSettings.onPersistMedia = () => persistCurrent().catchError((Object _) {});
+  }
+
+  /// Hides any inherited image state before the first screen. Routine boot
+  /// needs only the owner record, while unscoped legacy images are migrated once.
+  static Future<void> prepareStartup(String uid, {required bool adoptLegacy}) async {
+    _startupMediaUid = null;
     final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString(_owner);
+    final activeOwner = uid.isNotEmpty && uid != 'signed-out';
+    final hasUnscopedImages = previous == null &&
+        (appSettings.profile.photo.isNotEmpty || appSettings.profile.banner.isNotEmpty);
+    if (activeOwner && adoptLegacy && hasUnscopedImages) {
+      await switchTo(uid);
+      return;
+    }
+    await _serialize(() async {
+      if (FoodRepository.instance.account.uid != uid) return;
+      _enableFileBackedMedia();
+      if (appSettings.profile.photo.isNotEmpty) _withApplying(appSettings.clearProfilePhoto);
+      if (appSettings.profile.banner.isNotEmpty) _withApplying(appSettings.clearProfileBanner);
+      _loadedUid = null;
+      if (activeOwner) {
+        if (previous != uid && !await prefs.setString(_owner, uid)) {
+          throw StateError('Could not record owner for local profile media.');
+        }
+        _startupMediaUid = uid;
+      } else if (previous != null && !await prefs.remove(_owner)) {
+        throw StateError('Could not clear local profile media owner.');
+      }
+    });
+  }
+
+  static Future<void> hydratePreparedStartup() async {
+    final uid = _startupMediaUid;
+    _startupMediaUid = null;
+    if (uid == null) return;
+    final repo = FoodRepository.instance;
+    for (var attempt = 0; attempt < 2 && repo.account.uid == uid; attempt++) {
+      final generation = repo.accountGeneration;
+      await switchTo(uid, adoptLegacy: false, stillCurrent: () =>
+        repo.account.uid == uid && repo.accountGeneration == generation,
+      );
+      if (repo.accountGeneration == generation) return;
+    }
+  }
+
+  static Future<void> switchTo(
+    String uid, {
+    bool adoptLegacy = true,
+    bool Function()? stillCurrent,
+  }) => _serialize(() async {
+    if (stillCurrent?.call() == false) return;
+    _enableFileBackedMedia();
+    final prefs = await SharedPreferences.getInstance();
+    if (stillCurrent?.call() == false) return;
     if (uid.isEmpty || uid == 'signed-out') {
       _withApplying(appSettings.clearProfilePhoto);
       _withApplying(appSettings.clearProfileBanner);
@@ -238,21 +294,33 @@ class FoodAccountMedia {
     if (previous == uid) {
       // Same owner across a fresh process still needs file/legacy hydration into memory.
       if (_loadedUid == uid) return;
+      bool canApplyPhoto() => stillCurrent == null ||
+          (stillCurrent() && appSettings.profile.photo == legacyAvatar && legacyAvatar.isEmpty);
+      bool canApplyCover() => stillCurrent == null ||
+          (stillCurrent() && appSettings.profile.banner == legacyCover && legacyCover.isEmpty);
       await _restoreImage(
         prefs,
         _avatarKey(uid),
         await _getAvatarPath(uid),
-        (b) => _withApplying(() => appSettings.setProfilePhoto(b)),
-        () => _withApplying(appSettings.clearProfilePhoto),
+        (b) {
+          if (canApplyPhoto()) _withApplying(() => appSettings.setProfilePhoto(b));
+        },
+        () {
+          if (canApplyPhoto()) _withApplying(appSettings.clearProfilePhoto);
+        },
       );
       await _restoreImage(
         prefs,
         _coverKey(uid),
         await _getCoverPath(uid),
-        (b) => _withApplying(() => appSettings.setProfileBanner(b)),
-        () => _withApplying(appSettings.clearProfileBanner),
+        (b) {
+          if (canApplyCover()) _withApplying(() => appSettings.setProfileBanner(b));
+        },
+        () {
+          if (canApplyCover()) _withApplying(appSettings.clearProfileBanner);
+        },
       );
-      _loadedUid = uid;
+      if (stillCurrent?.call() != false) _loadedUid = uid;
       return;
     }
     if (previous == null) {
@@ -324,8 +392,12 @@ class FoodAccountMedia {
       final prefs = await SharedPreferences.getInstance();
       final uid = prefs.getString(_owner);
       if (uid == null || uid.isEmpty) return;
-      await _saveImageFromBytes(await _getAvatarPath(uid), appSettings.profile.photo);
-      await _saveImageFromBytes(await _getCoverPath(uid), appSettings.profile.banner);
+      // Empty placeholders must not delete files before startup hydration.
+      final loaded = _loadedUid == uid;
+      final avatar = appSettings.profile.photo;
+      final banner = appSettings.profile.banner;
+      if (loaded || avatar.isNotEmpty) await _saveImageFromBytes(await _getAvatarPath(uid), avatar);
+      if (loaded || banner.isNotEmpty) await _saveImageFromBytes(await _getCoverPath(uid), banner);
     });
   }
 
