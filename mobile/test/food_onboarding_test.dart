@@ -87,8 +87,18 @@ void main() {
     final pages = find.byType(PageView);
     await tester.fling(pages, const Offset(-650, 0), 3500);
     await tester.pumpAndSettle();
-    expect(find.text('EatInformed'), findsOneWidget);
-    await chooseCloudAccountStep(tester);
+    expect(find.text('Choose how to analyze'), findsOneWidget);
+    // A swipe can reach mode choice, but the account page is constructed only
+    // after an explicit engine choice.
+    expect(find.text('Sign In & Sync'), findsNothing);
+    await tester.fling(pages, const Offset(-650, 0), 3500);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose how to analyze'), findsOneWidget);
+    await tester.tap(find.text('Cloud'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In & Sync'), findsOneWidget);
 
     await tester.fling(pages, const Offset(-650, 0), 3500);
     await tester.pumpAndSettle();
@@ -137,7 +147,7 @@ void main() {
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
     final pages = tester.widget<PageView>(find.byType(PageView));
-    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 3);
+    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 2);
     expect(fit.places.length, places);
 
     // Verify Welcome step on page 0
@@ -145,6 +155,8 @@ void main() {
 
     // Tap Next to navigate to Account step
     await chooseCloudAccountStep(tester);
+    final chosenPages = tester.widget<PageView>(find.byType(PageView));
+    expect((chosenPages.childrenDelegate as SliverChildListDelegate).children.length, 3);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue as Guest'), findsOneWidget);
 
