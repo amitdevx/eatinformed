@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/food_contracts.dart' show FoodAccount;
 import '../models/food_repository.dart';
 import 'catalog_sync_schedule.dart';
 import 'catalog_updater.dart';
