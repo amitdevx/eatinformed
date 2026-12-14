@@ -87,6 +87,7 @@ object CatalogInstaller {
         databaseBytes: Long,
         productCount: Long,
         aliasCount: Long,
+        schemaVersion: Long,
         publishedAtMillis: Long,
         cancelled: AtomicBoolean,
         progress: (String, Long, Long) -> Unit,
@@ -177,7 +178,7 @@ object CatalogInstaller {
                     File(dir, "staged.attribution").writeBytes(bytes)
                 }
             }
-            validate(staged, productCount, aliasCount)
+            validate(staged, productCount, aliasCount, schemaVersion)
             check(!cancelled.get()) { "Catalog update cancelled." }
             FileOutputStream(stagedVersion).use { output ->
                 output.write("$version\n$publishedAtMillis\n".toByteArray(Charsets.UTF_8))
@@ -223,10 +224,15 @@ object CatalogInstaller {
         }
     }
 
-    private fun validate(path: File, expectedProducts: Long, expectedAliases: Long) {
+    private fun validate(path: File, expectedProducts: Long, expectedAliases: Long, expectedSchemaVersion: Long) {
         SQLiteDatabase.openDatabase(
             path.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
         ).use { db ->
+            db.rawQuery("PRAGMA user_version", null).use { cursor ->
+                check(cursor.moveToFirst() && cursor.getLong(0) == expectedSchemaVersion) {
+                    "Catalog schema version does not match its manifest."
+                }
+            }
             try {
                 db.rawQuery("PRAGMA quick_check", null).use { cursor ->
                     check(cursor.moveToFirst()) { "Catalog integrity check returned no result." }

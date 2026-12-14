@@ -38,7 +38,7 @@ REQUIRED_INDEXES = {
 }
 
 
-def validate_database(path: Path) -> tuple[int, int]:
+def validate_database(path: Path) -> tuple[int, int, int]:
     db = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
     try:
         if db.execute("PRAGMA quick_check").fetchone() != ("ok",):
@@ -59,7 +59,8 @@ def validate_database(path: Path) -> tuple[int, int]:
                 indexed |= any(column[2] == field for column in db.execute(f"PRAGMA index_info({name})"))
             if not indexed:
                 raise ValueError(f"Missing catalog lookup index: {table}.{field}")
-        return (db.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+        return (db.execute("PRAGMA user_version").fetchone()[0],
+                db.execute("SELECT COUNT(*) FROM products").fetchone()[0],
                 db.execute("SELECT COUNT(*) FROM ingredient_aliases").fetchone()[0])
     finally:
         db.close()
@@ -104,13 +105,13 @@ def prepare(archive: Path, version: str, minimum_app_version: str | None, public
                     target.write(chunk)
             if copied != database.file_size:
                 raise ValueError("Incomplete SQLite member")
-            product_count, alias_count = validate_database(path)
+            sqlite_user_version, product_count, alias_count = validate_database(path)
             if product_count < 1 or alias_count < 1:
                 raise ValueError("Catalog lookup tables are empty")
         if len(package.read(attribution)) != attribution.file_size:
             raise ValueError("Incomplete attribution member")
     return {
-        "schemaVersion": 4,
+        "schemaVersion": sqlite_user_version,
         "version": version,
         "minimumAppVersion": minimum_app_version,
         "archiveUrl": f"{public_base_url.rstrip('/')}/releases/{version}/catalog.zip",

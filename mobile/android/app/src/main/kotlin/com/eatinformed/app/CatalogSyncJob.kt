@@ -175,7 +175,8 @@ class CatalogSyncJob : JobService() {
         val source = URL(CatalogSyncScheduler.manifestUrl)
         val manifestBytes = boundedGet(source, 16_384)
         val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
-        check(manifest.optInt("schemaVersion") == 4) { "Unsupported catalog schema." }
+        val schemaVersion = manifest.optLong("schemaVersion", -1)
+        check(schemaVersion >= 0) { "Catalog schema version is missing." }
         val version = manifest.getString("version")
         check(version.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}"))) { "Invalid catalog version." }
         val archiveUrl = URL(manifest.getString("archiveUrl"))
@@ -210,7 +211,7 @@ class CatalogSyncJob : JobService() {
                 "Catalog checks are paused in Cloud mode."
             }
             val result = CatalogInstaller.install(this, active, archive.path, version, hash, archiveBytes,
-                databaseBytes, productCount, aliasCount, published, cancelled) { stage, current, total ->
+                databaseBytes, productCount, aliasCount, schemaVersion, published, cancelled) { stage, current, total ->
                 notifyProgress(stage, current, total)
             }
             return if (result["unchanged"] == true) "unchanged" else "updated"

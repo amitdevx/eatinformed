@@ -12,6 +12,7 @@ class CatalogManifest {
     required this.publishedAt,
     required this.productCount,
     required this.aliasCount,
+    required this.schemaVersion,
   });
 
   final String version;
@@ -23,6 +24,7 @@ class CatalogManifest {
   final DateTime publishedAt;
   final int productCount;
   final int aliasCount;
+  final int schemaVersion;
 
   static CatalogManifest parse(
     List<int> bytes, {
@@ -48,7 +50,8 @@ class CatalogManifest {
         ? DateTime.tryParse(publishedRaw) : null;
     final productCount = data['productCount'];
     final aliasCount = data['aliasCount'];
-    if (data['schemaVersion'] != 4 || version is! String ||
+    final schemaVersion = data['schemaVersion'];
+    if (schemaVersion is! int || schemaVersion < 0 || version is! String ||
         !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$').hasMatch(version) ||
         minApp is! String || !_validVersion(minApp) || !_validVersion(appVersion) ||
         _compareVersions(appVersion, minApp) < 0 ||
@@ -79,6 +82,7 @@ class CatalogManifest {
       publishedAt: publishedAt,
       productCount: productCount,
       aliasCount: aliasCount,
+      schemaVersion: schemaVersion,
     );
   }
 

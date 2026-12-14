@@ -19,6 +19,7 @@ class PrepareCatalogManifestTest(unittest.TestCase):
                     CREATE TABLE barcode_gtin14(gtin14 TEXT, code TEXT, PRIMARY KEY(gtin14, code));
                     CREATE TABLE ingredient_aliases(alias_norm TEXT, source TEXT, ingredient_id TEXT,
                         ingredient_name TEXT, match_status TEXT, PRIMARY KEY(alias_norm, source, ingredient_id));
+                    PRAGMA user_version = 0;
                     INSERT INTO products VALUES ('00012345', 'Fixture', 0);
                     INSERT INTO barcode_gtin14 VALUES ('0000000012345', '00012345');
                     INSERT INTO ingredient_aliases VALUES ('oats', 'fixture', '1', 'Oats', 'exact');
@@ -37,6 +38,7 @@ class PrepareCatalogManifestTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             manifest = json.loads(draft.read_text())
             self.assertEqual((manifest["productCount"], manifest["aliasCount"]), (1, 1))
+            self.assertEqual(manifest["schemaVersion"], 0)
             self.assertTrue(manifest["archiveUrl"].endswith("/releases/next-release/catalog.zip"))
             incomplete = root / "unverified.json.draft"
             unverified_command = [part for part in command if part not in

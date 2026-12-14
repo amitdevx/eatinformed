@@ -7,7 +7,7 @@ void main() {
   final source = Uri.parse('https://example.supabase.co/storage/v1/object/public/catalog/latest.json');
   const version = 'v4-979f67ad5cdb';
   Map<String, Object> fixture() => {
-    'schemaVersion': 4,
+    'schemaVersion': 0,
     'version': version,
     'minimumAppVersion': '2.3.2',
     'archiveUrl': 'https://example.supabase.co/storage/v1/object/public/catalog/releases/$version/catalog.zip',
@@ -58,5 +58,12 @@ void main() {
       ..['productCount'] = 50000
       ..['aliasCount'] = 10000;
     expect(parse(later).productCount, 50000);
+  });
+
+  test('accepts the SQLite user_version reported by the release manifest', () {
+    final v4 = fixture()..['schemaVersion'] = 4;
+    expect(parse(v4).schemaVersion, 4);
+    final unsupported = fixture()..['schemaVersion'] = -1;
+    expect(() => parse(unsupported), throwsFormatException);
   });
 }

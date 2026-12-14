@@ -65,6 +65,7 @@ object CatalogBridge {
                             call.argument<Number>("databaseBytes")?.toLong() ?: 0L,
                             call.argument<Number>("productCount")?.toLong() ?: 0L,
                             call.argument<Number>("aliasCount")?.toLong() ?: 0L,
+                            call.argument<Number>("schemaVersion")?.toLong() ?: -1L,
                             call.argument<Number>("publishedAtMillis")?.toLong() ?: 0L,
                             cancelled,
                         ) { stage, current, total ->

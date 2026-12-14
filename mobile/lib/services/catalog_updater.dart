@@ -104,6 +104,7 @@ class CatalogUpdater {
         'databaseBytes': manifest.databaseBytes,
         'productCount': manifest.productCount,
         'aliasCount': manifest.aliasCount,
+        'schemaVersion': manifest.schemaVersion,
         'publishedAtMillis': manifest.publishedAt.millisecondsSinceEpoch,
       });
       // Native activation has completed; a late Cancel tap cannot undo the new version.
