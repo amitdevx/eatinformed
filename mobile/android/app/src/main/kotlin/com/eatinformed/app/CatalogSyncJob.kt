@@ -57,7 +57,10 @@ object CatalogSyncScheduler {
         if (!prefs.contains("enabled")) {
             configure(context, true, 7, true)
         } else if (prefs.getBoolean("enabled", false)) {
-            schedule(context, prefs.getInt("days", 7), prefs.getBoolean("wifiOnly", true))
+            val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+            if (scheduler.allPendingJobs.none { it.id == jobId }) {
+                schedule(context, prefs.getInt("days", 7), prefs.getBoolean("wifiOnly", true))
+            }
         }
     }
 
@@ -88,12 +91,15 @@ object CatalogSyncScheduler {
             "wifiOnly" to prefs.getBoolean("wifiOnly", true),
             "lastCheckedAt" to prefs.getLong("lastCheckedAt", 0L),
             "lastStatus" to prefs.getString("lastStatus", "never"),
+            "progressCurrent" to prefs.getLong("progressCurrent", 0L),
+            "progressTotal" to prefs.getLong("progressTotal", 0L),
         )
     }
 
     fun record(context: Context, state: String) {
         context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
-            .putLong("lastCheckedAt", System.currentTimeMillis()).putString("lastStatus", state).apply()
+            .putLong("lastCheckedAt", System.currentTimeMillis()).putString("lastStatus", state)
+            .putLong("progressCurrent", 0L).putLong("progressTotal", 0L).apply()
     }
 }
 
@@ -101,6 +107,7 @@ class CatalogSyncJob : JobService() {
     private val worker = Executors.newSingleThreadExecutor()
     private val cancelled = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
+    private var lastNotifiedAt = 0L
 
     override fun onStartJob(params: JobParameters): Boolean {
         cancelled.set(false)
@@ -162,7 +169,9 @@ class CatalogSyncJob : JobService() {
             download(archiveUrl, archive, archiveBytes)
             check(!cancelled.get()) { "Catalog check cancelled." }
             CatalogInstaller.install(this, active, archive.path, version, hash, archiveBytes,
-                databaseBytes, productCount, aliasCount, published, cancelled) { _, _, _ -> }
+                databaseBytes, productCount, aliasCount, published, cancelled) { stage, current, total ->
+                notifyProgress(stage, current, total)
+            }
             return "updated"
         } finally {
             archive.delete()
@@ -172,8 +181,8 @@ class CatalogSyncJob : JobService() {
     private fun isCompatible(current: String, minimum: String): Boolean {
         val pattern = Regex("\\d+\\.\\d+\\.\\d+")
         if (!pattern.matches(current) || !pattern.matches(minimum)) return false
-        val a = current.split('.').map(String::toInt)
-        val b = minimum.split('.').map(String::toInt)
+        val a = current.split('.').map { it.toInt() }
+        val b = minimum.split('.').map { it.toInt() }
         for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]
         return true
     }
@@ -223,6 +232,7 @@ class CatalogSyncJob : JobService() {
                         bytes += n
                         check(bytes <= expected) { "Catalog download exceeded declared size." }
                         output.write(buffer, 0, n)
+                        notifyProgress("download", bytes, expected)
                     }
                     check(bytes == expected) { "Incomplete catalog download." }
                 }
@@ -245,6 +255,32 @@ class CatalogSyncJob : JobService() {
             .setContentTitle(if (state == "updated") "Catalog updated" else "Catalog update needs attention")
             .setContentText(if (state == "updated") "The offline food catalog is ready." else "Open EatInformed to retry catalog sync.")
             .setAutoCancel(true)
+        if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(channel)
+        manager.notify(12041, builder.build())
+    }
+
+    private fun notifyProgress(stage: String, current: Long, total: Long) {
+        if (cancelled.get() || total <= 0L) return
+        val now = System.currentTimeMillis()
+        if (now - lastNotifiedAt < 1500 && current < total) return
+        lastNotifiedAt = now
+        getSharedPreferences("eatinformed_catalog_sync", Context.MODE_PRIVATE).edit()
+            .putString("lastStatus", stage)
+            .putLong("progressCurrent", current)
+            .putLong("progressTotal", total).apply()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = "catalog_updates"
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(NotificationChannel(channel, "Catalog updates", NotificationManager.IMPORTANCE_LOW))
+        }
+        val builder = Notification.Builder(this).setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Updating food catalog")
+            .setContentText("${stage.replaceFirstChar { it.uppercase() }} ${current / 1024 / 1024} of ${total / 1024 / 1024} MB")
+            .setProgress(1000, ((current * 1000) / total).toInt().coerceIn(0, 1000), false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
         if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(channel)
         manager.notify(12041, builder.build())
     }

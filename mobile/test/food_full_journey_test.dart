@@ -52,6 +52,10 @@ void main() {
     // Advance to Account step
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloud'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
     expect(find.text('Sign In & Sync'), findsOneWidget);
     expect(find.text('Continue as Guest'), findsOneWidget);
 

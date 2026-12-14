@@ -8,6 +8,8 @@ class CatalogLookup {
 
   Future<bool> get ready async => await _channel.invokeMethod<bool>('ready') ?? false;
 
+  Future<String> get appVersion async => await _channel.invokeMethod<String>('appVersion') ?? '0.0.0';
+
   Future<({String version, DateTime publishedAt})?> get installedRelease async {
     final raw = await _channel.invokeMethod<Map<Object?, Object?>>('installedRelease');
     if (raw == null || raw['version'] is! String) return null;

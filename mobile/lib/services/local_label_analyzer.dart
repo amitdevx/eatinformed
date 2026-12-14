@@ -49,7 +49,7 @@ class LocalLabelAnalyzer {
         : ingredientsRaw.split(',').map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
     final nutrition = LocalNutritionParser.parse(vision.lines);
     final unambiguous = catalog != null && catalog['ambiguous'] != true;
-    final catalogName = unambiguous && catalog != null ? (catalog['productName'] as String?)?.trim() : null;
+    final catalogName = unambiguous ? (catalog!['productName'] as String?)?.trim() : null;
     final random = Random.secure();
     final scanId = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     final now = DateTime.now();
@@ -59,7 +59,7 @@ class LocalLabelAnalyzer {
     return FoodScanResult(
       scanId: scanId,
       productName: catalogName == null || catalogName.isEmpty ? 'Unidentified label' : catalogName,
-      brand: unambiguous && catalog != null ? catalog['brand'] as String? : null,
+      brand: unambiguous ? catalog!['brand'] as String? : null,
       ingredients: ingredients,
       scannedAt: now,
       analysisEngine: 'local',

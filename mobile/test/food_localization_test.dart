@@ -15,6 +15,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloud'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NEXT'));
+    await tester.pumpAndSettle();
     expect(find.text('Sign In & Sync'), findsOneWidget);
     fit.setLanguage('es');
     await tester.pumpAndSettle();

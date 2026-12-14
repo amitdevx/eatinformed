@@ -116,6 +116,7 @@ class FoodAuthService {
   static const _secure = FlutterSecureStorage();
   static const _guestAdoptionKey = 'food_pending_guest_adoption_uid';
   static const _activeLocalProfileKey = 'food_active_local_profile_uid';
+  static const _lastLocalProfileKey = 'food_last_local_profile_uid';
   static const _legacySecureKeys = [
     'auth_token',
     'auth_refresh_token',
@@ -1158,9 +1159,42 @@ class FoodAuthService {
       await _deleteAllSecureSessionKeys();
       await prefs.remove(_guestAdoptionKey);
       await prefs.remove('food_local_guest_active');
-      if (!await prefs.setString(_activeLocalProfileKey, uid) ||
+      await prefs.remove('auth_user');
+      if (!await prefs.setString(_lastLocalProfileKey, uid) ||
+          !await prefs.setString(_activeLocalProfileKey, uid) ||
           !await prefs.remove('explicit_signed_out')) {
         throw StateError('Could not save the local profile.');
+      }
+      _checkGeneration(generation);
+      await FoodRepository.instance.setAccount(account);
+      _checkGeneration(generation);
+      _startupCredentialBlockGeneration = null;
+    });
+    return account;
+  }
+
+  Future<String?> savedLocalProfileUid() async {
+    final prefs = await SharedPreferences.getInstance();
+    final uid = prefs.getString(_lastLocalProfileKey);
+    return uid != null && RegExp(r'^local-[a-f0-9]{32}$').hasMatch(uid) ? uid : null;
+  }
+
+  /// Reopens an existing local owner only after an explicit user choice.
+  Future<FoodAccount> resumeLocalOnlyProfile() async {
+    final uid = await savedLocalProfileUid();
+    if (uid == null) throw StateError('No saved local profile is available.');
+    final generation = ++_authGeneration;
+    _startupCredentialBlockGeneration = generation;
+    final account = FoodAccount(uid: uid, isGuest: true);
+    await _enqueueSessionWrite(() async {
+      _checkGeneration(generation);
+      final prefs = await SharedPreferences.getInstance();
+      await _deleteAllSecureSessionKeys();
+      await prefs.remove('auth_user');
+      await prefs.remove('food_local_guest_active');
+      if (!await prefs.setString(_activeLocalProfileKey, uid) ||
+          !await prefs.remove('explicit_signed_out')) {
+        throw StateError('Could not reopen the local profile.');
       }
       _checkGeneration(generation);
       await FoodRepository.instance.setAccount(account);
@@ -1632,6 +1666,12 @@ class FoodAuthService {
     await FoodRepository.instance.purgeUid(capturedUid);
     await momentsStore.purgeOwner(capturedUid);
     await FoodAccountMedia.clearUid(capturedUid);
+    if (current.isLocalOnly) {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_lastLocalProfileKey) == capturedUid) {
+        await prefs.remove(_lastLocalProfileKey);
+      }
+    }
   }
 
   /// Clears stored session tokens and signs out.

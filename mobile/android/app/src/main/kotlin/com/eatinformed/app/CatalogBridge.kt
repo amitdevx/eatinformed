@@ -28,7 +28,7 @@ object CatalogBridge {
                 result.success(null)
                 return@setMethodCallHandler
             }
-            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease")) {
+            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion")) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -36,7 +36,9 @@ object CatalogBridge {
             worker.execute {
                 try {
                     CatalogInstaller.recover(catalog.parentFile!!)
-                    val output: Any? = if (method == "space") {
+                    val output: Any? = if (method == "appVersion") {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                    } else if (method == "space") {
                         CatalogInstaller.space(context, catalog)
                     } else if (method == "installedRelease") {
                         CatalogInstaller.installedRelease(catalog.parentFile!!)

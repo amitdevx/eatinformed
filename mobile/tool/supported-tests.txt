@@ -19,3 +19,11 @@ test/native_google_auth_test.dart
 test/scanner_honesty_test.dart
 test/scanner_lifecycle_test.dart
 test/startup_resilience_test.dart
+test/analysis_capabilities_test.dart
+test/catalog_lookup_test.dart
+test/catalog_manifest_test.dart
+test/food_storage_origin_test.dart
+test/hybrid_result_merge_test.dart
+test/local_label_analyzer_test.dart
+test/local_nutrition_parser_test.dart
+test/local_profile_isolation_test.dart

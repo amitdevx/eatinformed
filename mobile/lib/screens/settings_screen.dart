@@ -649,7 +649,8 @@ class SettingsScreen extends StatelessWidget {
               () => _importBackup(context),
               'data.import_backup',
             ),
-            (PhosphorIconsRegular.database, 'Catalog sync', () => showCatalogSyncSheet(context), 'data.catalog_sync'),
+            if (!kIsWeb)
+              (PhosphorIconsRegular.database, 'Catalog sync', () => showCatalogSyncSheet(context), 'data.catalog_sync'),
             (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context), 'data.reset_device'),
           ], danger: 2),
           if (canRemoteAccount) ...[
@@ -822,7 +823,8 @@ class SettingsScreen extends StatelessWidget {
       _Category('data', PhosphorIconsRegular.database, _sectionTitle('data'), [
         (id: 'data.export_backup', label: t.exportBackup, icon: PhosphorIconsRegular.fileZip),
         (id: 'data.import_backup', label: t.importBackup, icon: PhosphorIconsRegular.downloadSimple),
-        (id: 'data.catalog_sync', label: 'Catalog sync', icon: PhosphorIconsRegular.database),
+        if (!kIsWeb)
+          (id: 'data.catalog_sync', label: 'Catalog sync', icon: PhosphorIconsRegular.database),
         (id: 'data.reset_device', label: t.resetData, icon: PhosphorIconsRegular.trash),
         if (canRemoteAccount) ...[
           (id: 'data.export_account', label: 'Export Account Data', icon: PhosphorIconsRegular.fileArrowUp),

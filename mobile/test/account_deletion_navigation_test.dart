@@ -115,7 +115,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final onboarding = find.byType(OnboardingScreen);
-    expect(tester.widget<OnboardingScreen>(onboarding).initialStep, 1);
+    expect(tester.widget<OnboardingScreen>(onboarding).initialStep, 2);
     expect(FoodRepository.instance.account.isSignedOut, isTrue);
     expect(deletions, 1);
     expect(await FoodAuthService.instance.getSessionToken(), isNull);

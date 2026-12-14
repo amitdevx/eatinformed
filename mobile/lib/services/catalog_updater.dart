@@ -14,7 +14,6 @@ const catalogManifestUrl = String.fromEnvironment(
   'EATINFORMED_CATALOG_MANIFEST_URL',
   defaultValue: 'https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog/latest.json',
 );
-const catalogAppVersion = String.fromEnvironment('EATINFORMED_APP_VERSION', defaultValue: '2.3.2');
 
 class CatalogProgress {
   const CatalogProgress(this.stage, this.current, this.total, {this.message});
@@ -45,6 +44,7 @@ class CatalogUpdater {
   final progress = ValueNotifier<CatalogProgress>(const CatalogProgress('idle', 0, 0));
   Future<CatalogCheckOutcome>? _inFlight;
   HttpClientRequest? _request;
+  HttpClient? _client;
   bool _cancelled = false;
 
   Future<CatalogCheckOutcome> checkAndUpdate() => _inFlight ??= _run().whenComplete(() => _inFlight = null);
@@ -52,6 +52,7 @@ class CatalogUpdater {
   Future<void> cancel() async {
     _cancelled = true;
     _request?.abort();
+    _client?.close(force: true);
     await _channel.invokeMethod<void>('cancelInstall');
   }
 
@@ -63,13 +64,15 @@ class CatalogUpdater {
     _cancelled = false;
     File? archive;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+    _client = client;
     try {
       final manifestUrl = Uri.parse(catalogManifestUrl);
       if (manifestUrl.scheme != 'https') throw const CatalogUpdateException('Catalog source is not trusted.');
       progress.value = const CatalogProgress('check', 0, 0);
       final manifestBytes = await _getBounded(client, manifestUrl, 16384);
       _checkCancelled();
-      final manifest = CatalogManifest.parse(manifestBytes, manifestUrl: manifestUrl, appVersion: catalogAppVersion);
+      final manifest = CatalogManifest.parse(manifestBytes, manifestUrl: manifestUrl,
+          appVersion: await CatalogLookup.instance.appVersion);
       final installed = await CatalogLookup.instance.installedRelease;
       if (installed?.version == manifest.version) {
         progress.value = const CatalogProgress('unchanged', 0, 0);
@@ -111,6 +114,7 @@ class CatalogUpdater {
       client.close(force: true);
       if (archive != null && await archive.exists()) await archive.delete();
       _request = null;
+      _client = null;
     }
   }
 

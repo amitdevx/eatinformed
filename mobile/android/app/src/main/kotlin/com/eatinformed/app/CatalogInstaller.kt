@@ -29,12 +29,23 @@ object CatalogInstaller {
     fun recover(dir: File) {
         val active = File(dir, "active.db")
         val previous = File(dir, "previous.db")
+        val activeVersion = File(dir, "active.version")
+        val previousVersion = File(dir, "previous.version")
+        val stagedVersion = File(dir, "staged.version")
         if (!active.exists() && previous.isFile) {
             check(previous.renameTo(active)) { "Could not restore the previous catalog." }
-            File(dir, "previous.version").takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+            previousVersion.takeIf { it.isFile }?.renameTo(activeVersion)
+            File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(File(dir, "active.attribution"))
         }
-        if (active.isFile && !File(dir, "active.version").isFile) {
-            File(dir, "staged.version").takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+        if (active.isFile && !activeVersion.isFile) {
+            if (stagedVersion.isFile) {
+                check(stagedVersion.renameTo(activeVersion)) { "Could not restore catalog version." }
+            } else if (previous.isFile && previousVersion.isFile) {
+                check(active.delete() && previous.renameTo(active) && previousVersion.renameTo(activeVersion)) {
+                    "Could not restore the previous catalog."
+                }
+                File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(File(dir, "active.attribution"))
+            }
         }
     }
 
@@ -136,21 +147,40 @@ object CatalogInstaller {
             }
             validate(staged, productCount, aliasCount)
             check(!cancelled.get()) { "Catalog update cancelled." }
-            stagedVersion.writeText("$version\n$publishedAtMillis\n")
+            FileOutputStream(stagedVersion).use { output ->
+                output.write("$version\n$publishedAtMillis\n".toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
             val previous = File(dir, "previous.db")
             val previousVersion = File(dir, "previous.version")
+            val previousAttribution = File(dir, "previous.attribution")
+            val activeAttribution = File(dir, "active.attribution")
             previous.delete()
             previousVersion.delete()
+            previousAttribution.delete()
             if (active.isFile) {
                 check(active.renameTo(previous)) { "Could not preserve the previous catalog." }
                 File(dir, "active.version").takeIf { it.isFile }?.renameTo(previousVersion)
+                activeAttribution.takeIf { it.isFile }?.renameTo(previousAttribution)
             }
             if (!staged.renameTo(active)) {
                 recover(dir)
                 error("Could not activate the new catalog.")
             }
-            check(stagedVersion.renameTo(File(dir, "active.version"))) { "Could not record catalog version." }
-            File(dir, "staged.attribution").renameTo(File(dir, "active.attribution"))
+            if (!stagedVersion.renameTo(File(dir, "active.version"))) {
+                check(active.delete() && previous.renameTo(active)) { "Could not restore the previous catalog." }
+                previousVersion.takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+                previousAttribution.takeIf { it.isFile }?.renameTo(activeAttribution)
+                error("Could not record catalog version.")
+            }
+            if (!File(dir, "staged.attribution").renameTo(activeAttribution)) {
+                active.delete()
+                File(dir, "active.version").delete()
+                previous.takeIf { it.isFile }?.renameTo(active)
+                previousVersion.takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+                previousAttribution.takeIf { it.isFile }?.renameTo(activeAttribution)
+                error("Could not publish attribution.")
+            }
             progress("done", databaseBytes, databaseBytes)
             return mapOf("version" to version, "databaseBytes" to databaseBytes)
         } finally {

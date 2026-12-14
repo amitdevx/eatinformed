@@ -594,11 +594,11 @@ void main() {
     expect(warmupCalls, 1);
     await tester.pumpWidget(const SizedBox.shrink());
 
-    // D7-011: onboarding step 1 renders 6 total steps matching STEP 2 OF 6.
+    // D7-011: account entry follows the explicit mode choice and keeps setup locked.
     await repo.setAccount(FoodAccount.signedOut);
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const OnboardingScreen(initialStep: 1)));
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const OnboardingScreen(initialStep: 2)));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 2 OF 6'), findsOneWidget);
+    expect(find.text('STEP 3 OF 7'), findsOneWidget);
 
     // UF-005/UF-007: online guest revocation caught on boot, offline error keeps guest identity.
     FlutterSecureStorage.setMockInitialValues({

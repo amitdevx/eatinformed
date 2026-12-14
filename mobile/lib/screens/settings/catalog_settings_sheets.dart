@@ -92,6 +92,7 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
   var enabled = schedule.enabled;
   var days = schedule.days;
   var wifiOnly = schedule.wifiOnly;
+  var status = schedule;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -138,8 +139,20 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                 },
               ),
             ],
-            Text('Last check: ${schedule.lastCheckedAt == null ? 'Never' : schedule.lastCheckedAt!.toLocal()} · ${schedule.lastStatus}',
-                style: AppTheme.f(12, color: gc.textTertiary)),
+            Row(children: [
+              Expanded(child: Text('Last check: ${status.lastCheckedAt == null ? 'Never' : status.lastCheckedAt!.toLocal()} · ${status.lastStatus}',
+                  style: AppTheme.f(12, color: gc.textTertiary))),
+              IconButton(
+                tooltip: 'Refresh catalog status',
+                onPressed: () async {
+                  final latest = await CatalogSyncSchedule.instance.read();
+                  if (sheetContext.mounted) setSheetState(() => status = latest);
+                },
+                icon: const Icon(PhosphorIconsRegular.arrowClockwise),
+              ),
+            ]),
+            if (status.progressTotal > 0)
+              LinearProgressIndicator(value: (status.progressCurrent / status.progressTotal).clamp(0.0, 1.0)),
             FutureBuilder<({String version, DateTime publishedAt})?>(
               future: CatalogLookup.instance.installedRelease,
               builder: (context, snapshot) => Text(

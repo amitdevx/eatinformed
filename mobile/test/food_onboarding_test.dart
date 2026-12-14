@@ -13,6 +13,17 @@ import 'package:eatinformed/screens/onboarding_screen.dart';
 import 'package:eatinformed/services/local_store.dart';
 import 'package:eatinformed/state/fit_state.dart';
 
+Future<void> chooseCloudAccountStep(WidgetTester tester) async {
+  await tester.tap(find.text('NEXT'));
+  await tester.pumpAndSettle();
+  expect(find.text('Choose how to analyze'), findsOneWidget);
+  await tester.tap(find.text('Cloud'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('NEXT'));
+  await tester.pumpAndSettle();
+  expect(find.text('Sign In & Sync'), findsOneWidget);
+}
+
 void main() {
   setUp(() async {
     NativeGoogleAuth.instance.testHandler = null;
@@ -54,8 +65,7 @@ void main() {
     await repo.persistLocalSnapshot();
     await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
+    await chooseCloudAccountStep(tester);
     await tester.ensureVisible(find.text('Continue as Guest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue as Guest'));
@@ -77,7 +87,8 @@ void main() {
     final pages = find.byType(PageView);
     await tester.fling(pages, const Offset(-650, 0), 3500);
     await tester.pumpAndSettle();
-    expect(find.text('Sign In & Sync'), findsOneWidget);
+    expect(find.text('EatInformed'), findsOneWidget);
+    await chooseCloudAccountStep(tester);
 
     await tester.fling(pages, const Offset(-650, 0), 3500);
     await tester.pumpAndSettle();
@@ -126,16 +137,14 @@ void main() {
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
     final pages = tester.widget<PageView>(find.byType(PageView));
-    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 2);
+    expect((pages.childrenDelegate as SliverChildListDelegate).children.length, 3);
     expect(fit.places.length, places);
 
     // Verify Welcome step on page 0
     expect(find.text('EatInformed'), findsOneWidget);
 
     // Tap Next to navigate to Account step
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign In & Sync'), findsOneWidget);
+    await chooseCloudAccountStep(tester);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue as Guest'), findsOneWidget);
 
@@ -163,9 +172,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Advance to Step 1: Sign In & Sync
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign In & Sync'), findsOneWidget);
+    await chooseCloudAccountStep(tester);
 
     NativeGoogleAuth.instance.testHandler = ({serverClientId, nonce, forcePicker = false}) async {
       throw const NativeGoogleAuthException('auth_failed', 'Simulated sign-in error');
@@ -215,9 +222,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Advance to Step 1: Sign In & Sync
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign In & Sync'), findsOneWidget);
+    await chooseCloudAccountStep(tester);
 
     // Tap Continue with Google
     await tester.tap(find.text('Continue with Google'));
@@ -248,8 +253,7 @@ void main() {
 
     await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
+    await chooseCloudAccountStep(tester);
     await tester.tap(find.text('Continue with Google'));
     await tester.pump();
 
@@ -306,8 +310,7 @@ void main() {
 
     await tester.pumpWidget(const EatInformedApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NEXT'));
-    await tester.pumpAndSettle();
+    await chooseCloudAccountStep(tester);
     await tester.tap(find.text('Continue with Google'));
     await tester.pump();
 

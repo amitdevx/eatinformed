@@ -26,7 +26,7 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         CatalogBridge.attach(this, MethodChannel(messenger, "eatinformed/catalog"))
         CatalogSyncScheduler.attach(this, MethodChannel(messenger, "eatinformed/catalog_sync"))
-        CatalogSyncScheduler.ensureScheduled(this)
+        window.decorView.post { runCatching { CatalogSyncScheduler.ensureScheduled(this) } }
         LabelVisionBridge.attach(this, MethodChannel(messenger, "eatinformed/label_vision"))
 
         MethodChannel(messenger, "eatinformed/graphics").setMethodCallHandler { call, result ->

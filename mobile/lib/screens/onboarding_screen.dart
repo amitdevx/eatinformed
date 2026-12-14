@@ -44,6 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String? _chosenUid;
   AnalysisEngine? _selectedEngine;
   Future<bool>? _catalogReady;
+  late final Future<String?> _savedLocalProfile = FoodAuthService.instance.savedLocalProfileUid();
   bool get _hasAccountChoice {
     final repo = FoodRepository.instance;
     return hasOnboardingSession(repo) && repo.account.uid == _chosenUid;
@@ -166,6 +167,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not create a local profile: $error')));
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
+  }
+
+  Future<void> _resumeLocalProfile() async {
+    if (_isSigningIn || _selectedEngine != AnalysisEngine.local) return;
+    setState(() => _isSigningIn = true);
+    try {
+      final account = await FoodAuthService.instance.resumeLocalOnlyProfile();
+      if (mounted) await _acceptAccountChoice(account.uid);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not reopen the local profile: $error')));
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -1217,10 +1231,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
           PrimaryButton(
-            label: _selectedEngine == AnalysisEngine.local ? 'Continue with a local profile' : 'Continue as Guest',
+            label: _selectedEngine == AnalysisEngine.local ? 'Create a local profile' : 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
             onTap: _isSigningIn ? null : (_selectedEngine == AnalysisEngine.local ? _continueWithLocalProfile : _continueAsGuest),
           ),
+          if (_selectedEngine == AnalysisEngine.local)
+            FutureBuilder<String?>(
+              future: _savedLocalProfile,
+              builder: (context, snapshot) => snapshot.data == null
+                  ? const SizedBox.shrink()
+                  : TextButton(
+                      onPressed: _isSigningIn ? null : _resumeLocalProfile,
+                      child: const Text('Reopen my saved local profile'),
+                    ),
+            ),
           FutureBuilder<({String uid, String receipt})?>(
             future: _pendingDeletion,
             builder: (context, pending) {

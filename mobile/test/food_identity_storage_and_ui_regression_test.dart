@@ -358,7 +358,7 @@ void main() {
 
       expect(find.byType(OnboardingScreen), findsOneWidget);
       final onboard = tester.widget<OnboardingScreen>(find.byType(OnboardingScreen));
-      expect(onboard.initialStep, 1);
+      expect(onboard.initialStep, 2);
       expect(appSettings.themePref, 'amoled');
       expect(appSettings.calmMotion, isTrue);
 
