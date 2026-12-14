@@ -285,7 +285,9 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                             builder: (context, _) {
                               final localCount = FoodRepository.instance.scans.length;
                               final serverTotal = FoodRepository.instance.serverTotalScans;
-                              final text = serverTotal != null
+                              final text = FoodRepository.instance.account.isLocalOnly
+                                  ? (localCount == 0 ? 'No saved scans yet.' : '$localCount saved on this device.')
+                                  : serverTotal != null
                                   ? t.foodHistoryServerTotalSummary(serverTotal, localCount)
                                   : localCount == 0
                                   ? t.foodHistoryNoCachedScans
@@ -577,15 +579,16 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
     final account = FoodRepository.instance.account;
     final profileState = account.state == AccountState.signedOut
         ? t.foodPillSignedOut
+        : account.isLocalOnly
+        ? 'Local profile'
         : account.isGuest
         ? t.foodPillGuest
         : account.state == AccountState.offline
         ? t.foodPillOffline
         : t.foodPillMember;
     final totalScans = FoodRepository.instance.serverTotalScans;
-    final cachedScans = FoodRepository.instance.scans.length;
-    final scanCountValue = totalScans != null ? '$totalScans' : '$cachedScans';
-    final scanLabel = totalScans != null ? t.foodPillSaved : t.foodPillCached;
+    final scanCountValue = '${FoodRepository.instance.visibleTotalScans}';
+    final scanLabel = totalScans != null || account.isLocalOnly ? t.foodPillSaved : t.foodPillCached;
     final cells = [
       (PhosphorIconsRegular.scan, scanCountValue, scanLabel),
       (PhosphorIconsRegular.userCircle, profileState, t.foodPillAccount),
