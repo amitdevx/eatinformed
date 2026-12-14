@@ -5,6 +5,7 @@ import '../models/food_contracts.dart';
 import 'catalog_lookup.dart';
 import 'food_scan_service.dart';
 import 'label_vision.dart';
+import 'local_allergen_matcher.dart';
 import 'local_nutrition_parser.dart';
 
 /// Builds an evidence-limited result. A barcode hit is a catalog reference, not a verified label.
@@ -12,7 +13,7 @@ class LocalLabelAnalyzer {
   LocalLabelAnalyzer._();
   static final instance = LocalLabelAnalyzer._();
 
-  Future<FoodScanResult> analyze(File photo) async {
+  Future<FoodScanResult> analyze(File photo, {required List<String> allergies}) async {
     final vision = await LabelVision.instance.read(photo);
     if (!vision.ocrAvailable && !vision.barcodeAvailable) {
       throw const FormatException('On-device reading is unavailable on this device.');
@@ -54,28 +55,46 @@ class LocalLabelAnalyzer {
       // Explicit codes can still be reported as unrecognized when the bundled index fails.
     }
     return fromEvidence(vision, catalog: catalog, catalogVersion: catalogVersion,
-        aliasCandidates: aliases);
+        aliasCandidates: aliases, allergies: allergies);
+  }
+
+  static String? _observedIngredientsRaw(List<ObservedLabelLine> lines) {
+    final start = lines.indexWhere((line) =>
+        RegExp(r'^\s*ingredients\b\s*:?', caseSensitive: false).hasMatch(line.text));
+    if (start < 0) return null;
+    final parts = <String>[];
+    final first = lines[start].text.replaceFirst(
+      RegExp(r'^\s*ingredients\b\s*:?\s*', caseSensitive: false), '',
+    ).trim();
+    if (first.isNotEmpty) parts.add(first);
+    var previous = lines[start];
+    for (var i = start + 1; i < lines.length && i <= start + 5; i++) {
+      final line = lines[i];
+      if (RegExp(r'^\s*(contains|may contain|nutrition|allergens?|serving size|per\s+100)\b',
+          caseSensitive: false).hasMatch(line.text)) break;
+      final nearby = previous.top != null && previous.bottom != null && line.top != null &&
+          line.top! >= previous.top! && line.top! - previous.bottom! <= 40;
+      if (!nearby && (line.block != previous.block || line.line <= previous.line)) break;
+      final value = line.text.trim();
+      if (value.isEmpty) break;
+      parts.add(value);
+      previous = line;
+    }
+    final raw = parts.join(' ').trim();
+    return raw.isEmpty ? null : raw;
   }
 
   static List<String> _observedIngredients(List<ObservedLabelLine> lines) {
-    final ingredientsLine = lines.where((line) =>
-        RegExp(r'^\s*ingredients\s*:', caseSensitive: false).hasMatch(line.text)).firstOrNull;
-    final raw = ingredientsLine?.text.replaceFirst(
-      RegExp(r'^\s*ingredients\s*:\s*', caseSensitive: false), '',
-    ).trim();
-    return raw == null || raw.isEmpty ? <String>[] : raw.split(',')
+    final raw = _observedIngredientsRaw(lines);
+    return raw == null ? <String>[] : raw.split(',')
         .map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
   }
 
   static FoodScanResult fromEvidence(LabelVisionResult vision, {Map<String, dynamic>? catalog,
-      String? catalogVersion, List<Map<String, dynamic>> aliasCandidates = const []}) {
+      String? catalogVersion, List<Map<String, dynamic>> aliasCandidates = const [],
+      List<String> allergies = const []}) {
     final observedBarcode = vision.barcodes.isEmpty ? null : vision.barcodes.first.value;
-    final ingredientsLine = vision.lines
-        .where((line) => RegExp(r'^\s*ingredients\s*:', caseSensitive: false).hasMatch(line.text))
-        .firstOrNull;
-    final ingredientsRaw = ingredientsLine?.text.replaceFirst(
-      RegExp(r'^\s*ingredients\s*:\s*', caseSensitive: false), '',
-    ).trim();
+    final ingredientsRaw = _observedIngredientsRaw(vision.lines);
     final ingredients = _observedIngredients(vision.lines);
     final additives = FoodScanService.inspectAdditives(ingredients);
     final contains = <String>[];
@@ -88,6 +107,10 @@ class LocalLabelAnalyzer {
           .map((part) => part.trim()).where((part) => part.isNotEmpty).take(20);
       (match.group(1)!.toLowerCase() == 'contains' ? contains : mayContain).addAll(values);
     }
+    final preferenceMatches = LocalAllergenMatcher.match(
+      ingredients: ingredients, preferences: allergies,
+      contains: contains, mayContain: mayContain,
+    );
     final nutrition = LocalNutritionParser.parse(vision.lines);
     final unambiguous = catalog != null && catalog['ambiguous'] != true;
     final catalogName = unambiguous ? (catalog!['productName'] as String?)?.trim() : null;
@@ -104,6 +127,7 @@ class LocalLabelAnalyzer {
       ingredients: ingredients,
       additives: [for (final entry in additives.matchedEntries) entry.name,
         ...additives.unrecognizedCodes],
+      warnings: [for (final match in preferenceMatches) match.message],
       containsStatements: contains,
       mayContainStatements: mayContain,
       allergenEvidenceStatus: contains.isNotEmpty || mayContain.isNotEmpty ? 'partial' : 'not_assessed',
@@ -125,6 +149,8 @@ class LocalLabelAnalyzer {
         ],
         if (ingredientsRaw != null && ingredientsRaw.isNotEmpty) 'ingredientsRaw': ingredientsRaw,
         if (aliasCandidates.isNotEmpty) 'ingredientAliasCandidates': aliasCandidates,
+        if (preferenceMatches.isNotEmpty)
+          'preferenceMatches': [for (final match in preferenceMatches) match.toJson()],
         ...?nutrition,
         'identity': {if (observedBarcode != null) 'barcodeRaw': observedBarcode},
         'catalogReferenceOnly': catalogName != null,

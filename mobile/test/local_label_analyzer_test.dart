@@ -40,6 +40,22 @@ void main() {
     expect(result.healthRating, isNull);
   });
 
+  test('nearby ingredient lines stop at the next declared section', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients:', 0, 0, 0, 0, 100, 18),
+        ObservedLabelLine('Oats, whey,', 0, 1, 0, 20, 120, 38),
+        ObservedLabelLine('cocoa', 0, 2, 0, 40, 80, 58),
+        ObservedLabelLine('Contains: Milk', 0, 3, 0, 60, 130, 78),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, allergies: const ['Milk']);
+    expect(result.ingredients, ['Oats', 'whey', 'cocoa']);
+    expect(result.labelDetails?['ingredientsRaw'], 'Oats, whey, cocoa');
+    expect(result.warnings, hasLength(2));
+  });
+
   test('printed allergen statements remain partial observations', () {
     const vision = LabelVisionResult(
       lines: [
@@ -49,7 +65,7 @@ void main() {
       ],
       barcodes: [], ocrAvailable: true, barcodeAvailable: true,
     );
-    final result = LocalLabelAnalyzer.fromEvidence(vision, aliasCandidates: [
+    final result = LocalLabelAnalyzer.fromEvidence(vision, allergies: const ['Milk', 'Peanuts'], aliasCandidates: [
       {'observed': 'oats', 'candidates': [
         {'name': 'oats', 'matchStatus': 'exact_candidate'}
       ]},
@@ -57,6 +73,8 @@ void main() {
     expect(result.containsStatements, ['Milk', 'Soy']);
     expect(result.mayContainStatements, ['Peanuts']);
     expect(result.allergenEvidenceStatus, 'partial');
+    expect(result.warnings, hasLength(2));
+    expect(result.labelDetails?['preferenceMatches'], hasLength(2));
     expect(result.labelDetails?['ingredientAliasCandidates'], isNotEmpty);
     expect(result.healthRating, isNull);
   });

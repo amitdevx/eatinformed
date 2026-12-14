@@ -25,5 +25,6 @@ test/catalog_manifest_test.dart
 test/food_storage_origin_test.dart
 test/hybrid_result_merge_test.dart
 test/local_label_analyzer_test.dart
+test/local_allergen_matcher_test.dart
 test/local_nutrition_parser_test.dart
 test/local_profile_isolation_test.dart

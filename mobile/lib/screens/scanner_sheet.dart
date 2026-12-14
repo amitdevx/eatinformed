@@ -431,6 +431,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     });
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGeneration = FoodRepository.instance.accountGeneration;
+    final ownerAllergies = List<String>.of(FoodRepository.instance.allergies.items);
     var effectiveUid = ownerUid;
     var effectiveGen = ownerGeneration;
 
@@ -449,7 +450,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         throw Exception(t.foodSignInRequiredScan);
       }
       if (engine != AnalysisEngine.cloud) {
-        final local = await LocalLabelAnalyzer.instance.analyze(File(path));
+        final local = await LocalLabelAnalyzer.instance.analyze(File(path), allergies: ownerAllergies);
         if (!mounted || _capturedPath != path ||
             FoodRepository.instance.account.uid != ownerUid ||
             FoodRepository.instance.accountGeneration != ownerGeneration ||
