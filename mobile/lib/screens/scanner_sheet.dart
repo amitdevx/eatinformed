@@ -474,7 +474,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
             },
           },
         );
-        if (!FoodRepository.instance.commitLocalScan(
+        if (!await FoodRepository.instance.commitLocalScan(
           result,
           expectedUid: ownerUid,
           expectedGeneration: ownerGeneration,
@@ -527,7 +527,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 if (current == null) return;
                 final status = withHybridStatus(current, 'quota_unavailable',
                   nextAvailableAt: (quota.customerQuota['nextAvailableAt'] as num?)?.toInt());
-                FoodRepository.instance.commitLocalScan(status, expectedUid: effectiveUid, expectedGeneration: effectiveGen);
+                if (!await FoodRepository.instance.commitLocalScan(status,
+                    expectedUid: effectiveUid, expectedGeneration: effectiveGen)) return;
                 submission = FoodScanSubmission(result: status, ownerUid: effectiveUid, accountGeneration: effectiveGen);
               } else {
                 final cloud = await FoodScanService.instance.submitScan(File(path));
@@ -539,7 +540,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
                 final merged = mergeHybridResult(current, cloud.result);
-                if (!FoodRepository.instance.commitLocalScan(merged,
+                if (!await FoodRepository.instance.commitLocalScan(merged,
                     expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
                   return;
                 }
@@ -557,8 +558,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 return;
               }
               final fallback = withHybridStatus(current, 'cloud_unavailable');
-              FoodRepository.instance.commitLocalScan(fallback,
-                  expectedUid: effectiveUid, expectedGeneration: effectiveGen);
+              if (!await FoodRepository.instance.commitLocalScan(fallback,
+                  expectedUid: effectiveUid, expectedGeneration: effectiveGen)) return;
               submission = FoodScanSubmission(result: fallback, ownerUid: effectiveUid, accountGeneration: effectiveGen);
             }
           }

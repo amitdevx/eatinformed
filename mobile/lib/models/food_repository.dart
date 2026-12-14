@@ -224,7 +224,7 @@ class FoodRepository extends ChangeNotifier {
   }
 
   /// Stores a genuine on-device analysis without changing verified server counts or milestones.
-  bool commitLocalScan(
+  Future<bool> commitLocalScan(
     FoodScanResult result, {
     required String expectedUid,
     required int expectedGeneration,
@@ -234,13 +234,23 @@ class FoodRepository extends ChangeNotifier {
         !_scanIdPattern.hasMatch(result.scanId)) {
       return false;
     }
+    final previousScans = List<FoodScanResult>.of(_scans);
+    final previousHydrated = Set<String>.of(_hydratedIds);
     _scans.removeWhere((scan) => scan.scanId == result.scanId);
     _scans.insert(0, result);
     _scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
     _hydratedIds.add(result.scanId);
     final evicted = _trimInMemoryScans();
     _touchScans();
-    _persistScansIncremental(upserted: [result], deletedIds: evicted);
+    final durable = await _persistScansIncremental(upserted: [result], deletedIds: evicted);
+    if (_account.uid != expectedUid || _accountGeneration != expectedGeneration) return false;
+    if (!durable) {
+      _scans..clear()..addAll(previousScans);
+      _hydratedIds..clear()..addAll(previousHydrated);
+      _touchScans();
+      notifyListeners();
+      throw StateError('Could not save this scan on the device. Keep the photo and retry.');
+    }
     notifyListeners();
     return true;
   }
@@ -611,7 +621,7 @@ class FoodRepository extends ChangeNotifier {
 
   /// Incrementally persists only changed/added/deleted scan items and updates the
   /// compact index only after durable disk writes succeed for the active generation (PC-018, D7-013, D7-014).
-  void _persistScansIncremental({
+  Future<bool> _persistScansIncremental({
     Iterable<FoodScanResult> upserted = const [],
     Iterable<String> deletedIds = const [],
     bool forceIndexWrite = false,
@@ -632,7 +642,8 @@ class FoodRepository extends ChangeNotifier {
     final epoch = _historyEpoch;
     final summaries = List<FoodScanResult>.of(_scans);
 
-    _queueStorage(() async {
+    var durable = false;
+    return _queueStorage(() async {
       if (generation != _accountGeneration) return;
       final prefs = await SharedPreferences.getInstance();
       if (generation != _accountGeneration) return;
@@ -662,6 +673,7 @@ class FoodRepository extends ChangeNotifier {
             ..addAll(nextSigs);
         }
       }
+      durable = true;
       if (generation == _accountGeneration) {
         final epochKey = _key('food_history_epoch', uid);
         if (epoch != null && prefs.getInt(epochKey) != epoch && !await prefs.setInt(epochKey, epoch)) {
@@ -679,11 +691,12 @@ class FoodRepository extends ChangeNotifier {
           notifyListeners();
         }
       }
-    }).catchError((Object _) {
+    }).then((_) => durable).catchError((Object _) {
       if (generation == _accountGeneration && _storagePersistenceError == null) {
         _storagePersistenceError = 'Could not save scan cache locally on this device.';
         notifyListeners();
       }
+      return durable;
     });
   }
 
