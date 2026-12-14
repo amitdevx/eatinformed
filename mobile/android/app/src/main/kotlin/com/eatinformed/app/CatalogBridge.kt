@@ -28,7 +28,7 @@ object CatalogBridge {
                 result.success(null)
                 return@setMethodCallHandler
             }
-            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion")) {
+            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion", "attribution")) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -42,6 +42,9 @@ object CatalogBridge {
                         CatalogInstaller.space(context, catalog)
                     } else if (method == "installedRelease") {
                         CatalogInstaller.installedRelease(catalog.parentFile!!)
+                    } else if (method == "attribution") {
+                        File(catalog.parentFile, "active.attribution").takeIf { it.isFile && it.length() in 1L..8192L }
+                            ?.readText(Charsets.UTF_8)
                     } else if (method == "install") {
                         cancelled.set(false)
                         CatalogInstaller.install(

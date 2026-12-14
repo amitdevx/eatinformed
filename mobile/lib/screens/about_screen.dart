@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import '../services/eatinformed_urls.dart';
+import '../services/catalog_lookup.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -53,12 +54,12 @@ class AboutScreen extends StatelessWidget {
       (
         PhosphorIconsRegular.leaf,
         'Ingredient reference',
-        'Search bundled ingredient names, label codes and categories.',
+        'Search label codes and categories, with optional downloaded catalog references.',
       ),
       (
         PhosphorIconsRegular.calculator,
         'Food label analysis',
-        'Capture or select a label photo for server analysis.',
+        'Capture or select a label photo for the analysis mode selected in Settings.',
       ),
       (
         PhosphorIconsRegular.shieldCheck,
@@ -66,6 +67,7 @@ class AboutScreen extends StatelessWidget {
         'Automated analysis can miss information and does not establish allergen safety.',
       ),
     ]),
+    _catalogCredit(gc),
     const SizedBox(height: 22),
     Text(
       'EatInformed — The 5-Second Grocery Aisle Decision',
@@ -81,6 +83,30 @@ class AboutScreen extends StatelessWidget {
     const SizedBox(height: 16),
     _credits(gc),
   ];
+
+  Future<({String version, String attribution})?> _installedCatalogCredit() async {
+    final release = await CatalogLookup.instance.installedRelease;
+    if (release == null) return null;
+    final attribution = await CatalogLookup.instance.attribution;
+    if (attribution == null || attribution.trim().isEmpty) return null;
+    return (version: release.version, attribution: attribution.trim());
+  }
+
+  Widget _catalogCredit(AppColors gc) => FutureBuilder<({String version, String attribution})?>(
+    future: _installedCatalogCredit(),
+    builder: (context, snapshot) {
+      final credit = snapshot.data;
+      if (credit == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _sectionLabel(gc, 'Offline catalog · ${credit.version}'),
+          const SizedBox(height: 8),
+          Text(credit.attribution, style: AppTheme.f(12, color: gc.textSecondary, height: 1.5)),
+        ]),
+      );
+    },
+  );
 
   Widget _sectionLabel(AppColors gc, String label) => Text(
     label.toUpperCase(),
