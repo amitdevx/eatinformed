@@ -108,6 +108,14 @@ class FoodRepository extends ChangeNotifier {
   int get historyGeneration => _historyGeneration;
   int? get historyEpoch => _historyEpoch;
   int? get serverTotalScans => _serverTotalScans;
+  /// Remote totals exclude scans that have never been uploaded from this owner.
+  int get visibleTotalScans {
+    final remote = _serverTotalScans;
+    if (remote == null) return _scans.length;
+    final deviceOnly = _scans.where((scan) => scan.isDeviceOnly && scan.remoteScanId == null).length;
+    final combined = remote + deviceOnly;
+    return combined > _scans.length ? combined : _scans.length;
+  }
   int? get serverLifetimeScans => _serverLifetimeScans;
 
   void advanceHistoryGeneration() {

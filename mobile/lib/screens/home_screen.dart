@@ -95,10 +95,14 @@ class HomeScreen extends StatelessWidget {
               children: [
                 HomeFolder(
                   title: t.foodScanHistory,
-                  detail: FoodRepository.instance.serverTotalScans != null
-                      ? (FoodRepository.instance.serverTotalScans == 0
+                  detail: FoodRepository.instance.account.isLocalOnly
+                      ? (FoodRepository.instance.visibleTotalScans == 0
                             ? 'No saved scans yet'
-                            : '${FoodRepository.instance.serverTotalScans} ${FoodRepository.instance.serverTotalScans == 1 ? 'saved product' : 'saved products'}')
+                            : '${FoodRepository.instance.visibleTotalScans} saved locally')
+                      : FoodRepository.instance.serverTotalScans != null
+                      ? (FoodRepository.instance.visibleTotalScans == 0
+                            ? 'No saved scans yet'
+                            : '${FoodRepository.instance.visibleTotalScans} ${FoodRepository.instance.visibleTotalScans == 1 ? 'saved product' : 'saved products'}')
                       : (FoodRepository.instance.scans.isEmpty
                             ? 'Open to sync scan history'
                             : '${FoodRepository.instance.scans.length} cached locally · Open to sync'),
@@ -177,7 +181,7 @@ class HomeScreen extends StatelessWidget {
                 builder: (context, _) => Semantics(
                   button: true,
                   label:
-                      '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length} saved food scans',
+                      '${FoodRepository.instance.visibleTotalScans} saved food scans',
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                     decoration: BoxDecoration(
@@ -191,7 +195,7 @@ class HomeScreen extends StatelessWidget {
                         Icon(PhosphorIconsRegular.scan, size: 15, color: gc.accent),
                         const SizedBox(width: 6),
                         Text(
-                          '${FoodRepository.instance.serverTotalScans ?? FoodRepository.instance.scans.length}',
+                          '${FoodRepository.instance.visibleTotalScans}',
                           style: AppTheme.f(14, weight: FontWeight.w800, color: gc.text),
                         ),
                       ],

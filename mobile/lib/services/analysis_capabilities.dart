@@ -62,7 +62,8 @@ class AnalysisCapabilities {
   final bool sessionVerified;
   final bool quotaAvailable;
 
-  bool get canAnalyzeLocally => engine != AnalysisEngine.cloud && catalogReady && ocrSupported;
+  /// A missing catalog limits reference matches, but observed label text still works offline.
+  bool get canAnalyzeLocally => engine != AnalysisEngine.cloud && ocrSupported;
   bool get canAnalyzeInCloud => engine != AnalysisEngine.local && connected && sessionVerified && quotaAvailable;
   bool get needsCatalogSetup => engine != AnalysisEngine.cloud && !catalogReady;
   bool get canOfferHybridEnhancement => engine == AnalysisEngine.hybrid && canAnalyzeInCloud;

@@ -12,7 +12,7 @@ void main() {
       quotaAvailable: true,
     );
     expect(local.canAnalyzeInCloud, isFalse);
-    expect(local.canAnalyzeLocally, isFalse);
+    expect(local.canAnalyzeLocally, isTrue);
     expect(local.needsCatalogSetup, isTrue);
   });
 
