@@ -5,6 +5,7 @@ import '../../models/food_contracts.dart';
 import '../../services/analysis_capabilities.dart';
 import '../../services/catalog_lookup.dart';
 import '../../services/catalog_updater.dart';
+import '../../services/catalog_sync_schedule.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 
@@ -86,6 +87,11 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
 }
 
 Future<void> showCatalogSyncSheet(BuildContext context) async {
+  final schedule = await CatalogSyncSchedule.instance.read();
+  if (!context.mounted) return;
+  var enabled = schedule.enabled;
+  var days = schedule.days;
+  var wifiOnly = schedule.wifiOnly;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -99,6 +105,41 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Catalog sync', style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text)),
             const SizedBox(height: 8),
+            Text('Automatic checks run approximately every $days days. The catalog is public reference data; personal records are never uploaded.',
+                style: AppTheme.f(13, color: gc.textSecondary)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Automatic checks'),
+              value: enabled,
+              onChanged: (value) async {
+                await CatalogSyncSchedule.instance.set(enabled: value, days: days, wifiOnly: wifiOnly);
+                if (sheetContext.mounted) setSheetState(() => enabled = value);
+              },
+            ),
+            if (enabled) ...[
+              DropdownButtonFormField<int>(
+                initialValue: days,
+                decoration: const InputDecoration(labelText: 'Check interval'),
+                items: [for (final interval in CatalogSyncSchedule.intervals)
+                  DropdownMenuItem(value: interval, child: Text('$interval ${interval == 1 ? 'day' : 'days'}'))],
+                onChanged: (value) async {
+                  if (value == null) return;
+                  await CatalogSyncSchedule.instance.set(enabled: enabled, days: value, wifiOnly: wifiOnly);
+                  if (sheetContext.mounted) setSheetState(() => days = value);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Wi-Fi only'),
+                value: wifiOnly,
+                onChanged: (value) async {
+                  await CatalogSyncSchedule.instance.set(enabled: enabled, days: days, wifiOnly: value);
+                  if (sheetContext.mounted) setSheetState(() => wifiOnly = value);
+                },
+              ),
+            ],
+            Text('Last check: ${schedule.lastCheckedAt == null ? 'Never' : schedule.lastCheckedAt!.toLocal()} · ${schedule.lastStatus}',
+                style: AppTheme.f(12, color: gc.textTertiary)),
             FutureBuilder<({String version, DateTime publishedAt})?>(
               future: CatalogLookup.instance.installedRelease,
               builder: (context, snapshot) => Text(

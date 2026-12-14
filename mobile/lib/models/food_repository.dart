@@ -223,7 +223,9 @@ class FoodRepository extends ChangeNotifier {
   }) {
     if (_account.uid != expectedUid || _accountGeneration != expectedGeneration ||
         result.storageOrigin != 'device' || result.isLocalImport || result.isFixture ||
-        !_scanIdPattern.hasMatch(result.scanId)) return false;
+        !_scanIdPattern.hasMatch(result.scanId)) {
+      return false;
+    }
     _scans.removeWhere((scan) => scan.scanId == result.scanId);
     _scans.insert(0, result);
     _scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));

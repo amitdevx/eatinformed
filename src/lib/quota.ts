@@ -9,7 +9,11 @@ import type { Identity } from './request';
 export const GUEST_QUOTA_LIMIT = 4;
 export const GUEST_WINDOW_MS = 3_600_000;
 const configuredMemberLimit = process.env.MEMBER_QUOTA_LIMIT;
-export const MEMBER_QUOTA_LIMIT = configuredMemberLimit === undefined ? 50 : Number(configuredMemberLimit);
+const parsedMemberLimit = configuredMemberLimit === undefined ? 50 : Number(configuredMemberLimit);
+if (!Number.isSafeInteger(parsedMemberLimit) || parsedMemberLimit < 1 || parsedMemberLimit > 1000) {
+  throw new Error('MEMBER_QUOTA_LIMIT must be an integer between 1 and 1000.');
+}
+export const MEMBER_QUOTA_LIMIT = parsedMemberLimit;
 export const MEMBER_WINDOW_MS = 86_400_000;
 export const GUEST_ATTEMPT_LIMIT = 12;
 export const MEMBER_ATTEMPT_LIMIT = Math.max(MEMBER_QUOTA_LIMIT * 2, 100);

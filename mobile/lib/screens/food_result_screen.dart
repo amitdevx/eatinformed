@@ -287,6 +287,21 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
               eyebrow: 'EATINFORMED',
               onBack: () => Navigator.of(context).pop(),
               children: [
+                if (result.analysisEngine == 'hybrid' && result.labelDetails?['hybridStatus'] != 'enhanced') ...[
+                  SoftCard(
+                    radius: 18,
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      result.labelDetails?['hybridStatus'] == 'quota_unavailable'
+                          ? 'Saved the local result. Cloud allowance is unavailable; try again after it resets.'
+                          : result.labelDetails?['hybridStatus'] == 'cloud_unavailable'
+                          ? 'Saved the local result. Cloud assistance was unavailable.'
+                          : 'Saved the local result without cloud assistance.',
+                      style: AppTheme.body(13, color: gc.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.cardGap),
+                ],
                 // 1. Compact Header Card
                 _ProductHeaderCard(
                   result: result,
@@ -373,7 +388,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                       builder: (_) => FoodCompareScreen(primaryScan: result),
                     ),
                   ),
-                  onEnrichPanel: _enriching ? null : _handleEnrichPanel,
+                  onEnrichPanel: _enriching || result.analysisEngine != 'cloud' ? null : _handleEnrichPanel,
                 ),
               ],
             ),

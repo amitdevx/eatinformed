@@ -752,7 +752,7 @@ class FoodAuthService {
     if (previousUid == 'guest-local') {
       final previousEngine = prefs.getString('food_analysis_engine_guest-local');
       if (previousEngine == 'hybrid' &&
-          !await prefs.setString('food_analysis_engine_$uid', previousEngine)) {
+          !await prefs.setString('food_analysis_engine_$uid', 'hybrid')) {
         throw StateError('Could not preserve the guest analysis preference.');
       }
     }

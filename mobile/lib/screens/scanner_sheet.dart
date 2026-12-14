@@ -81,7 +81,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     try {
       final engine = await AnalysisPreference.instance.read();
       if (!mounted || uid != FoodRepository.instance.account.uid ||
-          generation != FoodRepository.instance.accountGeneration) return;
+          generation != FoodRepository.instance.accountGeneration) {
+        return;
+      }
       setState(() {
         _engine = engine;
         _quota = null;
@@ -451,7 +453,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         if (!mounted || _capturedPath != path ||
             FoodRepository.instance.account.uid != ownerUid ||
             FoodRepository.instance.accountGeneration != ownerGeneration ||
-            await AnalysisPreference.instance.read() != engine) return;
+            await AnalysisPreference.instance.read() != engine) {
+          return;
+        }
         final durablePath = await FoodAccountMedia.persistScanPanelEvidence(
           uid: ownerUid,
           scanId: local.scanId,
@@ -473,7 +477,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           result,
           expectedUid: ownerUid,
           expectedGeneration: ownerGeneration,
-        )) return;
+        )) {
+          return;
+        }
         submission = FoodScanSubmission(result: result, ownerUid: ownerUid, accountGeneration: ownerGeneration);
         if (engine == AnalysisEngine.hybrid && mounted) {
           final consent = await showDialog<bool>(
@@ -490,7 +496,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           if (!mounted || _capturedPath != path ||
               FoodRepository.instance.account.uid != ownerUid ||
               FoodRepository.instance.accountGeneration != ownerGeneration ||
-              await AnalysisPreference.instance.read() != engine) return;
+              await AnalysisPreference.instance.read() != engine) {
+            return;
+          }
           if (consent == true) {
             try {
               if (FoodRepository.instance.account.isGuest) {
@@ -499,7 +507,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                     FoodRepository.instance.account.isGuest &&
                     FoodRepository.instance.account.uid != 'guest-local';
                 if (!adopted && (FoodRepository.instance.account.uid != ownerUid ||
-                    FoodRepository.instance.accountGeneration != ownerGeneration)) return;
+                    FoodRepository.instance.accountGeneration != ownerGeneration)) {
+                  return;
+                }
               }
               effectiveUid = FoodRepository.instance.account.uid;
               effectiveGen = FoodRepository.instance.accountGeneration;
@@ -507,7 +517,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
               if (!mounted || _capturedPath != path ||
                   FoodRepository.instance.account.uid != effectiveUid ||
                   FoodRepository.instance.accountGeneration != effectiveGen ||
-                  await AnalysisPreference.instance.read() != engine) return;
+                  await AnalysisPreference.instance.read() != engine) {
+                return;
+              }
               final remaining = quota.customerQuota['remaining'];
               if (remaining is! num || remaining <= 0 || quota.attemptThrottle?['blocked'] == true) {
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
@@ -520,12 +532,16 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 final cloud = await FoodScanService.instance.submitScan(File(path));
                 if (!mounted || FoodRepository.instance.account.uid != effectiveUid ||
                     FoodRepository.instance.accountGeneration != effectiveGen ||
-                    await AnalysisPreference.instance.read() != engine) return;
+                    await AnalysisPreference.instance.read() != engine) {
+                  return;
+                }
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
                 final merged = mergeHybridResult(current, cloud.result);
                 if (!FoodRepository.instance.commitLocalScan(merged,
-                    expectedUid: effectiveUid, expectedGeneration: effectiveGen)) return;
+                    expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
+                  return;
+                }
                 FoodRepository.instance.updateServerScanCounts(
                   totalScans: cloud.totalScans, lifetimeScans: cloud.lifetimeScans);
                 submission = FoodScanSubmission(result: merged, ownerUid: effectiveUid, accountGeneration: effectiveGen,
@@ -536,7 +552,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
             } catch (_) {
               final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
               if (current == null || FoodRepository.instance.account.uid != effectiveUid ||
-                  FoodRepository.instance.accountGeneration != effectiveGen) return;
+                  FoodRepository.instance.accountGeneration != effectiveGen) {
+                return;
+              }
               final fallback = withHybridStatus(current, 'cloud_unavailable');
               FoodRepository.instance.commitLocalScan(fallback,
                   expectedUid: effectiveUid, expectedGeneration: effectiveGen);

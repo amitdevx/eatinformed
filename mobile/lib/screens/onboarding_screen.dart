@@ -1114,12 +1114,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               label: 'Check for catalog',
               iconData: PhosphorIconsRegular.downloadSimple,
               onTap: _isSigningIn ? null : () async {
+                final messenger = ScaffoldMessenger.of(context);
                 setState(() => _isSigningIn = true);
                 try {
                   await CatalogUpdater.instance.checkAndUpdate();
                   if (mounted) setState(() => _catalogReady = CatalogLookup.instance.ready);
                 } catch (error) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Catalog check failed: $error')));
+                  if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text('Catalog check failed: $error')));
                 } finally {
                   if (mounted) setState(() => _isSigningIn = false);
                 }
