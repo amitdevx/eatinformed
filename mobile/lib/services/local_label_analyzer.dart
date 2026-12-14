@@ -125,7 +125,8 @@ class LocalLabelAnalyzer {
     final random = Random.secure();
     final scanId = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     final now = DateTime.now();
-    if (vision.lines.isEmpty && catalogName == null) {
+    final usefulText = ingredients.isNotEmpty || nutrition != null || contains.isNotEmpty || mayContain.isNotEmpty;
+    if (!usefulText && catalogName == null) {
       throw const FormatException('No readable label or exact catalog match was found. Retake the photo.');
     }
     return FoodScanResult(

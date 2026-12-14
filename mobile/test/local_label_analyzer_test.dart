@@ -26,10 +26,37 @@ void main() {
     expect(result.scanId, matches(RegExp(r'^[a-f0-9]{64}$')));
   });
 
-  test('ambiguous catalog candidates do not name the product', () {
+  test('section heading alone cannot produce an unidentified-label result', () {
     const vision = LabelVisionResult(
       lines: [ObservedLabelLine('Nutrition facts', 0, 0, null, null, null, null)],
       barcodes: [],
+      ocrAvailable: true,
+      barcodeAvailable: true,
+    );
+    expect(() => LocalLabelAnalyzer.fromEvidence(vision), throwsFormatException);
+  });
+
+  test('exact barcode catalog match is labeled as a reference without OCR fields', () {
+    const vision = LabelVisionResult(
+      lines: [],
+      barcodes: [ObservedBarcode('0000360054002', 32)],
+      ocrAvailable: true,
+      barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, catalog: {
+      'productName': 'Catalog oats', 'observedBarcode': '0000360054002',
+    });
+    expect(result.productName, 'Catalog oats');
+    expect(result.labelDetails?['catalogReferenceOnly'], isTrue);
+    expect(result.labelDetails?['coverage']['ingredients'], 'not_assessed');
+    expect(result.labelDetails?['coverage']['nutrition'], 'not_assessed');
+    expect(result.allergenEvidenceStatus, 'not_assessed');
+  });
+
+  test('ambiguous barcode candidate needs other observed label evidence', () {
+    const vision = LabelVisionResult(
+      lines: [ObservedLabelLine('Ingredients: oats', 0, 0, null, null, null, null)],
+      barcodes: [ObservedBarcode('0000360054002', 32)],
       ocrAvailable: true,
       barcodeAvailable: true,
     );
@@ -77,5 +104,28 @@ void main() {
     expect(result.labelDetails?['preferenceMatches'], hasLength(2));
     expect(result.labelDetails?['ingredientAliasCandidates'], isNotEmpty);
     expect(result.healthRating, isNull);
+  });
+
+  test('nutrition geometry stays in observed units and basis with cell provenance', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Per 100 g', 0, 0, 110, 0, 195, 16),
+        ObservedLabelLine('Per serving', 0, 1, 215, 0, 300, 16),
+        ObservedLabelLine('Energy', 1, 0, 0, 30, 80, 46),
+        ObservedLabelLine('240 kcal', 1, 1, 110, 30, 195, 46),
+        ObservedLabelLine('120 kcal', 1, 2, 215, 30, 300, 46),
+        ObservedLabelLine('Protein', 2, 0, 0, 56, 80, 72),
+        ObservedLabelLine('8 g', 2, 1, 110, 56, 195, 72),
+        ObservedLabelLine('4 g', 2, 2, 215, 56, 300, 72),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision);
+    final table = (result.labelDetails?['nutritionTables'] as List).single as Map;
+    expect((table['columns'] as List).map((column) => (column as Map)['basis']), ['per100g', 'serving']);
+    expect((table['rows'] as List).first['cells'], {'c1': '240 kcal', 'c2': '120 kcal'});
+    final provenance = result.labelDetails?['nutritionCellProvenance'] as Map;
+    expect(provenance['n1'], {'c1': 'observed_label', 'c2': 'observed_label'});
+    expect(result.nutrition, isEmpty); // The shared calculator interprets the structured V2 table.
   });
 }
