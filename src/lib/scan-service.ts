@@ -11,6 +11,7 @@ import { enrichAnalysisWithLabelDetails } from './label/build-label-details';
 import { isNimConfigured } from '@/ai/nim';
 import { ProductAnalysisOutputSchema } from '@/ai/flows/product-analysis-types';
 import { analyzeProduct } from '@/ai/flows/product-analysis';
+import { requireGuestAbuseSignal } from './abuse-signal';
 
 export type RetryDisposition = 'same_key' | 'new_attempt' | 'wait_quota' | 'reauth';
 
@@ -59,6 +60,7 @@ export function createScanHandler(analyze = analyzeProduct) {
     try {
       checkOrigin(request);
       identity = await authenticate(request);
+      if (identity.isGuest) requireGuestAbuseSignal(request);
       mark('authentication');
       stage = 'validation';
       const parsed = z.object({ image: z.string() }).strict().safeParse(await readJson(request));
@@ -93,7 +95,8 @@ export function createScanHandler(analyze = analyzeProduct) {
       }
       mark('validation');
       stage = 'quota';
-      const reservation = await store.reserve(identity, key, createHash('sha256').update(parsed.data.image).digest('hex'));
+      const reservation = await store.reserve(identity, key,
+        createHash('sha256').update(parsed.data.image).digest('hex'));
       mark('quota');
       if (reservation.replay) {
         return NextResponse.json(

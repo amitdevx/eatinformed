@@ -11,6 +11,7 @@ import { enrichAnalysisWithLabelDetails, MAX_PANELS_PER_SCAN, MAX_SERVINGS_PER_S
 import { getScanStore } from './quota';
 import { authenticate, checkOrigin, readJson, type Identity } from './request';
 import { apiFailure } from './scan-service';
+import { requireGuestAbuseSignal } from './abuse-signal';
 
 const EnrichRequestSchema = z.object({
   baseScanId: z.string().regex(/^[a-f0-9]{64}$/),
@@ -31,6 +32,7 @@ export function createEnrichHandler(analyze = analyzeProduct) {
     try {
       checkOrigin(request);
       identity = await authenticate(request);
+      if (identity.isGuest) requireGuestAbuseSignal(request);
       stage = 'validation';
       const parsed = EnrichRequestSchema.safeParse(await readJson(request));
       if (!parsed.success) {

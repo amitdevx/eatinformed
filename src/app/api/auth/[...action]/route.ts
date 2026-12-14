@@ -10,6 +10,7 @@ import { consumeGoogleAuthChallenge, issueGoogleAuthChallenge } from '@/lib/goog
 import { ensureGoogleProfile } from '@/lib/google-profile';
 import { getNimHealth, isNimConfigured } from '@/ai/nim';
 import { Timestamp } from 'firebase-admin/firestore';
+import { requireGuestAbuseSignal, trustedClientAbuseSignal } from '@/lib/abuse-signal';
 
 type Context = { params: Promise<{ action?: string[] }> };
 const mobileSchema = z.discriminatedUnion('type', [
@@ -21,9 +22,7 @@ const mobileSchema = z.discriminatedUnion('type', [
 ]);
 async function limitGuestCreation(request: NextRequest) {
   if (!adminDb) throw new ApiError(503, 'auth_unavailable', 'Authentication is temporarily unavailable.');
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',').map(value => value.trim()).filter(Boolean);
-    const address = request.headers.get('x-real-ip')?.trim() || forwarded?.at(-1) || 'unknown';
-  const ref = adminDb.collection('guestRateLimits').doc(createHash('sha256').update(address).digest('hex'));
+  const ref = adminDb.collection('guestRateLimits').doc(requireGuestAbuseSignal(request));
   const now = Date.now(), windowMs = 15 * 60 * 1000, maxGuests = 5;
   await adminDb.runTransaction(async tx => {
     const snapshot = await tx.get(ref);
@@ -49,9 +48,11 @@ export async function POST(request: NextRequest, context: Context) {
       const input = z.object({}).strict().safeParse(await readJson(request, 1024));
       if (!input.success) throw new ApiError(400, 'invalid_input', 'Invalid Google sign-in challenge request.');
       const identity = request.headers.has('authorization') ? await authenticate(request) : null;
-      const forwarded = request.headers.get('x-forwarded-for')?.split(',').map(value => value.trim()).filter(Boolean);
-      const clientAddress = request.headers.get('x-real-ip')?.trim() || forwarded?.at(-1) || null;
-      const nonce = await issueGoogleAuthChallenge(adminDb, identity, clientAddress);
+      const clientSignal = trustedClientAbuseSignal(request);
+      if (!identity && !clientSignal && process.env.NODE_ENV === 'production') {
+        throw new ApiError(503, 'auth_unavailable', 'Sign-in is temporarily unavailable.');
+      }
+      const nonce = await issueGoogleAuthChallenge(adminDb, identity, clientSignal);
       return NextResponse.json({ status: 'success', nonce }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (action[0] === 'logout') {

@@ -12,6 +12,35 @@ import { analyzeProduct, isRetryableAnalysisError } from '../src/ai/flows/produc
 import { ApiError } from '../src/lib/api-error';
 import { classifyRetryDisposition } from '../src/lib/scan-service';
 import { POST } from '../src/app/api/scan/route';
+import { trustedClientAbuseSignal } from '../src/lib/abuse-signal';
+
+test('abuse signal uses only a trusted proxy address and a server key', () => {
+  const mutableEnv = process.env as Record<string, string | undefined>;
+  const before = { vercel: mutableEnv.VERCEL, key: mutableEnv.ABUSE_SIGNAL_KEY };
+  const request = new NextRequest('https://eatinformed.amitdevx.me/api/scan', {
+    headers: { 'x-forwarded-for': '203.0.113.10, 10.0.0.1', 'x-real-ip': '198.51.100.2' },
+  });
+  try {
+    mutableEnv.ABUSE_SIGNAL_KEY = 'test-only-32-byte-server-abuse-signal-key';
+    delete mutableEnv.VERCEL;
+    assert.equal(trustedClientAbuseSignal(request), null);
+    mutableEnv.VERCEL = '1';
+    const signal = trustedClientAbuseSignal(request);
+    assert.match(signal || '', /^[a-f0-9]{64}$/);
+    assert.ok(!signal?.includes('203.0.113.10'));
+    const other = new NextRequest('https://eatinformed.amitdevx.me/api/scan', {
+      headers: { 'x-forwarded-for': '203.0.113.11', 'x-real-ip': '203.0.113.10' },
+    });
+    assert.notEqual(trustedClientAbuseSignal(other), signal);
+    mutableEnv.ABUSE_SIGNAL_KEY = 'too-short';
+    assert.equal(trustedClientAbuseSignal(request), null);
+  } finally {
+    if (before.vercel === undefined) delete mutableEnv.VERCEL;
+    else mutableEnv.VERCEL = before.vercel;
+    if (before.key === undefined) delete mutableEnv.ABUSE_SIGNAL_KEY;
+    else mutableEnv.ABUSE_SIGNAL_KEY = before.key;
+  }
+});
 
 test('guest hour and member day expire each event independently', () => {
   const now = 10_000_000;
