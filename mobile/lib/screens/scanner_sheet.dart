@@ -560,6 +560,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 }
                 submission = FoodScanSubmission(result: status, ownerUid: effectiveUid, accountGeneration: effectiveGen);
             } else {
+              if (!mounted) return;
               final consent = await _askHybridUploadConsent(context);
               if (!mounted || _capturedPath != path ||
                   FoodRepository.instance.account.uid != effectiveUid ||

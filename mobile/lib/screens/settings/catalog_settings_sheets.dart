@@ -102,8 +102,10 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
                 try {
                   await AnalysisPreference.instance.set(engine);
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
-                } catch (error) {
-                  _feedback(sheetContext, 'Could not change analysis mode. Your previous choice is still active.');
+                } catch (_) {
+                  if (sheetContext.mounted) {
+                    _feedback(sheetContext, 'Could not change analysis mode. Your previous choice is still active.');
+                  }
                 }
               },
             ),
@@ -156,7 +158,9 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                     final latest = await CatalogSyncSchedule.instance.read();
                     if (sheetContext.mounted) setSheetState(() { enabled = !enabled; status = latest; });
                   } catch (_) {
-                    _feedback(sheetContext, 'Could not save the catalog schedule. Try again.');
+                    if (sheetContext.mounted) {
+                      _feedback(sheetContext, 'Could not save the catalog schedule. Try again.');
+                    }
                   }
                 },
               ),
@@ -168,7 +172,9 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                     final latest = await CatalogSyncSchedule.instance.read();
                     if (sheetContext.mounted) setSheetState(() { wifiOnly = !wifiOnly; status = latest; });
                   } catch (_) {
-                    _feedback(sheetContext, 'Could not save the Wi-Fi preference. Try again.');
+                    if (sheetContext.mounted) {
+                      _feedback(sheetContext, 'Could not save the Wi-Fi preference. Try again.');
+                    }
                   }
                 },
               ),
@@ -187,7 +193,9 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                         final latest = await CatalogSyncSchedule.instance.read();
                         if (sheetContext.mounted) setSheetState(() { days = interval; status = latest; });
                       } catch (_) {
-                        _feedback(sheetContext, 'Could not save the check interval. Try again.');
+                        if (sheetContext.mounted) {
+                          _feedback(sheetContext, 'Could not save the check interval. Try again.');
+                        }
                       }
                     },
                   ),
@@ -236,11 +244,15 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                           if (!confirmed || !sheetContext.mounted) return;
                           try {
                             await CatalogLookup.instance.removeDownloadedCatalog();
-                            if (sheetContext.mounted) setSheetState(() {
-                              installed = CatalogLookup.instance.installedRelease;
-                            });
+                            if (sheetContext.mounted) {
+                              setSheetState(() {
+                                installed = CatalogLookup.instance.installedRelease;
+                              });
+                            }
                           } catch (_) {
-                            _feedback(sheetContext, 'Could not remove the catalog. Try again.');
+                            if (sheetContext.mounted) {
+                              _feedback(sheetContext, 'Could not remove the catalog. Try again.');
+                            }
                           }
                         },
                       ),
@@ -265,10 +277,12 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                     try {
                       await updater.checkAndUpdate();
                       final latest = await CatalogSyncSchedule.instance.read();
-                      if (sheetContext.mounted) setSheetState(() {
-                        status = latest;
-                        installed = CatalogLookup.instance.installedRelease;
-                      });
+                      if (sheetContext.mounted) {
+                        setSheetState(() {
+                          status = latest;
+                          installed = CatalogLookup.instance.installedRelease;
+                        });
+                      }
                     } catch (_) {
                       // CatalogProgressView displays the sanitized failure.
                     }

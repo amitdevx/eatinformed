@@ -359,11 +359,15 @@ class _ConnectionDiagnosticsSheetState extends State<_ConnectionDiagnosticsSheet
         FutureBuilder<List<({String label, String host, String result})>>(
           future: _probe,
           builder: (context, snapshot) {
-            if (snapshot.hasError) return Text('Checks could not complete.',
-                style: AppTheme.f(12, color: gc.textSecondary));
+            if (snapshot.hasError) {
+              return Text('Checks could not complete.',
+                  style: AppTheme.f(12, color: gc.textSecondary));
+            }
             final rows = snapshot.data;
-            if (rows == null) return Text('Checking DNS, TLS and HTTP…',
-                style: AppTheme.f(12, color: gc.textSecondary));
+            if (rows == null) {
+              return Text('Checking DNS, TLS and HTTP…',
+                  style: AppTheme.f(12, color: gc.textSecondary));
+            }
             return OptionGroup([
               for (final row in rows)
                 OptionItem(row.label, onTap: () {},

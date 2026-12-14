@@ -181,8 +181,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         await _acceptAccountChoice(account.uid);
       }
     } catch (_) {
-      if (mounted) showNotchToast(context, 'Could not create a local profile. Please retry.',
-          icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
+      if (mounted) {
+        showNotchToast(context, 'Could not create a local profile. Please retry.',
+            icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
+      }
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -195,8 +197,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       final account = await FoodAuthService.instance.resumeLocalOnlyProfile();
       if (mounted) await _acceptAccountChoice(account.uid);
     } catch (_) {
-      if (mounted) showNotchToast(context, 'Could not reopen the local profile. Please retry.',
-          icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
+      if (mounted) {
+        showNotchToast(context, 'Could not reopen the local profile. Please retry.',
+            icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
+      }
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }

@@ -42,11 +42,15 @@ bool _conflicts(FoodScanResult local, FoodScanResult cloud) {
   final localBarcode = _barcode(local);
   final cloudBarcode = _barcode(cloud);
   if (localBarcode != null && cloudBarcode != null &&
-      localBarcode.padLeft(14, '0') != cloudBarcode.padLeft(14, '0')) return true;
+      localBarcode.padLeft(14, '0') != cloudBarcode.padLeft(14, '0')) {
+    return true;
+  }
   final localBasis = _nutritionBasis(local);
   final cloudBasis = _nutritionBasis(cloud);
   if (localBasis.isNotEmpty && cloudBasis.isNotEmpty &&
-      localBasis.intersection(cloudBasis).isEmpty) return true;
+      localBasis.intersection(cloudBasis).isEmpty) {
+    return true;
+  }
   final localCatalogName = local.labelDetails?['catalogReferenceOnly'] == true
       ? local.productName.trim().toLowerCase() : '';
   final cloudName = cloud.productName.trim().toLowerCase();

@@ -42,7 +42,7 @@ class CatalogSyncSchedule {
     final write = _modeWrites.then((_) async {
       await _channel.invokeMethod<Map<Object?, Object?>>('activeMode', {'mode': mode});
     });
-    _modeWrites = write.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _modeWrites = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     await write;
   }
 

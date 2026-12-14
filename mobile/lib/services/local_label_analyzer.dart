@@ -194,7 +194,7 @@ class LocalLabelAnalyzer {
         ...?nutrition,
         'identity': {
           'barcodeRaw': ?observedBarcode,
-          if (matchedBarcode != null) 'catalogMatchedBarcode': matchedBarcode,
+          'catalogMatchedBarcode': ?matchedBarcode,
           'barcodesObserved': [for (final barcode in vision.barcodes) barcode.value],
         },
         'catalogReferenceOnly': catalogName != null,
