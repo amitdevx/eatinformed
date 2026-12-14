@@ -171,7 +171,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       });
     }
     try {
-      final total = scan.isLocalImport ? null : await FoodScanService.instance.deleteHistoryScan(scanId);
+      final remoteId = scan.remoteScanId ?? (scan.isDeviceOnly ? null : scanId);
+      final total = remoteId == null ? null : await FoodScanService.instance.deleteHistoryScan(remoteId);
       if (FoodRepository.instance.account.uid != ownerUid ||
           FoodRepository.instance.accountGeneration != ownerGen) {
         return;
@@ -202,19 +203,19 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   void _confirmDelete(BuildContext context, FoodScanResult scan) {
     final confirmationOwner = FoodRepository.instance.accountGeneration;
     final gc = context.gc;
-    final isLocalOnly = scan.isLocalImport;
+    final isLocalOnly = scan.isDeviceOnly && scan.remoteScanId == null;
     showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: gc.bgRaised,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          isLocalOnly ? 'Remove Local Import?' : t.foodHistoryDeleteConfirmTitle,
+          isLocalOnly ? 'Remove from device?' : t.foodHistoryDeleteConfirmTitle,
           style: AppTheme.f(18, weight: FontWeight.w700, color: gc.text),
         ),
         content: Text(
           isLocalOnly
-              ? 'This removes the imported local copy of "${scan.productName}" from this device only.'
+              ? 'This removes "${scan.productName}" from this device only.'
               : t.foodHistoryDeleteConfirmBody(scan.productName),
           style: AppTheme.f(14, color: gc.textSecondary),
         ),
@@ -361,7 +362,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       }
       final serverIds = [
         for (final s in FoodRepository.instance.scans)
-          if (!s.isLocalImport) s.scanId,
+          if (!s.isDeviceOnly) s.scanId,
       ];
       await FoodRepository.instance.clearServerHistoryLocal(
         historyEpoch: deletion.epoch,
@@ -410,7 +411,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     final repoHistoryGen = FoodRepository.instance.historyGeneration;
     final historyGen = _historyGeneration;
     final targets = FoodRepository.instance.scans
-        .where((s) => s.isSummary && s.ingredients.isEmpty && !s.isLocalImport)
+        .where((s) => s.isSummary && s.ingredients.isEmpty && !s.isDeviceOnly)
         .take(25)
         .toList();
     if (targets.isEmpty) return;
@@ -650,7 +651,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                     itemBuilder: (context, index) {
                       final scan = filtered[index];
                       final dateLabel = DateFormat.yMMMd(intlLocale).format(scan.scannedAt);
-                      final sourceLabel = scan.isLocalImport
+                      final sourceLabel = scan.storageOrigin == 'device'
+                          ? 'Saved on device'
+                          : scan.isLocalImport
                           ? 'Local import only'
                           : scan.isSummary
                           ? 'Synced'
@@ -767,8 +770,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                 ),
                                 Semantics(
                                   button: true,
-                                  label: scan.isLocalImport
-                                      ? 'Remove local import ${scan.productName}'
+                                  label: scan.isDeviceOnly
+                                      ? 'Remove ${scan.productName} from device'
                                       : 'Delete ${scan.productName} from server history',
                                   child: IconButton(
                                     constraints: const BoxConstraints(
@@ -781,8 +784,8 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
                                             child: CircularProgressIndicator(strokeWidth: 2),
                                           )
                                         : Icon(PhosphorIconsRegular.trash, size: 18, color: gc.textSecondary),
-                                    tooltip: scan.isLocalImport
-                                        ? 'Remove local import'
+                                    tooltip: scan.isDeviceOnly
+                                        ? 'Remove from device'
                                         : 'Delete scan from server history',
                                     onPressed: _deletingScanIds.contains(scan.scanId)
                                         ? null

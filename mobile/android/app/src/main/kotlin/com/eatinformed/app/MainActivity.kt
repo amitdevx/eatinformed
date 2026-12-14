@@ -24,6 +24,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        CatalogBridge.attach(this, MethodChannel(messenger, "eatinformed/catalog"))
+        LabelVisionBridge.attach(this, MethodChannel(messenger, "eatinformed/label_vision"))
 
         MethodChannel(messenger, "eatinformed/graphics").setMethodCallHandler { call, result ->
             when (call.method) {

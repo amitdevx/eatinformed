@@ -23,6 +23,10 @@ class FoodScanResult {
     this.revision = 1,
     this.isFixture = false,
     this.isLocalImport = false,
+    this.analysisEngine = 'cloud',
+    this.storageOrigin = 'remote',
+    this.remoteScanId,
+    this.catalogVersion,
     this.isSummary = false,
     this.summaryIngredientCount,
     this.summaryWarningCount,
@@ -51,6 +55,12 @@ class FoodScanResult {
   final int revision;
   final bool isFixture;
   final bool isLocalImport;
+  /// Analysis route and storage location are independent; imported backups stay distinct.
+  final String analysisEngine;
+  final String storageOrigin;
+  final String? remoteScanId;
+  final String? catalogVersion;
+  bool get isDeviceOnly => isLocalImport || storageOrigin != 'remote';
   final bool isSummary;
   final int? summaryIngredientCount;
   final int? summaryWarningCount;
@@ -89,6 +99,10 @@ class FoodScanResult {
     int? revision,
     bool? isFixture,
     bool? isLocalImport,
+    String? analysisEngine,
+    String? storageOrigin,
+    String? remoteScanId,
+    String? catalogVersion,
     bool? isSummary,
     int? summaryIngredientCount,
     int? summaryWarningCount,
@@ -117,6 +131,10 @@ class FoodScanResult {
     revision: revision ?? this.revision,
     isFixture: isFixture ?? this.isFixture,
     isLocalImport: isLocalImport ?? this.isLocalImport,
+    analysisEngine: analysisEngine ?? this.analysisEngine,
+    storageOrigin: storageOrigin ?? this.storageOrigin,
+    remoteScanId: remoteScanId ?? this.remoteScanId,
+    catalogVersion: catalogVersion ?? this.catalogVersion,
     isSummary: isSummary ?? this.isSummary,
     summaryIngredientCount: summaryIngredientCount ?? this.summaryIngredientCount,
     summaryWarningCount: summaryWarningCount ?? this.summaryWarningCount,
@@ -141,6 +159,10 @@ class FoodScanResult {
     if (labelDetailsSummary != null) 'labelDetailsSummary': labelDetailsSummary,
     if (revision != 1) 'revision': revision,
     if (isLocalImport) 'isLocalImport': true,
+    if (analysisEngine != 'cloud') 'analysisEngine': analysisEngine,
+    if (storageOrigin != 'remote') 'storageOrigin': storageOrigin,
+    if (remoteScanId != null) 'remoteScanId': remoteScanId,
+    if (catalogVersion != null) 'catalogVersion': catalogVersion,
     if (isSummary) 'isSummary': true,
     'summaryIngredientCount': effectiveIngredientCount,
     'summaryWarningCount': effectiveWarningCount,
@@ -152,7 +174,7 @@ class FoodScanResult {
       '$scanId|$productName|${normalizedBrand ?? ''}|${scannedAt.toIso8601String()}|'
       '${healthRating ?? ''}|${ratingValue ?? ''}|${novaGroup ?? ''}|$allergenEvidenceStatus|'
       '$effectiveIngredientCount|$effectiveWarningCount|${effectiveHasAdditives ? 1 : 0}|'
-      '${isLocalImport ? 1 : 0}|${isSummary ? 1 : 0}|$revision';
+      '${isLocalImport ? 1 : 0}|$analysisEngine|$storageOrigin|${remoteScanId ?? ''}|${catalogVersion ?? ''}|${isSummary ? 1 : 0}|$revision';
 
   factory FoodScanResult.fromIndexSummaryJson(Map<String, dynamic> j) {
     final scanId = j['scanId'];
@@ -179,6 +201,10 @@ class FoodScanResult {
           : null,
       revision: (j['revision'] as num?)?.toInt() ?? 1,
       isLocalImport: j['isLocalImport'] as bool? ?? false,
+      analysisEngine: _engine(j['analysisEngine']),
+      storageOrigin: _origin(j),
+      remoteScanId: j['remoteScanId'] is String ? j['remoteScanId'] as String : null,
+      catalogVersion: j['catalogVersion'] is String ? j['catalogVersion'] as String : null,
       isSummary: j['isSummary'] as bool? ?? false,
       summaryIngredientCount: (j['summaryIngredientCount'] as num?)?.toInt(),
       summaryWarningCount: (j['summaryWarningCount'] as num?)?.toInt(),
@@ -211,6 +237,10 @@ class FoodScanResult {
     if (revision != 1) 'revision': revision,
     'isFixture': isFixture,
     if (isLocalImport) 'isLocalImport': true,
+    if (analysisEngine != 'cloud') 'analysisEngine': analysisEngine,
+    if (storageOrigin != 'remote') 'storageOrigin': storageOrigin,
+    if (remoteScanId != null) 'remoteScanId': remoteScanId,
+    if (catalogVersion != null) 'catalogVersion': catalogVersion,
     if (isSummary) 'isSummary': true,
     if (isSummary && summaryIngredientCount != null) 'summaryIngredientCount': summaryIngredientCount,
     if (isSummary && summaryWarningCount != null) 'summaryWarningCount': summaryWarningCount,
@@ -262,6 +292,10 @@ class FoodScanResult {
       revision: (j['revision'] as num?)?.toInt() ?? 1,
       isFixture: j['isFixture'] as bool? ?? false,
       isLocalImport: j['isLocalImport'] as bool? ?? false,
+      analysisEngine: _engine(j['analysisEngine']),
+      storageOrigin: _origin(j),
+      remoteScanId: j['remoteScanId'] is String ? j['remoteScanId'] as String : null,
+      catalogVersion: j['catalogVersion'] is String ? j['catalogVersion'] as String : null,
       isSummary: j['isSummary'] as bool? ?? false,
       summaryIngredientCount: (j['summaryIngredientCount'] as num?)?.toInt(),
       summaryWarningCount: (j['summaryWarningCount'] as num?)?.toInt(),
@@ -269,5 +303,13 @@ class FoodScanResult {
       scannedAt: DateTime.tryParse(j['scannedAt'] as String? ?? '') ?? DateTime.now(),
       imagePath: j['imagePath'] as String?,
     );
+  }
+
+  static String _engine(Object? raw) => const {'local', 'cloud', 'hybrid'}.contains(raw) ? raw as String : 'cloud';
+
+  static String _origin(Map<String, dynamic> json) {
+    if (json['isLocalImport'] == true) return 'imported';
+    final raw = json['storageOrigin'];
+    return const {'remote', 'device', 'imported'}.contains(raw) ? raw as String : 'remote';
   }
 }

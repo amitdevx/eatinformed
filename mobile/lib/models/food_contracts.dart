@@ -55,6 +55,9 @@ class FoodAccount {
   /// Returns true if the account is signed out.
   bool get isSignedOut => state == AccountState.signedOut || uid == 'signed-out';
 
+  /// An explicitly created device profile has no Firebase or NIM identity.
+  bool get isLocalOnly => isGuest && RegExp(r'^local-[a-f0-9]{32}$').hasMatch(uid);
+
   /// Returns true if the account session has expired or needs reauth.
   bool get isExpired => state == AccountState.expired;
 

@@ -1,0 +1,190 @@
+package com.eatinformed.app
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.StatFs
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.zip.ZipFile
+
+/** Installs only the two known reference-catalog members. All calls run on CatalogBridge's worker. */
+object CatalogInstaller {
+    private const val margin = 64L * 1024 * 1024
+    private val versionPattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+    private val hashPattern = Regex("[a-f0-9]{64}")
+
+    fun space(context: Context, active: File): Map<String, Long> {
+        val available = StatFs(context.noBackupFilesDir.path).availableBytes
+        return mapOf("availableBytes" to available, "installedBytes" to (active.takeIf { it.isFile }?.length() ?: 0L))
+    }
+
+    fun installedRelease(dir: File): Map<String, Any>? {
+        val lines = File(dir, "active.version").takeIf { it.isFile }?.readLines() ?: return null
+        val version = lines.firstOrNull()?.takeIf { versionPattern.matches(it) } ?: return null
+        return mapOf("version" to version, "publishedAtMillis" to (lines.getOrNull(1)?.toLongOrNull() ?: 0L))
+    }
+
+    fun recover(dir: File) {
+        val active = File(dir, "active.db")
+        val previous = File(dir, "previous.db")
+        if (!active.exists() && previous.isFile) {
+            check(previous.renameTo(active)) { "Could not restore the previous catalog." }
+            File(dir, "previous.version").takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+        }
+        if (active.isFile && !File(dir, "active.version").isFile) {
+            File(dir, "staged.version").takeIf { it.isFile }?.renameTo(File(dir, "active.version"))
+        }
+    }
+
+    fun install(
+        context: Context,
+        active: File,
+        rawPath: String,
+        version: String,
+        expectedHash: String,
+        archiveBytes: Long,
+        databaseBytes: Long,
+        productCount: Long,
+        aliasCount: Long,
+        publishedAtMillis: Long,
+        cancelled: AtomicBoolean,
+        progress: (String, Long, Long) -> Unit,
+    ): Map<String, Any> {
+        require(versionPattern.matches(version) && hashPattern.matches(expectedHash)) { "Invalid catalog release." }
+        require(archiveBytes in 1L..50_000_000L && databaseBytes in 1L..(512L * 1024 * 1024)) { "Invalid catalog sizes." }
+        require(productCount in 1L..10_000_000L && aliasCount in 1L..10_000_000L && publishedAtMillis > 0) {
+            "Invalid catalog metadata."
+        }
+        val archive = File(rawPath)
+        require(archive.isFile && archive.canonicalFile.parentFile == context.cacheDir.canonicalFile &&
+            archive.name.matches(Regex("catalog_[a-f0-9]{24}\\.zip")) && archive.length() == archiveBytes) {
+            "Invalid staged catalog archive."
+        }
+        val dir = active.parentFile!!
+        check(dir.isDirectory || dir.mkdirs()) { "Catalog storage is unavailable." }
+        recover(dir)
+        val installed = installedRelease(dir)
+        if (installed != null && installed["version"] != version) {
+            check(publishedAtMillis > (installed["publishedAtMillis"] as Long)) { "The catalog release is older than the installed version." }
+        }
+        check(StatFs(dir.path).availableBytes >= databaseBytes + margin) { "Not enough free storage for a safe catalog update." }
+        val staged = File(dir, "staged.db")
+        val stagedVersion = File(dir, "staged.version")
+        try {
+            staged.delete()
+            stagedVersion.delete()
+            val digest = MessageDigest.getInstance("SHA-256")
+            archive.inputStream().buffered().use { input ->
+                val buffer = ByteArray(128 * 1024)
+                var readBytes = 0L
+                while (true) {
+                    check(!cancelled.get()) { "Catalog update cancelled." }
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                    readBytes += n
+                    check(readBytes <= archiveBytes) { "Catalog archive exceeded its declared size." }
+                    progress("verify", readBytes, archiveBytes)
+                }
+            }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actualHash == expectedHash) { "Catalog checksum mismatch." }
+            ZipFile(archive).use { zip ->
+                val enumeration = zip.entries()
+                val entries = mutableListOf<java.util.zip.ZipEntry>()
+                while (enumeration.hasMoreElements()) {
+                    check(entries.size < 2) { "Unexpected catalog archive contents." }
+                    entries.add(enumeration.nextElement())
+                }
+                check(entries.size == 2 && entries.map { it.name }.toSet() ==
+                    setOf("eatinformed_offline.db", "ATTRIBUTION.txt")) { "Unexpected catalog archive contents." }
+                val database = zip.getEntry("eatinformed_offline.db")
+                val attribution = zip.getEntry("ATTRIBUTION.txt")
+                check(!database.isDirectory && database.size == databaseBytes &&
+                    !attribution.isDirectory && attribution.size in 1L..8192L) { "Invalid catalog members." }
+                zip.getInputStream(database).use { input ->
+                    FileOutputStream(staged).use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var written = 0L
+                        while (true) {
+                            check(!cancelled.get()) { "Catalog update cancelled." }
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            written += n
+                            check(written <= databaseBytes) { "Catalog database exceeded its declared size." }
+                            output.write(buffer, 0, n)
+                            progress("extract", written, databaseBytes)
+                        }
+                        check(written == databaseBytes) { "Incomplete catalog database." }
+                        output.fd.sync()
+                    }
+                }
+                // Validate the attribution member too; it is published beside the database after activation.
+                zip.getInputStream(attribution).use { input ->
+                    val bytes = ByteArray(attribution.size.toInt())
+                    var read = 0
+                    while (read < bytes.size) {
+                        val n = input.read(bytes, read, bytes.size - read)
+                        check(n > 0) { "Incomplete attribution." }
+                        read += n
+                    }
+                    check(input.read() == -1) { "Invalid attribution." }
+                    File(dir, "staged.attribution").writeBytes(bytes)
+                }
+            }
+            validate(staged, productCount, aliasCount)
+            check(!cancelled.get()) { "Catalog update cancelled." }
+            stagedVersion.writeText("$version\n$publishedAtMillis\n")
+            val previous = File(dir, "previous.db")
+            val previousVersion = File(dir, "previous.version")
+            previous.delete()
+            previousVersion.delete()
+            if (active.isFile) {
+                check(active.renameTo(previous)) { "Could not preserve the previous catalog." }
+                File(dir, "active.version").takeIf { it.isFile }?.renameTo(previousVersion)
+            }
+            if (!staged.renameTo(active)) {
+                recover(dir)
+                error("Could not activate the new catalog.")
+            }
+            check(stagedVersion.renameTo(File(dir, "active.version"))) { "Could not record catalog version." }
+            File(dir, "staged.attribution").renameTo(File(dir, "active.attribution"))
+            progress("done", databaseBytes, databaseBytes)
+            return mapOf("version" to version, "databaseBytes" to databaseBytes)
+        } finally {
+            staged.delete()
+            stagedVersion.delete()
+            File(dir, "staged.attribution").delete()
+            archive.delete()
+        }
+    }
+
+    private fun validate(path: File, expectedProducts: Long, expectedAliases: Long) {
+        SQLiteDatabase.openDatabase(
+            path.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+        ).use { db ->
+            db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                check(cursor.moveToFirst() && cursor.getString(0) == "ok") { "Catalog integrity check failed." }
+            }
+            val required = mapOf(
+                "products" to setOf("code", "product_name", "requires_review"),
+                "barcode_gtin14" to setOf("code", "gtin14"),
+                "ingredient_aliases" to setOf("alias_norm", "ingredient_name", "match_status"),
+            )
+            for ((table, fields) in required) {
+                val present = mutableSetOf<String>()
+                db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+                    while (cursor.moveToNext()) present.add(cursor.getString(1))
+                }
+                check(present.containsAll(fields)) { "Catalog schema is incompatible: $table." }
+            }
+            for ((table, expected) in listOf("products" to expectedProducts, "ingredient_aliases" to expectedAliases)) {
+                db.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                    check(cursor.moveToFirst() && cursor.getLong(0) == expected) { "Catalog count mismatch: $table." }
+                }
+            }
+        }
+    }
+}

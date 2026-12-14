@@ -1,0 +1,42 @@
+import 'package:eatinformed/services/label_vision.dart';
+import 'package:eatinformed/services/local_label_analyzer.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('observed ingredients and catalog identity retain separate provenance', () {
+    const vision = LabelVisionResult(
+      lines: [ObservedLabelLine('Ingredients: Oats, Milk', 0, 0, 2, 4, 150, 20)],
+      barcodes: [ObservedBarcode('0000360054002', 32)],
+      ocrAvailable: true,
+      barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, catalog: {
+      'productName': 'Catalog oats',
+      'requiresReview': true,
+      'observedBarcode': '0000360054002',
+    });
+    expect(result.ingredients, ['Oats', 'Milk']);
+    expect(result.productName, 'Catalog oats');
+    expect(result.nutrition, isEmpty);
+    expect(result.allergenEvidenceStatus, 'not_assessed');
+    expect(result.labelDetails?['catalogReferenceOnly'], isTrue);
+    expect(result.labelDetails?['catalogReviewRequired'], isTrue);
+    expect(result.isDeviceOnly, isTrue);
+    expect(result.isLocalImport, isFalse);
+    expect(result.scanId, matches(RegExp(r'^[a-f0-9]{64}$')));
+  });
+
+  test('ambiguous catalog candidates do not name the product', () {
+    const vision = LabelVisionResult(
+      lines: [ObservedLabelLine('Nutrition facts', 0, 0, null, null, null, null)],
+      barcodes: [],
+      ocrAvailable: true,
+      barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, catalog: {
+      'productName': 'Unverified candidate', 'ambiguous': true,
+    });
+    expect(result.productName, 'Unidentified label');
+    expect(result.healthRating, isNull);
+  });
+}

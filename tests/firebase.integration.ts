@@ -309,7 +309,7 @@ test('payload-bound pending keys, exact failure accounting, rolling time and acc
   await store.finish(identity, okKey, { status: 'success', productName: 'Beans', ingredients: ['Beans'] }, 200);
   assert.equal((await store.inspect(identity)).remaining,3);
   assert.equal((await store.inspect({...identity,isGuest:false})).remaining,49);
-  now+=7200000; assert.equal((await store.inspect(identity)).remaining,4);
+  now+=3600000; assert.equal((await store.inspect(identity)).remaining,4);
 });
 test('provider error remains 503, never unreadable; profile handles enforce ownership', async()=>{
   const guest=await login(); const jpeg=await sharp({create:{width:32,height:32,channels:3,background:'white'}}).jpeg().toBuffer();

@@ -13,18 +13,21 @@ import { ApiError } from '../src/lib/api-error';
 import { classifyRetryDisposition } from '../src/lib/scan-service';
 import { POST } from '../src/app/api/scan/route';
 
-test('rolling quota expires each event independently at 7200 seconds', () => {
+test('guest hour and member day expire each event independently', () => {
   const now = 10_000_000;
-  const events = [0, 1000, 2000, 3000].map((delta, i) => ({ id: String(i), at: now - 7200000 + delta }));
+  const events = [0, 1000, 2000, 3000].map((delta, i) => ({ id: String(i), at: now - 3600000 + delta }));
   assert.equal(quotaStatus(events, true, now - 1).remaining, 0);
   assert.equal(quotaStatus(events, true, now).remaining, 1);
   assert.equal(quotaStatus(events, true, now + 1000).remaining, 2);
   assert.equal(quotaStatus(events, false, now).limit, 50);
+  const memberEvents = Array.from({ length: 50 }, (_, i) => ({ id: String(i), at: now - 86_400_000 + i * 1000 }));
+  assert.equal(quotaStatus(memberEvents, false, now - 1).remaining, 0);
+  assert.equal(quotaStatus(memberEvents, false, now).remaining, 1);
 });
 test('quota reset time uses the earliest active event even when stored events are out of order', () => {
   const now = 10_000_000;
   const events = [4000, 1000, 3000, 2000].map((delta, i) => ({ id: String(i), at: now - delta }));
-  assert.equal(quotaStatus(events, true, now).nextAvailableAt, now - 4000 + 7_200_000);
+  assert.equal(quotaStatus(events, true, now).nextAvailableAt, now - 4000 + 3_600_000);
 });
 test('malformed and truncated JSON is never repaired into success', () => {
   for (const raw of ['', '{"ingredients":["milk"', '{"rating":2,}', '<think>{"status":"success"}', 'prefix {"status":"success"}', '[]']) assert.throws(() => parseNIMResponse(raw));

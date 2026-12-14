@@ -188,7 +188,7 @@ class FoodRepository extends ChangeNotifier {
     List<String> evicted = const [];
     if (!result.isFixture && _scanIdPattern.hasMatch(result.scanId)) {
       _scans.removeWhere((s) => s.scanId == result.scanId);
-      final resolved = result.copyWith(isLocalImport: false, isSummary: false);
+      final resolved = result.copyWith(isLocalImport: false, storageOrigin: 'remote', isSummary: false);
       _scans.insert(0, resolved);
       _scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
       _hydratedIds.add(resolved.scanId);
@@ -211,6 +211,26 @@ class FoodRepository extends ChangeNotifier {
     }
     _persistScansIncremental(upserted: upserted, deletedIds: evicted);
     _persistAccountState();
+    notifyListeners();
+    return true;
+  }
+
+  /// Stores a genuine on-device analysis without changing verified server counts or milestones.
+  bool commitLocalScan(
+    FoodScanResult result, {
+    required String expectedUid,
+    required int expectedGeneration,
+  }) {
+    if (_account.uid != expectedUid || _accountGeneration != expectedGeneration ||
+        result.storageOrigin != 'device' || result.isLocalImport || result.isFixture ||
+        !_scanIdPattern.hasMatch(result.scanId)) return false;
+    _scans.removeWhere((scan) => scan.scanId == result.scanId);
+    _scans.insert(0, result);
+    _scans.sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+    _hydratedIds.add(result.scanId);
+    final evicted = _trimInMemoryScans();
+    _touchScans();
+    _persistScansIncremental(upserted: [result], deletedIds: evicted);
     notifyListeners();
     return true;
   }
@@ -785,7 +805,7 @@ class FoodRepository extends ChangeNotifier {
     if (replace || epochAdvanced) {
       _unseenCachedRemoteScans = {
         for (final scan in _scans)
-          if (!scan.isLocalImport) scan.scanId,
+          if (!scan.isDeviceOnly) scan.scanId,
       };
     }
     _unseenCachedRemoteScans?.removeAll(pageIds);
@@ -797,8 +817,17 @@ class FoodRepository extends ChangeNotifier {
     }
     final byId = <String, FoodScanResult>{};
     final deletedIds = <String>{};
+    final linkedRemoteIds = <String>{
+      for (final scan in _scans)
+        if (scan.remoteScanId != null && scan.isDeviceOnly) scan.remoteScanId!,
+    };
     for (final scan in _scans) {
-      if (!scan.isLocalImport) {
+      if (linkedRemoteIds.contains(scan.scanId) && !scan.isDeviceOnly) {
+        deletedIds.add(scan.scanId);
+        _hydratedIds.remove(scan.scanId);
+        continue;
+      }
+      if (!scan.isDeviceOnly) {
         // First-page server refresh reconciles deletions down to cutoff (or entire cache if !hasMore) (EI-046, UF-026).
         if (epochAdvanced ||
             missingAfterLastPage?.contains(scan.scanId) == true ||
@@ -814,6 +843,7 @@ class FoodRepository extends ChangeNotifier {
     }
     final upserted = <FoodScanResult>[];
     for (final scan in page) {
+      if (linkedRemoteIds.contains(scan.scanId)) continue;
       if (!scan.isFixture && _scanIdPattern.hasMatch(scan.scanId)) {
         final existing = byId[scan.scanId];
         if (existing != null && scan.revision < existing.revision) {
@@ -823,7 +853,7 @@ class FoodRepository extends ChangeNotifier {
         // and preserve owner-local panel photos across server refreshes (D7-029).
         final existingPanelImages = existing?.labelDetails?['localPanelImages'];
         if (scan.isSummary && existing != null && !existing.isSummary && scan.revision <= existing.revision) {
-          final updated = existing.copyWith(isLocalImport: false);
+          final updated = existing.copyWith(isLocalImport: false, storageOrigin: 'remote');
           byId[scan.scanId] = updated;
           if (existing.isLocalImport) upserted.add(updated);
         } else {
@@ -844,6 +874,7 @@ class FoodRepository extends ChangeNotifier {
           // Server-returned records supersede any unverified local-import flag (EI-063).
           final resolved = scan.copyWith(
             isLocalImport: false,
+            storageOrigin: 'remote',
             imagePath: scan.imagePath ?? existing?.imagePath,
             labelDetails: mergedLabelDetails,
           );
@@ -890,6 +921,7 @@ class FoodRepository extends ChangeNotifier {
     }
     final resolved = detail.copyWith(
       isLocalImport: false,
+      storageOrigin: 'remote',
       isSummary: false,
       imagePath: detail.imagePath ?? existing?.imagePath,
       labelDetails: mergedLabelDetails,
@@ -1101,9 +1133,9 @@ class FoodRepository extends ChangeNotifier {
     final generation = _accountGeneration;
     final scanIdsToDrop = [
       for (final s in _scans)
-        if (!s.isLocalImport) s.scanId,
+        if (!s.isDeviceOnly) s.scanId,
     ];
-    _scans.removeWhere((s) => !s.isLocalImport);
+    _scans.removeWhere((s) => !s.isDeviceOnly);
     for (final id in scanIdsToDrop) {
       _hydratedIds.remove(id);
     }
@@ -1158,9 +1190,9 @@ class FoodRepository extends ChangeNotifier {
     final generation = _accountGeneration;
     final removedIds = <String>{
       for (final s in _scans)
-        if (!s.isLocalImport) s.scanId,
+        if (!s.isDeviceOnly) s.scanId,
     };
-    _scans.removeWhere((s) => !s.isLocalImport);
+    _scans.removeWhere((s) => !s.isDeviceOnly);
     for (final id in removedIds) {
       _hydratedIds.remove(id);
       _annotations.remove(id);
@@ -1456,7 +1488,7 @@ class FoodRepository extends ChangeNotifier {
   void _evaluateMilestones({bool celebrate = false}) {
     final now = DateTime.now();
     // Imported backup scans cannot unlock verified scan milestones until server-reconciled (EI-063).
-    final verifiedChronological = _scans.where((s) => !s.isLocalImport).toList()
+    final verifiedChronological = _scans.where((s) => !s.isDeviceOnly).toList()
       ..sort((a, b) => a.scannedAt.compareTo(b.scannedAt));
     if (verifiedChronological.isNotEmpty && !_earnedMilestones.containsKey('first_scan')) {
       final at = verifiedChronological.first.scannedAt;
@@ -1547,7 +1579,7 @@ class FoodRepository extends ChangeNotifier {
     final known = _scans.map((s) => s.scanId).toSet();
     for (final scan in importedScans) {
       if (!scan.isFixture && _scanIdPattern.hasMatch(scan.scanId) && known.add(scan.scanId)) {
-        _scans.insert(0, scan.copyWith(isLocalImport: true));
+        _scans.insert(0, scan.copyWith(isLocalImport: true, storageOrigin: 'imported'));
         _hydratedIds.add(scan.scanId);
       }
     }

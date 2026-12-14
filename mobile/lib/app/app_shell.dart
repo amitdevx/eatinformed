@@ -21,7 +21,6 @@ import '../screens/onboarding_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/scanner_sheet.dart';
-import '../services/auto_backup.dart';
 import '../services/device_kind.dart';
 import '../services/launcher_route.dart';
 import '../services/server/server_link.dart';
@@ -385,9 +384,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
         state == AppLifecycleState.detached) {
       appSettings.persistIfDirty();
     }
-    if (state == AppLifecycleState.paused) {
-      AutoBackup.instance.onLeave();
-    }
   }
 
   @override
@@ -403,11 +399,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver, Single
     if (needsAuthEntry) {
       return OnboardingScreen(
         key: ValueKey('onboarding-auth-$accountUid-${accountState.name}'),
-        initialStep: 1,
+        initialStep: 2,
       );
     }
     if (needsAccountSetup) {
-      return OnboardingScreen(key: ValueKey('onboarding-setup-$accountUid'), initialStep: 2);
+      return OnboardingScreen(key: ValueKey('onboarding-setup-$accountUid'), initialStep: 3);
     }
     final wide = DesktopScope.wideFor(MediaQuery.sizeOf(context).width);
 

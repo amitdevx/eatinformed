@@ -11,6 +11,9 @@ import '../app/onboarding_gate.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/food_auth_service.dart';
+import '../services/analysis_capabilities.dart';
+import '../services/catalog_lookup.dart';
+import '../services/catalog_updater.dart';
 import '../services/graphics_mode.dart';
 import '../services/food_account_media.dart';
 import '../services/native_google_auth.dart';
@@ -39,15 +42,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _name = TextEditingController();
   late final ValueNotifier<int> _at = ValueNotifier<int>(widget.initialStep.clamp(0, _lastAvailable));
   String? _chosenUid;
+  AnalysisEngine? _selectedEngine;
+  Future<bool>? _catalogReady;
   bool get _hasAccountChoice {
     final repo = FoodRepository.instance;
     return hasOnboardingSession(repo) && repo.account.uid == _chosenUid;
   }
 
-  int get _lastAvailable => _hasAccountChoice ? _last : 1;
+  int get _lastAvailable => _selectedEngine == null ? 1 : (_hasAccountChoice ? _last : 2);
 
   int get _index => _at.value;
-  int get _last => 5;
+  int get _last => _selectedEngine == AnalysisEngine.cloud ? 6 : 7;
   FoodAllergies _allergies = const FoodAllergies();
   bool _blur = false;
   bool _motion = false;
@@ -73,7 +78,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Hydrate account-scoped allergy draft on both guest and member paths (EI-005).
     _allergies = FoodRepository.instance.allergies;
     final repo = FoodRepository.instance;
-    if (widget.initialStep == 2 && hasOnboardingSession(repo)) {
+    if (widget.initialStep > 0) {
+      _selectedEngine = repo.account.isLocalOnly ? AnalysisEngine.local : AnalysisEngine.cloud;
+    }
+    if (widget.initialStep == 3 && hasOnboardingSession(repo)) {
       _chosenUid = repo.account.uid;
     }
   }
@@ -96,9 +104,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _page.animateToPage(i, duration: const Duration(milliseconds: 340), curve: Curves.easeOutCubic);
   }
 
-  void _acceptAccountChoice(String uid) {
+  Future<void> _acceptAccountChoice(String uid) async {
     final repo = FoodRepository.instance;
     if (!hasOnboardingSession(repo) || repo.account.uid != uid) return;
+    final engine = _selectedEngine;
+    if (engine == null) return;
+    await AnalysisPreference.instance.set(engine);
+    if (!mounted || repo.account.uid != uid) return;
     setState(() {
       _chosenUid = uid;
       _isSigningIn = false;
@@ -108,7 +120,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _hasAccountChoice) _go(2);
+      if (mounted && _hasAccountChoice) _go(3);
     });
   }
 
@@ -123,7 +135,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _allergies = FoodRepository.instance.allergies;
       if (mounted) {
         final account = FoodRepository.instance.account;
-        if (account.isGuest) _acceptAccountChoice(account.uid);
+        if (account.isGuest) await _acceptAccountChoice(account.uid);
       }
     } catch (_) {
       if (mounted) {
@@ -138,6 +150,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
+  }
+
+  Future<void> _continueWithLocalProfile() async {
+    if (_isSigningIn || _selectedEngine != AnalysisEngine.local) return;
+    setState(() => _isSigningIn = true);
+    try {
+      final account = await FoodAuthService.instance.startLocalOnlyProfile();
+      if (mounted) {
+        _allergies = FoodRepository.instance.allergies;
+        await _acceptAccountChoice(account.uid);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not create a local profile: $error')));
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -164,7 +192,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (serverAcc.name.isNotEmpty) appSettings.updateProfile(name: serverAcc.name);
       if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
       _name.text = serverAcc.name;
-      _acceptAccountChoice(serverAcc.uid);
+      await _acceptAccountChoice(serverAcc.uid);
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -189,11 +217,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _requireAuthChoice();
       return;
     }
+    final selectedEngine = _selectedEngine;
+    if (selectedEngine == null) return;
     setState(() => _isSigningIn = true);
     final typed = _name.text.trim();
     try {
       FoodRepository.instance.setAllergies(_allergies);
       final account = FoodRepository.instance.account;
+      await AnalysisPreference.instance.set(selectedEngine);
       if (!account.isGuest) {
         final saved = await FoodAuthService.instance.saveProfile(
           name: typed.isEmpty ? account.name : typed,
@@ -347,17 +378,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: RepaintBoundary(
             child: PageView(
               controller: _page,
-              physics: _isSigningIn ? const NeverScrollableScrollPhysics() : null,
+              physics: const NeverScrollableScrollPhysics(),
               onPageChanged: (i) => _at.value = i,
               children: [
                 for (final page in [
                   _welcome(gc),
+                  _modeStep(gc),
                   _accountStep(gc),
                   if (_hasAccountChoice) ...[
                     _nameStep(gc),
                     _allergiesStep(gc),
                     _photoStep(gc),
                     _speedStep(gc),
+                    if (_selectedEngine != AnalysisEngine.cloud) _catalogStep(gc),
                   ],
                 ])
                   RepaintBoundary(child: page),
@@ -445,7 +478,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final next = PrimaryButton(
       label: _index == _last
           ? t.welcomeStart
-          : _index == 4 && appSettings.profile.photo.isEmpty
+          : _index == 5 && appSettings.profile.photo.isEmpty
           ? t.onbPhotoLater
           : t.next,
       onTap: _isSigningIn
@@ -928,7 +961,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         appSettings.setProfileHandle(serverAcc.handle);
       }
       _name.text = serverAcc.name;
-      _acceptAccountChoice(serverAcc.uid);
+      await _acceptAccountChoice(serverAcc.uid);
     } on NativeGoogleAuthException catch (e) {
       if (mounted) {
         final message = e.code == 'configuration_error'
@@ -1018,12 +1051,96 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Widget _accountStep(AppColors gc) {
+  Widget _modeStep(AppColors gc) {
+    const choices = <(AnalysisEngine, String, String, IconData)>[
+      (AnalysisEngine.local, 'Local', 'Read labels on this device. No food photo is sent to the cloud.', PhosphorIconsRegular.deviceMobile),
+      (AnalysisEngine.cloud, 'Cloud', 'Use the existing online analysis and account history.', PhosphorIconsRegular.globe),
+      (AnalysisEngine.hybrid, 'Hybrid', 'Read locally first. Ask before optional cloud help.', PhosphorIconsRegular.arrowsLeftRight),
+    ];
     return _step(
       gc,
       step: 1,
+      title: 'Choose how to analyze',
+      why: 'You can change this later in Settings. Local label reading is limited until the catalog is installed.',
+      child: _group(gc, [
+        for (final (engine, title, description, icon) in choices)
+          Semantics(
+            button: true,
+            selected: _selectedEngine == engine,
+            child: InkWell(
+              onTap: () => setState(() => _selectedEngine = engine),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                child: Row(
+                  children: [
+                    _rowIcon(gc, icon, color: _selectedEngine == engine ? gc.accent : null),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
+                        const SizedBox(height: 3),
+                        Text(description, style: AppTheme.f(12.5, color: gc.textSecondary)),
+                      ],
+                    )),
+                    if (_selectedEngine == engine) Icon(PhosphorIconsBold.check, size: 18, color: gc.accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _catalogStep(AppColors gc) {
+    return _step(
+      gc,
+      step: 7,
+      title: 'Offline catalog',
+      why: 'The catalog adds product and ingredient references. You can finish setup now and download it later in Settings.',
+      child: FutureBuilder<bool>(
+        future: _catalogReady ??= CatalogLookup.instance.ready,
+        builder: (context, snapshot) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              snapshot.hasError ? 'Catalog status is unavailable.' :
+                  snapshot.data == true ? 'Catalog ready for offline lookups.' :
+                  'Catalog not installed. Photo text may still be readable, but product references are unavailable.',
+              style: AppTheme.f(13, color: gc.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Check for catalog',
+              iconData: PhosphorIconsRegular.downloadSimple,
+              onTap: _isSigningIn ? null : () async {
+                setState(() => _isSigningIn = true);
+                try {
+                  await CatalogUpdater.instance.checkAndUpdate();
+                  if (mounted) setState(() => _catalogReady = CatalogLookup.instance.ready);
+                } catch (error) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Catalog check failed: $error')));
+                } finally {
+                  if (mounted) setState(() => _isSigningIn = false);
+                }
+              },
+            ),
+            const SizedBox(height: 8),
+            Text('A connection is needed only to get or update the public catalog.', style: AppTheme.f(12, color: gc.textTertiary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _accountStep(AppColors gc) {
+    return _step(
+      gc,
+      step: 2,
       title: t.foodSignInSync,
-      why: 'Google links your profile and preferences. Guest scans stay tied to a temporary guest session.',
+      why: _selectedEngine == AnalysisEngine.local
+          ? 'Use a private device profile, or sign in with your existing account. Local analysis stays on this device.'
+          : 'Google links your profile and preferences. Guest scans stay tied to a temporary guest session.',
       hero: (h) => Container(
         width: h * 0.75,
         height: h * 0.75,
@@ -1099,9 +1216,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
           PrimaryButton(
-            label: 'Continue as Guest',
+            label: _selectedEngine == AnalysisEngine.local ? 'Continue with a local profile' : 'Continue as Guest',
             iconData: PhosphorIconsRegular.user,
-            onTap: _isSigningIn ? null : _continueAsGuest,
+            onTap: _isSigningIn ? null : (_selectedEngine == AnalysisEngine.local ? _continueWithLocalProfile : _continueAsGuest),
           ),
           FutureBuilder<({String uid, String receipt})?>(
             future: _pendingDeletion,
@@ -1122,7 +1239,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _nameStep(AppColors gc) {
     return _step(
       gc,
-      step: 2,
+      step: 3,
       title: t.onbNameTitle,
       why: 'Choose a name for your local Food Passport. You can change it later.',
       hero: (h) => ValueListenableBuilder<TextEditingValue>(
@@ -1210,7 +1327,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   textInputAction: TextInputAction.done,
                   style: AppTheme.f(17, weight: FontWeight.w700, color: gc.text),
                   cursorColor: gc.accent,
-                  onSubmitted: (_) => _go(3),
+                  onSubmitted: (_) => _go(4),
                   decoration: AppTheme.embeddedInputDecoration(
                     hintText: t.onbNameHint,
                     hintStyle: AppTheme.f(17, weight: FontWeight.w600, color: gc.textTertiary),
@@ -1228,7 +1345,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _allergiesStep(AppColors gc) {
     return _step(
       gc,
-      step: 3,
+      step: 4,
       title: t.foodAllergies,
       why: 'Select common allergens or add custom ingredients to flag on scanned food labels.',
       hero: (h) => ExcludeSemantics(
@@ -1245,7 +1362,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _photoStep(AppColors gc) {
     return _step(
       gc,
-      step: 4,
+      step: 5,
       title: t.onbPhotoTitle,
       why: t.onbPhotoWhy,
       hero: (h) => _photo(gc, size: h * 0.72),
@@ -1256,7 +1373,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _speedStep(AppColors gc) {
     return _step(
       gc,
-      step: 5,
+      step: 6,
       title: t.onbSpeedTitle,
       why: t.perfTweak,
       child: SpeedPanel(

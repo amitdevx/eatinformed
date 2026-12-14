@@ -15,7 +15,6 @@ import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/app_icon.dart';
-import '../services/auto_backup.dart';
 import '../services/backup_zip.dart';
 import '../services/eatinformed_urls.dart';
 import '../services/file_share.dart';
@@ -30,7 +29,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/allergy_editor.dart';
 import '../widgets/app_icon_sheet.dart';
-import '../widgets/auto_backup_sheet.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/email_auth_dialog.dart';
 import '../widgets/entrance.dart';
@@ -43,6 +41,7 @@ import '../widgets/svg_icon.dart';
 import '../widgets/ui_kit.dart';
 import 'about_screen.dart';
 import 'settings/settings_profile_sheet.dart';
+import 'settings/catalog_settings_sheets.dart';
 
 export 'settings/settings_profile_sheet.dart' show showProfileSheet;
 
@@ -190,7 +189,7 @@ class SettingsScreen extends StatelessWidget {
                   try {
                     final repo = FoodRepository.instance;
                     final generation = repo.accountGeneration;
-                    final guestToken = acc.isGuest && acc.uid != 'guest-local'
+                    final guestToken = acc.isGuest && acc.uid != 'guest-local' && !acc.isLocalOnly
                         ? await FoodAuthService.instance.getSessionToken()
                         : null;
                     if (!context.mounted || repo.accountGeneration != generation) return;
@@ -602,6 +601,10 @@ class SettingsScreen extends StatelessWidget {
         ];
       case 'training':
         return [
+          _subhead(gc, 'ANALYSIS', top: 6),
+          _linkGroup(gc, [
+            (PhosphorIconsRegular.arrowsLeftRight, 'Analysis mode', () => showAnalysisModeSheet(context), 'training.analysis_mode'),
+          ]),
           _subhead(gc, 'SAVED ALLERGEN PREFERENCES', top: 6),
           _card(gc, [
             GestureDetector(
@@ -630,7 +633,7 @@ class SettingsScreen extends StatelessWidget {
         ];
       case 'data':
         final acc = FoodRepository.instance.account;
-        final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local');
+        final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local' && !acc.isLocalOnly);
         return [
           if (kIsWeb && ServerLink.instance.available) ...[const ServerCard(), const SizedBox(height: 12)],
           _linkGroup(gc, [
@@ -646,15 +649,9 @@ class SettingsScreen extends StatelessWidget {
               () => _importBackup(context),
               'data.import_backup',
             ),
-            if (AutoBackup.instance.supported)
-              (
-                PhosphorIconsRegular.clockCounterClockwise,
-                t.autoBackup,
-                () => showAutoBackupSheet(context),
-                'data.auto_backup',
-              ),
+            (PhosphorIconsRegular.database, 'Catalog sync', () => showCatalogSyncSheet(context), 'data.catalog_sync'),
             (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context), 'data.reset_device'),
-          ], danger: AutoBackup.instance.supported ? 3 : 2),
+          ], danger: 2),
           if (canRemoteAccount) ...[
             const SizedBox(height: 22),
             _linkGroup(
@@ -771,7 +768,7 @@ class SettingsScreen extends StatelessWidget {
   List<_Category> _categories() {
     const r = PhosphorIconsRegular.gearSix;
     final acc = FoodRepository.instance.account;
-    final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local');
+    final canRemoteAccount = acc.isSignedInMember || (acc.isGuest && acc.uid != 'guest-local' && !acc.isLocalOnly);
     return [
       _Category('account', PhosphorIconsRegular.user, 'Account & Identity', [
         (id: 'account.type', label: 'Account Type', icon: PhosphorIconsRegular.user),
@@ -815,6 +812,7 @@ class SettingsScreen extends StatelessWidget {
         (id: 'general.text_size', label: t.textSizeSetting, icon: PhosphorIconsRegular.textAa),
       ]),
       _Category('training', PhosphorIconsRegular.shieldCheck, 'Food Scanner & Allergens', [
+        (id: 'training.analysis_mode', label: 'Analysis mode', icon: PhosphorIconsRegular.arrowsLeftRight),
         (
           id: 'training.allergies',
           label: 'Manage My Allergies & Intolerances',
@@ -824,8 +822,7 @@ class SettingsScreen extends StatelessWidget {
       _Category('data', PhosphorIconsRegular.database, _sectionTitle('data'), [
         (id: 'data.export_backup', label: t.exportBackup, icon: PhosphorIconsRegular.fileZip),
         (id: 'data.import_backup', label: t.importBackup, icon: PhosphorIconsRegular.downloadSimple),
-        if (AutoBackup.instance.supported)
-          (id: 'data.auto_backup', label: t.autoBackup, icon: PhosphorIconsRegular.clockCounterClockwise),
+        (id: 'data.catalog_sync', label: 'Catalog sync', icon: PhosphorIconsRegular.database),
         (id: 'data.reset_device', label: t.resetData, icon: PhosphorIconsRegular.trash),
         if (canRemoteAccount) ...[
           (id: 'data.export_account', label: 'Export Account Data', icon: PhosphorIconsRegular.fileArrowUp),
@@ -1282,7 +1279,7 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _exportAccount(BuildContext context) async {
     final generation = FoodRepository.instance.accountGeneration;
     final acc = FoodRepository.instance.account;
-    if (acc.isSignedOut || (acc.isGuest && acc.uid == 'guest-local')) {
+    if (acc.isSignedOut || acc.isLocalOnly || (acc.isGuest && acc.uid == 'guest-local')) {
       _snack(context, 'Account export is only available after a remote session exists.');
       return;
     }
@@ -1322,7 +1319,7 @@ class SettingsScreen extends StatelessWidget {
     final generation = FoodRepository.instance.accountGeneration;
     final pendingReceipt = await FoodAuthService.instance.getPendingDeletionReceipt();
     if (!context.mounted) return;
-    if (pendingReceipt == null && (acc.isSignedOut || (acc.isGuest && acc.uid == 'guest-local'))) {
+    if (pendingReceipt == null && (acc.isSignedOut || acc.isLocalOnly || (acc.isGuest && acc.uid == 'guest-local'))) {
       _snack(
         context,
         acc.isGuest

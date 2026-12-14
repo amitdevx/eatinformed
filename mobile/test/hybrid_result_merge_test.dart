@@ -1,0 +1,42 @@
+import 'package:eatinformed/models/food_contracts.dart';
+import 'package:eatinformed/services/hybrid_result_merge.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final time = DateTime.utc(2026, 12, 14);
+  final local = FoodScanResult(
+    scanId: List.filled(64, 'a').join(),
+    productName: 'Observed label',
+    ingredients: const ['Milk'],
+    scannedAt: time,
+    analysisEngine: 'local',
+    storageOrigin: 'device',
+    imagePath: '/owner/local.jpg',
+    labelDetails: const {'version': 2, 'ocrLines': [{'text': 'Ingredients: Milk'}]},
+  );
+
+  test('cloud enhancement retains local identity and photographed evidence', () {
+    final cloud = FoodScanResult(
+      scanId: List.filled(64, 'b').join(),
+      productName: 'Cloud analysis',
+      scannedAt: time.add(const Duration(minutes: 1)),
+      nutrition: const {'energy': '100 kcal'},
+      labelDetails: const {'version': 2, 'nutritionTables': []},
+    );
+    final merged = mergeHybridResult(local, cloud);
+    expect(merged.scanId, local.scanId);
+    expect(merged.remoteScanId, cloud.scanId);
+    expect(merged.imagePath, local.imagePath);
+    expect(merged.storageOrigin, 'device');
+    expect(merged.analysisEngine, 'hybrid');
+    expect(merged.ingredients, ['Milk']);
+    expect((merged.labelDetails?['localObservedEvidence'] as Map)['ocrLines'], isNotEmpty);
+  });
+
+  test('failure status does not erase local evidence', () {
+    final retained = withHybridStatus(local, 'quota_unavailable', nextAvailableAt: 1234);
+    expect(retained.remoteScanId, isNull);
+    expect(retained.labelDetails?['hybridNextAvailableAt'], 1234);
+    expect(retained.labelDetails?['ocrLines'], isNotEmpty);
+  });
+}

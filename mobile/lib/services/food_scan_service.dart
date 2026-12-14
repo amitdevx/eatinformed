@@ -1053,11 +1053,11 @@ Future<T> _measureScanStage<T>(String stage, Future<T> Function() operation) asy
 }
 
 String _normalizeAndEncodeLabelPhoto(Uint8List source) {
-  final output = _normalizeLabelPhoto(source);
+  final output = normalizeLabelPhoto(source);
   return 'data:image/jpeg;base64,${base64Encode(output)}';
 }
 
-Uint8List _normalizeLabelPhoto(Uint8List source) {
+Uint8List normalizeLabelPhoto(Uint8List source) {
   final decoder = img.findDecoderForData(source);
   final info = decoder?.startDecode(source);
   if (decoder == null || info == null) {

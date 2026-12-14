@@ -115,6 +115,7 @@ class FoodAuthService {
   Future<String?> Function(String key)? testSecureRead;
   static const _secure = FlutterSecureStorage();
   static const _guestAdoptionKey = 'food_pending_guest_adoption_uid';
+  static const _activeLocalProfileKey = 'food_active_local_profile_uid';
   static const _legacySecureKeys = [
     'auth_token',
     'auth_refresh_token',
@@ -387,6 +388,9 @@ class FoodAuthService {
     }
     if (FoodRepository.instance.account.state == AccountState.signedOut) {
       throw Exception('Choose Continue as guest before starting a guest session.');
+    }
+    if (FoodRepository.instance.account.isLocalOnly) {
+      throw StateError('A local profile cannot create a cloud guest session. Connect an account explicitly.');
     }
     final existing = await getSessionToken();
     _checkGeneration(generation);
@@ -745,6 +749,13 @@ class FoodAuthService {
     }
     checkGuestOwner();
     final prefs = await SharedPreferences.getInstance();
+    if (previousUid == 'guest-local') {
+      final previousEngine = prefs.getString('food_analysis_engine_guest-local');
+      if (previousEngine == 'hybrid' &&
+          !await prefs.setString('food_analysis_engine_$uid', previousEngine)) {
+        throw StateError('Could not preserve the guest analysis preference.');
+      }
+    }
     final promotedMoments =
         previousUid == 'guest-local' &&
         (prefs.getString(MomentsStore.scopedStorageKey(previousUid))?.isNotEmpty ?? false);
@@ -825,6 +836,7 @@ class FoodAuthService {
     await prefs.remove('auth_refresh_token');
     await prefs.remove('explicit_signed_out');
     await prefs.remove('food_local_guest_active');
+    await prefs.remove(_activeLocalProfileKey);
   }
 
   /// Publishes only a locally consistent owner. All network credentials stay
@@ -1101,6 +1113,10 @@ class FoodAuthService {
     if (prefs.getBool('explicit_signed_out') == true) {
       return const AuthRestoreResult.restored(FoodAccount.signedOut);
     }
+    final localUid = prefs.getString(_activeLocalProfileKey);
+    if (localUid != null && RegExp(r'^local-[a-f0-9]{32}$').hasMatch(localUid)) {
+      return AuthRestoreResult.restored(FoodAccount(uid: localUid, isGuest: true));
+    }
     if (prefs.getBool('food_local_guest_active') == true) {
       return const AuthRestoreResult.restored(FoodAccount.defaultGuest);
     }
@@ -1116,6 +1132,7 @@ class FoodAuthService {
       final prefs = await SharedPreferences.getInstance();
       await _deleteAllSecureSessionKeys();
       await prefs.remove(_guestAdoptionKey);
+      await prefs.remove(_activeLocalProfileKey);
       _checkGeneration(generation);
       if (!await prefs.setBool('food_local_guest_active', true) ||
           !await prefs.remove('explicit_signed_out')) {
@@ -1126,6 +1143,31 @@ class FoodAuthService {
       _checkGeneration(generation);
       _startupCredentialBlockGeneration = null;
     });
+  }
+
+  /// Creates a distinct, stable device owner only after an explicit Local choice.
+  Future<FoodAccount> startLocalOnlyProfile() async {
+    final generation = ++_authGeneration;
+    _startupCredentialBlockGeneration = generation;
+    final random = Random.secure();
+    final uid = 'local-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+    final account = FoodAccount(uid: uid, isGuest: true);
+    await _enqueueSessionWrite(() async {
+      _checkGeneration(generation);
+      final prefs = await SharedPreferences.getInstance();
+      await _deleteAllSecureSessionKeys();
+      await prefs.remove(_guestAdoptionKey);
+      await prefs.remove('food_local_guest_active');
+      if (!await prefs.setString(_activeLocalProfileKey, uid) ||
+          !await prefs.remove('explicit_signed_out')) {
+        throw StateError('Could not save the local profile.');
+      }
+      _checkGeneration(generation);
+      await FoodRepository.instance.setAccount(account);
+      _checkGeneration(generation);
+      _startupCredentialBlockGeneration = null;
+    });
+    return account;
   }
 
   /// Signs in or registers an email/password account via `/api/auth/mobile` (UF-014).
@@ -1624,6 +1666,7 @@ class FoodAuthService {
     await prefs.remove('auth_user');
     await prefs.remove(_guestAdoptionKey);
     await prefs.remove('food_local_guest_active');
+    await prefs.remove(_activeLocalProfileKey);
     if (!await prefs.setBool('explicit_signed_out', true)) {
       throw StateError('Could not save the signed-out state.');
     }
