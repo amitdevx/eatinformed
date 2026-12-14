@@ -1065,16 +1065,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await FoodAuthService.instance.deleteAccountOnServer();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Account permanently deleted')));
+        showNotchToast(context, 'Account permanently deleted',
+            icon: PhosphorIconsFill.checkCircle, accent: context.gc.accent);
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        final message = error is MobileAuthHttpException
-            ? error.message
-            : 'Could not confirm account deletion. Try again.';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        showNotchToast(context, 'Could not confirm account deletion. Try again.',
+            icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
       }
     } finally {
       if (mounted) {

@@ -1424,10 +1424,25 @@ class FoodAuthService {
   /// captures the exact deleted UID, and purges only that UID's local state before signing out (AUD-002, AUD-008, UF-027, UF-028).
   Future<String>? _accountDeletionInFlight;
 
-  Future<String> deleteAccountOnServer({Duration timeout = const Duration(seconds: 30)}) =>
-      _accountDeletionInFlight ??= _deleteAccountOnServer(
-        timeout: timeout,
-      ).whenComplete(() => _accountDeletionInFlight = null);
+  Future<String> deleteAccountOnServer({Duration timeout = const Duration(seconds: 30)}) async {
+    final previous = _accountDeletionInFlight;
+    if (previous != null) {
+      try {
+        return await previous;
+      } on MobileAuthHttpException catch (error) {
+        // The account can switch to signed out while an interrupted deletion is
+        // still unwinding. A tap on Resume must wait for that first call to end,
+        // then use its saved receipt for a fresh server request.
+        if (!error.isDeletionIncomplete || !FoodRepository.instance.account.isSignedOut ||
+            await getPendingDeletionReceipt() == null) {
+          rethrow;
+        }
+      }
+    }
+    return _accountDeletionInFlight ??= _deleteAccountOnServer(
+      timeout: timeout,
+    ).whenComplete(() => _accountDeletionInFlight = null);
+  }
 
   Future<String> _deleteAccountOnServer({Duration timeout = const Duration(seconds: 30)}) async {
     final repo = FoodRepository.instance;

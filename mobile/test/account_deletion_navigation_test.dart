@@ -130,10 +130,9 @@ void main() {
       await tester.runAsync(() => FileSystemEntity.type(Directory.systemTemp.path));
       await tester.pump();
     }
+    expect(deletions, 2);
     expect(await auth.getPendingDeletionReceipt(), isNull);
     await tester.pumpAndSettle();
-
-    expect(deletions, 2);
     expect(resume, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
