@@ -7,8 +7,10 @@ photos, preferences, and backups stay outside the catalog.
 ## Prepare a release
 
 1. Build a ZIP with exactly `eatinformed_offline.db` and `ATTRIBUTION.txt`.
-   The current reader requires schema contract 4: `products`,
-   `barcode_gtin14`, and `ingredient_aliases` with the indexed lookup columns.
+   The current reader requires the `products`, `barcode_gtin14`, and
+   `ingredient_aliases` tables with indexed lookup columns. The SQLite
+   `user_version` is recorded from each validated release in the manifest;
+   it is not an app release number.
    The release version and row counts are read from the manifest, not built into
    the app. Keep the compressed object under the Free plan's 50 MB upload cap.
 2. Run `python3 scripts/prepare_catalog_manifest.py /path/catalog.zip

@@ -1065,13 +1065,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       await FoodAuthService.instance.deleteAccountOnServer();
       if (mounted) {
-        showNotchToast(context, 'Account permanently deleted',
-            icon: PhosphorIconsFill.checkCircle, accent: context.gc.accent);
+        final gc = context.gc;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: gc.bgRaised,
+          content: Text('Account permanently deleted',
+              style: AppTheme.f(13, color: gc.text)),
+        ));
       }
     } catch (_) {
       if (mounted) {
-        showNotchToast(context, 'Could not confirm account deletion. Try again.',
-            icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
+        final gc = context.gc;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: gc.bgRaised,
+          content: Text('Could not confirm account deletion. Try again.',
+              style: AppTheme.f(13, color: gc.text)),
+        ));
       }
     } finally {
       if (mounted) {
