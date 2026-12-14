@@ -83,6 +83,29 @@ void main() {
     expect(result.warnings, hasLength(2));
   });
 
+  test('nested printed groups stay intact and matched barcode is the identity', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Oats, filling (Milk, Cocoa), Salt', 0, 0, null, null, null, null),
+        ObservedLabelLine('Contains: Milk (whey, casein); Soy', 0, 1, null, null, null, null),
+      ],
+      barcodes: [ObservedBarcode('0000000012345', 32), ObservedBarcode('0000360054002', 32)],
+      ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision,
+      matchedBarcode: '0000360054002',
+      catalog: {'productName': 'Catalog oats'},
+    );
+    expect(result.ingredients, ['Oats', 'filling (Milk, Cocoa)', 'Salt']);
+    expect(result.containsStatements, ['Milk (whey, casein)', 'Soy']);
+    expect(result.labelDetails?['identity']['barcodeRaw'], '0000360054002');
+    expect(result.labelDetails?['identity']['barcodesObserved'],
+      ['0000000012345', '0000360054002']);
+    expect(() => LocalLabelAnalyzer.fromEvidence(vision,
+      matchedBarcode: '0000000000000', catalog: {'productName': 'Wrong product'}),
+      throwsArgumentError);
+  });
+
   test('printed allergen statements remain partial observations', () {
     const vision = LabelVisionResult(
       lines: [

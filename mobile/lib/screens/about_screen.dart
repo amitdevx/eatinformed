@@ -6,13 +6,16 @@ import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import '../services/eatinformed_urls.dart';
 import '../services/catalog_lookup.dart';
+import '../services/connectivity_diagnostics.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/entrance.dart';
 import '../widgets/sheet_page.dart';
+import '../widgets/glass.dart';
+import '../widgets/ui_kit.dart';
 
-const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.2+145');
+const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.3+146');
 const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
 const _kAuthor = 'EatInformed Team';
 const _kAuthorUrl = EatInformedUrls.website;
@@ -68,6 +71,18 @@ class AboutScreen extends StatelessWidget {
       ),
     ]),
     _catalogCredit(gc),
+    const SizedBox(height: 16),
+    Builder(builder: (context) => OptionGroup([
+      OptionItem('Connection diagnostics', icon: PhosphorIconsRegular.wifiHigh,
+        detail: 'Check this device only when you choose to run the probes.',
+        onTap: () => showAppSheet<void>(
+          context: context,
+          backgroundColor: Colors.transparent,
+          isScrollControlled: true,
+          builder: (_) => const _ConnectionDiagnosticsSheet(),
+        ),
+      ),
+    ])),
     const SizedBox(height: 22),
     Text(
       'EatInformed — The 5-Second Grocery Aisle Decision',
@@ -302,5 +317,61 @@ class AboutScreen extends StatelessWidget {
     try {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (_) {}
+  }
+}
+
+class _ConnectionDiagnosticsSheet extends StatefulWidget {
+  const _ConnectionDiagnosticsSheet();
+
+  @override
+  State<_ConnectionDiagnosticsSheet> createState() => _ConnectionDiagnosticsSheetState();
+}
+
+class _ConnectionDiagnosticsSheetState extends State<_ConnectionDiagnosticsSheet> {
+  late final Future<Map<String, Object?>> _package = ConnectivityDiagnostics.packageInfo();
+  Future<List<({String label, String host, String result})>>? _probe;
+
+  @override
+  Widget build(BuildContext context) {
+    final gc = context.gc;
+    return AppSheet(children: [
+      const SheetTitle('Connection diagnostics',
+        subtitle: 'Run on this device. Results show stages and status codes only; no account data or addresses.'),
+      const SizedBox(height: 18),
+      FutureBuilder<Map<String, Object?>>(
+        future: _package,
+        builder: (context, snapshot) {
+          final info = snapshot.data;
+          if (info == null) return Text('Reading package details…', style: AppTheme.f(12, color: gc.textSecondary));
+          return OptionGroup([
+            OptionItem('Installed package', onTap: () {},
+              detail: 'Version ${info['versionName'] ?? 'unknown'} (${info['versionCode'] ?? 'unknown'}) · INTERNET ${info['internetPermission'] == true ? 'granted' : 'unavailable'}'),
+            OptionItem('Signing certificate SHA-256', onTap: () {},
+              detail: info['signingSha256']?.toString() ?? 'Unavailable'),
+          ]);
+        },
+      ),
+      const SizedBox(height: 16),
+      PrimaryButton(label: _probe == null ? 'Run network checks' : 'Run checks again',
+        onTap: () => setState(() => _probe = ConnectivityDiagnostics.probe())),
+      if (_probe != null) ...[
+        const SizedBox(height: 16),
+        FutureBuilder<List<({String label, String host, String result})>>(
+          future: _probe,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Text('Checks could not complete.',
+                style: AppTheme.f(12, color: gc.textSecondary));
+            final rows = snapshot.data;
+            if (rows == null) return Text('Checking DNS, TLS and HTTP…',
+                style: AppTheme.f(12, color: gc.textSecondary));
+            return OptionGroup([
+              for (final row in rows)
+                OptionItem(row.label, onTap: () {},
+                  detail: '${row.host} · ${row.result}'),
+            ]);
+          },
+        ),
+      ],
+    ]);
   }
 }

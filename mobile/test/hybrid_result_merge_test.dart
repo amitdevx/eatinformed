@@ -62,10 +62,37 @@ void main() {
   test('hybrid asks for cloud help only when local evidence has a useful gap', () {
     expect(hasUsefulHybridGap(local), isFalse);
     expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
+      'ocrLines': [{'text': 'Ingredients: Milk'}],
       'coverage': {'ingredients': 'partial', 'nutrition': 'complete', 'allergens': 'complete'},
+    })), isFalse);
+    expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
+      'ocrLines': [{'text': 'Ingredients: Milk'}],
+      'coverage': {'ingredients': 'partial', 'nutrition': 'not_assessed', 'allergens': 'not_assessed'},
     })), isTrue);
     expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
       'coverage': {'ingredients': 'complete', 'nutrition': 'complete', 'allergens': 'complete'},
     })), isFalse);
+  });
+
+  test('conflicting barcode and measurement basis quarantine cloud fields', () {
+    final photographed = local.copyWith(labelDetails: const {
+      'identity': {'barcodeRaw': '0000360054002'},
+      'nutritionTables': [{'state': 'as_sold', 'columns': [{'basis': 'per100g'}]}],
+      'ocrLines': [{'text': 'Per 100 g'}],
+    });
+    final conflicting = FoodScanResult(
+      scanId: 'b' * 64, productName: 'Other product', scannedAt: time,
+      nutrition: const {'energy': '999 kcal'},
+      labelDetails: const {
+        'identity': {'barcodeRaw': '0000000012345'},
+        'nutritionTables': [{'state': 'as_prepared', 'columns': [{'basis': 'serving'}]}],
+      },
+    );
+    final result = mergeHybridResult(photographed, conflicting);
+    expect(result.productName, photographed.productName);
+    expect(result.ingredients, photographed.ingredients);
+    expect(result.nutrition, photographed.nutrition);
+    expect(result.labelDetails?['hybridStatus'], 'conflict_review');
+    expect(result.remoteScanId, conflicting.scanId);
   });
 }

@@ -21,9 +21,11 @@ import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/allergy_editor.dart';
+import '../widgets/catalog_progress.dart';
 import '../widgets/app_background.dart';
 import '../widgets/email_auth_dialog.dart';
 import '../widgets/entrance.dart';
+import '../widgets/liquid_notch.dart';
 import '../widgets/photo_source_sheet.dart';
 import '../widgets/speed_panel.dart';
 import '../widgets/ui_kit.dart';
@@ -43,6 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final ValueNotifier<int> _at = ValueNotifier<int>(widget.initialStep.clamp(0, _lastAvailable));
   String? _chosenUid;
   AnalysisEngine? _selectedEngine;
+  bool _modeChoiceTouched = false;
   Future<bool>? _catalogReady;
   late final Future<String?> _savedLocalProfile = FoodAuthService.instance.savedLocalProfileUid();
   bool get _hasAccountChoice {
@@ -61,6 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _highRefresh = false;
   bool _graphicsCompat = false;
   bool _isSigningIn = false;
+  bool _catalogChecking = false;
   bool _wide = false;
   Uint8List? _draftPhoto;
   int _authOpId = 0;
@@ -85,7 +89,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         final uid = repo.account.uid;
         final generation = repo.accountGeneration;
         unawaited(AnalysisPreference.instance.read().then((engine) {
-          if (mounted && repo.account.uid == uid && repo.accountGeneration == generation) {
+          if (mounted && !_modeChoiceTouched && repo.account.uid == uid &&
+              repo.accountGeneration == generation) {
             setState(() => _selectedEngine = engine);
           }
         }).catchError((Object _) {}));
@@ -106,7 +111,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _go(int i) {
-    if (_isSigningIn || i < 0 || !_page.hasClients) return;
+    if (_isSigningIn || _catalogChecking || i < 0 || !_page.hasClients) return;
     if (i > _lastAvailable) {
       _requireAuthChoice();
       return;
@@ -117,10 +122,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _acceptAccountChoice(String uid) async {
     final repo = FoodRepository.instance;
     if (!hasOnboardingSession(repo) || repo.account.uid != uid) return;
+    final generation = repo.accountGeneration;
     final engine = _selectedEngine;
     if (engine == null) return;
     await AnalysisPreference.instance.set(engine);
-    if (!mounted || repo.account.uid != uid) return;
+    if (!mounted || repo.account.uid != uid || repo.accountGeneration != generation) return;
     setState(() {
       _chosenUid = uid;
       _isSigningIn = false;
@@ -135,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _continueAsGuest() async {
-    if (_isSigningIn) return;
+    if (_isSigningIn || _catalogChecking) return;
     setState(() => _isSigningIn = true);
     try {
       final current = FoodRepository.instance.account;
@@ -174,8 +180,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _allergies = FoodRepository.instance.allergies;
         await _acceptAccountChoice(account.uid);
       }
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not create a local profile: $error')));
+    } catch (_) {
+      if (mounted) showNotchToast(context, 'Could not create a local profile. Please retry.',
+          icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -187,8 +194,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     try {
       final account = await FoodAuthService.instance.resumeLocalOnlyProfile();
       if (mounted) await _acceptAccountChoice(account.uid);
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not reopen the local profile: $error')));
+    } catch (_) {
+      if (mounted) showNotchToast(context, 'Could not reopen the local profile. Please retry.',
+          icon: PhosphorIconsFill.warningCircle, accent: context.gc.danger);
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -235,7 +243,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    if (_isSigningIn) return;
+    if (_isSigningIn || _catalogChecking) return;
     if (!_hasAccountChoice) {
       _requireAuthChoice();
       return;
@@ -401,13 +409,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: RepaintBoundary(
             child: PageView(
               controller: _page,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: _isSigningIn || _catalogChecking ? const NeverScrollableScrollPhysics() : null,
               onPageChanged: (i) => _at.value = i,
               children: [
                 for (final page in [
                   _welcome(gc),
                   _modeStep(gc),
-                  _accountStep(gc),
+                  if (_selectedEngine != null) _accountStep(gc),
                   if (_hasAccountChoice) ...[
                     _nameStep(gc),
                     _allergiesStep(gc),
@@ -483,7 +491,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(width: 10),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _isSigningIn ? null : _finish,
+            onTap: _isSigningIn || _catalogChecking ? null : _finish,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
               child: Text(
@@ -504,7 +512,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           : _index == 5 && appSettings.profile.photo.isEmpty
           ? t.onbPhotoLater
           : t.next,
-      onTap: _isSigningIn
+      onTap: _isSigningIn || _catalogChecking
           ? null
           : () {
               if (_index == _last) {
@@ -1085,31 +1093,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       step: 1,
       title: 'Choose how to analyze',
       why: 'You can change this later in Settings. Local label reading is limited until the catalog is installed.',
-      child: _group(gc, [
+      hero: (h) => Container(
+        width: h * 0.75,
+        height: h * 0.75,
+        decoration: BoxDecoration(color: gc.bgRaised, shape: BoxShape.circle,
+            border: Border.all(color: gc.border, width: 2)),
+        child: Center(child: Icon(PhosphorIconsRegular.arrowsLeftRight,
+            size: h * 0.38, color: gc.accent)),
+      ),
+      child: OptionGroup([
         for (final (engine, title, description, icon) in choices)
-          Semantics(
-            button: true,
+          OptionItem(
+            title,
+            icon: icon,
+            detail: description,
             selected: _selectedEngine == engine,
-            child: InkWell(
-              onTap: () => setState(() => _selectedEngine = engine),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                child: Row(
-                  children: [
-                    _rowIcon(gc, icon, color: _selectedEngine == engine ? gc.accent : null),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
-                        const SizedBox(height: 3),
-                        Text(description, style: AppTheme.f(12.5, color: gc.textSecondary)),
-                      ],
-                    )),
-                    if (_selectedEngine == engine) Icon(PhosphorIconsBold.check, size: 18, color: gc.accent),
-                  ],
-                ),
-              ),
-            ),
+            onTap: () => setState(() {
+                _modeChoiceTouched = true;
+                _selectedEngine = engine;
+            }),
           ),
       ]),
     );
@@ -1121,37 +1123,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       step: 7,
       title: 'Offline catalog',
       why: 'The catalog adds product and ingredient references. You can finish setup now and download it later in Settings.',
+      hero: (h) => Container(
+        width: h * 0.75,
+        height: h * 0.75,
+        decoration: BoxDecoration(color: gc.bgRaised, shape: BoxShape.circle,
+            border: Border.all(color: gc.border, width: 2)),
+        child: Center(child: Icon(PhosphorIconsRegular.database,
+            size: h * 0.38, color: gc.accent)),
+      ),
       child: FutureBuilder<bool>(
         future: _catalogReady ??= CatalogLookup.instance.ready,
-        builder: (context, snapshot) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              snapshot.hasError ? 'Catalog status is unavailable.' :
-                  snapshot.data == true ? 'Catalog ready for offline lookups.' :
-                  'Catalog not installed. Photo text may still be readable, but product references are unavailable.',
-              style: AppTheme.f(13, color: gc.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: 'Check for catalog',
-              iconData: PhosphorIconsRegular.downloadSimple,
-              onTap: _isSigningIn ? null : () async {
-                final messenger = ScaffoldMessenger.of(context);
-                setState(() => _isSigningIn = true);
-                try {
-                  await CatalogUpdater.instance.checkAndUpdate();
-                  if (mounted) setState(() => _catalogReady = CatalogLookup.instance.ready);
-                } catch (error) {
-                  if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text('Catalog check failed: $error')));
-                } finally {
-                  if (mounted) setState(() => _isSigningIn = false);
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-            Text('A connection is needed only to get or update the public catalog.', style: AppTheme.f(12, color: gc.textTertiary)),
-          ],
+        builder: (context, snapshot) => ValueListenableBuilder<CatalogProgress>(
+          valueListenable: CatalogUpdater.instance.progress,
+          builder: (context, progress, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                snapshot.hasError ? 'Catalog status is unavailable.' :
+                    snapshot.data == true ? 'Catalog ready for offline lookups.' :
+                    'Catalog not installed. Photo text may still be readable, but product references are unavailable.',
+                style: AppTheme.f(13, color: gc.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              CatalogProgressView(progress: progress),
+              const SizedBox(height: 16),
+              PrimaryButton(
+                label: progress.stage == 'failed' ? 'Retry catalog check' : 'Check for catalog',
+                iconData: PhosphorIconsRegular.downloadSimple,
+                onTap: _isSigningIn || _catalogChecking || progress.isActive ? null : () async {
+                  setState(() => _catalogChecking = true);
+                  try {
+                    await CatalogUpdater.instance.checkAndUpdate();
+                    if (mounted) setState(() => _catalogReady = CatalogLookup.instance.ready);
+                  } catch (_) {
+                    // CatalogProgressView displays the sanitized failure and keeps limited setup available.
+                  } finally {
+                    if (mounted) setState(() => _catalogChecking = false);
+                  }
+                },
+              ),
+              if (_catalogChecking && progress.isActive) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  button: true,
+                  child: Pressable(
+                    onTap: () => CatalogUpdater.instance.cancel(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(t.cancel, textAlign: TextAlign.center,
+                          style: AppTheme.f(13, color: gc.textSecondary)),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text('A connection is needed only to get or update the public catalog.',
+                  style: AppTheme.f(12, color: gc.textTertiary)),
+            ],
+          ),
         ),
       ),
     );

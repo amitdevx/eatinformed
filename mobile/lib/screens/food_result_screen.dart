@@ -294,6 +294,8 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     child: Text(
                       result.labelDetails?['hybridStatus'] == 'quota_unavailable'
                           ? 'Saved the local result. Cloud allowance is unavailable; try again after it resets.'
+                          : result.labelDetails?['hybridStatus'] == 'conflict_review'
+                          ? 'Saved the photographed label result. Online details disagreed with its product or measurements and were kept separate for review.'
                           : result.labelDetails?['hybridStatus'] == 'cloud_unavailable'
                           ? 'Saved the local result. Cloud assistance was unavailable.'
                           : 'Saved the local result without cloud assistance.',

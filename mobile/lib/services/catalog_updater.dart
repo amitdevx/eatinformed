@@ -8,12 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'catalog_lookup.dart';
 import 'catalog_manifest.dart';
-
-/// A public reference-data endpoint. No Supabase credential is used by the app.
-const catalogManifestUrl = String.fromEnvironment(
-  'EATINFORMED_CATALOG_MANIFEST_URL',
-  defaultValue: 'https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog/latest.json',
-);
+import 'catalog_sync_schedule.dart';
 
 class CatalogProgress {
   const CatalogProgress(this.stage, this.current, this.total, {this.message});
@@ -21,6 +16,7 @@ class CatalogProgress {
   final int current;
   final int total;
   final String? message;
+  bool get isActive => const {'check', 'download', 'verify', 'extract', 'activate'}.contains(stage);
 }
 
 enum CatalogCheckOutcome { unchanged, updated }
@@ -31,11 +27,11 @@ class CatalogUpdater {
     _channel.setMethodCallHandler((call) async {
       if (call.method != 'progress' || call.arguments is! Map) return;
       final data = call.arguments as Map;
-      progress.value = CatalogProgress(
+      _emit(CatalogProgress(
         data['stage']?.toString() ?? 'verify',
         (data['current'] as num?)?.toInt() ?? 0,
         (data['total'] as num?)?.toInt() ?? 0,
-      );
+      ));
     });
   }
   static final instance = CatalogUpdater._();
@@ -46,6 +42,23 @@ class CatalogUpdater {
   HttpClientRequest? _request;
   HttpClient? _client;
   bool _cancelled = false;
+  DateTime? _lastReportedAt;
+  String? _lastReportedStage;
+  Future<void> _pendingReport = Future<void>.value();
+
+  void _emit(CatalogProgress next) {
+    progress.value = next;
+    if (kIsWeb || !Platform.isAndroid) return;
+    final now = DateTime.now();
+    if (next.stage == _lastReportedStage && next.isActive &&
+        _lastReportedAt != null && now.difference(_lastReportedAt!) < const Duration(milliseconds: 700)) {
+      return;
+    }
+    _lastReportedAt = now;
+    _lastReportedStage = next.stage;
+    _pendingReport = _pendingReport.then((_) => CatalogSyncSchedule.instance
+        .reportManualProgress(next.stage, next.current, next.total)).catchError((Object _) {});
+  }
 
   Future<CatalogCheckOutcome> checkAndUpdate() => _inFlight ??= _run().whenComplete(() => _inFlight = null);
 
@@ -68,16 +81,15 @@ class CatalogUpdater {
     try {
       await _channel.invokeMethod<void>('beginInstall');
       _checkCancelled();
-      final manifestUrl = Uri.parse(catalogManifestUrl);
-      if (manifestUrl.scheme != 'https') throw const CatalogUpdateException('Catalog source is not trusted.');
-      progress.value = const CatalogProgress('check', 0, 0);
+      final manifestUrl = await CatalogSyncSchedule.instance.manifestUrl;
+      _emit(const CatalogProgress('check', 0, 0));
       final manifestBytes = await _getBounded(client, manifestUrl, 16384);
       _checkCancelled();
       final manifest = CatalogManifest.parse(manifestBytes, manifestUrl: manifestUrl,
           appVersion: await CatalogLookup.instance.appVersion);
       final installed = await CatalogLookup.instance.installedRelease;
       if (installed?.version == manifest.version) {
-        progress.value = const CatalogProgress('unchanged', 0, 0);
+        _emit(const CatalogProgress('unchanged', 0, 0));
         return CatalogCheckOutcome.unchanged;
       }
       if (installed != null && !manifest.publishedAt.isAfter(installed.publishedAt)) {
@@ -95,7 +107,7 @@ class CatalogUpdater {
       archive = File('${dir.path}/catalog_$token.zip');
       await _download(client, manifest.archiveUrl, archive, manifest.archiveBytes);
       _checkCancelled();
-      progress.value = CatalogProgress('verify', 0, manifest.archiveBytes);
+      _emit(CatalogProgress('verify', 0, manifest.archiveBytes));
       final install = await _channel.invokeMethod<Map<Object?, Object?>>('install', {
         'path': archive.path,
         'version': manifest.version,
@@ -110,21 +122,27 @@ class CatalogUpdater {
       // Native activation has completed; a late Cancel tap cannot undo the new version.
       if (install?['unchanged'] == true) {
         CatalogLookup.instance.installed.value = true;
-        progress.value = const CatalogProgress('unchanged', 0, 0);
+        _emit(const CatalogProgress('unchanged', 0, 0));
         return CatalogCheckOutcome.unchanged;
       }
       CatalogLookup.instance.installed.value = true;
-      progress.value = const CatalogProgress('done', 0, 0);
+      _emit(const CatalogProgress('done', 0, 0));
       return CatalogCheckOutcome.updated;
     } catch (error) {
-      progress.value = CatalogProgress(_cancelled ? 'cancelled' : 'failed', 0, 0,
-          message: _cancelled ? 'Catalog update cancelled.' : error.toString());
+      _emit(CatalogProgress(_cancelled ? 'cancelled' : 'failed', 0, 0,
+          message: _cancelled ? 'Catalog update cancelled.' : catalogErrorMessage(error)));
       rethrow;
     } finally {
       client.close(force: true);
       if (archive != null && await archive.exists()) await archive.delete();
       _request = null;
       _client = null;
+      await _pendingReport.timeout(const Duration(seconds: 2), onTimeout: () {});
+      try {
+        await _channel.invokeMethod<void>('endInstall');
+      } catch (_) {
+        // The Android process may already be closing; its in-memory gate then resets.
+      }
     }
   }
 
@@ -133,8 +151,11 @@ class CatalogUpdater {
     _request = request;
     request.followRedirects = false;
     final response = await request.close().timeout(const Duration(seconds: 20));
+    if (response.statusCode == HttpStatus.badRequest || response.statusCode == HttpStatus.notFound) {
+      throw const CatalogUpdateException('The catalog release is not published yet. Try again later.');
+    }
     if (response.statusCode != HttpStatus.ok || response.contentLength > limit) {
-      throw CatalogUpdateException('Catalog manifest is unavailable (HTTP ${response.statusCode}).');
+      throw const CatalogUpdateException('Catalog check is unavailable. Try again later.');
     }
     final bytes = <int>[];
     final elapsed = Stopwatch()..start();
@@ -171,7 +192,7 @@ class CatalogUpdater {
         received += chunk.length;
         if (received > declaredBytes) throw const CatalogUpdateException('Catalog download exceeded its declared size.');
         output.add(chunk);
-        progress.value = CatalogProgress('download', received, declaredBytes);
+        _emit(CatalogProgress('download', received, declaredBytes));
       }
       await output.flush();
       if (received != declaredBytes) throw const CatalogUpdateException('Catalog download was incomplete.');
@@ -182,6 +203,17 @@ class CatalogUpdater {
   }
 
   static String _formatBytes(int bytes) => '${(bytes / (1024 * 1024)).ceil()} MB';
+}
+
+String catalogErrorMessage(Object error) {
+  if (error is PlatformException && error.code == 'catalog_busy') {
+    return 'A catalog update is already running. Check its progress in Settings.';
+  }
+  if (error is SocketException) return 'Cannot reach the catalog. Check your connection and try again.';
+  if (error is HandshakeException) return 'The secure catalog connection failed. Try again later.';
+  if (error is FormatException) return 'This catalog release is not compatible with this app.';
+  if (error is CatalogUpdateException) return error.message;
+  return 'Catalog update failed. Try again.';
 }
 
 class CatalogUpdateException implements Exception {

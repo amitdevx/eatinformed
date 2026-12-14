@@ -111,7 +111,7 @@ jobs:
     name: Build Release APK
     needs: [backend-checks, analyze-and-test]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/local-cloud-hybrid')
     defaults:
       run:
         working-directory: mobile
@@ -172,6 +172,7 @@ jobs:
           flutter build apk --release --dart-define=GIT_COMMIT=${GITHUB_SHA:0:7} --dart-define=APP_VERSION=$APP_VERSION --dart-define=EATINFORMED_API_ORIGIN="$EATINFORMED_API_ORIGIN"
 
       - name: Build split APKs
+        if: github.ref != 'refs/heads/feat/local-cloud-hybrid'
         run: |
           APP_VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
           flutter build apk --release --split-per-abi --dart-define=GIT_COMMIT=${GITHUB_SHA:0:7} --dart-define=APP_VERSION=$APP_VERSION --dart-define=EATINFORMED_API_ORIGIN="$EATINFORMED_API_ORIGIN"
@@ -230,6 +231,14 @@ jobs:
               echo "::error::$(basename "$apk") has unexpected package ($package) or minSdk ($min_sdk)"
               exit 1
             fi
+            if ! aapt dump permissions "$apk" | grep -q 'android.permission.INTERNET'; then
+              echo "::error::$(basename "$apk") is missing INTERNET permission"
+              exit 1
+            fi
+            if unzip -Z1 "$apk" | grep -Eq '(^|/)(eatinformed_offline\.db|catalog\.zip)$'; then
+              echo "::error::$(basename "$apk") unexpectedly bundles the catalog"
+              exit 1
+            fi
             abis=$(printf '%s\n' "$badging" | sed -n 's/^native-code: //p' | tr -d "'" | tr ' ' '\n' | sed '/^$/d' | LC_ALL=C sort | paste -sd ' ' -)
             case "$(basename "$apk")" in
               app-release.apk) expected_abis="arm64-v8a armeabi-v7a x86_64" ;;
@@ -243,6 +252,7 @@ jobs:
               exit 1
             fi
             echo "$(basename "$apk"): ${size_mb}MB package=$package minSdk=$min_sdk"
+            sha256sum "$apk"
             signing=$(apksigner verify --print-certs "$apk")
             printf '%s\n' "$signing" | sed -n '1,3p'
           done
@@ -251,7 +261,7 @@ jobs:
         run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/EatInformed.apk
 
       - name: Upload universal APK artifact
-        if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/tags/audit/'))
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && (startsWith(github.ref, 'refs/tags/audit/') || github.ref == 'refs/heads/feat/local-cloud-hybrid'))
         uses: actions/upload-artifact@v4
         with:
           name: android-release-universal

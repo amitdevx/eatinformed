@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +22,10 @@ class AnalysisPreference {
 
   String _key(String uid) => 'food_analysis_engine_$uid';
 
+  AnalysisEngine _storedOrDefault(SharedPreferences prefs, FoodAccount owner) =>
+      AnalysisEngine.values.asNameMap()[prefs.getString(_key(owner.uid))] ??
+      (owner.isLocalOnly ? AnalysisEngine.local : AnalysisEngine.cloud);
+
   Future<AnalysisEngine> read() async {
     final owner = FoodRepository.instance.account;
     final generation = FoodRepository.instance.accountGeneration;
@@ -31,8 +34,18 @@ class AnalysisPreference {
         generation != FoodRepository.instance.accountGeneration) {
       throw StateError('Account changed while reading analysis preference.');
     }
-    final engine = AnalysisEngine.values.asNameMap()[prefs.getString(_key(owner.uid))] ??
-        (owner.isLocalOnly ? AnalysisEngine.local : AnalysisEngine.cloud);
+    final engine = _storedOrDefault(prefs, owner);
+    if (!kIsWeb && Platform.isAndroid && _cachedOwner != owner.uid) {
+      try {
+        await CatalogSyncSchedule.instance.setActiveMode(engine.name);
+      } catch (_) {
+        // A scheduler failure cannot prevent reading a saved offline mode.
+      }
+      if (owner.uid != FoodRepository.instance.account.uid ||
+          generation != FoodRepository.instance.accountGeneration) {
+        throw StateError('Account changed while reading analysis preference.');
+      }
+    }
     _cachedOwner = owner.uid;
     activeMode.value = engine;
     return engine;
@@ -50,6 +63,7 @@ class AnalysisPreference {
     }
     final generation = FoodRepository.instance.accountGeneration;
     final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString(_key(owner.uid));
     if (owner.uid != FoodRepository.instance.account.uid ||
         generation != FoodRepository.instance.accountGeneration) {
       throw StateError('Account changed while changing analysis preference.');
@@ -64,13 +78,50 @@ class AnalysisPreference {
     if (!await prefs.setString(_key(owner.uid), engine.name)) {
       throw StateError('Analysis preference could not be saved.');
     }
+    if (owner.uid != FoodRepository.instance.account.uid ||
+        generation != FoodRepository.instance.accountGeneration) {
+      if (previous == null) {
+        await prefs.remove(_key(owner.uid));
+      } else {
+        await prefs.setString(_key(owner.uid), previous);
+      }
+      throw StateError('Account changed while changing analysis preference.');
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await CatalogSyncSchedule.instance.setActiveMode(engine.name);
+      } catch (_) {
+        if (owner.uid == FoodRepository.instance.account.uid &&
+            generation == FoodRepository.instance.accountGeneration) {
+          if (previous == null) {
+            await prefs.remove(_key(owner.uid));
+          } else {
+            await prefs.setString(_key(owner.uid), previous);
+          }
+          try {
+            await CatalogSyncSchedule.instance.setActiveMode(_storedOrDefault(prefs, owner).name);
+          } catch (_) {
+            // The previous preference remains authoritative if native scheduling is unavailable.
+          }
+        }
+        throw StateError('Analysis mode could not be changed. Your previous choice is still active.');
+      }
+    }
+    if (owner.uid != FoodRepository.instance.account.uid ||
+        generation != FoodRepository.instance.accountGeneration) {
+      if (previous == null) {
+        await prefs.remove(_key(owner.uid));
+      } else {
+        await prefs.setString(_key(owner.uid), previous);
+      }
+      if (!kIsWeb && Platform.isAndroid) {
+        final current = FoodRepository.instance.account;
+        await CatalogSyncSchedule.instance.setActiveMode(_storedOrDefault(prefs, current).name);
+      }
+      throw StateError('Account changed while changing analysis preference.');
+    }
     _cachedOwner = owner.uid;
     activeMode.value = engine;
-    if (!kIsWeb && Platform.isAndroid) {
-      unawaited(CatalogSyncSchedule.instance.setActiveMode(engine.name).catchError((Object error) {
-        debugPrint('Catalog schedule mode could not be updated: $error');
-      }));
-    }
   }
 }
 

@@ -33,6 +33,31 @@ void showScannerSheet(BuildContext context) {
   );
 }
 
+Future<bool> _askHybridUploadConsent(BuildContext context) async {
+  final accepted = await showAppSheet<bool>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (sheet) => AppSheet(children: [
+      const SheetTitle('Improve this scan online?',
+          subtitle: 'Your local result is saved. Uploading this food photo for NIM analysis uses one cloud scan allowance.'),
+      const SizedBox(height: 20),
+      PrimaryButton(label: 'Upload for analysis',
+          onTap: () => Navigator.of(sheet).pop(true)),
+      const SizedBox(height: 8),
+      Pressable(
+        onTap: () => Navigator.of(sheet).pop(false),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text('Keep local result', textAlign: TextAlign.center,
+              style: AppTheme.f(13, color: sheet.gc.textSecondary)),
+        ),
+      ),
+    ]),
+  );
+  return accepted == true;
+}
+
 class ScannerSheet extends StatefulWidget {
   const ScannerSheet({super.key});
 
@@ -493,55 +518,38 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         }
         submission = FoodScanSubmission(result: result, ownerUid: ownerUid, accountGeneration: ownerGeneration);
         if (engine == AnalysisEngine.hybrid && mounted && hasUsefulHybridGap(result)) {
-          final consent = await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('Improve this scan online?'),
-              content: const Text('The local result is saved. If you continue, this food photo will be uploaded for NIM analysis and will use one cloud scan allowance. You can keep the local result instead.'),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Keep local result')),
-                TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Upload for analysis')),
-              ],
-            ),
-          );
-          if (!mounted || _capturedPath != path ||
-              FoodRepository.instance.account.uid != ownerUid ||
-              FoodRepository.instance.accountGeneration != ownerGeneration ||
-              await AnalysisPreference.instance.read() != engine) {
-            return;
-          }
-          if (consent == true) {
-            try {
-              if (FoodRepository.instance.account.isGuest) {
-                await FoodAuthService.instance.createGuestSession();
-                final adopted = ownerUid == 'guest-local' &&
-                    FoodRepository.instance.account.isGuest &&
-                    FoodRepository.instance.account.uid != 'guest-local';
-                if (!adopted && (FoodRepository.instance.account.uid != ownerUid ||
-                    FoodRepository.instance.accountGeneration != ownerGeneration)) {
-                  return;
-                }
-              }
-              effectiveUid = FoodRepository.instance.account.uid;
-              effectiveGen = FoodRepository.instance.accountGeneration;
-              final quota = await FoodScanService.instance.loadQuotaStatus();
-              if (!mounted || _capturedPath != path ||
-                  FoodRepository.instance.account.uid != effectiveUid ||
-                  FoodRepository.instance.accountGeneration != effectiveGen ||
-                  await AnalysisPreference.instance.read() != engine) {
+          try {
+            // Resolve a verified cloud session and allowance before asking to upload a photo.
+            if (FoodRepository.instance.account.isGuest) {
+              await FoodAuthService.instance.createGuestSession();
+              final adopted = ownerUid == 'guest-local' &&
+                  FoodRepository.instance.account.isGuest &&
+                  FoodRepository.instance.account.uid != 'guest-local';
+              if (!adopted && (FoodRepository.instance.account.uid != ownerUid ||
+                  FoodRepository.instance.accountGeneration != ownerGeneration)) {
                 return;
               }
-              final remaining = quota.customerQuota['remaining'];
-              final cloudCapabilities = AnalysisCapabilities.resolve(
-                engine: engine,
-                account: FoodRepository.instance.account,
-                catalogReady: localCapabilities.catalogReady,
-                ocrSupported: localCapabilities.ocrSupported,
-                cloudStatusVerified: true,
-                quotaAvailable: remaining is num && remaining > 0 &&
-                    quota.attemptThrottle?['blocked'] != true,
-              );
-              if (!cloudCapabilities.canOfferHybridEnhancement) {
+            }
+            effectiveUid = FoodRepository.instance.account.uid;
+            effectiveGen = FoodRepository.instance.accountGeneration;
+            final quota = await FoodScanService.instance.loadQuotaStatus();
+            if (!mounted || _capturedPath != path ||
+                FoodRepository.instance.account.uid != effectiveUid ||
+                FoodRepository.instance.accountGeneration != effectiveGen ||
+                await AnalysisPreference.instance.read() != engine) {
+              return;
+            }
+            final remaining = quota.customerQuota['remaining'];
+            final cloudCapabilities = AnalysisCapabilities.resolve(
+              engine: engine,
+              account: FoodRepository.instance.account,
+              catalogReady: localCapabilities.catalogReady,
+              ocrSupported: localCapabilities.ocrSupported,
+              cloudStatusVerified: true,
+              quotaAvailable: remaining is num && remaining > 0 &&
+                  quota.attemptThrottle?['blocked'] != true,
+            );
+            if (!cloudCapabilities.canOfferHybridEnhancement) {
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
                 final status = withHybridStatus(current, 'quota_unavailable',
@@ -551,7 +559,15 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   return;
                 }
                 submission = FoodScanSubmission(result: status, ownerUid: effectiveUid, accountGeneration: effectiveGen);
-              } else {
+            } else {
+              final consent = await _askHybridUploadConsent(context);
+              if (!mounted || _capturedPath != path ||
+                  FoodRepository.instance.account.uid != effectiveUid ||
+                  FoodRepository.instance.accountGeneration != effectiveGen ||
+                  await AnalysisPreference.instance.read() != engine) {
+                return;
+              }
+              if (consent == true) {
                 final cloud = await FoodScanService.instance.submitScan(File(path));
                 if (!mounted || FoodRepository.instance.account.uid != effectiveUid ||
                     FoodRepository.instance.accountGeneration != effectiveGen ||
@@ -572,7 +588,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                   totalScans: cloud.totalScans, lifetimeScans: cloud.lifetimeScans,
                   serverMilestones: cloud.serverMilestones);
               }
-            } catch (_) {
+            }
+          } catch (_) {
               final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
               if (current == null || FoodRepository.instance.account.uid != effectiveUid ||
                   FoodRepository.instance.accountGeneration != effectiveGen) {
@@ -584,7 +601,6 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 return;
               }
               submission = FoodScanSubmission(result: fallback, ownerUid: effectiveUid, accountGeneration: effectiveGen);
-            }
           }
         }
       } else {

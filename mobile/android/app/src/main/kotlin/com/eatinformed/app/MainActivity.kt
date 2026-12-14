@@ -10,6 +10,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterShellArgs
 import io.flutter.plugin.common.MethodChannel
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private var openChannel: MethodChannel? = null
@@ -63,6 +64,24 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "isWatch" -> result.success(packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH))
+                "packageDiagnostics" -> {
+                    val info = if (Build.VERSION.SDK_INT >= 28)
+                        packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                    else packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                    val signature = if (Build.VERSION.SDK_INT >= 28)
+                        info.signingInfo?.apkContentsSigners?.firstOrNull()
+                    else info.signatures?.firstOrNull()
+                    val fingerprint = signature?.let {
+                        MessageDigest.getInstance("SHA-256").digest(it.toByteArray())
+                            .joinToString(":") { byte -> "%02X".format(byte) }
+                    }
+                    result.success(mapOf(
+                        "versionName" to info.versionName,
+                        "versionCode" to if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong(),
+                        "internetPermission" to (checkSelfPermission(android.Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED),
+                        "signingSha256" to fingerprint,
+                    ))
+                }
                 "isLowEnd" -> {
                     val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                     val info = android.app.ActivityManager.MemoryInfo()

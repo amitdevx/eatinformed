@@ -25,17 +25,42 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Guards the network transfer as well as native activation across both entry points. */
+object CatalogOperationGate {
+    private var owner: String? = null
+
+    @Synchronized fun begin(candidate: String): Boolean {
+        if (owner != null) return false
+        owner = candidate
+        return true
+    }
+
+    @Synchronized fun end(candidate: String) {
+        if (owner == candidate) owner = null
+    }
+
+    @Synchronized fun current(): String? = owner
+}
+
 /** One device-wide unmetered periodic catalog job. Personal data never enters this path. */
 object CatalogSyncScheduler {
     private const val jobId = 12041
     private const val prefsName = "eatinformed_catalog_sync"
-    const val manifestUrl = "https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog/latest.json"
+    val manifestUrl: String get() = BuildConfig.CATALOG_MANIFEST_URL
     private val intervals = setOf(1, 3, 7, 14, 30)
 
     fun attach(context: Context, channel: MethodChannel) {
         val app = context.applicationContext
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "manifestUrl" -> result.success(manifestUrl)
+                "cancelBackground" -> result.success(CatalogSyncJob.requestCancel())
+                "manualProgress" -> {
+                    val stage = call.argument<String>("stage") ?: ""
+                    val current = call.argument<Number>("current")?.toLong() ?: 0L
+                    val total = call.argument<Number>("total")?.toLong() ?: 0L
+                    result.success(recordManualProgress(app, stage, current, total))
+                }
                 "schedule" -> {
                     val days = call.argument<Int>("days") ?: 7
                     if (days !in intervals) {
@@ -88,7 +113,10 @@ object CatalogSyncScheduler {
         val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
         if (prefs.getBoolean("enabled", false) && mode != "cloud") {
             schedule(context, prefs.getInt("days", 7), prefs.getBoolean("wifiOnly", true))
-        } else scheduler.cancel(jobId)
+        } else {
+            CatalogSyncJob.requestCancel()
+            scheduler.cancel(jobId)
+        }
     }
 
     private fun configure(context: Context, enabled: Boolean, days: Int, wifiOnly: Boolean) {
@@ -98,7 +126,10 @@ object CatalogSyncScheduler {
         }
         if (enabled && context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
                 .getString("activeMode", "cloud") != "cloud") schedule(context, days, wifiOnly)
-        else (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(jobId)
+        else {
+            CatalogSyncJob.requestCancel()
+            (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(jobId)
+        }
     }
 
     private fun schedule(context: Context, days: Int, wifiOnly: Boolean) {
@@ -106,6 +137,7 @@ object CatalogSyncScheduler {
         val period = days * 24L * 60 * 60 * 1000
         val builder = JobInfo.Builder(jobId, ComponentName(context, CatalogSyncJob::class.java))
             .setPeriodic(period)
+            .setPersisted(true)
             .setRequiredNetworkType(if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
         if (Build.VERSION.SDK_INT >= 26) builder.setRequiresBatteryNotLow(true)
         check(scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS) { "Catalog schedule was rejected." }
@@ -113,6 +145,9 @@ object CatalogSyncScheduler {
 
     fun status(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val operation = CatalogOperationGate.current() ?: "idle"
+        val rawStatus = prefs.getString("lastStatus", "never") ?: "never"
+        val interrupted = operation == "idle" && rawStatus in setOf("check", "download", "verify", "extract", "activate")
         val scheduled = (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler)
             .allPendingJobs.any { it.id == jobId }
         return mapOf(
@@ -121,11 +156,26 @@ object CatalogSyncScheduler {
             "wifiOnly" to prefs.getBoolean("wifiOnly", true),
             "activeMode" to prefs.getString("activeMode", "cloud"),
             "scheduled" to scheduled,
+            "operation" to operation,
             "lastCheckedAt" to prefs.getLong("lastCheckedAt", 0L),
-            "lastStatus" to prefs.getString("lastStatus", "never"),
-            "progressCurrent" to prefs.getLong("progressCurrent", 0L),
-            "progressTotal" to prefs.getLong("progressTotal", 0L),
+            "lastStatus" to if (interrupted) "interrupted" else rawStatus,
+            "progressCurrent" to if (interrupted) 0L else prefs.getLong("progressCurrent", 0L),
+            "progressTotal" to if (interrupted) 0L else prefs.getLong("progressTotal", 0L),
         )
+    }
+
+    private fun recordManualProgress(context: Context, stage: String, current: Long, total: Long): Boolean {
+        if (CatalogOperationGate.current() != "manual" ||
+            stage !in setOf("check", "download", "verify", "extract", "activate", "done", "unchanged", "failed", "cancelled") ||
+            current < 0 || total < 0 || (total > 0 && current > total)) return false
+        val edit = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
+            .putString("lastStatus", stage)
+            .putLong("progressCurrent", current).putLong("progressTotal", total)
+        if (stage in setOf("done", "unchanged", "failed", "cancelled")) {
+            edit.putLong("lastCheckedAt", System.currentTimeMillis())
+        }
+        edit.apply()
+        return true
     }
 
     fun record(context: Context, state: String) {
@@ -138,13 +188,25 @@ object CatalogSyncScheduler {
 }
 
 class CatalogSyncJob : JobService() {
+    companion object {
+        @Volatile private var activeCancellation: AtomicBoolean? = null
+
+        fun requestCancel(): Boolean {
+            val active = activeCancellation ?: return false
+            active.set(true)
+            return true
+        }
+    }
+
     private val worker = Executors.newSingleThreadExecutor()
     private val cancelled = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
     private var lastNotifiedAt = 0L
 
     override fun onStartJob(params: JobParameters): Boolean {
+        if (!CatalogOperationGate.begin("background")) return false
         cancelled.set(false)
+        activeCancellation = cancelled
         worker.execute {
             var retry = false
             try {
@@ -156,6 +218,8 @@ class CatalogSyncJob : JobService() {
                 CatalogSyncScheduler.record(this, if (cancelled.get()) "cancelled" else "failed")
                 notifyState(if (cancelled.get()) "cancelled" else "failed")
             } finally {
+                if (activeCancellation === cancelled) activeCancellation = null
+                CatalogOperationGate.end("background")
                 main.post { jobFinished(params, retry) }
             }
         }
@@ -172,6 +236,7 @@ class CatalogSyncJob : JobService() {
         if (prefs.getString("activeMode", "cloud") == "cloud" || !prefs.getBoolean("enabled", false)) {
             return "paused"
         }
+        notifyProgress("check", 0, 0)
         val source = URL(CatalogSyncScheduler.manifestUrl)
         val manifestBytes = boundedGet(source, 16_384)
         val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
@@ -291,8 +356,9 @@ class CatalogSyncJob : JobService() {
     }
 
     private fun notifyState(state: String) {
-        if (state != "updated" && state != "failed") return
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(12041)
+        if (state != "updated" && state != "failed") return
         val channel = "catalog_updates"
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(channel, "Catalog updates", NotificationManager.IMPORTANCE_LOW))
@@ -308,9 +374,9 @@ class CatalogSyncJob : JobService() {
     }
 
     private fun notifyProgress(stage: String, current: Long, total: Long) {
-        if (cancelled.get() || total <= 0L) return
+        if (cancelled.get()) return
         val now = System.currentTimeMillis()
-        if (now - lastNotifiedAt < 1500 && current < total) return
+        if (now - lastNotifiedAt < 1500 && total > 0 && current < total) return
         lastNotifiedAt = now
         getSharedPreferences("eatinformed_catalog_sync", Context.MODE_PRIVATE).edit()
             .putString("lastStatus", stage)
@@ -325,8 +391,11 @@ class CatalogSyncJob : JobService() {
         }
         val builder = Notification.Builder(this).setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Updating food catalog")
-            .setContentText("${stage.replaceFirstChar { it.uppercase() }} ${current / 1024 / 1024} of ${total / 1024 / 1024} MB")
-            .setProgress(1000, ((current * 1000) / total).toInt().coerceIn(0, 1000), false)
+            .setContentText(if (total > 0) "${stage.replaceFirstChar { it.uppercase() }} ${current / 1024 / 1024} of ${total / 1024 / 1024} MB"
+                else "Checking for a compatible catalog release")
+            .setProgress(if (total > 0) 1000 else 0,
+                if (total > 0) ((current * 1000) / total).toInt().coerceIn(0, 1000) else 0,
+                total <= 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
         if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(channel)

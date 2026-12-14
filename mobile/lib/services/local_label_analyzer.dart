@@ -19,6 +19,7 @@ class LocalLabelAnalyzer {
       throw const FormatException('On-device reading is unavailable on this device.');
     }
     Map<String, dynamic>? catalog;
+    String? matchedBarcode;
     for (final barcode in vision.barcodes) {
       if (RegExp(r'^[0-9]{8,14}$').hasMatch(barcode.value)) {
         try {
@@ -26,7 +27,10 @@ class LocalLabelAnalyzer {
         } catch (_) {
           // A missing catalog never turns observed OCR evidence into a cloud request.
         }
-        if (catalog != null) break;
+        if (catalog != null) {
+          matchedBarcode = barcode.value;
+          break;
+        }
       }
     }
     String? catalogVersion;
@@ -55,7 +59,7 @@ class LocalLabelAnalyzer {
       // Explicit codes can still be reported as unrecognized when the bundled index fails.
     }
     return fromEvidence(vision, catalog: catalog, catalogVersion: catalogVersion,
-        aliasCandidates: aliases, allergies: allergies);
+        matchedBarcode: matchedBarcode, aliasCandidates: aliases, allergies: allergies);
   }
 
   static String? _observedIngredientsRaw(List<ObservedLabelLine> lines) {
@@ -94,14 +98,41 @@ class LocalLabelAnalyzer {
 
   static List<String> _observedIngredients(List<ObservedLabelLine> lines) {
     final raw = _observedIngredientsRaw(lines);
-    return raw == null ? <String>[] : raw.split(',')
+    return raw == null ? <String>[] : _splitTopLevel(raw)
         .map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
   }
 
+  /// Commas inside an ingredient group are part of that printed group.
+  static List<String> _splitTopLevel(String raw) {
+    final parts = <String>[];
+    final current = StringBuffer();
+    final closing = <String>[];
+    const pairs = {'(': ')', '[': ']', '{': '}'};
+    for (final rune in raw.runes) {
+      final character = String.fromCharCode(rune);
+      if (pairs.containsKey(character)) {
+        closing.add(pairs[character]!);
+      } else if (closing.isNotEmpty && character == closing.last) {
+        closing.removeLast();
+      } else if (closing.isEmpty && (character == ',' || character == ';')) {
+        parts.add(current.toString());
+        current.clear();
+        continue;
+      }
+      current.write(character);
+    }
+    parts.add(current.toString());
+    return parts;
+  }
+
   static FoodScanResult fromEvidence(LabelVisionResult vision, {Map<String, dynamic>? catalog,
-      String? catalogVersion, List<Map<String, dynamic>> aliasCandidates = const [],
+      String? catalogVersion, String? matchedBarcode,
+      List<Map<String, dynamic>> aliasCandidates = const [],
       List<String> allergies = const []}) {
-    final observedBarcode = vision.barcodes.isEmpty ? null : vision.barcodes.first.value;
+    if (matchedBarcode != null && !vision.barcodes.any((barcode) => barcode.value == matchedBarcode)) {
+      throw ArgumentError.value(matchedBarcode, 'matchedBarcode', 'Barcode was not observed in this photo.');
+    }
+    final observedBarcode = matchedBarcode ?? (vision.barcodes.isEmpty ? null : vision.barcodes.first.value);
     final ingredientsRaw = _observedIngredientsRaw(vision.lines);
     final ingredients = _observedIngredients(vision.lines);
     final additives = FoodScanService.inspectAdditives(ingredients);
@@ -111,7 +142,7 @@ class LocalLabelAnalyzer {
       final match = RegExp(r'^\s*(contains|may contain)\s*:\s*(.+)$', caseSensitive: false)
           .firstMatch(line.text);
       if (match == null) continue;
-      final values = match.group(2)!.split(RegExp(r'[,;]'))
+      final values = _splitTopLevel(match.group(2)!)
           .map((part) => part.trim()).where((part) => part.isNotEmpty).take(20);
       (match.group(1)!.toLowerCase() == 'contains' ? contains : mayContain).addAll(values);
     }
@@ -161,7 +192,11 @@ class LocalLabelAnalyzer {
         if (preferenceMatches.isNotEmpty)
           'preferenceMatches': [for (final match in preferenceMatches) match.toJson()],
         ...?nutrition,
-        'identity': {'barcodeRaw': ?observedBarcode},
+        'identity': {
+          'barcodeRaw': ?observedBarcode,
+          if (matchedBarcode != null) 'catalogMatchedBarcode': matchedBarcode,
+          'barcodesObserved': [for (final barcode in vision.barcodes) barcode.value],
+        },
         'catalogReferenceOnly': catalogName != null,
         'catalogReviewRequired': catalog?['requiresReview'] == true || catalog?['ambiguous'] == true,
         'ocrLines': [

@@ -29,12 +29,25 @@ object CatalogBridge {
                 return@setMethodCallHandler
             }
             if (method == "beginInstall") {
+                if (!CatalogOperationGate.begin("manual")) {
+                    result.error("catalog_busy", "Another catalog update is running.", null)
+                    return@setMethodCallHandler
+                }
                 cancelled.set(false)
+                result.success(null)
+                return@setMethodCallHandler
+            }
+            if (method == "endInstall") {
+                CatalogOperationGate.end("manual")
                 result.success(null)
                 return@setMethodCallHandler
             }
             if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion", "attribution", "remove")) {
                 result.notImplemented()
+                return@setMethodCallHandler
+            }
+            if (method == "remove" && !CatalogOperationGate.begin("remove")) {
+                result.error("catalog_busy", "Wait for the catalog update to finish before removal.", null)
                 return@setMethodCallHandler
             }
             val value = call.argument<String>("value")?.trim().orEmpty()
@@ -101,6 +114,8 @@ object CatalogBridge {
                     main.post { result.success(output) }
                 } catch (error: Exception) {
                     main.post { result.error("catalog_unavailable", error.message ?: "Catalog lookup failed.", null) }
+                } finally {
+                    if (method == "remove") CatalogOperationGate.end("remove")
                 }
             }
         }

@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/food_contracts.dart';
 import '../state/moments_store.dart';
 import 'eatinformed_urls.dart';
+import 'catalog_sync_schedule.dart';
+import 'catalog_updater.dart';
 import 'native_google_auth.dart';
 import 'food_account_media.dart';
 import 'food_http_client.dart';
@@ -1692,6 +1694,14 @@ class FoodAuthService {
       FoodRepository.instance.setAccount(FoodAccount.signedOut),
       _enqueueSessionWrite(_clearSession),
     ]);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await CatalogUpdater.instance.cancel();
+        await CatalogSyncSchedule.instance.setActiveMode('cloud');
+      } catch (_) {
+        // Account sign-out is authoritative even if optional catalog scheduling is unavailable.
+      }
+    }
     if (generation == _authGeneration) {
       _startupCredentialBlockGeneration = null;
       await NativeGoogleAuth.instance.signOut();

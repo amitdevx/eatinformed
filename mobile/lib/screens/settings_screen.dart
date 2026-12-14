@@ -661,7 +661,7 @@ class SettingsScreen extends StatelessWidget {
             if (_showCatalogSync)
               (PhosphorIconsRegular.database, 'Catalog sync', () => showCatalogSyncSheet(context), 'data.catalog_sync'),
             (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context), 'data.reset_device'),
-          ], danger: 2),
+          ], dangerIds: const {'data.reset_device'}),
           if (canRemoteAccount) ...[
             const SizedBox(height: 22),
             _linkGroup(
@@ -680,7 +680,7 @@ class SettingsScreen extends StatelessWidget {
                   'data.delete_account',
                 ),
               ],
-              danger: 1,
+              dangerIds: const {'data.delete_account'},
               hints: [
                 'Download profile, scans, allergies, and milestones as JSON',
                 'Permanently delete your server account and all associated data',
@@ -1180,7 +1180,7 @@ class SettingsScreen extends StatelessWidget {
   Widget _linkGroup(
     AppColors gc,
     List<(IconData, String, VoidCallback, String)> items, {
-    int? danger,
+    Set<String> dangerIds = const {},
     List<String>? hints,
   }) {
     return Container(
@@ -1204,7 +1204,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      _rowIcon(gc, items[i].$1, color: danger != null && i >= danger ? gc.danger : null),
+                      _rowIcon(gc, items[i].$1, color: dangerIds.contains(items[i].$4) ? gc.danger : null),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1214,7 +1214,7 @@ class SettingsScreen extends StatelessWidget {
                               style: AppTheme.f(
                                 14.5,
                                 weight: FontWeight.w500,
-                                color: danger != null && i >= danger ? gc.danger : gc.text,
+                                color: dangerIds.contains(items[i].$4) ? gc.danger : gc.text,
                               ),
                             ),
                             if (hints != null && i < hints.length) ...[

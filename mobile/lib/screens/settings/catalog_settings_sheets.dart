@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/food_contracts.dart';
 import '../../services/analysis_capabilities.dart';
 import '../../services/catalog_lookup.dart';
@@ -8,6 +11,40 @@ import '../../services/catalog_updater.dart';
 import '../../services/catalog_sync_schedule.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/catalog_progress.dart';
+import '../../widgets/glass.dart';
+import '../../widgets/liquid_notch.dart';
+import '../../widgets/ui_kit.dart';
+
+void _feedback(BuildContext context, String message) {
+  if (!context.mounted) return;
+  showNotchToast(context, message, icon: PhosphorIconsFill.warningCircle,
+      accent: context.gc.danger);
+}
+
+Future<bool> _confirmAction(BuildContext context, String title, String description,
+    String action) async {
+  final value = await showAppSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheet) => AppSheet(children: [
+      SheetTitle(title, subtitle: description),
+      const SizedBox(height: 20),
+      PrimaryButton(label: action, onTap: () => Navigator.of(sheet).pop(true)),
+      const SizedBox(height: 8),
+      Pressable(
+        onTap: () => Navigator.of(sheet).pop(false),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(t.cancel, textAlign: TextAlign.center,
+              style: AppTheme.f(13, color: sheet.gc.textSecondary)),
+        ),
+      ),
+    ]),
+  );
+  return value == true;
+}
 
 Future<void> showAnalysisModeSheet(BuildContext context) async {
   final owner = FoodRepository.instance.account.uid;
@@ -17,63 +54,47 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
       generation != FoodRepository.instance.accountGeneration) {
     return;
   }
-  await showModalBottomSheet<void>(
+  await showAppSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
     builder: (sheetContext) {
-      final gc = sheetContext.gc;
-      return SafeArea(child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Analysis mode', style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text)),
-          const SizedBox(height: 8),
-          Text('Choose how new scans are analyzed. Existing results stay with this profile.',
-              style: AppTheme.f(13, color: gc.textSecondary)),
-          const SizedBox(height: 16),
+      return AppSheet(children: [
+          const SheetTitle('Analysis mode',
+              subtitle: 'Choose how new scans are analyzed. Existing results stay with this profile.'),
+          const SizedBox(height: 18),
+          OptionGroup([
           for (final engine in AnalysisEngine.values)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(switch (engine) {
+            OptionItem(
+              engine.name[0].toUpperCase() + engine.name.substring(1),
+              icon: switch (engine) {
                 AnalysisEngine.local => PhosphorIconsRegular.deviceMobile,
                 AnalysisEngine.cloud => PhosphorIconsRegular.globe,
                 AnalysisEngine.hybrid => PhosphorIconsRegular.arrowsLeftRight,
-              }, color: gc.accent),
-              title: Text(engine.name[0].toUpperCase() + engine.name.substring(1),
-                  style: AppTheme.f(16, weight: FontWeight.w700, color: gc.text)),
-              subtitle: Text(switch (engine) {
+              },
+              detail: switch (engine) {
                 AnalysisEngine.local => 'On-device label reading; no scan upload.',
                 AnalysisEngine.cloud => 'Existing online analysis and cloud allowance.',
                 AnalysisEngine.hybrid => 'Local first; ask before cloud help.',
-              }, style: AppTheme.f(12, color: gc.textSecondary)),
-              trailing: engine == selected ? Icon(PhosphorIconsBold.check, color: gc.accent) : null,
+              },
+              selected: engine == selected,
               onTap: engine == selected ? () => Navigator.pop(sheetContext) : () async {
                 if (owner != FoodRepository.instance.account.uid ||
                     generation != FoodRepository.instance.accountGeneration) {
                   return;
                 }
                 if (FoodRepository.instance.account.isLocalOnly && engine != AnalysisEngine.local) {
-                  ScaffoldMessenger.of(sheetContext).showSnackBar(const SnackBar(
-                    content: Text('Connect an existing account before enabling cloud analysis.'),
-                  ));
+                  _feedback(sheetContext, 'Connect an existing account before enabling cloud analysis.');
                   return;
                 }
                 final ready = engine == AnalysisEngine.cloud ? true : await CatalogLookup.instance.ready;
                 if (!sheetContext.mounted) return;
-                final confirmed = await showDialog<bool>(
-                  context: sheetContext,
-                  builder: (dialogContext) => AlertDialog(
-                    title: const Text('Change analysis mode?'),
-                    content: Text(ready
+                final confirmed = await _confirmAction(sheetContext, 'Change analysis mode?',
+                    ready
                         ? 'New scans will use ${engine.name}. Existing scans and photos remain in history.'
-                        : 'The catalog is not installed. Local scanning can read visible text, but product references are unavailable until a catalog is downloaded. Continue with limited local setup?'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-                      TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue')),
-                    ],
-                  ),
-                );
-                if (confirmed != true || !sheetContext.mounted ||
+                        : 'The catalog is not installed. Visible label text can still be read locally, but product references are unavailable until download.',
+                    'Continue');
+                if (!confirmed || !sheetContext.mounted ||
                     owner != FoodRepository.instance.account.uid ||
                     generation != FoodRepository.instance.accountGeneration) {
                   return;
@@ -82,12 +103,12 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
                   await AnalysisPreference.instance.set(engine);
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
                 } catch (error) {
-                  if (sheetContext.mounted) ScaffoldMessenger.of(sheetContext).showSnackBar(SnackBar(content: Text('$error')));
+                  _feedback(sheetContext, 'Could not change analysis mode. Your previous choice is still active.');
                 }
               },
             ),
-        ]),
-      ));
+          ]),
+      ]);
     },
   );
 }
@@ -99,76 +120,101 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
   var days = schedule.days;
   var wifiOnly = schedule.wifiOnly;
   var status = schedule;
-  await showModalBottomSheet<void>(
+  Future<({String version, DateTime publishedAt})?> installed = CatalogLookup.instance.installedRelease;
+  BuildContext? activeSheet;
+  StateSetter? refreshSheet;
+  final refresh = Timer.periodic(const Duration(seconds: 2), (_) async {
+    if (activeSheet?.mounted != true) return;
+    try {
+      final latest = await CatalogSyncSchedule.instance.read();
+      if (activeSheet?.mounted == true) refreshSheet?.call(() => status = latest);
+    } catch (_) {
+      // Keep the last known state until the sheet can read the scheduler again.
+    }
+  });
+  try {
+  await showAppSheet<void>(
     context: context,
     isScrollControlled: true,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setSheetState) {
+        activeSheet = sheetContext;
+        refreshSheet = setSheetState;
         final gc = sheetContext.gc;
         final updater = CatalogUpdater.instance;
-        return SafeArea(child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Catalog sync', style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text)),
-            const SizedBox(height: 8),
-            Text('Automatic checks are off until you turn them on. Seven days and Wi-Fi only are suggested. The catalog is public reference data; personal records are never uploaded.',
-                style: AppTheme.f(13, color: gc.textSecondary)),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Automatic checks'),
-              value: enabled,
-              onChanged: (value) async {
-                await CatalogSyncSchedule.instance.set(enabled: value, days: days, wifiOnly: wifiOnly);
-                final latest = await CatalogSyncSchedule.instance.read();
-                if (sheetContext.mounted) setSheetState(() { enabled = value; status = latest; });
-              },
-            ),
+        return AppSheet(children: [
+            const SheetTitle('Catalog sync',
+                subtitle: 'Automatic checks are optional. Seven days and Wi-Fi only are suggested. Personal records are never uploaded.'),
+            const SizedBox(height: 18),
+            OptionGroup([
+              OptionItem('Automatic checks', icon: PhosphorIconsRegular.arrowsClockwise,
+                detail: enabled ? 'On' : 'Off', trailing: TinySwitch(on: enabled),
+                onTap: () async {
+                  try {
+                    await CatalogSyncSchedule.instance.set(enabled: !enabled, days: days, wifiOnly: wifiOnly);
+                    final latest = await CatalogSyncSchedule.instance.read();
+                    if (sheetContext.mounted) setSheetState(() { enabled = !enabled; status = latest; });
+                  } catch (_) {
+                    _feedback(sheetContext, 'Could not save the catalog schedule. Try again.');
+                  }
+                },
+              ),
+              if (enabled) OptionItem('Wi-Fi only', icon: PhosphorIconsRegular.wifiHigh,
+                detail: wifiOnly ? 'On' : 'Off', trailing: TinySwitch(on: wifiOnly),
+                onTap: () async {
+                  try {
+                    await CatalogSyncSchedule.instance.set(enabled: enabled, days: days, wifiOnly: !wifiOnly);
+                    final latest = await CatalogSyncSchedule.instance.read();
+                    if (sheetContext.mounted) setSheetState(() { wifiOnly = !wifiOnly; status = latest; });
+                  } catch (_) {
+                    _feedback(sheetContext, 'Could not save the Wi-Fi preference. Try again.');
+                  }
+                },
+              ),
+            ]),
             if (enabled) ...[
-              DropdownButtonFormField<int>(
-                initialValue: days,
-                decoration: const InputDecoration(labelText: 'Check interval'),
-                items: [for (final interval in CatalogSyncSchedule.intervals)
-                  DropdownMenuItem(value: interval, child: Text('$interval ${interval == 1 ? 'day' : 'days'}'))],
-                onChanged: (value) async {
-                  if (value == null) return;
-                  await CatalogSyncSchedule.instance.set(enabled: enabled, days: value, wifiOnly: wifiOnly);
-                  final latest = await CatalogSyncSchedule.instance.read();
-                  if (sheetContext.mounted) setSheetState(() { days = value; status = latest; });
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Wi-Fi only'),
-                value: wifiOnly,
-                onChanged: (value) async {
-                  await CatalogSyncSchedule.instance.set(enabled: enabled, days: days, wifiOnly: value);
-                  final latest = await CatalogSyncSchedule.instance.read();
-                  if (sheetContext.mounted) setSheetState(() { wifiOnly = value; status = latest; });
-                },
-              ),
+              const SizedBox(height: 18),
+              Text('CHECK INTERVAL', style: AppTheme.label(10.5, color: gc.textSecondary)),
+              const SizedBox(height: 8),
+              OptionGroup([
+                for (final interval in CatalogSyncSchedule.intervals)
+                  OptionItem('$interval ${interval == 1 ? 'day' : 'days'}',
+                    selected: days == interval,
+                    onTap: () async {
+                      try {
+                        await CatalogSyncSchedule.instance.set(enabled: enabled, days: interval, wifiOnly: wifiOnly);
+                        final latest = await CatalogSyncSchedule.instance.read();
+                        if (sheetContext.mounted) setSheetState(() { days = interval; status = latest; });
+                      } catch (_) {
+                        _feedback(sheetContext, 'Could not save the check interval. Try again.');
+                      }
+                    },
+                  ),
+              ]),
             ],
             if (enabled && !status.scheduled)
               Text(status.activeMode == 'cloud'
                   ? 'Automatic catalog checks pause in Cloud mode.'
                   : 'Automatic catalog checks are not scheduled. Change the interval to retry.',
                   style: AppTheme.f(12, color: gc.textSecondary)),
-            Row(children: [
-              Expanded(child: Text('Last check: ${status.lastCheckedAt == null ? 'Never' : status.lastCheckedAt!.toLocal()} · ${status.lastStatus}',
-                  style: AppTheme.f(12, color: gc.textTertiary))),
-              IconButton(
-                tooltip: 'Refresh catalog status',
-                onPressed: () async {
+            const SizedBox(height: 16),
+            Text(status.lastCheckedAt == null
+                ? 'Catalog has not been checked yet.'
+                : 'Last check: ${status.lastCheckedAt!.toLocal()} · ${status.lastStatus}',
+                style: AppTheme.f(12, color: gc.textTertiary)),
+            const SizedBox(height: 10),
+            OptionGroup([
+              OptionItem('Refresh status', icon: PhosphorIconsRegular.arrowClockwise,
+                onTap: () async {
                   final latest = await CatalogSyncSchedule.instance.read();
                   if (sheetContext.mounted) setSheetState(() => status = latest);
                 },
-                icon: const Icon(PhosphorIconsRegular.arrowClockwise),
               ),
             ]),
-            if (status.progressTotal > 0)
-              LinearProgressIndicator(value: (status.progressCurrent / status.progressTotal).clamp(0.0, 1.0)),
+            const SizedBox(height: 16),
             FutureBuilder<({String version, DateTime publishedAt})?>(
-              future: CatalogLookup.instance.installedRelease,
+              future: installed,
               builder: (context, snapshot) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -176,36 +222,30 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                       snapshot.data == null ? 'No catalog installed.' :
                       'Installed: ${snapshot.data!.version}',
                     style: AppTheme.f(13, color: gc.textSecondary)),
-                  if (snapshot.data != null)
-                    TextButton.icon(
-                      icon: const Icon(PhosphorIconsRegular.trash),
-                      label: const Text('Remove downloaded catalog'),
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: sheetContext,
-                          builder: (dialogContext) => AlertDialog(
-                            title: const Text('Remove offline catalog?'),
-                            content: const Text('Product references will be unavailable until the catalog is downloaded again. Personal scans and photos stay on this device.'),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-                              TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Remove catalog')),
-                            ],
-                          ),
-                        );
-                        if (confirmed != true || !sheetContext.mounted) return;
-                        try {
-                          await updater.cancel();
-                          await CatalogLookup.instance.removeDownloadedCatalog();
-                          if (sheetContext.mounted) setSheetState(() {});
-                        } catch (error) {
-                          if (sheetContext.mounted) {
-                            ScaffoldMessenger.of(sheetContext).showSnackBar(
-                              SnackBar(content: Text('Could not remove catalog: $error')),
-                            );
+                  if (snapshot.data != null) ...[
+                    const SizedBox(height: 10),
+                    OptionGroup([
+                      OptionItem('Remove downloaded catalog', icon: PhosphorIconsRegular.trash,
+                        danger: true,
+                        onTap: () async {
+                          if (updater.progress.value.isActive || status.operation != 'idle') return;
+                          final confirmed = await _confirmAction(sheetContext,
+                              'Remove offline catalog?',
+                              'Product references will be unavailable until download. Personal scans and photos stay on this device.',
+                              'Remove catalog');
+                          if (!confirmed || !sheetContext.mounted) return;
+                          try {
+                            await CatalogLookup.instance.removeDownloadedCatalog();
+                            if (sheetContext.mounted) setSheetState(() {
+                              installed = CatalogLookup.instance.installedRelease;
+                            });
+                          } catch (_) {
+                            _feedback(sheetContext, 'Could not remove the catalog. Try again.');
                           }
-                        }
-                      },
-                    ),
+                        },
+                      ),
+                    ]),
+                  ],
                 ],
               ),
             ),
@@ -213,30 +253,60 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
             ValueListenableBuilder<CatalogProgress>(
               valueListenable: updater.progress,
               builder: (context, value, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(value.message ?? value.stage, style: AppTheme.f(12, color: gc.textSecondary)),
-                if (value.total > 0) ...[
+                CatalogProgressView(progress: (status.operation == 'background' ||
+                        (status.lastStatus == 'interrupted' && value.stage == 'idle')) && !value.isActive
+                    ? CatalogProgress(status.lastStatus, status.progressCurrent, status.progressTotal)
+                    : value),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: value.stage == 'failed' ? 'Retry catalog check' : 'Check for update',
+                  iconData: PhosphorIconsRegular.downloadSimple,
+                  onTap: value.isActive || status.operation != 'idle' ? null : () async {
+                    try {
+                      await updater.checkAndUpdate();
+                      final latest = await CatalogSyncSchedule.instance.read();
+                      if (sheetContext.mounted) setSheetState(() {
+                        status = latest;
+                        installed = CatalogLookup.instance.installedRelease;
+                      });
+                    } catch (_) {
+                      // CatalogProgressView displays the sanitized failure.
+                    }
+                  },
+                ),
+                if (value.isActive) ...[
                   const SizedBox(height: 8),
-                  LinearProgressIndicator(value: (value.current / value.total).clamp(0.0, 1.0)),
+                  Pressable(
+                    onTap: updater.cancel,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(t.cancel, textAlign: TextAlign.center,
+                          style: AppTheme.f(13, color: gc.textSecondary)),
+                    ),
+                  ),
+                ],
+                if (status.operation == 'background') ...[
+                  const SizedBox(height: 8),
+                  Pressable(
+                    onTap: () async {
+                      await CatalogSyncSchedule.instance.cancelBackground();
+                      final latest = await CatalogSyncSchedule.instance.read();
+                      if (sheetContext.mounted) setSheetState(() => status = latest);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(t.cancel, textAlign: TextAlign.center,
+                          style: AppTheme.f(13, color: gc.textSecondary)),
+                    ),
+                  ),
                 ],
               ]),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              icon: const Icon(PhosphorIconsRegular.downloadSimple),
-              label: const Text('Check for update'),
-              onPressed: () async {
-                try {
-                  await updater.checkAndUpdate();
-                  if (sheetContext.mounted) setSheetState(() {});
-                } catch (error) {
-                  if (sheetContext.mounted) ScaffoldMessenger.of(sheetContext).showSnackBar(SnackBar(content: Text('$error')));
-                }
-              },
-            ),
-            TextButton(onPressed: () => updater.cancel(), child: const Text('Cancel download')),
-          ]),
-        ));
+          ]);
       },
     ),
   );
+  } finally {
+    refresh.cancel();
+  }
 }

@@ -24,10 +24,26 @@ val releaseStoreFile = rawStoreFile?.let { path ->
     if (f.exists()) f else rootProject.file(path)
 }
 
+// One nonsecret public URL is compiled into the Android bridge and returned to Dart.
+val catalogManifestUrl = System.getenv("EATINFORMED_CATALOG_MANIFEST_URL")
+    ?.takeIf { it.isNotBlank() }
+    ?: "https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog/latest.json"
+val catalogManifestUri = java.net.URI(catalogManifestUrl)
+if (catalogManifestUri.scheme != "https" || catalogManifestUri.host.isNullOrBlank() ||
+    catalogManifestUri.userInfo != null || catalogManifestUri.rawQuery != null ||
+    catalogManifestUri.rawFragment != null || !catalogManifestUri.path.endsWith("/latest.json") ||
+    catalogManifestUrl.contains('"') || catalogManifestUrl.contains('\\')) {
+    throw GradleException("Catalog manifest URL must be a public HTTPS latest.json without credentials or query parameters.")
+}
+
 android {
     namespace = "com.eatinformed.app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -45,6 +61,7 @@ android {
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("String", "CATALOG_MANIFEST_URL", "\"$catalogManifestUrl\"")
     }
 
     dependenciesInfo {
