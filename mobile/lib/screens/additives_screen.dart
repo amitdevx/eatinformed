@@ -3,6 +3,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../app/app_shell.dart';
 import '../l10n/l10n.dart';
 import '../services/food_scan_service.dart';
+import '../services/catalog_lookup.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -22,6 +23,7 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
   final TextEditingController _searchController = TextEditingController();
   late Future<List<AdditiveCatalogEntry>> _items = FoodScanService.getAdditiveCatalog();
   String _query = '';
+  Future<List<Map<String, dynamic>>>? _aliasMatches;
 
   @override
   void dispose() {
@@ -51,7 +53,13 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
               controller: _searchController,
               hint: t.foodSearchAdditives,
               semanticsLabel: t.foodSearchAdditives,
-              onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+              onChanged: (value) {
+                final query = value.trim().toLowerCase();
+                setState(() {
+                  _query = query;
+                  _aliasMatches = query.isEmpty ? null : CatalogLookup.instance.alias(query);
+                });
+              },
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -109,7 +117,32 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                   .toList();
               if (items.isEmpty) {
                 return SliverToBoxAdapter(
-                  child: SoftCard(
+                  child: FutureBuilder<List<Map<String, dynamic>>>(
+                    key: ValueKey(_query),
+                    future: _aliasMatches,
+                    builder: (context, candidates) {
+                      final matches = candidates.data?.where((entry) =>
+                          entry['matchStatus'] != 'blocked_numeric').take(5).toList() ?? const <Map<String, dynamic>>[];
+                      if (matches.isNotEmpty) {
+                        return SoftCard(
+                          radius: 20,
+                          padding: const EdgeInsets.all(20),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Text('Ingredient reference candidates',
+                                style: AppTheme.f(15, weight: FontWeight.w700, color: gc.text)),
+                            const SizedBox(height: 6),
+                            Text('These catalog names may match your search. Check the package; they do not establish allergen safety.',
+                                style: AppTheme.body(12, color: gc.textSecondary)),
+                            for (final match in matches)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Text(match['name']?.toString() ?? _query,
+                                    style: AppTheme.body(14, color: gc.text)),
+                              ),
+                          ]),
+                        );
+                      }
+                      return SoftCard(
                     radius: 20,
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -133,12 +166,14 @@ class _AdditivesScreenState extends State<AdditivesScreen> {
                             icon: PhosphorIconsRegular.x,
                             onTap: () {
                               _searchController.clear();
-                              setState(() => _query = '');
+                              setState(() { _query = ''; _aliasMatches = null; });
                             },
                           ),
                         ],
                       ],
                     ),
+                  );
+                    },
                   ),
                 );
               }
