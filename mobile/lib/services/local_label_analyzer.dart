@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../models/food_contracts.dart';
 import 'catalog_lookup.dart';
+import 'food_scan_service.dart';
 import 'label_vision.dart';
 import 'local_nutrition_parser.dart';
 
@@ -33,10 +34,41 @@ class LocalLabelAnalyzer {
     } catch (_) {
       // The label result is still usable without a catalog.
     }
-    return fromEvidence(vision, catalog: catalog, catalogVersion: catalogVersion);
+    final ingredients = _observedIngredients(vision.lines);
+    final aliases = <Map<String, dynamic>>[];
+    if (catalogVersion != null) {
+      for (final ingredient in ingredients.take(40)) {
+        try {
+          final matches = await CatalogLookup.instance.alias(ingredient);
+          if (matches.isNotEmpty) {
+            aliases.add({'observed': ingredient, 'candidates': matches});
+          }
+        } catch (_) {
+          break;
+        }
+      }
+    }
+    try {
+      await FoodScanService.ensureAdditiveCatalogLoaded();
+    } catch (_) {
+      // Explicit codes can still be reported as unrecognized when the bundled index fails.
+    }
+    return fromEvidence(vision, catalog: catalog, catalogVersion: catalogVersion,
+        aliasCandidates: aliases);
   }
 
-  static FoodScanResult fromEvidence(LabelVisionResult vision, {Map<String, dynamic>? catalog, String? catalogVersion}) {
+  static List<String> _observedIngredients(List<ObservedLabelLine> lines) {
+    final ingredientsLine = lines.where((line) =>
+        RegExp(r'^\s*ingredients\s*:', caseSensitive: false).hasMatch(line.text)).firstOrNull;
+    final raw = ingredientsLine?.text.replaceFirst(
+      RegExp(r'^\s*ingredients\s*:\s*', caseSensitive: false), '',
+    ).trim();
+    return raw == null || raw.isEmpty ? <String>[] : raw.split(',')
+        .map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
+  }
+
+  static FoodScanResult fromEvidence(LabelVisionResult vision, {Map<String, dynamic>? catalog,
+      String? catalogVersion, List<Map<String, dynamic>> aliasCandidates = const []}) {
     final observedBarcode = vision.barcodes.isEmpty ? null : vision.barcodes.first.value;
     final ingredientsLine = vision.lines
         .where((line) => RegExp(r'^\s*ingredients\s*:', caseSensitive: false).hasMatch(line.text))
@@ -44,9 +76,18 @@ class LocalLabelAnalyzer {
     final ingredientsRaw = ingredientsLine?.text.replaceFirst(
       RegExp(r'^\s*ingredients\s*:\s*', caseSensitive: false), '',
     ).trim();
-    final ingredients = ingredientsRaw == null || ingredientsRaw.isEmpty
-        ? <String>[]
-        : ingredientsRaw.split(',').map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
+    final ingredients = _observedIngredients(vision.lines);
+    final additives = FoodScanService.inspectAdditives(ingredients);
+    final contains = <String>[];
+    final mayContain = <String>[];
+    for (final line in vision.lines) {
+      final match = RegExp(r'^\s*(contains|may contain)\s*:\s*(.+)$', caseSensitive: false)
+          .firstMatch(line.text);
+      if (match == null) continue;
+      final values = match.group(2)!.split(RegExp(r'[,;]'))
+          .map((part) => part.trim()).where((part) => part.isNotEmpty).take(20);
+      (match.group(1)!.toLowerCase() == 'contains' ? contains : mayContain).addAll(values);
+    }
     final nutrition = LocalNutritionParser.parse(vision.lines);
     final unambiguous = catalog != null && catalog['ambiguous'] != true;
     final catalogName = unambiguous ? (catalog!['productName'] as String?)?.trim() : null;
@@ -61,6 +102,11 @@ class LocalLabelAnalyzer {
       productName: catalogName == null || catalogName.isEmpty ? 'Unidentified label' : catalogName,
       brand: unambiguous ? catalog!['brand'] as String? : null,
       ingredients: ingredients,
+      additives: [for (final entry in additives.matchedEntries) entry.name,
+        ...additives.unrecognizedCodes],
+      containsStatements: contains,
+      mayContainStatements: mayContain,
+      allergenEvidenceStatus: contains.isNotEmpty || mayContain.isNotEmpty ? 'partial' : 'not_assessed',
       scannedAt: now,
       analysisEngine: 'local',
       storageOrigin: 'device',
@@ -71,13 +117,14 @@ class LocalLabelAnalyzer {
         'coverage': {
           'ingredients': ingredients.isEmpty ? 'not_assessed' : 'partial',
           'nutrition': nutrition == null ? 'not_assessed' : 'partial',
-          'allergens': 'not_assessed',
+          'allergens': contains.isNotEmpty || mayContain.isNotEmpty ? 'partial' : 'not_assessed',
         },
         'sourcePanels': [
           {'panelId': 'primary', 'panelType': 'primary', 'revision': 1, 'imageStorage': 'local_only',
             'capturedAt': now.toIso8601String()},
         ],
         if (ingredientsRaw != null && ingredientsRaw.isNotEmpty) 'ingredientsRaw': ingredientsRaw,
+        if (aliasCandidates.isNotEmpty) 'ingredientAliasCandidates': aliasCandidates,
         ...?nutrition,
         'identity': {if (observedBarcode != null) 'barcodeRaw': observedBarcode},
         'catalogReferenceOnly': catalogName != null,

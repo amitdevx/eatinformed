@@ -39,4 +39,25 @@ void main() {
     expect(result.productName, 'Unidentified label');
     expect(result.healthRating, isNull);
   });
+
+  test('printed allergen statements remain partial observations', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: oats, E 330', 0, 0, null, null, null, null),
+        ObservedLabelLine('Contains: Milk; Soy', 0, 1, null, null, null, null),
+        ObservedLabelLine('May contain: Peanuts', 0, 2, null, null, null, null),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, aliasCandidates: [
+      {'observed': 'oats', 'candidates': [
+        {'name': 'oats', 'matchStatus': 'exact_candidate'}
+      ]},
+    ]);
+    expect(result.containsStatements, ['Milk', 'Soy']);
+    expect(result.mayContainStatements, ['Peanuts']);
+    expect(result.allergenEvidenceStatus, 'partial');
+    expect(result.labelDetails?['ingredientAliasCandidates'], isNotEmpty);
+    expect(result.healthRating, isNull);
+  });
 }
