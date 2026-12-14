@@ -18,6 +18,7 @@ import ResultsDisplay from '@/components/features/ResultsDisplay';
 import { SAMPLE_PRODUCTS, type SampleProduct } from '@/lib/sample-products';
 import { cn } from '@/lib/utils';
 import { scanRetryPolicy } from '@/lib/scan-retry-policy';
+import { quotaMessage } from '@/lib/quota-message';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -49,6 +50,7 @@ export function CheckPageClient() {
   const setAnalysisData = useCallback((data: ProductAnalysisOutput | null, ownerUid: string | null = null) => {
     setAnalysis(data ? { data, ownerUid } : null);
   }, []);
+
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [recentScans, setRecentScans] = useState<HistoryItem[]>([]);
@@ -651,7 +653,7 @@ export function CheckPageClient() {
 
         if (response.status === 429) {
           clearDeadline();
-          setError(data.error || 'Your scan limit has been reached. Please wait or sign in to continue scanning.');
+          setError(quotaMessage(data as Record<string, unknown>));
           setIsLoading(false);
           return;
         }
