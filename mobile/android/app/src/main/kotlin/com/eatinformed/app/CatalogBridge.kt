@@ -60,7 +60,8 @@ object CatalogBridge {
                             main.post { channel.invokeMethod("progress", mapOf("stage" to stage, "current" to current, "total" to total)) }
                         }
                     } else if (method == "ready") {
-                        if (!catalog.isFile) false else try {
+                        if (!catalog.isFile || CatalogInstaller.installedRelease(catalog.parentFile!!) == null ||
+                            !File(catalog.parentFile, "active.attribution").isFile) false else try {
                             SQLiteDatabase.openDatabase(
                                 catalog.path, null,
                                 SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,

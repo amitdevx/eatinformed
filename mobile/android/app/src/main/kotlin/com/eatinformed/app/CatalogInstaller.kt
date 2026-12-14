@@ -21,6 +21,7 @@ object CatalogInstaller {
     }
 
     fun installedRelease(dir: File): Map<String, Any>? {
+        if (!File(dir, "active.db").isFile || !File(dir, "active.attribution").isFile) return null
         val lines = File(dir, "active.version").takeIf { it.isFile }?.readLines() ?: return null
         val version = lines.firstOrNull()?.takeIf { versionPattern.matches(it) } ?: return null
         return mapOf("version" to version, "publishedAtMillis" to (lines.getOrNull(1)?.toLongOrNull() ?: 0L))
@@ -32,19 +33,35 @@ object CatalogInstaller {
         val activeVersion = File(dir, "active.version")
         val previousVersion = File(dir, "previous.version")
         val stagedVersion = File(dir, "staged.version")
+        val activeAttribution = File(dir, "active.attribution")
+        val stagedAttribution = File(dir, "staged.attribution")
         if (!active.exists() && previous.isFile) {
             check(previous.renameTo(active)) { "Could not restore the previous catalog." }
             previousVersion.takeIf { it.isFile }?.renameTo(activeVersion)
-            File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(File(dir, "active.attribution"))
+            File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(activeAttribution)
         }
         if (active.isFile && !activeVersion.isFile) {
-            if (stagedVersion.isFile) {
+            if (stagedVersion.isFile && stagedAttribution.isFile) {
                 check(stagedVersion.renameTo(activeVersion)) { "Could not restore catalog version." }
+                check(stagedAttribution.isFile && stagedAttribution.renameTo(activeAttribution)) {
+                    "Could not restore catalog attribution."
+                }
             } else if (previous.isFile && previousVersion.isFile) {
                 check(active.delete() && previous.renameTo(active) && previousVersion.renameTo(activeVersion)) {
                     "Could not restore the previous catalog."
                 }
-                File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(File(dir, "active.attribution"))
+                File(dir, "previous.attribution").takeIf { it.isFile }?.renameTo(activeAttribution)
+            }
+        }
+        if (active.isFile && activeVersion.isFile && !activeAttribution.isFile && stagedAttribution.isFile) {
+            check(stagedAttribution.renameTo(activeAttribution)) { "Could not restore catalog attribution." }
+        }
+        if (active.isFile && activeVersion.isFile && !activeAttribution.isFile && previous.isFile &&
+            previousVersion.isFile && File(dir, "previous.attribution").isFile) {
+            check(active.delete() && activeVersion.delete() && previous.renameTo(active) &&
+                previousVersion.renameTo(activeVersion) &&
+                File(dir, "previous.attribution").renameTo(activeAttribution)) {
+                "Could not restore the previous catalog."
             }
         }
     }
