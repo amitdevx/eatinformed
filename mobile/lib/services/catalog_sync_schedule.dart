@@ -11,7 +11,7 @@ class CatalogSyncSchedule {
     final raw = await _channel.invokeMethod<Map<Object?, Object?>>('status') ?? const {};
     final at = (raw['lastCheckedAt'] as num?)?.toInt() ?? 0;
     return (
-      enabled: raw['enabled'] != false,
+      enabled: raw['enabled'] == true,
       scheduled: raw['scheduled'] == true,
       activeMode: raw['activeMode']?.toString() ?? 'cloud',
       days: (raw['days'] as num?)?.toInt() ?? 7,

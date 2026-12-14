@@ -112,7 +112,7 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Catalog sync', style: AppTheme.f(22, weight: FontWeight.w800, color: gc.text)),
             const SizedBox(height: 8),
-            Text('Automatic checks run approximately every $days days. The catalog is public reference data; personal records are never uploaded.',
+            Text('Automatic checks are off until you turn them on. Seven days and Wi-Fi only are suggested. The catalog is public reference data; personal records are never uploaded.',
                 style: AppTheme.f(13, color: gc.textSecondary)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

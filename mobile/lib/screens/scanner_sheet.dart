@@ -16,6 +16,7 @@ import '../services/analysis_capabilities.dart';
 import '../services/food_account_media.dart';
 import '../services/local_label_analyzer.dart';
 import '../services/hybrid_result_merge.dart';
+import '../services/catalog_lookup.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass.dart';
@@ -432,6 +433,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
     final ownerUid = FoodRepository.instance.account.uid;
     final ownerGeneration = FoodRepository.instance.accountGeneration;
     final ownerAllergies = List<String>.of(FoodRepository.instance.allergies.items);
+    final localCapabilities = AnalysisCapabilities.resolve(
+      engine: engine,
+      account: FoodRepository.instance.account,
+      catalogReady: CatalogLookup.instance.installed.value == true,
+      ocrSupported: Platform.isAndroid,
+    );
     var effectiveUid = ownerUid;
     var effectiveGen = ownerGeneration;
 
@@ -450,6 +457,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         throw Exception(t.foodSignInRequiredScan);
       }
       if (engine != AnalysisEngine.cloud) {
+        if (!localCapabilities.canAnalyzeLocally) {
+          throw const FormatException('On-device label reading is unavailable on this device.');
+        }
         final local = await LocalLabelAnalyzer.instance.analyze(File(path), allergies: ownerAllergies);
         if (!mounted || _capturedPath != path ||
             FoodRepository.instance.account.uid != ownerUid ||
@@ -522,7 +532,16 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 return;
               }
               final remaining = quota.customerQuota['remaining'];
-              if (remaining is! num || remaining <= 0 || quota.attemptThrottle?['blocked'] == true) {
+              final cloudCapabilities = AnalysisCapabilities.resolve(
+                engine: engine,
+                account: FoodRepository.instance.account,
+                catalogReady: localCapabilities.catalogReady,
+                ocrSupported: localCapabilities.ocrSupported,
+                cloudStatusVerified: true,
+                quotaAvailable: remaining is num && remaining > 0 &&
+                    quota.attemptThrottle?['blocked'] != true,
+              );
+              if (!cloudCapabilities.canOfferHybridEnhancement) {
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
                 final status = withHybridStatus(current, 'quota_unavailable',

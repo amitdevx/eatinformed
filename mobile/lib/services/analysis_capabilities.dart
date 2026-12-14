@@ -90,6 +90,28 @@ class AnalysisCapabilities {
   final bool sessionVerified;
   final bool quotaAvailable;
 
+  /// Combines the captured owner, selected engine, device support, and a
+  /// server-verified quota observation. Resolving Local never calls a server.
+  factory AnalysisCapabilities.resolve({
+    required AnalysisEngine engine,
+    required FoodAccount account,
+    required bool catalogReady,
+    required bool ocrSupported,
+    bool cloudStatusVerified = false,
+    bool quotaAvailable = false,
+  }) {
+    final cloudEligible = account.isActiveSession && !account.isLocalOnly &&
+        cloudStatusVerified;
+    return AnalysisCapabilities(
+      engine: engine,
+      catalogReady: catalogReady,
+      ocrSupported: ocrSupported,
+      connected: cloudEligible,
+      sessionVerified: cloudEligible,
+      quotaAvailable: cloudEligible && quotaAvailable,
+    );
+  }
+
   /// A missing catalog limits reference matches, but observed label text still works offline.
   bool get canAnalyzeLocally => engine != AnalysisEngine.cloud && ocrSupported;
   bool get canAnalyzeInCloud => engine != AnalysisEngine.local && connected && sessionVerified && quotaAvailable;
