@@ -1,5 +1,26 @@
 # Offline integration verification record
 
+## 2026-12-14 update
+
+The entries below are a historical record for `1b11333`. The previously
+verified signed APK was built from `7904fe4` (`2.3.3+146`, package `com.eatinformed.app`,
+minimum Android API 24). The [build workflow](https://github.com/amitdevx/eatinformed/actions/runs/49363101498)
+and [compatibility workflow](https://github.com/amitdevx/eatinformed/actions/runs/49363102975)
+both completed successfully for that exact commit. The universal signed APK
+SHA-256 is `96d5c1f311925209cf259e2248b083370c7ad83a8dd02420f8833134c61a6565`.
+The APK contains the merged INTERNET permission and no full catalog database.
+
+After separate publication approval, the reviewed `latest.json` was uploaded
+last to the existing public Supabase catalog bucket. Its public URL returned
+HTTP 200, 457 bytes, SHA-256
+`57678047a98dde001ef2c8a34dccd325c92e0140daca603579f0bd356bd39510`.
+The versioned archive also returned HTTP 200, 29,578,995 bytes. Codespace
+reached the live app host and catalog host over verified TLS. The live
+`/api/auth/status` reported auth and Google auth configured; an intentionally
+invalid `/api/auth/mobile` POST returned a controlled HTTP 400. These probes
+do not verify successful registration, phone DNS, or catalog installation.
+The user's Waydroid and physical-device checks are still pending.
+
 Code revision tested: `1b11333` on `feat/local-cloud-hybrid`.
 The workspace is a GitHub Codespace with approximately 2.1 GB free in the
 workspace mount at verification time. Flutter and Dart were unavailable in the

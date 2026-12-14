@@ -7,6 +7,7 @@ import android.os.StatFs
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipFile
 
@@ -313,9 +314,12 @@ object CatalogInstaller {
                 }
             }
             val required = mapOf(
-                "products" to setOf("code", "product_name", "requires_review"),
+                "products" to setOf("code", "product_name", "brands", "ingredients_text",
+                    "allergens_tags", "traces_tags", "additives_tags", "nova_group",
+                    "nutriscore_grade", "requires_review", "quality_status"),
                 "barcode_gtin14" to setOf("code", "gtin14"),
-                "ingredient_aliases" to setOf("alias_norm", "ingredient_name", "match_status"),
+                "ingredient_aliases" to setOf("alias_norm", "ingredient_id", "ingredient_name",
+                    "match_status", "source"),
             )
             for ((table, fields) in required) {
                 db.rawQuery("SELECT type FROM sqlite_master WHERE name = ? LIMIT 1", arrayOf(table)).use { cursor ->
@@ -323,11 +327,20 @@ object CatalogInstaller {
                         "Catalog table is missing: $table."
                     }
                 }
-                val present = mutableSetOf<String>()
+                val present = mutableMapOf<String, String>()
                 db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-                    while (cursor.moveToNext()) present.add(cursor.getString(1))
+                    while (cursor.moveToNext()) present[cursor.getString(1)] = cursor.getString(2)
                 }
-                check(present.containsAll(fields)) { "Catalog schema is incompatible: $table." }
+                check(present.keys.containsAll(fields)) { "Catalog schema is incompatible: $table." }
+                val textFields = when (table) {
+                    "products" -> setOf("code")
+                    "barcode_gtin14" -> setOf("gtin14", "code")
+                    else -> setOf("alias_norm")
+                }
+                check(textFields.all { field ->
+                    val declared = present[field].orEmpty().uppercase(Locale.ROOT)
+                    listOf("CHAR", "CLOB", "TEXT").any { declared.contains(it) }
+                }) { "Catalog identifiers must retain leading zeros: $table." }
             }
             val requiredIndexes = mapOf(
                 "products" to "code",
@@ -342,7 +355,7 @@ object CatalogInstaller {
                         if (!indexName.matches(Regex("[A-Za-z0-9_]+"))) continue
                         db.rawQuery("PRAGMA index_info($indexName)", null).use { columns ->
                             while (columns.moveToNext()) {
-                                if (columns.getString(2) == field) indexed = true
+                                if (columns.getInt(0) == 0 && columns.getString(2) == field) indexed = true
                             }
                         }
                     }

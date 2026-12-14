@@ -27,15 +27,30 @@ from zipfile import ZipFile
 
 MEMBERS = {"eatinformed_offline.db", "ATTRIBUTION.txt"}
 REQUIRED_COLUMNS = {
-    "products": {"code", "product_name", "requires_review"},
+    # Keep this contract in sync with CatalogBridge.product(), search(), and
+    # CatalogInstaller.validate(). A release must be usable, not just openable.
+    "products": {"code", "product_name", "brands", "ingredients_text",
+                 "allergens_tags", "traces_tags", "additives_tags", "nova_group",
+                 "nutriscore_grade", "requires_review", "quality_status"},
     "barcode_gtin14": {"code", "gtin14"},
-    "ingredient_aliases": {"alias_norm", "ingredient_name", "match_status"},
+    "ingredient_aliases": {"alias_norm", "ingredient_id", "ingredient_name",
+                           "match_status", "source"},
 }
 REQUIRED_INDEXES = {
     "products": "code",
     "barcode_gtin14": "gtin14",
     "ingredient_aliases": "alias_norm",
 }
+REQUIRED_TEXT_COLUMNS = {
+    "products": {"code"},
+    "barcode_gtin14": {"gtin14", "code"},
+    "ingredient_aliases": {"alias_norm"},
+}
+
+
+def has_text_affinity(declared_type: str) -> bool:
+    name = declared_type.upper()
+    return any(marker in name for marker in ("CHAR", "CLOB", "TEXT"))
 
 
 def validate_database(path: Path) -> tuple[int, int, int]:
@@ -47,16 +62,20 @@ def validate_database(path: Path) -> tuple[int, int, int]:
             found = db.execute("SELECT type FROM sqlite_master WHERE name = ?", (table,)).fetchone()
             if found != ("table",):
                 raise ValueError(f"Missing catalog table: {table}")
-            columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
-            if not fields <= columns:
+            columns = {row[1]: row[2] for row in db.execute(f"PRAGMA table_info({table})")}
+            if not fields <= columns.keys():
                 raise ValueError(f"Incompatible catalog columns: {table}")
+            if any(not has_text_affinity(columns[field])
+                   for field in REQUIRED_TEXT_COLUMNS.get(table, ())):
+                raise ValueError(f"Catalog identifiers must retain leading zeros: {table}")
         for table, field in REQUIRED_INDEXES.items():
             indexed = False
             for row in db.execute(f"PRAGMA index_list({table})"):
                 name = row[1]
                 if not re.fullmatch(r"[A-Za-z0-9_]+", name):
                     continue
-                indexed |= any(column[2] == field for column in db.execute(f"PRAGMA index_info({name})"))
+                indexed |= any(column[0] == 0 and column[2] == field
+                               for column in db.execute(f"PRAGMA index_info({name})"))
             if not indexed:
                 raise ValueError(f"Missing catalog lookup index: {table}.{field}")
         return (db.execute("PRAGMA user_version").fetchone()[0],

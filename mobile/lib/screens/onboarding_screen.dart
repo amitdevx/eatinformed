@@ -154,18 +154,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (account.isGuest) await _acceptAccountChoice(account.uid);
       }
     } catch (_) {
-      if (mounted) {
-        final gc = context.gc;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: gc.bgRaised,
-            content: Text(
-              'Could not start a guest session. Please retry.',
-              style: AppTheme.f(13, color: gc.text),
-            ),
-          ),
-        );
-      }
+      if (mounted) _showOnboardingError('Could not start a guest session. Please retry.');
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -228,22 +217,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (serverAcc.handle.isNotEmpty) appSettings.setProfileHandle(serverAcc.handle);
       _name.text = serverAcc.name;
       await _acceptAccountChoice(serverAcc.uid);
+    } catch (_) {
+      if (mounted) _showOnboardingError('Could not finish sign-in. Please retry.');
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
   }
 
-  void _requireAuthChoice() {
+  void _showOnboardingError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: context.gc.bgRaised,
-        content: Text(
-          'Sign in with Google or Email, or choose Continue as Guest first.',
-          style: AppTheme.f(13, color: context.gc.text),
-        ),
-      ),
-    );
+    showNotchToast(context, message, icon: PhosphorIconsFill.warningCircle,
+        accent: context.gc.danger);
+  }
+
+  void _requireAuthChoice() {
+    _showOnboardingError('Sign in with Google or Email, or choose Continue as Guest first.');
   }
 
   Future<void> _finish() async {
@@ -283,25 +271,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         FoodRepository.instance
             .markWelcome()
             .then((_) => FoodAuthService.instance.syncCurrentAccountMilestones())
-            .catchError((Object e) {
-              debugPrint('Welcome milestone persistence deferred: $e');
+            .catchError((Object _) {
+              debugPrint('Welcome milestone persistence deferred.');
             }),
       );
       if (GraphicsMode.available && _graphicsCompat != GraphicsMode.compat) {
         await GraphicsMode.restartWith(_graphicsCompat);
       }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: context.gc.bgRaised,
-            content: Text(
-              'Could not save your profile yet. ${error.toString().replaceFirst('Exception: ', '')}',
-              style: AppTheme.f(13, color: context.gc.text),
-            ),
-          ),
-        );
-      }
+    } catch (_) {
+      if (mounted) _showOnboardingError('Could not save your profile yet. Please retry.');
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
@@ -324,10 +302,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (!mounted) return;
       HapticFeedback.lightImpact();
       setState(() => _draftPhoto = bytes);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load photo: $e')));
-      }
+    } catch (_) {
+      if (mounted) _showOnboardingError('Could not load photo. Please retry.');
     }
   }
 
@@ -997,33 +973,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
       _name.text = serverAcc.name;
       await _acceptAccountChoice(serverAcc.uid);
-    } on NativeGoogleAuthException catch (e) {
+    } on NativeGoogleAuthException catch (error) {
       if (mounted) {
-        final message = e.code == 'configuration_error'
-            ? 'Google Sign-In configuration error: Please verify SHA-1 and OAuth client ID.'
-            : e.code == 'network_error'
-            ? 'Network error communicating with Google Play Services.'
-            : 'Google Sign-In failed (${e.code}): ${e.message}';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: gc.bgRaised,
-            content: Text(message, style: AppTheme.f(13, color: gc.text)),
-          ),
-        );
+        _showOnboardingError(error.code == 'network_error'
+            ? 'Cannot reach Google sign-in. Check your connection and try again.'
+            : t.foodGoogleSignInFailed);
       }
-    } catch (e) {
-      if (mounted) {
-        final detail = e.toString().replaceAll('Exception: ', '').trim();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: gc.bgRaised,
-            content: Text(
-              detail.isEmpty ? t.foodGoogleSignInFailed : '${t.foodGoogleSignInFailed} ($detail)',
-              style: AppTheme.f(13, color: gc.text),
-            ),
-          ),
-        );
-      }
+    } catch (_) {
+      if (mounted) _showOnboardingError(t.foodGoogleSignInFailed);
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }

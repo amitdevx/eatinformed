@@ -17,7 +17,8 @@ photos, preferences, and backups stay outside the catalog.
    --version YOUR_VERSION --public-base-url
    https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog
    --output /tmp/latest.json.draft`. This validates ZIP members, SQLite
-   integrity, required tables/indexes, counts, sizes, and SHA-256. It creates
+   integrity, reader columns, text barcode types, lookup indexes, counts, sizes,
+   and SHA-256. It creates
    an **unpublishable draft** with null compatibility and publication fields.
 3. Verify the release against a signed APK on API24 and a current Android
    device, including barcode, alias/search fallback, OCR, interrupted download,
@@ -31,10 +32,14 @@ photos, preferences, and backups stay outside the catalog.
    manifest as `latest.json` **last**. Changing only these two Storage objects
    is sufficient for later releases that satisfy the supported schema.
 
-The initial V4 archive is already in Storage. Its verified ZIP contains only
-the SQLite catalog and attribution. `latest.json` is intentionally unpublished
-pending compatibility and security review. Do not put the ZIP, database, or any
-privileged Supabase key in Git or the APK.
+The initial V4 archive and `latest.json` were published on 2026-12-14 after
+the signed 2.3.3 APK passed CI. The public manifest returned HTTP 200 and
+matched the reviewed 457-byte draft by SHA-256. The archive returned HTTP 200
+with `Content-Length: 29578995`; its previously downloaded bytes validated to
+SHA-256 `979f67ad5cdbed2e339536ccbd3d99363ac0549b96e0a78819d234f9895a9ff8`.
+This establishes public access from Codespace. Catalog installation on an
+Android device, including the device's DNS path, remains unverified. Do not put
+the ZIP, database, or any privileged Supabase key in Git or the APK.
 
 ## Free plan budget
 

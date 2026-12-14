@@ -15,7 +15,7 @@ import '../widgets/sheet_page.dart';
 import '../widgets/glass.dart';
 import '../widgets/ui_kit.dart';
 
-const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.3+146');
+const kAppVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.3.4+147');
 const kAppBuild = String.fromEnvironment('GIT_COMMIT', defaultValue: 'local build');
 const _kAuthor = 'EatInformed Team';
 const _kAuthorUrl = EatInformedUrls.website;

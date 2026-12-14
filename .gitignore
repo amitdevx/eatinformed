@@ -84,3 +84,6 @@ mobile/*.jks
 /test-results/
 /playwright-report/
 audit_screens/
+
+# Supabase CLI local link metadata
+supabase/.temp/
