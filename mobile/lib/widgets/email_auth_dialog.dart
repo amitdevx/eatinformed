@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models/food_contracts.dart';
@@ -68,10 +71,7 @@ class _EmailAuthDialogState extends State<_EmailAuthDialog> {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _error = e
-              .toString()
-              .replaceFirst(RegExp(r'^MobileAuthHttpException\([^)]*\):\s*'), '')
-              .replaceFirst('Exception: ', '');
+          _error = _safeAuthError(e);
         });
       }
     }
@@ -156,4 +156,26 @@ class _EmailAuthDialogState extends State<_EmailAuthDialog> {
       ],
     );
   }
+}
+
+String _safeAuthError(Object error) {
+  if (error is SocketException) {
+    return 'Cannot reach EatInformed. Check your connection and run About → Connection diagnostics.';
+  }
+  if (error is HandshakeException) {
+    return 'The secure connection failed. Check your device clock and try again.';
+  }
+  if (error is TimeoutException) {
+    return 'Sign-in timed out. Check your connection and try again.';
+  }
+  if (error is MobileAuthHttpException) {
+    return switch (error.statusCode) {
+      400 => 'Check your email and password, then try again.',
+      401 => 'Email or password was not accepted.',
+      409 => 'An account with this email already exists. Sign in instead.',
+      429 => 'Too many attempts. Try again later.',
+      _ => 'Sign-in is unavailable right now. Try again later.',
+    };
+  }
+  return 'Sign-in could not finish. Try again.';
 }
