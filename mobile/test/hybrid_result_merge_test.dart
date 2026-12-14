@@ -39,4 +39,14 @@ void main() {
     expect(retained.labelDetails?['hybridNextAvailableAt'], 1234);
     expect(retained.labelDetails?['ocrLines'], isNotEmpty);
   });
+
+  test('hybrid asks for cloud help only when local evidence has a useful gap', () {
+    expect(hasUsefulHybridGap(local), isFalse);
+    expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
+      'coverage': {'ingredients': 'partial', 'nutrition': 'complete', 'allergens': 'complete'},
+    })), isTrue);
+    expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
+      'coverage': {'ingredients': 'complete', 'nutrition': 'complete', 'allergens': 'complete'},
+    })), isFalse);
+  });
 }

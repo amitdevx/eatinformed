@@ -481,7 +481,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           return;
         }
         submission = FoodScanSubmission(result: result, ownerUid: ownerUid, accountGeneration: ownerGeneration);
-        if (engine == AnalysisEngine.hybrid && mounted) {
+        if (engine == AnalysisEngine.hybrid && mounted && hasUsefulHybridGap(result)) {
           final consent = await showDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(

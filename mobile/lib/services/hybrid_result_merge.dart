@@ -1,5 +1,16 @@
 import '../models/food_contracts.dart';
 
+/// Cloud assistance is offered for observed information that local reading could not assess.
+/// A rating is never treated as a gap because local mode does not invent one.
+bool hasUsefulHybridGap(FoodScanResult local) {
+  final coverage = local.labelDetails?['coverage'];
+  if (coverage is! Map) return false;
+  return const ['ingredients', 'nutrition', 'allergens'].any((field) {
+    final value = coverage[field];
+    return value == 'partial' || value == 'not_assessed' || value == 'unreadable';
+  });
+}
+
 /// Keeps the photographed local evidence and local ID while attaching a remote analysis.
 FoodScanResult mergeHybridResult(FoodScanResult local, FoodScanResult cloud) {
   if (local.storageOrigin != 'device' || cloud.storageOrigin != 'remote' ||
