@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.net.URI
 import com.android.build.gradle.internal.api.ApkVariantOutputImpl
 
 plugins {
@@ -28,7 +29,7 @@ val releaseStoreFile = rawStoreFile?.let { path ->
 val catalogManifestUrl = System.getenv("EATINFORMED_CATALOG_MANIFEST_URL")
     ?.takeIf { it.isNotBlank() }
     ?: "https://rrisxbvdljrvnhvlbcgu.supabase.co/storage/v1/object/public/eatinformed-catalog/latest.json"
-val catalogManifestUri = java.net.URI(catalogManifestUrl)
+val catalogManifestUri = URI(catalogManifestUrl)
 if (catalogManifestUri.scheme != "https" || catalogManifestUri.host.isNullOrBlank() ||
     catalogManifestUri.userInfo != null || catalogManifestUri.rawQuery != null ||
     catalogManifestUri.rawFragment != null || !catalogManifestUri.path.endsWith("/latest.json") ||
