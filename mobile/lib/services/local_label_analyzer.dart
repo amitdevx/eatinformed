@@ -160,7 +160,7 @@ class LocalLabelAnalyzer {
         if (preferenceMatches.isNotEmpty)
           'preferenceMatches': [for (final match in preferenceMatches) match.toJson()],
         ...?nutrition,
-        'identity': {if (observedBarcode != null) 'barcodeRaw': observedBarcode},
+        'identity': {'barcodeRaw': ?observedBarcode},
         'catalogReferenceOnly': catalogName != null,
         'catalogReviewRequired': catalog?['requiresReview'] == true || catalog?['ambiguous'] == true,
         'ocrLines': [

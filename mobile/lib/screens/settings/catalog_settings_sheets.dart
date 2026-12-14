@@ -198,9 +198,11 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                           await CatalogLookup.instance.removeDownloadedCatalog();
                           if (sheetContext.mounted) setSheetState(() {});
                         } catch (error) {
-                          if (sheetContext.mounted) ScaffoldMessenger.of(sheetContext).showSnackBar(
-                            SnackBar(content: Text('Could not remove catalog: $error')),
-                          );
+                          if (sheetContext.mounted) {
+                            ScaffoldMessenger.of(sheetContext).showSnackBar(
+                              SnackBar(content: Text('Could not remove catalog: $error')),
+                            );
+                          }
                         }
                       },
                     ),

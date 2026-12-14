@@ -3,12 +3,13 @@
 
 Example (write the draft outside the repository):
   python3 scripts/prepare_catalog_manifest.py /tmp/catalog.zip \
-    --version 2027.01-r1 --minimum-app-version 2.3.2 \
+    --version 2027.01-r1 \
     --public-base-url https://PROJECT.supabase.co/storage/v1/object/public/eatinformed-catalog \
     --output /tmp/latest.json.draft
 
-The minimum app version is an explicit release decision. This tool checks the
-SQLite contract but cannot certify APK or device compatibility.
+Without --minimum-app-version, the draft contains null compatibility and
+publication fields and cannot be accepted by the app. Set the minimum version
+only after APK/device verification; then prepare a fresh final manifest.
 """
 
 import argparse
@@ -64,10 +65,10 @@ def validate_database(path: Path) -> tuple[int, int]:
         db.close()
 
 
-def prepare(archive: Path, version: str, minimum_app_version: str, public_base_url: str) -> dict:
+def prepare(archive: Path, version: str, minimum_app_version: str | None, public_base_url: str) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", version):
         raise ValueError("Invalid release version")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", minimum_app_version):
+    if minimum_app_version is not None and not re.fullmatch(r"\d+\.\d+\.\d+", minimum_app_version):
         raise ValueError("Minimum app version must be major.minor.patch")
     url = urlparse(public_base_url)
     if (url.scheme != "https" or not url.hostname or not url.hostname.endswith(".supabase.co")
@@ -117,7 +118,8 @@ def prepare(archive: Path, version: str, minimum_app_version: str, public_base_u
         "databaseBytes": database.file_size,
         "productCount": product_count,
         "aliasCount": alias_count,
-        "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if minimum_app_version is not None else None,
         "sha256": digest.hexdigest(),
     }
 
@@ -126,7 +128,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--minimum-app-version", required=True)
+    parser.add_argument("--minimum-app-version")
     parser.add_argument("--public-base-url", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()

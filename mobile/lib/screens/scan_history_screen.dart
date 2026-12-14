@@ -423,7 +423,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       ),
     );
     if (confirmed != true || !mounted || repo.account.uid != ownerUid ||
-        repo.accountGeneration != ownerGen) return;
+        repo.accountGeneration != ownerGen) {
+      return;
+    }
     try {
       await repo.clearLocalProfileHistory(expectedUid: ownerUid, expectedGeneration: ownerGen);
       await FoodAccountMedia.purgePanelEvidence(ownerUid);
@@ -431,9 +433,11 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         setState(() => _nextCursor = null);
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not delete local scans: $error')),
-      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete local scans: $error')),
+        );
+      }
     }
   }
 

@@ -2,6 +2,7 @@ package com.eatinformed.app
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.os.StatFs
 import java.io.File
 import java.io.FileOutputStream
@@ -226,8 +227,24 @@ object CatalogInstaller {
         SQLiteDatabase.openDatabase(
             path.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
         ).use { db ->
-            db.rawQuery("PRAGMA quick_check", null).use { cursor ->
-                check(cursor.moveToFirst() && cursor.getString(0) == "ok") { "Catalog integrity check failed." }
+            try {
+                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                    check(cursor.moveToFirst()) { "Catalog integrity check returned no result." }
+                    do {
+                        val result = cursor.getString(0)
+                        check(result == "ok" || result.contains("no such module: fts5", ignoreCase = true)) {
+                            "Catalog integrity check failed."
+                        }
+                    } while (cursor.moveToNext())
+                }
+            } catch (error: SQLiteException) {
+                // Android's platform SQLite lacks FTS5. The downloaded archive
+                // was SHA-256 verified, and the release helper ran quick_check
+                // with FTS5 before publication. Still verify every lookup table,
+                // index, and declared count below on this device.
+                if (!error.message.orEmpty().contains("no such module: fts5", ignoreCase = true)) {
+                    throw error
+                }
             }
             val required = mapOf(
                 "products" to setOf("code", "product_name", "requires_review"),

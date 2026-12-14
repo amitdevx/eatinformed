@@ -38,6 +38,14 @@ class PrepareCatalogManifestTest(unittest.TestCase):
             manifest = json.loads(draft.read_text())
             self.assertEqual((manifest["productCount"], manifest["aliasCount"]), (1, 1))
             self.assertTrue(manifest["archiveUrl"].endswith("/releases/next-release/catalog.zip"))
+            incomplete = root / "unverified.json.draft"
+            unverified_command = [part for part in command if part not in
+                ("--minimum-app-version", "2.3.2")]
+            unverified_command[-1] = str(incomplete)
+            unverified = subprocess.run(unverified_command, capture_output=True, text=True, check=False)
+            self.assertEqual(unverified.returncode, 0, unverified.stderr)
+            self.assertIsNone(json.loads(incomplete.read_text())["minimumAppVersion"])
+            self.assertIsNone(json.loads(incomplete.read_text())["publishedAt"])
             with ZipFile(archive, "a") as package:
                 package.writestr("private.json", "{}")
             rejected = subprocess.run(command[:-1] + [str(root / "rejected.json")],
