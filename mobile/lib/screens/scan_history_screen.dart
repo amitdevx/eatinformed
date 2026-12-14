@@ -447,10 +447,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     final ownerGen = FoodRepository.instance.accountGeneration;
     final repoHistoryGen = FoodRepository.instance.historyGeneration;
     final historyGen = _historyGeneration;
-    final targets = FoodRepository.instance.scans
-        .where((s) => s.isSummary && s.ingredients.isEmpty && !s.isDeviceOnly)
-        .take(25)
-        .toList();
+    final targets = <FoodScanResult>[
+      for (final scan in FoodRepository.instance.scans)
+        if (scan.isDeviceOnly && scan.ingredients.isEmpty) scan,
+      ...FoodRepository.instance.scans
+          .where((scan) => scan.isSummary && scan.ingredients.isEmpty && !scan.isDeviceOnly)
+          .take(25),
+    ];
     if (targets.isEmpty) return;
     setState(() => _hydratingSearchDetails = true);
     try {
@@ -463,7 +466,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           return;
         }
         try {
-          final detail = await FoodScanService.instance.loadHistoryDetail(item.scanId);
+          final detail = item.isDeviceOnly
+              ? await FoodRepository.instance.ensureScanDetailLoaded(item.scanId)
+              : await FoodScanService.instance.loadHistoryDetail(item.scanId);
           if (!mounted ||
               historyGen != _historyGeneration ||
               FoodRepository.instance.account.uid != ownerUid ||
@@ -471,7 +476,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
               FoodRepository.instance.historyGeneration != repoHistoryGen) {
             return;
           }
-          FoodRepository.instance.mergeHistoryDetail(detail);
+          if (detail != null && !item.isDeviceOnly) {
+            FoodRepository.instance.mergeHistoryDetail(detail);
+          }
         } catch (_) {}
       }
     } finally {

@@ -22,6 +22,24 @@ void main() {
     expect(prefs.getString('food_scan_index_$uid'), contains(scan.scanId));
   });
 
+  test('saved local summary hydrates its detail without a server request', () async {
+    const uid = 'local-0123456789abcdef0123456789abcdef';
+    const account = FoodAccount(uid: uid, isGuest: true, state: AccountState.guest);
+    await FoodRepository.instance.setAccount(account);
+    final scan = FoodScanResult(scanId: 'f' * 64, productName: 'Observed label',
+        ingredients: const ['Oats', 'Milk'], storageOrigin: 'device', analysisEngine: 'local',
+        scannedAt: DateTime.utc(2026, 12, 14));
+    expect(await FoodRepository.instance.commitLocalScan(scan,
+        expectedUid: uid, expectedGeneration: FoodRepository.instance.accountGeneration), isTrue);
+    await FoodRepository.instance.setAccount(FoodAccount.signedOut);
+    await FoodRepository.instance.setAccount(account);
+    final summary = FoodRepository.instance.scans.single;
+    expect(summary.isDeviceOnly, isTrue);
+    expect(summary.ingredients, isEmpty);
+    final full = await FoodRepository.instance.ensureScanDetailLoaded(summary.scanId);
+    expect(full?.ingredients, ['Oats', 'Milk']);
+  });
+
   test('bulk local history delete stays scoped to the active profile', () async {
     const firstUid = 'local-0123456789abcdef0123456789abcdef';
     const secondUid = 'local-fedcba9876543210fedcba9876543210';
