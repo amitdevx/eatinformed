@@ -22,6 +22,7 @@ test/startup_resilience_test.dart
 test/analysis_capabilities_test.dart
 test/catalog_lookup_test.dart
 test/catalog_manifest_test.dart
+test/catalog_sync_schedule_test.dart
 test/food_storage_origin_test.dart
 test/hybrid_result_merge_test.dart
 test/local_label_analyzer_test.dart

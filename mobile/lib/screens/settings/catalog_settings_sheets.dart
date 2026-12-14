@@ -114,7 +114,8 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
               value: enabled,
               onChanged: (value) async {
                 await CatalogSyncSchedule.instance.set(enabled: value, days: days, wifiOnly: wifiOnly);
-                if (sheetContext.mounted) setSheetState(() => enabled = value);
+                final latest = await CatalogSyncSchedule.instance.read();
+                if (sheetContext.mounted) setSheetState(() { enabled = value; status = latest; });
               },
             ),
             if (enabled) ...[
@@ -126,7 +127,8 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                 onChanged: (value) async {
                   if (value == null) return;
                   await CatalogSyncSchedule.instance.set(enabled: enabled, days: value, wifiOnly: wifiOnly);
-                  if (sheetContext.mounted) setSheetState(() => days = value);
+                  final latest = await CatalogSyncSchedule.instance.read();
+                  if (sheetContext.mounted) setSheetState(() { days = value; status = latest; });
                 },
               ),
               SwitchListTile(
@@ -135,10 +137,16 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                 value: wifiOnly,
                 onChanged: (value) async {
                   await CatalogSyncSchedule.instance.set(enabled: enabled, days: days, wifiOnly: value);
-                  if (sheetContext.mounted) setSheetState(() => wifiOnly = value);
+                  final latest = await CatalogSyncSchedule.instance.read();
+                  if (sheetContext.mounted) setSheetState(() { wifiOnly = value; status = latest; });
                 },
               ),
             ],
+            if (enabled && !status.scheduled)
+              Text(status.activeMode == 'cloud'
+                  ? 'Automatic catalog checks pause in Cloud mode.'
+                  : 'Automatic catalog checks are not scheduled. Change the interval to retry.',
+                  style: AppTheme.f(12, color: gc.textSecondary)),
             Row(children: [
               Expanded(child: Text('Last check: ${status.lastCheckedAt == null ? 'Never' : status.lastCheckedAt!.toLocal()} · ${status.lastStatus}',
                   style: AppTheme.f(12, color: gc.textTertiary))),

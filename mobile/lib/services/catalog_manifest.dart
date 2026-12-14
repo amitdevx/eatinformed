@@ -42,7 +42,10 @@ class CatalogManifest {
     final archiveBytes = data['archiveBytes'];
     final databaseBytes = data['databaseBytes'];
     final sha256 = data['sha256'];
-    final publishedAt = DateTime.tryParse(data['publishedAt'] is String ? data['publishedAt'] as String : '');
+    final publishedRaw = data['publishedAt'];
+    final publishedAt = publishedRaw is String &&
+            RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$').hasMatch(publishedRaw)
+        ? DateTime.tryParse(publishedRaw) : null;
     final productCount = data['productCount'];
     final aliasCount = data['aliasCount'];
     if (data['schemaVersion'] != 4 || version is! String ||

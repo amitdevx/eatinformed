@@ -44,6 +44,11 @@ void main() {
     expect(() => parse(future), throwsFormatException);
   });
 
+  test('uses the UTC timestamp format supported by foreground and background readers', () {
+    final fractional = fixture()..['publishedAt'] = '2026-12-14T07:49:45.123Z';
+    expect(() => parse(fractional), throwsFormatException);
+  });
+
   test('accepts a later compatible release without a code change', () {
     final later = fixture()
       ..['version'] = '2027.01.20-r2'

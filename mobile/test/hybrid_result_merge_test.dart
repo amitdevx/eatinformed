@@ -40,6 +40,25 @@ void main() {
     expect(retained.labelDetails?['ocrLines'], isNotEmpty);
   });
 
+  test('cloud gaps preserve printed local nutrition and allergy evidence', () {
+    final observed = local.copyWith(
+      warnings: const ['Printed label mentions milk.'],
+      containsStatements: const ['Milk'],
+      allergenEvidenceStatus: 'partial',
+      labelDetails: const {
+        'nutritionTables': [{'id': 't1', 'rows': [{'name': 'Energy'}]}],
+        'ocrLines': [{'text': 'Contains: Milk'}],
+      },
+    );
+    final cloud = FoodScanResult(scanId: 'b' * 64, productName: 'Cloud product',
+        scannedAt: time, labelDetails: const {'nutritionTables': []});
+    final merged = mergeHybridResult(observed, cloud);
+    expect(merged.containsStatements, ['Milk']);
+    expect(merged.warnings, contains('Printed label mentions milk.'));
+    expect(merged.labelDetails?['nutritionTables'], isNotEmpty);
+    expect((merged.labelDetails?['fieldProvenance'] as Map)['local'], contains('nutrition'));
+  });
+
   test('hybrid asks for cloud help only when local evidence has a useful gap', () {
     expect(hasUsefulHybridGap(local), isFalse);
     expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {

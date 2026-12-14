@@ -12,6 +12,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
@@ -46,6 +47,15 @@ object CatalogSyncScheduler {
                         result.success(status(app))
                     }
                 }
+                "activeMode" -> {
+                    val mode = call.argument<String>("mode") ?: ""
+                    if (mode !in setOf("local", "cloud", "hybrid")) {
+                        result.error("invalid_mode", "Unknown analysis mode.", null)
+                    } else {
+                        setActiveMode(app, mode)
+                        result.success(status(app))
+                    }
+                }
                 "status" -> result.success(status(app))
                 else -> result.notImplemented()
             }
@@ -55,13 +65,34 @@ object CatalogSyncScheduler {
     fun ensureScheduled(context: Context) {
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         if (!prefs.contains("enabled")) {
-            configure(context, true, 7, true)
-        } else if (prefs.getBoolean("enabled", false)) {
+            val mode = prefs.getString("activeMode", "cloud") ?: "cloud"
+            check(prefs.edit().putBoolean("enabled", true).putInt("days", 7)
+                .putBoolean("wifiOnly", true).putString("activeMode", mode).commit()) {
+                "Catalog schedule could not be saved."
+            }
+            if (mode != "cloud") {
+                val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+                if (scheduler.allPendingJobs.none { it.id == jobId }) schedule(context, 7, true)
+            }
+        } else if (prefs.getBoolean("enabled", false) &&
+            prefs.getString("activeMode", "cloud") != "cloud") {
             val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
             if (scheduler.allPendingJobs.none { it.id == jobId }) {
                 schedule(context, prefs.getInt("days", 7), prefs.getBoolean("wifiOnly", true))
             }
+        } else {
+            (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(jobId)
         }
+    }
+
+    private fun setActiveMode(context: Context, mode: String) {
+        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        if (prefs.getString("activeMode", "cloud") == mode) return
+        check(prefs.edit().putString("activeMode", mode).commit()) { "Catalog mode could not be saved." }
+        val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+        if (prefs.getBoolean("enabled", true) && mode != "cloud") {
+            schedule(context, prefs.getInt("days", 7), prefs.getBoolean("wifiOnly", true))
+        } else scheduler.cancel(jobId)
     }
 
     private fun configure(context: Context, enabled: Boolean, days: Int, wifiOnly: Boolean) {
@@ -69,7 +100,8 @@ object CatalogSyncScheduler {
             .putBoolean("enabled", enabled).putInt("days", days).putBoolean("wifiOnly", wifiOnly).commit()) {
             "Catalog schedule could not be saved."
         }
-        if (enabled) schedule(context, days, wifiOnly)
+        if (enabled && context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                .getString("activeMode", "cloud") != "cloud") schedule(context, days, wifiOnly)
         else (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler).cancel(jobId)
     }
 
@@ -85,10 +117,14 @@ object CatalogSyncScheduler {
 
     fun status(context: Context): Map<String, Any?> {
         val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val scheduled = (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler)
+            .allPendingJobs.any { it.id == jobId }
         return mapOf(
             "enabled" to prefs.getBoolean("enabled", true),
             "days" to prefs.getInt("days", 7),
             "wifiOnly" to prefs.getBoolean("wifiOnly", true),
+            "activeMode" to prefs.getString("activeMode", "cloud"),
+            "scheduled" to scheduled,
             "lastCheckedAt" to prefs.getLong("lastCheckedAt", 0L),
             "lastStatus" to prefs.getString("lastStatus", "never"),
             "progressCurrent" to prefs.getLong("progressCurrent", 0L),
@@ -97,9 +133,11 @@ object CatalogSyncScheduler {
     }
 
     fun record(context: Context, state: String) {
-        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
-            .putLong("lastCheckedAt", System.currentTimeMillis()).putString("lastStatus", state)
-            .putLong("progressCurrent", 0L).putLong("progressTotal", 0L).apply()
+        val edit = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
+            .putString("lastStatus", state)
+            .putLong("progressCurrent", 0L).putLong("progressTotal", 0L)
+        if (state != "paused") edit.putLong("lastCheckedAt", System.currentTimeMillis())
+        edit.apply()
     }
 }
 
@@ -134,6 +172,10 @@ class CatalogSyncJob : JobService() {
     }
 
     private fun checkAndInstall(): String {
+        val prefs = getSharedPreferences("eatinformed_catalog_sync", Context.MODE_PRIVATE)
+        if (prefs.getString("activeMode", "cloud") == "cloud" || !prefs.getBoolean("enabled", true)) {
+            return "paused"
+        }
         val source = URL(CatalogSyncScheduler.manifestUrl)
         val manifestBytes = boundedGet(source, 16_384)
         val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
@@ -168,11 +210,14 @@ class CatalogSyncJob : JobService() {
         try {
             download(archiveUrl, archive, archiveBytes)
             check(!cancelled.get()) { "Catalog check cancelled." }
-            CatalogInstaller.install(this, active, archive.path, version, hash, archiveBytes,
+            check(prefs.getString("activeMode", "cloud") != "cloud" && prefs.getBoolean("enabled", true)) {
+                "Catalog checks are paused in Cloud mode."
+            }
+            val result = CatalogInstaller.install(this, active, archive.path, version, hash, archiveBytes,
                 databaseBytes, productCount, aliasCount, published, cancelled) { stage, current, total ->
                 notifyProgress(stage, current, total)
             }
-            return "updated"
+            return if (result["unchanged"] == true) "unchanged" else "updated"
         } finally {
             archive.delete()
         }
@@ -198,8 +243,10 @@ class CatalogSyncJob : JobService() {
             connection.inputStream.use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(4096)
+                val started = SystemClock.elapsedRealtime()
                 while (true) {
                     check(!cancelled.get()) { "Catalog check cancelled." }
+                    check(SystemClock.elapsedRealtime() - started <= 30_000L) { "Catalog manifest check timed out." }
                     val n = input.read(buffer)
                     if (n < 0) break
                     check(output.size() + n <= limit) { "Catalog manifest too large." }
@@ -225,8 +272,12 @@ class CatalogSyncJob : JobService() {
                 file.outputStream().use { output ->
                     val buffer = ByteArray(128 * 1024)
                     var bytes = 0L
+                    val started = SystemClock.elapsedRealtime()
                     while (true) {
                         check(!cancelled.get()) { "Catalog download cancelled." }
+                        check(SystemClock.elapsedRealtime() - started <= 5L * 60 * 1000) {
+                            "Catalog download timed out."
+                        }
                         val n = input.read(buffer)
                         if (n < 0) break
                         bytes += n

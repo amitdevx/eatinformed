@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'food_contracts.dart';
+import '../services/catalog_sync_schedule.dart';
 
 /// Account-scoped repository providing unified projections across History, Home, and Passport.
 /// Uses incremental per-scan / per-annotation keys (`food_scan_index_<uid>`, `food_scan_item_<uid>_<id>`,
@@ -228,7 +231,7 @@ class FoodRepository extends ChangeNotifier {
     FoodScanResult result, {
     required String expectedUid,
     required int expectedGeneration,
-  }) {
+  }) async {
     if (_account.uid != expectedUid || _accountGeneration != expectedGeneration ||
         result.storageOrigin != 'device' || result.isLocalImport || result.isFixture ||
         !_scanIdPattern.hasMatch(result.scanId)) {
@@ -755,6 +758,15 @@ class FoodRepository extends ChangeNotifier {
       }
     }
     _identityHydrated = true;
+    if (!kIsWeb && Platform.isAndroid) {
+      final storedMode = prefs.getString('food_analysis_engine_${acc.uid}');
+      final mode = acc.isSignedOut ? 'cloud' :
+          const {'local', 'cloud', 'hybrid'}.contains(storedMode)
+          ? storedMode! : (acc.isLocalOnly ? 'local' : 'cloud');
+      unawaited(CatalogSyncSchedule.instance.setActiveMode(mode).catchError((Object error) {
+        debugPrint('Catalog schedule owner mode could not be updated: $error');
+      }));
+    }
     notifyListeners();
     if (!changed || !loadHistory) return;
     if (generation != _accountGeneration) return;

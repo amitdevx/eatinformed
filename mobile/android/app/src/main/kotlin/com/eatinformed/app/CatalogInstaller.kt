@@ -20,14 +20,14 @@ object CatalogInstaller {
         return mapOf("availableBytes" to available, "installedBytes" to (active.takeIf { it.isFile }?.length() ?: 0L))
     }
 
-    fun installedRelease(dir: File): Map<String, Any>? {
+    @Synchronized fun installedRelease(dir: File): Map<String, Any>? {
         if (!File(dir, "active.db").isFile || !File(dir, "active.attribution").isFile) return null
         val lines = File(dir, "active.version").takeIf { it.isFile }?.readLines() ?: return null
         val version = lines.firstOrNull()?.takeIf { versionPattern.matches(it) } ?: return null
         return mapOf("version" to version, "publishedAtMillis" to (lines.getOrNull(1)?.toLongOrNull() ?: 0L))
     }
 
-    fun recover(dir: File) {
+    @Synchronized fun recover(dir: File) {
         val active = File(dir, "active.db")
         val previous = File(dir, "previous.db")
         val activeVersion = File(dir, "active.version")
@@ -66,7 +66,7 @@ object CatalogInstaller {
         }
     }
 
-    fun install(
+    @Synchronized fun install(
         context: Context,
         active: File,
         rawPath: String,
@@ -94,6 +94,10 @@ object CatalogInstaller {
         check(dir.isDirectory || dir.mkdirs()) { "Catalog storage is unavailable." }
         recover(dir)
         val installed = installedRelease(dir)
+        if (installed?.get("version") == version) {
+            archive.delete()
+            return mapOf("version" to version, "databaseBytes" to active.length(), "unchanged" to true)
+        }
         if (installed != null && installed["version"] != version) {
             check(publishedAtMillis > (installed["publishedAtMillis"] as Long)) { "The catalog release is older than the installed version." }
         }

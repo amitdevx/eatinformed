@@ -94,7 +94,7 @@ class CatalogUpdater {
       await _download(client, manifest.archiveUrl, archive, manifest.archiveBytes);
       _checkCancelled();
       progress.value = CatalogProgress('verify', 0, manifest.archiveBytes);
-      await _channel.invokeMethod<Map<Object?, Object?>>('install', {
+      final install = await _channel.invokeMethod<Map<Object?, Object?>>('install', {
         'path': archive.path,
         'version': manifest.version,
         'sha256': manifest.sha256,
@@ -104,11 +104,16 @@ class CatalogUpdater {
         'aliasCount': manifest.aliasCount,
         'publishedAtMillis': manifest.publishedAt.millisecondsSinceEpoch,
       });
-      _checkCancelled();
+      // Native activation has completed; a late Cancel tap cannot undo the new version.
+      if (install?['unchanged'] == true) {
+        progress.value = const CatalogProgress('unchanged', 0, 0);
+        return CatalogCheckOutcome.unchanged;
+      }
       progress.value = const CatalogProgress('done', 0, 0);
       return CatalogCheckOutcome.updated;
     } catch (error) {
-      progress.value = CatalogProgress('failed', 0, 0, message: error.toString());
+      progress.value = CatalogProgress(_cancelled ? 'cancelled' : 'failed', 0, 0,
+          message: _cancelled ? 'Catalog update cancelled.' : error.toString());
       rethrow;
     } finally {
       client.close(force: true);
@@ -127,8 +132,12 @@ class CatalogUpdater {
       throw CatalogUpdateException('Catalog manifest is unavailable (HTTP ${response.statusCode}).');
     }
     final bytes = <int>[];
+    final elapsed = Stopwatch()..start();
     await for (final chunk in response.timeout(const Duration(seconds: 20))) {
       _checkCancelled();
+      if (elapsed.elapsed > const Duration(seconds: 30)) {
+        throw const CatalogUpdateException('Catalog manifest check timed out.');
+      }
       bytes.addAll(chunk);
       if (bytes.length > limit) throw const CatalogUpdateException('Catalog manifest is too large.');
     }
@@ -146,10 +155,14 @@ class CatalogUpdater {
       throw CatalogUpdateException('Catalog download is unavailable (HTTP ${response.statusCode}).');
     }
     var received = 0;
+    final elapsed = Stopwatch()..start();
     final output = destination.openWrite();
     try {
       await for (final chunk in response.timeout(const Duration(minutes: 3))) {
         _checkCancelled();
+        if (elapsed.elapsed > const Duration(minutes: 5)) {
+          throw const CatalogUpdateException('Catalog download timed out. Retry later.');
+        }
         received += chunk.length;
         if (received > declaredBytes) throw const CatalogUpdateException('Catalog download exceeded its declared size.');
         output.add(chunk);

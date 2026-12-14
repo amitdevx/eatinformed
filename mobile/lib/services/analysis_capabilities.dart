@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_repository.dart';
+import 'catalog_sync_schedule.dart';
 
 enum AnalysisEngine { local, cloud, hybrid }
 
@@ -41,6 +46,11 @@ class AnalysisPreference {
     }
     if (!await prefs.setString(_key(owner.uid), engine.name)) {
       throw StateError('Analysis preference could not be saved.');
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      unawaited(CatalogSyncSchedule.instance.setActiveMode(engine.name).catchError((Object error) {
+        debugPrint('Catalog schedule mode could not be updated: $error');
+      }));
     }
   }
 }
