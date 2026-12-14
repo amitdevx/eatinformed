@@ -63,5 +63,5 @@ FoodScanResult withHybridStatus(FoodScanResult local, String status, {int? nextA
     local.copyWith(labelDetails: {
       ...?local.labelDetails,
       'hybridStatus': status,
-      if (nextAvailableAt != null) 'hybridNextAvailableAt': nextAvailableAt,
+      'hybridNextAvailableAt': ?nextAvailableAt,
     });

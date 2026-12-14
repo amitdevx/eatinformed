@@ -66,6 +66,16 @@ object CatalogInstaller {
         }
     }
 
+    /** User-requested catalog removal touches only controlled reference-data files. */
+    @Synchronized fun remove(dir: File) {
+        for (name in listOf("active.db", "active.version", "active.attribution",
+            "previous.db", "previous.version", "previous.attribution",
+            "staged.db", "staged.version", "staged.attribution")) {
+            val file = File(dir, name)
+            check(!file.exists() || file.delete()) { "Could not remove downloaded catalog." }
+        }
+    }
+
     @Synchronized fun install(
         context: Context,
         active: File,
@@ -225,11 +235,36 @@ object CatalogInstaller {
                 "ingredient_aliases" to setOf("alias_norm", "ingredient_name", "match_status"),
             )
             for ((table, fields) in required) {
+                db.rawQuery("SELECT type FROM sqlite_master WHERE name = ? LIMIT 1", arrayOf(table)).use { cursor ->
+                    check(cursor.moveToFirst() && cursor.getString(0) == "table") {
+                        "Catalog table is missing: $table."
+                    }
+                }
                 val present = mutableSetOf<String>()
                 db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
                     while (cursor.moveToNext()) present.add(cursor.getString(1))
                 }
                 check(present.containsAll(fields)) { "Catalog schema is incompatible: $table." }
+            }
+            val requiredIndexes = mapOf(
+                "products" to "code",
+                "barcode_gtin14" to "gtin14",
+                "ingredient_aliases" to "alias_norm",
+            )
+            for ((table, field) in requiredIndexes) {
+                var indexed = false
+                db.rawQuery("PRAGMA index_list($table)", null).use { indexes ->
+                    while (indexes.moveToNext()) {
+                        val indexName = indexes.getString(1)
+                        if (!indexName.matches(Regex("[A-Za-z0-9_]+"))) continue
+                        db.rawQuery("PRAGMA index_info($indexName)", null).use { columns ->
+                            while (columns.moveToNext()) {
+                                if (columns.getString(2) == field) indexed = true
+                            }
+                        }
+                    }
+                }
+                check(indexed) { "Catalog lookup index is missing: $table.$field." }
             }
             for ((table, expected) in listOf("products" to expectedProducts, "ingredient_aliases" to expectedAliases)) {
                 db.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->

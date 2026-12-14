@@ -528,7 +528,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 final status = withHybridStatus(current, 'quota_unavailable',
                   nextAvailableAt: (quota.customerQuota['nextAvailableAt'] as num?)?.toInt());
                 if (!await FoodRepository.instance.commitLocalScan(status,
-                    expectedUid: effectiveUid, expectedGeneration: effectiveGen)) return;
+                    expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
+                  return;
+                }
                 submission = FoodScanSubmission(result: status, ownerUid: effectiveUid, accountGeneration: effectiveGen);
               } else {
                 final cloud = await FoodScanService.instance.submitScan(File(path));
@@ -559,7 +561,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
               }
               final fallback = withHybridStatus(current, 'cloud_unavailable');
               if (!await FoodRepository.instance.commitLocalScan(fallback,
-                  expectedUid: effectiveUid, expectedGeneration: effectiveGen)) return;
+                  expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
+                return;
+              }
               submission = FoodScanSubmission(result: fallback, ownerUid: effectiveUid, accountGeneration: effectiveGen);
             }
           }

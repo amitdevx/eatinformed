@@ -14,7 +14,9 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
   final generation = FoodRepository.instance.accountGeneration;
   final selected = await AnalysisPreference.instance.read();
   if (!context.mounted || owner != FoodRepository.instance.account.uid ||
-      generation != FoodRepository.instance.accountGeneration) return;
+      generation != FoodRepository.instance.accountGeneration) {
+    return;
+  }
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -47,7 +49,9 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
               trailing: engine == selected ? Icon(PhosphorIconsBold.check, color: gc.accent) : null,
               onTap: engine == selected ? () => Navigator.pop(sheetContext) : () async {
                 if (owner != FoodRepository.instance.account.uid ||
-                    generation != FoodRepository.instance.accountGeneration) return;
+                    generation != FoodRepository.instance.accountGeneration) {
+                  return;
+                }
                 if (FoodRepository.instance.account.isLocalOnly && engine != AnalysisEngine.local) {
                   ScaffoldMessenger.of(sheetContext).showSnackBar(const SnackBar(
                     content: Text('Connect an existing account before enabling cloud analysis.'),
@@ -71,7 +75,9 @@ Future<void> showAnalysisModeSheet(BuildContext context) async {
                 );
                 if (confirmed != true || !sheetContext.mounted ||
                     owner != FoodRepository.instance.account.uid ||
-                    generation != FoodRepository.instance.accountGeneration) return;
+                    generation != FoodRepository.instance.accountGeneration) {
+                  return;
+                }
                 try {
                   await AnalysisPreference.instance.set(engine);
                   if (sheetContext.mounted) Navigator.pop(sheetContext);
@@ -163,10 +169,42 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
               LinearProgressIndicator(value: (status.progressCurrent / status.progressTotal).clamp(0.0, 1.0)),
             FutureBuilder<({String version, DateTime publishedAt})?>(
               future: CatalogLookup.instance.installedRelease,
-              builder: (context, snapshot) => Text(
-                snapshot.hasError ? 'Catalog status unavailable.' :
-                snapshot.data == null ? 'No catalog installed.' : 'Installed: ${snapshot.data!.version}',
-                style: AppTheme.f(13, color: gc.textSecondary),
+              builder: (context, snapshot) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(snapshot.hasError ? 'Catalog status unavailable.' :
+                      snapshot.data == null ? 'No catalog installed.' :
+                      'Installed: ${snapshot.data!.version}',
+                    style: AppTheme.f(13, color: gc.textSecondary)),
+                  if (snapshot.data != null)
+                    TextButton.icon(
+                      icon: const Icon(PhosphorIconsRegular.trash),
+                      label: const Text('Remove downloaded catalog'),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: sheetContext,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Remove offline catalog?'),
+                            content: const Text('Product references will be unavailable until the catalog is downloaded again. Personal scans and photos stay on this device.'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                              TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Remove catalog')),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !sheetContext.mounted) return;
+                        try {
+                          await updater.cancel();
+                          await CatalogLookup.instance.removeDownloadedCatalog();
+                          if (sheetContext.mounted) setSheetState(() {});
+                        } catch (error) {
+                          if (sheetContext.mounted) ScaffoldMessenger.of(sheetContext).showSnackBar(
+                            SnackBar(content: Text('Could not remove catalog: $error')),
+                          );
+                        }
+                      },
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 16),

@@ -533,7 +533,7 @@ class FoodAuthService {
   /// Syncs client-writable welcome achievement for the current account with owner/generation guards (R3-001, R3-002).
   Future<void> syncCurrentAccountMilestones() async {
     final repo = FoodRepository.instance;
-    if (repo.account.state == AccountState.signedOut) return;
+    if (repo.account.state == AccountState.signedOut || repo.account.isLocalOnly) return;
     final ownerUid = repo.account.uid;
     final repoGen = repo.accountGeneration;
     final authGen = _authGeneration;
@@ -565,7 +565,7 @@ class FoodAuthService {
     int? expectedAuthGeneration,
   }) async {
     final repo = FoodRepository.instance;
-    if (repo.account.state == AccountState.signedOut) return;
+    if (repo.account.state == AccountState.signedOut || repo.account.isLocalOnly) return;
     final ownerUid = expectedUid ?? repo.account.uid;
     final repoGen = expectedRepositoryGeneration ?? repo.accountGeneration;
     final authGen = expectedAuthGeneration ?? _authGeneration;

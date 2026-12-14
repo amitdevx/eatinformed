@@ -81,6 +81,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final repo = FoodRepository.instance;
     if (widget.initialStep > 0) {
       _selectedEngine = repo.account.isLocalOnly ? AnalysisEngine.local : AnalysisEngine.cloud;
+      if (hasOnboardingSession(repo)) {
+        final uid = repo.account.uid;
+        final generation = repo.accountGeneration;
+        unawaited(AnalysisPreference.instance.read().then((engine) {
+          if (mounted && repo.account.uid == uid && repo.accountGeneration == generation) {
+            setState(() => _selectedEngine = engine);
+          }
+        }).catchError((Object _) {}));
+      }
     }
     if (widget.initialStep == 3 && hasOnboardingSession(repo)) {
       _chosenUid = repo.account.uid;

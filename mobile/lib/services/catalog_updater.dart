@@ -66,6 +66,8 @@ class CatalogUpdater {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     _client = client;
     try {
+      await _channel.invokeMethod<void>('beginInstall');
+      _checkCancelled();
       final manifestUrl = Uri.parse(catalogManifestUrl);
       if (manifestUrl.scheme != 'https') throw const CatalogUpdateException('Catalog source is not trusted.');
       progress.value = const CatalogProgress('check', 0, 0);
@@ -106,9 +108,11 @@ class CatalogUpdater {
       });
       // Native activation has completed; a late Cancel tap cannot undo the new version.
       if (install?['unchanged'] == true) {
+        CatalogLookup.instance.installed.value = true;
         progress.value = const CatalogProgress('unchanged', 0, 0);
         return CatalogCheckOutcome.unchanged;
       }
+      CatalogLookup.instance.installed.value = true;
       progress.value = const CatalogProgress('done', 0, 0);
       return CatalogCheckOutcome.updated;
     } catch (error) {

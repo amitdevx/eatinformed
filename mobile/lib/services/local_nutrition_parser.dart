@@ -14,7 +14,9 @@ class LocalNutritionParser {
     caseSensitive: false,
   );
   static final _quantity = RegExp(
-    r'(?<![A-Za-z0-9])(?:[<>≤≥~≈]\s*)?\d+(?:[.,]\d+)?\s*(?:kcal|kj|mg|µg|μg|mcg|g|%)(?![A-Za-z])',
+    // A printed daily-value percentage is not an amount for a per-100 g or
+    // serving column. Keep only measurements with an observed physical unit.
+    r'(?<![A-Za-z0-9])(?:[<>≤≥~≈]\s*)?\d+(?:[.,]\d+)?\s*(?:kcal|kj|mg|µg|μg|mcg|g)(?![A-Za-z])',
     caseSensitive: false,
   );
 

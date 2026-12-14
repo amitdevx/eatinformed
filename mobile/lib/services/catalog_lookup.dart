@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Queries the installed reference catalog; no auth, network, or full-table load.
@@ -5,12 +6,22 @@ class CatalogLookup {
   CatalogLookup._();
   static final instance = CatalogLookup._();
   static const _channel = MethodChannel('eatinformed/catalog');
+  final ValueNotifier<bool?> installed = ValueNotifier<bool?>(null);
 
-  Future<bool> get ready async => await _channel.invokeMethod<bool>('ready') ?? false;
+  Future<bool> get ready async {
+    final value = await _channel.invokeMethod<bool>('ready') ?? false;
+    installed.value = value;
+    return value;
+  }
 
   Future<String> get appVersion async => await _channel.invokeMethod<String>('appVersion') ?? '0.0.0';
 
   Future<String?> get attribution => _channel.invokeMethod<String>('attribution');
+
+  Future<void> removeDownloadedCatalog() async {
+    await _channel.invokeMethod<void>('remove');
+    installed.value = false;
+  }
 
   Future<({String version, DateTime publishedAt})?> get installedRelease async {
     final raw = await _channel.invokeMethod<Map<Object?, Object?>>('installedRelease');

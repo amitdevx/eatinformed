@@ -29,4 +29,16 @@ void main() {
     final absent = [lines[1], lines[3]];
     expect(LocalNutritionParser.parse(absent), isNull);
   });
+
+  test('does not assign daily-value percentages to amount columns', () {
+    const withDailyValue = <ObservedLabelLine>[
+      ObservedLabelLine('Per 100 g', 0, 0, 120, 10, 205, 26),
+      ObservedLabelLine('Protein', 1, 0, 10, 44, 90, 60),
+      ObservedLabelLine('8 g 16%', 1, 1, 120, 44, 210, 60),
+    ];
+    final parsed = LocalNutritionParser.parse(withDailyValue)!;
+    final table = (parsed['nutritionTables'] as List).single as Map;
+    final row = (table['rows'] as List).single as Map;
+    expect(row['cells'], {'c1': '8 g'});
+  });
 }

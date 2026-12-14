@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/food_repository.dart';
 import 'catalog_sync_schedule.dart';
+import 'catalog_updater.dart';
 
 enum AnalysisEngine { local, cloud, hybrid }
 
@@ -13,6 +14,11 @@ enum AnalysisEngine { local, cloud, hybrid }
 class AnalysisPreference {
   AnalysisPreference._();
   static final instance = AnalysisPreference._();
+  final ValueNotifier<AnalysisEngine?> activeMode = ValueNotifier<AnalysisEngine?>(null);
+  String? _cachedOwner;
+
+  AnalysisEngine? get cachedForCurrentOwner =>
+      _cachedOwner == FoodRepository.instance.account.uid ? activeMode.value : null;
 
   String _key(String uid) => 'food_analysis_engine_$uid';
 
@@ -24,8 +30,11 @@ class AnalysisPreference {
         generation != FoodRepository.instance.accountGeneration) {
       throw StateError('Account changed while reading analysis preference.');
     }
-    return AnalysisEngine.values.asNameMap()[prefs.getString(_key(owner.uid))] ??
+    final engine = AnalysisEngine.values.asNameMap()[prefs.getString(_key(owner.uid))] ??
         (owner.isLocalOnly ? AnalysisEngine.local : AnalysisEngine.cloud);
+    _cachedOwner = owner.uid;
+    activeMode.value = engine;
+    return engine;
   }
 
   Future<void> set(AnalysisEngine engine) async {
@@ -44,9 +53,18 @@ class AnalysisPreference {
         generation != FoodRepository.instance.accountGeneration) {
       throw StateError('Account changed while changing analysis preference.');
     }
+    if (!kIsWeb && Platform.isAndroid) {
+      await CatalogUpdater.instance.cancel();
+      if (owner.uid != FoodRepository.instance.account.uid ||
+          generation != FoodRepository.instance.accountGeneration) {
+        throw StateError('Account changed while changing analysis preference.');
+      }
+    }
     if (!await prefs.setString(_key(owner.uid), engine.name)) {
       throw StateError('Analysis preference could not be saved.');
     }
+    _cachedOwner = owner.uid;
+    activeMode.value = engine;
     if (!kIsWeb && Platform.isAndroid) {
       unawaited(CatalogSyncSchedule.instance.setActiveMode(engine.name).catchError((Object error) {
         debugPrint('Catalog schedule mode could not be updated: $error');

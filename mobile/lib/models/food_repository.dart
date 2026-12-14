@@ -1228,6 +1228,14 @@ class FoodRepository extends ChangeNotifier {
         if (!s.isDeviceOnly) s.scanId,
     };
     _scans.removeWhere((s) => !s.isDeviceOnly);
+    final detached = <FoodScanResult>[];
+    for (var i = 0; i < _scans.length; i++) {
+      final scan = _scans[i];
+      if (scan.remoteScanId == null) continue;
+      final local = scan.copyWith(clearRemoteScanId: true);
+      _scans[i] = local;
+      detached.add(local);
+    }
     for (final id in removedIds) {
       _hydratedIds.remove(id);
       _annotations.remove(id);
@@ -1257,6 +1265,11 @@ class FoodRepository extends ChangeNotifier {
       for (final id in removedIds) {
         await prefs.remove(_annItemKey(uid, id));
       }
+      for (final scan in detached) {
+        if (!await prefs.setString(_scanItemKey(uid, scan.scanId), jsonEncode(scan.toJson()))) {
+          throw StateError('Could not preserve linked local scan evidence.');
+        }
+      }
       if (!await prefs.setString(_key('food_scan_index', uid), remainingIndexJson) ||
           !await prefs.setString(_key('food_ann_index', uid), jsonEncode(remainingAnnIds.toList())) ||
           !await prefs.remove(_key('food_scans', uid))) {
@@ -1274,6 +1287,49 @@ class FoodRepository extends ChangeNotifier {
           ..addAll(remainingAnnIds);
       }
     });
+  }
+
+  /// Deletes only the active explicit local profile's scans and annotations.
+  /// Catalog files, allergies, onboarding, and other owners are untouched.
+  Future<void> clearLocalProfileHistory({
+    required String expectedUid,
+    required int expectedGeneration,
+  }) async {
+    if (!_account.isLocalOnly || _account.uid != expectedUid ||
+        _accountGeneration != expectedGeneration) {
+      throw StateError('The local profile changed. Refresh History.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await _queueStorage(() async {
+      if (_account.uid != expectedUid || _accountGeneration != expectedGeneration) {
+        throw StateError('The local profile changed. Refresh History.');
+      }
+      final itemPrefix = 'food_scan_item_${expectedUid}_';
+      final annotationPrefix = 'food_ann_${expectedUid}_';
+      final ownedKeys = prefs.getKeys().where((key) =>
+          key.startsWith(itemPrefix) || key.startsWith(annotationPrefix)).toList();
+      for (final key in ownedKeys) {
+        if (!await prefs.remove(key)) {
+          throw StateError('Could not delete local scan data.');
+        }
+      }
+      if (!await prefs.setString(_key('food_scan_index', expectedUid), '[]') ||
+          !await prefs.setString(_key('food_ann_index', expectedUid), '[]') ||
+          !await prefs.remove(_key('food_scans', expectedUid)) ||
+          !await prefs.remove(_key('food_annotations', expectedUid))) {
+        throw StateError('Could not clear local scan history.');
+      }
+    });
+    if (_account.uid != expectedUid || _accountGeneration != expectedGeneration) return;
+    advanceHistoryGeneration();
+    _scans.clear();
+    _annotations.clear();
+    _hydratedIds.clear();
+    _persistedIndexSigs.clear();
+    _persistedAnnIds.clear();
+    _touchScans();
+    _touchAnnotations();
+    notifyListeners();
   }
 
   /// Purges only the captured [targetUid]'s durable storage without disturbing other UIDs (AUD-002).

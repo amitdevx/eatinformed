@@ -61,7 +61,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         repo.account.uid == ownerUid &&
         repo.accountGeneration == ownerGen &&
         repo.historyGeneration == historyGen;
-    if (!scan.isSummary) {
+    // Device records can be compact index summaries after a restart. Hydrate
+    // them locally; they must never be fetched through the server history API.
+    if (!scan.isSummary || scan.isDeviceOnly) {
       final hydrated = await repo.ensureScanDetailLoaded(scan.scanId) ?? scan;
       if (!context.mounted || !isCurrent()) return;
       await Navigator.of(
@@ -107,7 +109,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       _historyError = null;
     });
     try {
-      if (ownerUid == 'guest-local') {
+      if (FoodRepository.instance.account.isLocalOnly || ownerUid == 'guest-local') {
         await FoodRepository.instance.ensureHistoryLoaded();
         if (mounted && generation == _historyGeneration) setState(() => _nextCursor = null);
         return;
@@ -404,6 +406,37 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     }
   }
 
+  Future<void> _confirmDeleteAllLocalHistory(BuildContext context) async {
+    final repo = FoodRepository.instance;
+    if (!repo.account.isLocalOnly || _clearingServerHistory || _deletingScanIds.isNotEmpty) return;
+    final ownerUid = repo.account.uid;
+    final ownerGen = repo.accountGeneration;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete all local scans?'),
+        content: const Text('Removes this profile’s saved scans and photos from this device. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(t.cancel)),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete scans')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || repo.account.uid != ownerUid ||
+        repo.accountGeneration != ownerGen) return;
+    try {
+      await repo.clearLocalProfileHistory(expectedUid: ownerUid, expectedGeneration: ownerGen);
+      await FoodAccountMedia.purgePanelEvidence(ownerUid);
+      if (mounted && repo.account.uid == ownerUid && repo.accountGeneration == ownerGen) {
+        setState(() => _nextCursor = null);
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete local scans: $error')),
+      );
+    }
+  }
+
   Future<void> _hydrateSummaryScansForSearch() async {
     if (_hydratingSearchDetails || _clearingServerHistory) return;
     final ownerUid = FoodRepository.instance.account.uid;
@@ -472,13 +505,20 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
             eyebrow: 'EATINFORMED',
             onBack: appSettings.goHome,
             actions: [
-              if (allScans.isNotEmpty)
+              if (allScans.any((scan) => !scan.isDeviceOnly))
                 RoundAction(
                   label: t.foodClearCache,
                   onTap: () => _confirmClearCache(context),
                   child: Icon(PhosphorIconsRegular.broom, size: 17, color: gc.text),
                 ),
-              if (FoodRepository.instance.account.uid != 'guest-local')
+              if (FoodRepository.instance.account.isLocalOnly && allScans.isNotEmpty)
+                RoundAction(
+                  label: 'Delete all local scans',
+                  onTap: () => _confirmDeleteAllLocalHistory(context),
+                  child: Icon(PhosphorIconsRegular.trash, size: 17, color: gc.danger),
+                ),
+              if (!FoodRepository.instance.account.isLocalOnly &&
+                  FoodRepository.instance.account.uid != 'guest-local')
                 RoundAction(
                   label: 'Delete all server history',
                   onTap: () => _confirmDeleteAllServerHistory(context),

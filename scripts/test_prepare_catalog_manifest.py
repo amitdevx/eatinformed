@@ -1,0 +1,50 @@
+import json
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+
+class PrepareCatalogManifestTest(unittest.TestCase):
+    def test_tiny_compatible_catalog_and_rejects_unexpected_members(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            database = root / "eatinformed_offline.db"
+            with sqlite3.connect(database) as db:
+                db.executescript("""
+                    CREATE TABLE products(code TEXT PRIMARY KEY, product_name TEXT, requires_review INTEGER);
+                    CREATE TABLE barcode_gtin14(gtin14 TEXT, code TEXT, PRIMARY KEY(gtin14, code));
+                    CREATE TABLE ingredient_aliases(alias_norm TEXT, source TEXT, ingredient_id TEXT,
+                        ingredient_name TEXT, match_status TEXT, PRIMARY KEY(alias_norm, source, ingredient_id));
+                    INSERT INTO products VALUES ('00012345', 'Fixture', 0);
+                    INSERT INTO barcode_gtin14 VALUES ('0000000012345', '00012345');
+                    INSERT INTO ingredient_aliases VALUES ('oats', 'fixture', '1', 'Oats', 'exact');
+                """)
+            archive = root / "catalog.zip"
+            with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+                package.write(database, database.name)
+                package.writestr("ATTRIBUTION.txt", "Synthetic test data\n")
+            draft = root / "latest.json.draft"
+            script = Path(__file__).with_name("prepare_catalog_manifest.py")
+            command = [sys.executable, str(script), str(archive), "--version", "next-release",
+                "--minimum-app-version", "2.3.2", "--public-base-url",
+                "https://example.supabase.co/storage/v1/object/public/eatinformed-catalog",
+                "--output", str(draft)]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = json.loads(draft.read_text())
+            self.assertEqual((manifest["productCount"], manifest["aliasCount"]), (1, 1))
+            self.assertTrue(manifest["archiveUrl"].endswith("/releases/next-release/catalog.zip"))
+            with ZipFile(archive, "a") as package:
+                package.writestr("private.json", "{}")
+            rejected = subprocess.run(command[:-1] + [str(root / "rejected.json")],
+                capture_output=True, text=True, check=False)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertFalse((root / "rejected.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

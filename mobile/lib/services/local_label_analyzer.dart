@@ -66,17 +66,25 @@ class LocalLabelAnalyzer {
     final first = lines[start].text.replaceFirst(
       RegExp(r'^\s*ingredients\b\s*:?\s*', caseSensitive: false), '',
     ).trim();
-    if (first.isNotEmpty) parts.add(first);
+    if (first.isNotEmpty) {
+      parts.add(first);
+    }
     var previous = lines[start];
     for (var i = start + 1; i < lines.length && i <= start + 5; i++) {
       final line = lines[i];
       if (RegExp(r'^\s*(contains|may contain|nutrition|allergens?|serving size|per\s+100)\b',
-          caseSensitive: false).hasMatch(line.text)) break;
+          caseSensitive: false).hasMatch(line.text)) {
+        break;
+      }
       final nearby = previous.top != null && previous.bottom != null && line.top != null &&
           line.top! >= previous.top! && line.top! - previous.bottom! <= 40;
-      if (!nearby && (line.block != previous.block || line.line <= previous.line)) break;
+      if (!nearby && (line.block != previous.block || line.line <= previous.line)) {
+        break;
+      }
       final value = line.text.trim();
-      if (value.isEmpty) break;
+      if (value.isEmpty) {
+        break;
+      }
       parts.add(value);
       previous = line;
     }
@@ -113,7 +121,7 @@ class LocalLabelAnalyzer {
     );
     final nutrition = LocalNutritionParser.parse(vision.lines);
     final unambiguous = catalog != null && catalog['ambiguous'] != true;
-    final catalogName = unambiguous ? (catalog!['productName'] as String?)?.trim() : null;
+    final catalogName = unambiguous ? (catalog['productName'] as String?)?.trim() : null;
     final random = Random.secure();
     final scanId = List.generate(32, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
     final now = DateTime.now();
@@ -123,7 +131,7 @@ class LocalLabelAnalyzer {
     return FoodScanResult(
       scanId: scanId,
       productName: catalogName == null || catalogName.isEmpty ? 'Unidentified label' : catalogName,
-      brand: unambiguous ? catalog!['brand'] as String? : null,
+      brand: unambiguous ? catalog['brand'] as String? : null,
       ingredients: ingredients,
       additives: [for (final entry in additives.matchedEntries) entry.name,
         ...additives.unrecognizedCodes],
@@ -154,7 +162,7 @@ class LocalLabelAnalyzer {
         ...?nutrition,
         'identity': {if (observedBarcode != null) 'barcodeRaw': observedBarcode},
         'catalogReferenceOnly': catalogName != null,
-        if (catalog != null) 'catalogReviewRequired': catalog['requiresReview'] == true || catalog['ambiguous'] == true,
+        'catalogReviewRequired': catalog?['requiresReview'] == true || catalog?['ambiguous'] == true,
         'ocrLines': [
           for (final line in vision.lines)
             {'text': line.text, 'block': line.block, 'line': line.line,

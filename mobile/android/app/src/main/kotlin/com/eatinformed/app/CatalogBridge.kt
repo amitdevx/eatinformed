@@ -28,25 +28,33 @@ object CatalogBridge {
                 result.success(null)
                 return@setMethodCallHandler
             }
-            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion", "attribution")) {
+            if (method == "beginInstall") {
+                cancelled.set(false)
+                result.success(null)
+                return@setMethodCallHandler
+            }
+            if (method !in setOf("ready", "barcode", "alias", "search", "space", "install", "installedRelease", "appVersion", "attribution", "remove")) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
             val value = call.argument<String>("value")?.trim().orEmpty()
             worker.execute {
                 try {
-                    CatalogInstaller.recover(catalog.parentFile!!)
+                    if (method != "remove") CatalogInstaller.recover(catalog.parentFile!!)
                     val output: Any? = if (method == "appVersion") {
                         context.packageManager.getPackageInfo(context.packageName, 0).versionName
                     } else if (method == "space") {
                         CatalogInstaller.space(context, catalog)
                     } else if (method == "installedRelease") {
                         CatalogInstaller.installedRelease(catalog.parentFile!!)
+                    } else if (method == "remove") {
+                        cancelled.set(true)
+                        CatalogInstaller.remove(catalog.parentFile!!)
+                        null
                     } else if (method == "attribution") {
                         File(catalog.parentFile, "active.attribution").takeIf { it.isFile && it.length() in 1L..8192L }
                             ?.readText(Charsets.UTF_8)
                     } else if (method == "install") {
-                        cancelled.set(false)
                         CatalogInstaller.install(
                             context,
                             catalog,

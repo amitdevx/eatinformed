@@ -15,7 +15,9 @@ import '../app/desktop.dart';
 import '../l10n/l10n.dart';
 import '../models/food_contracts.dart';
 import '../services/app_icon.dart';
+import '../services/analysis_capabilities.dart';
 import '../services/backup_zip.dart';
+import '../services/catalog_lookup.dart';
 import '../services/eatinformed_urls.dart';
 import '../services/file_share.dart';
 import '../services/food_account_media.dart';
@@ -63,6 +65,11 @@ class SettingsScreen extends StatelessWidget {
 
   final String? section;
 
+  bool get _showCatalogSync => !kIsWeb &&
+      (AnalysisPreference.instance.cachedForCurrentOwner == AnalysisEngine.local ||
+          AnalysisPreference.instance.cachedForCurrentOwner == AnalysisEngine.hybrid ||
+          CatalogLookup.instance.installed.value == true);
+
   @override
   Widget build(BuildContext context) {
     final gc = context.gc;
@@ -81,7 +88,8 @@ class SettingsScreen extends StatelessWidget {
                 id: 'settings-$sec',
                 once: false,
                 child: ListenableBuilder(
-                  listenable: Listenable.merge([appSettings, FoodRepository.instance]),
+                  listenable: Listenable.merge([appSettings, FoodRepository.instance,
+                    AnalysisPreference.instance.activeMode, CatalogLookup.instance.installed]),
                   builder: (context, _) => SingleChildScrollView(
                     key: ValueKey(sec),
                     clipBehavior: Clip.none,
@@ -124,7 +132,8 @@ class SettingsScreen extends StatelessWidget {
       id: 'settings-$id',
       once: false,
       child: ListenableBuilder(
-        listenable: Listenable.merge([appSettings, FoodRepository.instance]),
+        listenable: Listenable.merge([appSettings, FoodRepository.instance,
+          AnalysisPreference.instance.activeMode, CatalogLookup.instance.installed]),
         builder: (context, _) => SheetPage(
           title: titleCase(_sectionTitle(id)),
           eyebrow: t.settings,
@@ -649,7 +658,7 @@ class SettingsScreen extends StatelessWidget {
               () => _importBackup(context),
               'data.import_backup',
             ),
-            if (!kIsWeb)
+            if (_showCatalogSync)
               (PhosphorIconsRegular.database, 'Catalog sync', () => showCatalogSyncSheet(context), 'data.catalog_sync'),
             (PhosphorIconsRegular.trash, t.resetData, () => _resetAll(context), 'data.reset_device'),
           ], danger: 2),
@@ -823,7 +832,7 @@ class SettingsScreen extends StatelessWidget {
       _Category('data', PhosphorIconsRegular.database, _sectionTitle('data'), [
         (id: 'data.export_backup', label: t.exportBackup, icon: PhosphorIconsRegular.fileZip),
         (id: 'data.import_backup', label: t.importBackup, icon: PhosphorIconsRegular.downloadSimple),
-        if (!kIsWeb)
+        if (_showCatalogSync)
           (id: 'data.catalog_sync', label: 'Catalog sync', icon: PhosphorIconsRegular.database),
         (id: 'data.reset_device', label: t.resetData, icon: PhosphorIconsRegular.trash),
         if (canRemoteAccount) ...[
@@ -1824,6 +1833,10 @@ class _SettingsHomeState extends State<_SettingsHome> {
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+    unawaited(AnalysisPreference.instance.read().catchError((Object _) => AnalysisEngine.cloud));
+    if (!kIsWeb) {
+      unawaited(CatalogLookup.instance.ready.catchError((Object _) => false));
+    }
   }
 
   double get _folded {
@@ -1882,7 +1895,8 @@ class _SettingsHomeState extends State<_SettingsHome> {
   Widget build(BuildContext context) {
     final gc = context.gc;
     return ListenableBuilder(
-      listenable: FoodRepository.instance,
+      listenable: Listenable.merge([FoodRepository.instance,
+        AnalysisPreference.instance.activeMode, CatalogLookup.instance.installed]),
       builder: (context, _) {
         final cats = widget.screen._categories();
         final terms = _plain(_query.text.trim()).split(RegExp(r'\s+'));
