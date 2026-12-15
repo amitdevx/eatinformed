@@ -193,7 +193,9 @@ class _CompositionSectionState extends State<CompositionSection> with TickerProv
           Text(
             tree.donutEligible
                 ? 'Whole-product mass basis verified (100% chart includes ${LabelIntelligenceEngine.formatCleanNumber(tree.unspecifiedResidual ?? 0)}% unspecified ingredients).'
-                : (tree.donutIneligibleReason ?? 'Composition incomplete / basis unverified.'),
+                : quantified.isEmpty
+                    ? (tree.donutIneligibleReason ?? 'Composition incomplete / basis unverified.')
+                    : 'Printed percentages are available in the ingredient list.',
             style: AppTheme.caption(12, color: gc.textSecondary, height: 1.35),
           ),
 
@@ -213,7 +215,7 @@ class _CompositionSectionState extends State<CompositionSection> with TickerProv
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Composition donut hidden: ${tree.donutIneligibleReason ?? "percentage basis unverified"}. Only declared values are barred below.',
+                      'Composition donut hidden: ${tree.donutIneligibleReason ?? "percentage basis unverified"} Check the printed label.',
                       style: AppTheme.caption(12, weight: FontWeight.w600, color: gc.text, height: 1.35),
                     ),
                   ),
@@ -349,7 +351,7 @@ class _CompositionSectionState extends State<CompositionSection> with TickerProv
               ),
             ],
 
-            if (quantified.isNotEmpty) ...[
+            if (tree.donutEligible && quantified.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
                 'DECLARED PERCENTAGES (0–100% LABEL ORDER)',

@@ -63,6 +63,7 @@ class CatalogUpdater {
   Future<CatalogCheckOutcome> checkAndUpdate() => _inFlight ??= _run().whenComplete(() => _inFlight = null);
 
   Future<void> cancel() async {
+    if (_inFlight == null) return;
     _cancelled = true;
     _request?.abort();
     _client?.close(force: true);
@@ -76,10 +77,12 @@ class CatalogUpdater {
   Future<CatalogCheckOutcome> _run() async {
     _cancelled = false;
     File? archive;
+    var acquired = false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     _client = client;
     try {
       await _channel.invokeMethod<void>('beginInstall');
+      acquired = true;
       _checkCancelled();
       final manifestUrl = await CatalogSyncSchedule.instance.manifestUrl;
       _emit(const CatalogProgress('check', 0, 0));
@@ -139,12 +142,16 @@ class CatalogUpdater {
       rethrow;
     } finally {
       client.close(force: true);
-      if (archive != null && await archive.exists()) await archive.delete();
+      try {
+        if (archive != null && await archive.exists()) await archive.delete();
+      } on FileSystemException {
+        // An inaccessible cache file must not strand the shared operation gate.
+      }
       _request = null;
       _client = null;
       await _pendingReport.timeout(const Duration(seconds: 2), onTimeout: () {});
       try {
-        await _channel.invokeMethod<void>('endInstall');
+        if (acquired) await _channel.invokeMethod<void>('endInstall');
       } catch (_) {
         // The Android process may already be closing; its in-memory gate then resets.
       }

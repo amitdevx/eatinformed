@@ -63,6 +63,7 @@ object CatalogBridge {
                     } else if (method == "remove") {
                         cancelled.set(true)
                         CatalogInstaller.remove(catalog.parentFile!!)
+                        CatalogSyncScheduler.record(context, "removed")
                         null
                     } else if (method == "attribution") {
                         File(catalog.parentFile, "active.attribution").takeIf { it.isFile && it.length() in 1L..8192L }

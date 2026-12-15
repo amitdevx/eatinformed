@@ -6,16 +6,10 @@ bool hasUsefulHybridGap(FoodScanResult local) {
   final coverage = local.labelDetails?['coverage'];
   final lines = local.labelDetails?['ocrLines'];
   if (coverage is! Map || lines is! List || lines.isEmpty) return false;
-  final hasIngredients = local.ingredients.isNotEmpty;
-  final hasNutrition = local.nutrition.isNotEmpty ||
-      (local.labelDetails?['nutritionTables'] is List &&
-          (local.labelDetails!['nutritionTables'] as List).isNotEmpty);
-  final hasDeclarationHeading = lines.whereType<Map>().any((line) =>
-      RegExp(r'^\s*(contains|may contain|allergens?)\b', caseSensitive: false)
-          .hasMatch(line['text']?.toString() ?? ''));
-  return (hasNutrition && coverage['ingredients'] == 'not_assessed') ||
-      (hasIngredients && coverage['nutrition'] == 'not_assessed') ||
-      (hasDeclarationHeading && coverage['allergens'] == 'not_assessed') ||
+  // A different, unphotographed panel needs a new photo. Only offer a
+  // second reading of evidence that was present but could not be resolved.
+  return local.labelDetails?['unreadableNutritionRows'] == true ||
+      local.labelDetails?['unreadableIngredientRows'] == true ||
       const ['ingredients', 'nutrition', 'allergens']
           .any((field) => coverage[field] == 'unreadable');
 }
@@ -48,14 +42,23 @@ bool _conflicts(FoodScanResult local, FoodScanResult cloud) {
   final localBasis = _nutritionBasis(local);
   final cloudBasis = _nutritionBasis(cloud);
   if (localBasis.isNotEmpty && cloudBasis.isNotEmpty &&
-      localBasis.intersection(cloudBasis).isEmpty) {
+      (localBasis.length != cloudBasis.length || !localBasis.containsAll(cloudBasis))) {
     return true;
+  }
+  if (localBasis.any((basis) => basis.endsWith(':serving')) && cloudBasis.isNotEmpty) {
+    String? metric(FoodScanResult result) {
+      final definitions = result.labelDetails?['servingDefinitions'];
+      if (definitions is! List || definitions.length != 1 || definitions.single is! Map) return null;
+      return (definitions.single as Map)['metricRaw']?.toString().toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    }
+    final size = metric(local);
+    if (size == null || size.isEmpty || metric(cloud) != size) return true;
   }
   final localCatalogName = local.labelDetails?['catalogReferenceOnly'] == true
       ? local.productName.trim().toLowerCase() : '';
   final cloudName = cloud.productName.trim().toLowerCase();
   return localCatalogName.isNotEmpty && cloudName.isNotEmpty &&
-      localCatalogName != cloudName && localBarcode == null && cloudBarcode == null;
+      localCatalogName != cloudName && (localBarcode == null || cloudBarcode == null);
 }
 
 /// Keeps the photographed local evidence and local ID while attaching a remote analysis.
@@ -79,10 +82,8 @@ FoodScanResult mergeHybridResult(FoodScanResult local, FoodScanResult cloud) {
       },
     );
   }
-  final cloudTables = cloud.labelDetails?['nutritionTables'];
   final localTables = local.labelDetails?['nutritionTables'];
-  final keepLocalTables = (cloudTables is! List || cloudTables.isEmpty) &&
-      localTables is List && localTables.isNotEmpty;
+  final keepLocalTables = localTables is List && localTables.isNotEmpty;
   final keepLocalNutrition = keepLocalTables ||
       (cloud.nutrition.isEmpty && local.nutrition.isNotEmpty);
   return cloud.copyWith(
@@ -107,7 +108,18 @@ FoodScanResult mergeHybridResult(FoodScanResult local, FoodScanResult cloud) {
         ? cloud.structuredNutrition : local.structuredNutrition,
     labelDetails: {
       ...?cloud.labelDetails,
-      if (keepLocalTables) 'nutritionTables': localTables,
+      if (keepLocalTables) ...{
+        'nutritionTables': localTables,
+        if (local.labelDetails?['unreadableNutritionRows'] == true) 'unreadableNutritionRows': true,
+        'nutritionCellProvenance': local.labelDetails?['nutritionCellProvenance'],
+        'servingDefinitions': local.labelDetails?['servingDefinitions'] ?? const [],
+        'nutritionNormalized': local.labelDetails?['nutritionNormalized'],
+      },
+      if (cloud.ingredients.isEmpty) ...{
+        'ingredientTreeFromObservedList': true,
+        'ingredientTree': null,
+        'ingredientsRaw': local.labelDetails?['ingredientsRaw'],
+      },
       'localObservedEvidence': local.labelDetails,
       'hybridStatus': 'enhanced',
       'fieldProvenance': {

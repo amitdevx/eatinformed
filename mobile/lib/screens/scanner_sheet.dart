@@ -277,7 +277,7 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      next = CameraController(backCamera, ResolutionPreset.high, enableAudio: false);
+      next = CameraController(backCamera, ResolutionPreset.veryHigh, enableAudio: false);
       await next.initialize();
       if (!mounted || generation != _cameraGeneration) {
         await next.dispose();
@@ -398,9 +398,8 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
       final picker = ImagePicker();
       final file = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 85,
+        // Pick once. Each engine processes the original independently.
+        requestFullMetadata: false,
       );
       if (file == null || !mounted) return;
       setState(() {
@@ -553,7 +552,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
                 final status = withHybridStatus(current, 'quota_unavailable',
-                  nextAvailableAt: (quota.customerQuota['nextAvailableAt'] as num?)?.toInt());
+                  nextAvailableAt: ((quota.attemptThrottle?['blocked'] == true
+                      ? quota.attemptThrottle?['nextAvailableAt']
+                      : quota.customerQuota['nextAvailableAt']) as num?)?.toInt());
                 if (!await FoodRepository.instance.commitLocalScan(status,
                     expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
                   return;
@@ -648,7 +649,9 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
           FoodRepository.instance.account.uid == effectiveUid &&
           FoodRepository.instance.accountGeneration == effectiveGen) {
         if (engine == AnalysisEngine.cloud) unawaited(_loadQuota());
-        final msg = err is FoodScanFailure ? err.displayMessage : err.toString().replaceFirst('Exception: ', '');
+        final msg = err is FoodScanFailure ? err.displayMessage : engine == AnalysisEngine.cloud
+            ? 'Analysis failed. Check your connection and try again.'
+            : 'Could not read this label. Hold one panel flat, avoid glare and retake the photo.';
         setState(() => _inlineError = msg);
       }
       return;

@@ -79,14 +79,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       await Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => FoodResultScreen(result: detail)));
-    } catch (error) {
+    } catch (_) {
       if (!context.mounted) return;
       final gc = context.gc;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
+            'Could not load history. Check your connection and try again.',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
@@ -144,9 +144,9 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       } else {
         setState(() => _historyError = error.toString());
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted && generation == _historyGeneration) {
-        setState(() => _historyError = error.toString().replaceFirst('Exception: ', ''));
+        setState(() => _historyError = 'Could not load history. Check your connection and try again.');
       }
     } finally {
       if (mounted && generation == _historyGeneration) {
@@ -184,14 +184,14 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
         FoodRepository.instance.updateServerTotalScans(total);
       }
       unawaited(FoodAccountMedia.purgePanelEvidence(ownerUid, scanId: scanId));
-    } catch (error) {
+    } catch (_) {
       if (!context.mounted) return;
       final gc = context.gc;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            'Could not finish deleting $name. ${error.toString().replaceFirst('Exception: ', '')}',
+            'Could not finish deleting $name. Please retry.',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
@@ -296,12 +296,12 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
             backgroundColor: gc.bgRaised,
-            content: Text('Could not clear cache: $e', style: AppTheme.f(13, color: gc.text)),
+            content: Text('Could not clear cache. Please retry.', style: AppTheme.f(13, color: gc.text)),
           ),
         );
       }
@@ -384,13 +384,13 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
           ),
         );
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(
             backgroundColor: gc.bgRaised,
             content: Text(
-              'Could not delete all server history. ${error.toString().replaceFirst('Exception: ', '')}',
+              'Could not delete all server history. Please retry.',
               style: AppTheme.f(13, color: gc.text),
             ),
           ),
@@ -432,10 +432,10 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       if (mounted && repo.account.uid == ownerUid && repo.accountGeneration == ownerGen) {
         setState(() => _nextCursor = null);
       }
-    } catch (error) {
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not delete local scans: $error')),
+          const SnackBar(content: Text('Could not delete local scans. Please retry.')),
         );
       }
     }

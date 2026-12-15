@@ -18,12 +18,13 @@ class CatalogSyncSchedule {
     return uri;
   }
 
-  Future<({bool enabled, bool scheduled, String activeMode, String operation, int days, bool wifiOnly,
+  Future<({bool enabled, bool scheduled, bool notifications, String activeMode, String operation, int days, bool wifiOnly,
       String lastStatus, DateTime? lastCheckedAt, int progressCurrent, int progressTotal})> read() async {
     final raw = await _channel.invokeMethod<Map<Object?, Object?>>('status') ?? const {};
     final at = (raw['lastCheckedAt'] as num?)?.toInt() ?? 0;
     return (
       enabled: raw['enabled'] == true,
+      notifications: raw['notifications'] == true,
       scheduled: raw['scheduled'] == true,
       activeMode: raw['activeMode']?.toString() ?? 'cloud',
       operation: raw['operation']?.toString() ?? 'idle',
@@ -44,6 +45,10 @@ class CatalogSyncSchedule {
     });
     _modeWrites = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     await write;
+  }
+
+  Future<void> requestNotifications() async {
+    await _channel.invokeMethod<void>('requestNotifications');
   }
 
   Future<bool> cancelBackground() async =>

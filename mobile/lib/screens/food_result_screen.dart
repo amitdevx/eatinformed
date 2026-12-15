@@ -236,7 +236,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
         SnackBar(
           backgroundColor: gc.bgRaised,
           content: Text(
-            error.toString().replaceFirst('Exception: ', ''),
+            'Could not add this panel. Check your connection and retry.',
             style: AppTheme.f(13, color: gc.text),
           ),
         ),
@@ -273,6 +273,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
           for (final a in result.additives)
             if (!matchedNames.contains(a) && !inspection.unrecognizedCodes.contains(a)) a,
         ];
+        final next = result.labelDetails?['hybridNextAvailableAt'];
+        final retry = next is int && next > DateTime.now().millisecondsSinceEpoch && next < 8640000000000000
+            ? DateTime.fromMillisecondsSinceEpoch(next) : null;
         final notes = FoodResultScreen.distinctNotes(result.warnings);
         final displayName = annotation.correctedProductName ?? result.productName;
         final displayBrand = annotation.correctedBrand ?? result.normalizedBrand;
@@ -293,7 +296,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                     padding: const EdgeInsets.all(14),
                     child: Text(
                       result.labelDetails?['hybridStatus'] == 'quota_unavailable'
-                          ? 'Saved the local result. Cloud allowance is unavailable; try again after it resets.'
+                          ? (retry == null
+                              ? 'Saved the local result. Cloud allowance was unavailable.'
+                              : 'Saved the local result. Try again after $retry.')
                           : result.labelDetails?['hybridStatus'] == 'conflict_review'
                           ? 'Saved the photographed label result. Online details disagreed with its product or measurements and were kept separate for review.'
                           : result.labelDetails?['hybridStatus'] == 'cloud_unavailable'
@@ -317,7 +322,9 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                 const SizedBox(height: AppSpacing.cardGap),
 
                 // 2. Immediate Critical Safety, Preference Matches, & Notes (static, never delayed)
-                if (details.coverage['ingredients'] == 'unreadable' || details.coverage['allergens'] == 'unreadable') ...[
+                if (details.coverage.values.contains('unreadable') ||
+                    result.labelDetails?['unreadableNutritionRows'] == true ||
+                    result.labelDetails?['unreadableIngredientRows'] == true) ...[
                   SoftCard(
                     radius: 18,
                     padding: const EdgeInsets.all(14),
@@ -329,7 +336,7 @@ class _FoodResultScreenState extends State<FoodResultScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Label text was unreadable in one or more sections. Retake in brighter light or check the physical package.',
+                            'Some label text could not be read reliably. Face the panel straight on in bright, even light. For curved packs, rotate the pack to center the text.',
                             style: AppTheme.body(13, weight: FontWeight.w600, color: gc.warn, height: 1.4),
                           ),
                         ),

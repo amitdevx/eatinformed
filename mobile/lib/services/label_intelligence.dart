@@ -802,13 +802,22 @@ class LabelIntelligenceEngine {
       );
     }
 
-    final combined = '${basisText ?? ''} $rawJoined ${footnotes.join(' ')}'.toLowerCase();
-    final explicitProduct = basisHint == 'product' ||
-        RegExp(r'\b(?:final\s+product\s+mass|by\s+(?:final\s+)?product\s+weight|of\s+(?:the\s+)?product)\b')
-            .hasMatch(combined);
-    final basis = explicitProduct ? 'product' : (basisHint ?? 'unknown');
+    // A declaration or a marketing threshold is never a mass share. Keep
+    // the unmodified source available via the raw-text toggle.
+    final boundary = RegExp(
+      r'\b(?:may\s+(?:also\s+)?contain|allergen(?:s| information)?\s*:|contains\s*:|(?:mfg\.?|manufactured|marketed|packed)\s+by|manufacturer address|registered office|world trade cent(?:re|er)|\w+ content (?:above|below|at least|more than|less than))(?=\s|$|[.,:])',
+      caseSensitive: false,
+    ).firstMatch(rawJoined);
+    final safe = rawJoined.substring(0, boundary?.start)
+        .replaceFirst(RegExp(r'^\s*ingredients?\s*:\s*', caseSensitive: false), '');
+    final combined = '${basisText ?? ''} $safe ${footnotes.join(' ')}'.toLowerCase();
+    final explicitProduct = boundary == null && (basisHint == 'product' ||
+        RegExp(r'\b(?:final\s+product\s+mass|by\s+(?:final\s+)?product\s+weight)\b')
+            .hasMatch(combined));
+    final basis = explicitProduct ? 'product' : 'unknown';
 
-    final cleaned = rawJoined
+    var malformedGroup = false;
+    final cleaned = safe
         .replaceFirst(RegExp(r'\.\s*percentages?\s+are\s+by\s+[^.]+\.?$', caseSensitive: false), '')
         .replaceFirst(RegExp(r'\.\s*$'), '')
         .trim();
@@ -820,21 +829,37 @@ class LabelIntelligenceEngine {
         final id = '$prefix${i + 1}';
         var head = seg;
         String? childBlock;
-        final firstBrace = seg.indexOf('{');
-        if (firstBrace >= 0) {
-          var depth = 0;
-          for (var j = firstBrace; j < seg.length; j++) {
-            if (seg[j] == '{') depth++;
-            if (seg[j] == '}') {
-              depth--;
-              if (depth == 0) {
-                childBlock = seg.substring(firstBrace + 1, j).trim();
-                head = (seg.substring(0, firstBrace) + seg.substring(j + 1)).replaceAll(RegExp(r'\s+'), ' ').trim();
-                break;
+        final stack = <String>[];
+        const pairs = {'(': ')', '[': ']', '{': '}'};
+        var start = 0;
+        var malformed = false;
+        for (var j = 0; j < seg.length; j++) {
+          final ch = seg[j];
+          if (pairs.containsKey(ch)) {
+            if (stack.isEmpty) start = j;
+            stack.add(pairs[ch]!);
+          } else if (pairs.containsValue(ch)) {
+            if (stack.isEmpty || stack.removeLast() != ch) {
+              malformed = true;
+              break;
+            }
+            if (stack.isEmpty) {
+              final inner = seg.substring(start + 1, j).trim();
+              if (seg[start] == '{' || splitBalancedList(inner).length > 1 ||
+                  (inner.contains('%') && RegExp(r'[a-z]', caseSensitive: false).hasMatch(inner) &&
+                      !RegExp(r'^[\d~<>≈≤≥]').hasMatch(inner))) {
+                if (childBlock != null) malformed = true;
+                childBlock = inner;
+                head = (seg.substring(0, start) + seg.substring(j + 1)).trim();
               }
             }
           }
         }
+        if (malformed || stack.isNotEmpty || prefix.length > 60) {
+          malformedGroup = true;
+          continue;
+        }
+        if (RegExp(r'\b(?:above|below|at least|up to|more than|less than)\s*\d', caseSensitive: false).hasMatch(head)) continue;
         final parsed = extractPercentFromSegment(head);
         final nodeBasis = (parsed.percent?.basis != null && parsed.percent!.basis != 'unknown')
             ? parsed.percent!.basis
@@ -882,7 +907,8 @@ class LabelIntelligenceEngine {
       final p = n.percent;
       if (p == null) continue;
       hasQuantified = true;
-      if (p.qualifier != LabelValueQualifier.exact || p.value == null || (p.footnoteMarker != null && !footnotesResolved)) {
+      if (n.basis != 'product' || p.qualifier != LabelValueQualifier.exact || p.value == null ||
+          !p.value!.isFinite || p.value! > 100 || (p.footnoteMarker != null && !footnotesResolved)) {
         hasNonPoint = true;
       } else {
         sum += p.value!;
@@ -894,13 +920,15 @@ class LabelIntelligenceEngine {
     double? residual;
     if (!hasQuantified) {
       reason = 'No declared ingredient percentages were found on the label.';
+    } else if (malformedGroup) {
+      reason = 'A compound ingredient was incomplete.';
     } else if (hasUnresolved) {
       reason = 'Composition basis has unresolved footnote markers (e.g. ^).';
     } else if (basis != 'product') {
       reason = 'Ingredient percentage basis is not verified against whole final product mass.';
     } else if (hasNonPoint) {
       reason = 'Some ingredient percentages use ranges or qualifiers rather than exact values.';
-    } else if (roundedSum != null && roundedSum > 100.5) {
+    } else if (roundedSum != null && roundedSum > 100) {
       reason = 'Declared percentages sum to $roundedSum%, exceeding 100%.';
     } else if (roundedSum != null) {
       donutEligible = true;
@@ -1175,7 +1203,7 @@ class ParsedLabelDetails {
       ingredientsRaw: details['ingredientTreeFromObservedList'] == true
           ? null : details['ingredientsRaw']?.toString(),
       ingredientsList: result.ingredients,
-      basisHint: basisHint,
+      basisHint: basisVerifiedHint ? basisHint : null,
       basisText: basisVerifiedHint ? 'by final product mass' : null,
       footnotes: footnotesResolvedHint ? const ['resolved'] : const [],
     );

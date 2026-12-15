@@ -122,14 +122,28 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
   var days = schedule.days;
   var wifiOnly = schedule.wifiOnly;
   var status = schedule;
-  Future<({String version, DateTime publishedAt})?> installed = CatalogLookup.instance.installedRelease;
+  Future<({String version, bool ready})?> inspectRelease() async {
+    final release = await CatalogLookup.instance.installedRelease;
+    final ready = await CatalogLookup.instance.ready;
+    if (release == null && (await CatalogLookup.instance.space()).installedBytes == 0) return null;
+    return (version: release?.version ?? '', ready: ready);
+  }
+  var installed = inspectRelease();
   BuildContext? activeSheet;
   StateSetter? refreshSheet;
   final refresh = Timer.periodic(const Duration(seconds: 2), (_) async {
     if (activeSheet?.mounted != true) return;
     try {
       final latest = await CatalogSyncSchedule.instance.read();
-      if (activeSheet?.mounted == true) refreshSheet?.call(() => status = latest);
+      if (activeSheet?.mounted == true) {
+        refreshSheet?.call(() {
+          if ((status.lastCheckedAt != latest.lastCheckedAt || status.operation != 'idle') &&
+              latest.operation == 'idle') {
+            installed = inspectRelease();
+          }
+          status = latest;
+        });
+      }
     } catch (_) {
       // Keep the last known state until the sheet can read the scheduler again.
     }
@@ -150,7 +164,7 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                 subtitle: 'Automatic checks are optional. Seven days and Wi-Fi only are suggested. Personal records are never uploaded.'),
             const SizedBox(height: 18),
             OptionGroup([
-              OptionItem('Automatic checks', icon: PhosphorIconsRegular.arrowsClockwise,
+              if (status.activeMode != 'cloud') OptionItem('Automatic checks', icon: PhosphorIconsRegular.arrowsClockwise,
                 detail: enabled ? 'On' : 'Off', trailing: TinySwitch(on: enabled),
                 onTap: () async {
                   try {
@@ -164,7 +178,7 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                   }
                 },
               ),
-              if (enabled) OptionItem('Wi-Fi only', icon: PhosphorIconsRegular.wifiHigh,
+              if (enabled && status.activeMode != 'cloud') OptionItem('Wi-Fi only', icon: PhosphorIconsRegular.wifiHigh,
                 detail: wifiOnly ? 'On' : 'Off', trailing: TinySwitch(on: wifiOnly),
                 onTap: () async {
                   try {
@@ -179,7 +193,19 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                 },
               ),
             ]),
-            if (enabled) ...[
+            if (enabled && status.activeMode != 'cloud' && !status.notifications)
+              OptionGroup([
+                OptionItem('Allow update notifications', icon: PhosphorIconsRegular.bell,
+                  detail: 'Progress is also available here.',
+                  onTap: () async {
+                    try {
+                      await CatalogSyncSchedule.instance.requestNotifications();
+                    } catch (_) {
+                      if (sheetContext.mounted) _feedback(sheetContext, 'Check notification access in Android settings.');
+                    }
+                  }),
+              ]),
+            if (enabled && status.activeMode != 'cloud') ...[
               const SizedBox(height: 18),
               Text('CHECK INTERVAL', style: AppTheme.label(10.5, color: gc.textSecondary)),
               const SizedBox(height: 8),
@@ -221,13 +247,15 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
               ),
             ]),
             const SizedBox(height: 16),
-            FutureBuilder<({String version, DateTime publishedAt})?>(
+            FutureBuilder<({String version, bool ready})?>(
               future: installed,
               builder: (context, snapshot) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(snapshot.hasError ? 'Catalog status unavailable.' :
+                      snapshot.connectionState == ConnectionState.waiting ? 'Checking installed catalog…' :
                       snapshot.data == null ? 'No catalog installed.' :
+                      !snapshot.data!.ready ? 'Catalog cannot be opened. Download again to repair it.' :
                       'Installed: ${snapshot.data!.version}',
                     style: AppTheme.f(13, color: gc.textSecondary)),
                   if (snapshot.data != null) ...[
@@ -244,9 +272,12 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                           if (!confirmed || !sheetContext.mounted) return;
                           try {
                             await CatalogLookup.instance.removeDownloadedCatalog();
+                            updater.progress.value = const CatalogProgress('removed', 0, 0);
+                            final latest = await CatalogSyncSchedule.instance.read();
                             if (sheetContext.mounted) {
                               setSheetState(() {
-                                installed = CatalogLookup.instance.installedRelease;
+                                status = latest;
+                                installed = inspectRelease();
                               });
                             }
                           } catch (_) {
@@ -265,12 +296,14 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
             ValueListenableBuilder<CatalogProgress>(
               valueListenable: updater.progress,
               builder: (context, value, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                CatalogProgressView(progress: (status.operation == 'background' ||
-                        (status.lastStatus == 'interrupted' && value.stage == 'idle')) && !value.isActive
+                if (status.activeMode != 'cloud')
+                CatalogProgressView(progress: !value.isActive && (status.operation == 'background' ||
+                        status.lastStatus == 'interrupted' || status.lastStatus == 'updated' ||
+                        (value.stage == 'idle' && status.lastStatus != 'never'))
                     ? CatalogProgress(status.lastStatus, status.progressCurrent, status.progressTotal)
                     : value),
                 const SizedBox(height: 16),
-                PrimaryButton(
+                if (status.activeMode != 'cloud') PrimaryButton(
                   label: value.stage == 'failed' ? 'Retry catalog check' : 'Check for update',
                   iconData: PhosphorIconsRegular.downloadSimple,
                   onTap: value.isActive || status.operation != 'idle' ? null : () async {
@@ -280,7 +313,7 @@ Future<void> showCatalogSyncSheet(BuildContext context) async {
                       if (sheetContext.mounted) {
                         setSheetState(() {
                           status = latest;
-                          installed = CatalogLookup.instance.installedRelease;
+                          installed = inspectRelease();
                         });
                       }
                     } catch (_) {

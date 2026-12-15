@@ -298,12 +298,14 @@ class _FoodCompareScreenState extends State<FoodCompareScreen> {
       final rB = byKeyB[k];
       final cA = rA?.cells[colA.id];
       final cB = rB?.cells[colB.id];
-      final valA = (cA?.qualifier == LabelValueQualifier.exact || cA?.qualifier == LabelValueQualifier.approximate)
-          ? cA?.value
-          : null;
-      final valB = (cB?.qualifier == LabelValueQualifier.exact || cB?.qualifier == LabelValueQualifier.approximate)
-          ? cB?.value
-          : null;
+      // Raw cells remain visible even when their magnitudes cannot be compared.
+      final comparable = cA != null && cB != null &&
+          !cA.ambiguousNumber && !cB.ambiguousNumber &&
+          cA.unit != null && cA.unit == cB.unit &&
+          cA.qualifier == LabelValueQualifier.exact &&
+          cB.qualifier == LabelValueQualifier.exact;
+      final valA = comparable ? cA.value : null;
+      final valB = comparable ? cB.value : null;
       rows.add(
         _CompareMetricRow(
           label: rA?.name ?? rB?.name ?? k,

@@ -1,6 +1,9 @@
 package com.eatinformed.app
 
 import android.app.Notification
+import android.app.Activity
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.job.JobInfo
@@ -54,6 +57,14 @@ object CatalogSyncScheduler {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "manifestUrl" -> result.success(manifestUrl)
+                "requestNotifications" -> {
+                    if (Build.VERSION.SDK_INT >= 33 && context is Activity &&
+                        context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        context.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 12041)
+                    }
+                    result.success(null)
+                }
                 "cancelBackground" -> result.success(CatalogSyncJob.requestCancel())
                 "manualProgress" -> {
                     val stage = call.argument<String>("stage") ?: ""
@@ -139,7 +150,7 @@ object CatalogSyncScheduler {
             .setPeriodic(period)
             .setPersisted(true)
             .setRequiredNetworkType(if (wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
-        if (Build.VERSION.SDK_INT >= 26) builder.setRequiresBatteryNotLow(true)
+        if (Build.VERSION.SDK_INT >= 26) builder.setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true)
         check(scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS) { "Catalog schedule was rejected." }
     }
 
@@ -151,6 +162,7 @@ object CatalogSyncScheduler {
         val scheduled = (context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler)
             .allPendingJobs.any { it.id == jobId }
         return mapOf(
+            "notifications" to (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled(),
             "enabled" to prefs.getBoolean("enabled", false),
             "days" to prefs.getInt("days", 7),
             "wifiOnly" to prefs.getBoolean("wifiOnly", true),
@@ -175,6 +187,7 @@ object CatalogSyncScheduler {
             edit.putLong("lastCheckedAt", System.currentTimeMillis())
         }
         edit.apply()
+        notifyCatalog(context, stage, current, total)
         return true
     }
 
@@ -182,7 +195,8 @@ object CatalogSyncScheduler {
         val edit = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
             .putString("lastStatus", state)
             .putLong("progressCurrent", 0L).putLong("progressTotal", 0L)
-        if (state != "paused") edit.putLong("lastCheckedAt", System.currentTimeMillis())
+        if (state == "removed") notifyCatalog(context, state)
+        else if (state != "paused") edit.putLong("lastCheckedAt", System.currentTimeMillis())
         edit.apply()
     }
 }
@@ -202,6 +216,7 @@ class CatalogSyncJob : JobService() {
     private val cancelled = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
     private var lastNotifiedAt = 0L
+    private var lastStage = ""
 
     override fun onStartJob(params: JobParameters): Boolean {
         if (!CatalogOperationGate.begin("background")) return false
@@ -212,11 +227,11 @@ class CatalogSyncJob : JobService() {
             try {
                 val outcome = checkAndInstall()
                 CatalogSyncScheduler.record(this, outcome)
-                notifyState(outcome)
+                notifyCatalog(this, outcome)
             } catch (_: Exception) {
                 retry = !cancelled.get()
                 CatalogSyncScheduler.record(this, if (cancelled.get()) "cancelled" else "failed")
-                notifyState(if (cancelled.get()) "cancelled" else "failed")
+                notifyCatalog(this, if (cancelled.get()) "cancelled" else "failed")
             } finally {
                 if (activeCancellation === cancelled) activeCancellation = null
                 CatalogOperationGate.end("background")
@@ -235,6 +250,12 @@ class CatalogSyncJob : JobService() {
         val prefs = getSharedPreferences("eatinformed_catalog_sync", Context.MODE_PRIVATE)
         if (prefs.getString("activeMode", "cloud") == "cloud" || !prefs.getBoolean("enabled", false)) {
             return "paused"
+        }
+        if (prefs.getBoolean("wifiOnly", true)) {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            if (manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) {
+                return "paused"
+            }
         }
         notifyProgress("check", 0, 0)
         val source = URL(CatalogSyncScheduler.manifestUrl)
@@ -259,8 +280,6 @@ class CatalogSyncJob : JobService() {
         val installed = CatalogInstaller.installedRelease(active.parentFile!!)
         val archiveBytes = manifest.getLong("archiveBytes")
         val databaseBytes = manifest.getLong("databaseBytes")
-        if (installed?.get("version") == version &&
-            CatalogInstaller.isReadableRelease(active.parentFile!!, databaseBytes)) return "unchanged"
         if (installed != null && installed["version"] != version) {
             check(published > installed["publishedAtMillis"] as Long) { "Catalog release is older." }
         }
@@ -268,6 +287,11 @@ class CatalogSyncJob : JobService() {
         val aliasCount = manifest.getLong("aliasCount")
         val hash = manifest.getString("sha256")
         check(archiveBytes in 1L..50_000_000L && databaseBytes in 1L..(512L * 1024 * 1024)) { "Invalid catalog sizes." }
+        check(productCount in 1L..10_000_000L && aliasCount in 1L..10_000_000L &&
+            hash.matches(Regex("[a-f0-9]{64}"))) { "Invalid catalog metadata." }
+        if (CatalogSwap.unchanged(installed?.get("version") as? String, version) {
+                CatalogInstaller.isReadableRelease(active.parentFile!!, databaseBytes)
+            }) return "unchanged"
         val free = CatalogInstaller.space(this, active)["availableBytes"] ?: 0
         check(free >= archiveBytes + databaseBytes + 64L * 1024 * 1024) { "Insufficient storage." }
         val token = ByteArray(12).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -358,50 +382,62 @@ class CatalogSyncJob : JobService() {
         }
     }
 
-    private fun notifyState(state: String) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.cancel(12041)
-        if (state != "updated" && state != "failed") return
-        val channel = "catalog_updates"
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(channel, "Catalog updates", NotificationManager.IMPORTANCE_LOW))
-        }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        val builder = Notification.Builder(this).setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(if (state == "updated") "Catalog updated" else "Catalog update needs attention")
-            .setContentText(if (state == "updated") "The offline food catalog is ready." else "Open EatInformed to retry catalog sync.")
-            .setAutoCancel(true)
-        if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(channel)
-        manager.notify(12041, builder.build())
-    }
-
     private fun notifyProgress(stage: String, current: Long, total: Long) {
         if (cancelled.get()) return
         val now = System.currentTimeMillis()
-        if (now - lastNotifiedAt < 1500 && total > 0 && current < total) return
+        if (stage == lastStage && now - lastNotifiedAt < 1500 && total > 0 && current < total) return
+        lastStage = stage
         lastNotifiedAt = now
         getSharedPreferences("eatinformed_catalog_sync", Context.MODE_PRIVATE).edit()
             .putString("lastStatus", stage)
             .putLong("progressCurrent", current)
             .putLong("progressTotal", total).apply()
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+        notifyCatalog(this, stage, current, total)
+    }
+
+    override fun onDestroy() {
+        worker.shutdown()
+        super.onDestroy()
+    }
+}
+
+// Notification denial or a channel failure never changes the install outcome.
+private fun notifyCatalog(context: Context, stage: String, current: Long = 0, total: Long = 0) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    val active = stage in setOf("check", "download", "verify", "extract", "activate")
+    try {
+        if (!active) manager.cancel(12041)
+        if (!manager.areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val title = when (stage) {
+            "check" -> "Checking for catalog updates"
+            "download" -> "Downloading food catalog"
+            "verify" -> "Verifying catalog download"
+            "extract" -> "Extracting food catalog"
+            "activate" -> "Installing food catalog"
+            "updated", "done" -> "Offline catalog is ready"
+            "failed" -> "Catalog update needs attention"
+            else -> return
+        }
         val channel = "catalog_updates"
+        val builder = Notification.Builder(context).setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title).setOnlyAlertOnce(true).setOngoing(active).setAutoCancel(!active)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(channel, "Catalog updates", NotificationManager.IMPORTANCE_LOW))
+            builder.setChannelId(channel)
         }
-        val builder = Notification.Builder(this).setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Updating food catalog")
-            .setContentText(if (total > 0) "${stage.replaceFirstChar { it.uppercase() }} ${current / 1024 / 1024} of ${total / 1024 / 1024} MB"
-                else "Checking for a compatible catalog release")
-            .setProgress(if (total > 0) 1000 else 0,
-                if (total > 0) ((current * 1000) / total).toInt().coerceIn(0, 1000) else 0,
-                total <= 0)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-        if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(channel)
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { intent ->
+            builder.setContentIntent(android.app.PendingIntent.getActivity(context, 12041, intent,
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        if (active) {
+            val progress = if (total > 0) ((current * 1000) / total).toInt().coerceIn(0, 1000) else 0
+            builder.setProgress(1000, progress, total <= 0)
+            if (total > 0) builder.setContentText("${progress / 10}%")
+        } else if (stage == "failed") builder.setContentText("Retry in Settings → Catalog sync.")
         manager.notify(12041, builder.build())
+    } catch (_: RuntimeException) {
+        // Settings retains the current status even if notifications are unavailable.
     }
 }

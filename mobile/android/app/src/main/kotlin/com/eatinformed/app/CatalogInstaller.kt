@@ -23,8 +23,8 @@ object CatalogInstaller {
     }
 
     @Synchronized fun installedRelease(dir: File): Map<String, Any>? {
-        if (!File(dir, "active.db").isFile || !File(dir, "active.attribution").isFile) return null
-        val lines = File(dir, "active.version").takeIf { it.isFile }?.readLines() ?: return null
+        if (!File(dir, "active.db").isFile || File(dir, "active.attribution").length() !in 1L..8192L) return null
+        val lines = File(dir, "active.version").takeIf { it.isFile && it.length() in 1L..128L }?.readLines() ?: return null
         val version = lines.firstOrNull()?.takeIf { versionPattern.matches(it) } ?: return null
         return mapOf("version" to version, "publishedAtMillis" to (lines.getOrNull(1)?.toLongOrNull() ?: 0L))
     }
@@ -51,6 +51,7 @@ object CatalogInstaller {
     }
 
     @Synchronized fun recover(dir: File) {
+        CatalogSwap.recover(dir)
         val active = File(dir, "active.db")
         val previous = File(dir, "previous.db")
         val activeVersion = File(dir, "active.version")
@@ -128,8 +129,9 @@ object CatalogInstaller {
 
     /** User-requested catalog removal touches only controlled reference-data files. */
     @Synchronized fun remove(dir: File) {
-        for (name in listOf("active.db", "active.version", "active.attribution",
-            "previous.db", "previous.version", "previous.attribution",
+        recover(dir)
+        for (name in listOf("swap.tmp", "rollback.db", "rollback.version", "rollback.attribution",
+            "previous.db", "previous.version", "previous.attribution", "active.db", "active.version", "active.attribution",
             "staged.db", "staged.version", "staged.attribution", "staged.ready", "activation.pending")) {
             val file = File(dir, name)
             check(!file.exists() || file.delete()) { "Could not remove downloaded catalog." }
@@ -165,7 +167,7 @@ object CatalogInstaller {
         check(dir.isDirectory || dir.mkdirs()) { "Catalog storage is unavailable." }
         recover(dir)
         val installed = installedRelease(dir)
-        if (installed?.get("version") == version && isReadableRelease(dir, databaseBytes)) {
+        if (CatalogSwap.unchanged(installed?.get("version") as? String, version) { isReadableRelease(dir, databaseBytes) }) {
             archive.delete()
             return mapOf("version" to version, "databaseBytes" to active.length(), "unchanged" to true)
         }
@@ -175,9 +177,7 @@ object CatalogInstaller {
         check(StatFs(dir.path).availableBytes >= databaseBytes + margin) { "Not enough free storage for a safe catalog update." }
         val staged = File(dir, "staged.db")
         val stagedVersion = File(dir, "staged.version")
-        val activation = File(dir, "activation.pending")
         val stagedReady = File(dir, "staged.ready")
-        var activationCommitted = false
         try {
             staged.delete()
             stagedVersion.delete()
@@ -239,7 +239,10 @@ object CatalogInstaller {
                         read += n
                     }
                     check(input.read() == -1) { "Invalid attribution." }
-                    File(dir, "staged.attribution").writeBytes(bytes)
+                    FileOutputStream(File(dir, "staged.attribution")).use { output ->
+                        output.write(bytes)
+                        output.fd.sync()
+                    }
                 }
             }
             validate(staged, productCount, aliasCount, schemaVersion)
@@ -248,60 +251,16 @@ object CatalogInstaller {
                 output.write("$version\n$publishedAtMillis\n".toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            FileOutputStream(stagedReady).use { output ->
-                output.write(byteArrayOf(1))
-                output.fd.sync()
-            }
-            val previous = File(dir, "previous.db")
-            val previousVersion = File(dir, "previous.version")
-            val previousAttribution = File(dir, "previous.attribution")
-            val activeAttribution = File(dir, "active.attribution")
             progress("activate", 0, 0)
-            check(activation.createNewFile()) { "Catalog activation is already pending." }
-            FileOutputStream(activation, false).use { it.fd.sync() }
-            for (file in listOf(previous, previousVersion, previousAttribution)) {
-                check(!file.exists() || file.delete()) { "Could not clear an old rollback file." }
+            CatalogSwap.activate(dir, cancelled) {
+                installedRelease(dir)?.get("version") == version && isReadableRelease(dir, databaseBytes)
             }
-            if (active.isFile) {
-                check(active.renameTo(previous)) { "Could not preserve the previous catalog." }
-                File(dir, "active.version").takeIf { it.isFile }?.let {
-                    check(it.renameTo(previousVersion)) { "Could not preserve the previous catalog version." }
-                }
-                activeAttribution.takeIf { it.isFile }?.let {
-                    check(it.renameTo(previousAttribution)) { "Could not preserve the previous attribution." }
-                }
-            }
-            if (!staged.renameTo(active)) {
-                error("Could not activate the new catalog.")
-            }
-            if (!stagedVersion.renameTo(File(dir, "active.version"))) {
-                error("Could not record catalog version.")
-            }
-            if (!File(dir, "staged.attribution").renameTo(activeAttribution)) {
-                error("Could not publish attribution.")
-            }
-            check(activation.delete()) { "Could not finish catalog activation." }
-            activationCommitted = true
-            stagedReady.delete()
-            progress("done", databaseBytes, databaseBytes)
             return mapOf("version" to version, "databaseBytes" to databaseBytes)
-        } catch (error: Exception) {
-            if (activation.isFile) {
-                try {
-                    recover(dir)
-                    activationCommitted = !activation.exists()
-                } catch (recoveryError: Exception) {
-                    error.addSuppressed(recoveryError)
-                }
-            }
-            throw error
         } finally {
-            if (activationCommitted || !activation.isFile) {
-                staged.delete()
-                stagedVersion.delete()
-                stagedReady.delete()
-                File(dir, "staged.attribution").delete()
-            }
+            staged.delete()
+            stagedVersion.delete()
+            stagedReady.delete()
+            File(dir, "staged.attribution").delete()
             archive.delete()
         }
     }

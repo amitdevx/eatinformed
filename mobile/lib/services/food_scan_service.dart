@@ -140,6 +140,16 @@ class _AdditiveCatalog {
   static List<({String display, String core})> extractExplicitDisplayCodes(String text) {
     final seen = <String>{};
     final out = <({String display, String core})>[];
+    // Bare numbers count only inside a printed additive-function group.
+    final contextual = RegExp(
+      r'\b(?:flavou?r enhancer|thickener|acidity regulator|emulsifier|stabili[sz]er|preservative|antioxidant|raising agent|colour|color)\s*\(\s*(\d{3,4}[a-z]?)\s*\)',
+      caseSensitive: false,
+    );
+    for (final match in contextual.allMatches(text)) {
+      final code = match.group(1)!;
+      final core = normalizeCodeCore(code);
+      if (seen.add(core)) out.add((display: code, core: core));
+    }
     for (final m in _explicitCodeRe.allMatches(text)) {
       final prefix = m.group(1)!.toUpperCase();
       if (prefix == 'E' && m.start > 0 && _vitaminPrefixRe.hasMatch(text.substring(0, m.start))) {
@@ -1057,7 +1067,11 @@ String _normalizeAndEncodeLabelPhoto(Uint8List source) {
   return 'data:image/jpeg;base64,${base64Encode(output)}';
 }
 
-Uint8List normalizeLabelPhoto(Uint8List source) {
+Uint8List normalizeLabelPhoto(Uint8List source) => _normalizePhoto(source, false);
+
+Uint8List prepareVisionPhoto(Uint8List source) => _normalizePhoto(source, true);
+
+Uint8List _normalizePhoto(Uint8List source, bool local) {
   final decoder = img.findDecoderForData(source);
   final info = decoder?.startDecode(source);
   if (decoder == null || info == null) {
@@ -1070,6 +1084,12 @@ Uint8List normalizeLabelPhoto(Uint8List source) {
       info.width * info.height > 24000000) {
     throw Exception('The label photo is too large (${info.width}×${info.height}). Choose a smaller photo.');
   }
+  // ML Kit reads EXIF orientation from an unchanged JPEG. Never use this
+  // path for uploads, which must strip metadata and keep their own limits.
+  if (local && decoder is img.JpegDecoder && source.length <= 5 * 1024 * 1024 &&
+      max(info.width, info.height) <= 2400 && info.width * info.height <= 4320000) {
+    return source;
+  }
   final decoded = decoder.decode(source);
   if (decoded == null || decoded.width > 6000 || decoded.height > 6000) {
     throw Exception('The label photo is damaged or too large. Choose another.');
@@ -1077,14 +1097,17 @@ Uint8List normalizeLabelPhoto(Uint8List source) {
   final orientation = decoded.exif.imageIfd.orientation;
   final upright = orientation == null || orientation == 1 ? decoded : img.bakeOrientation(decoded);
   final longest = max(upright.width, upright.height);
-  final resized = longest > 1600
+  final limit = local ? 2048 : 1600;
+  final resized = longest > limit
       ? img.copyResize(
           upright,
-          width: (upright.width * 1600 / longest).round(),
-          height: (upright.height * 1600 / longest).round(),
+          width: (upright.width * limit / longest).round().clamp(1, limit).toInt(),
+          interpolation: img.Interpolation.average,
+          height: (upright.height * limit / longest).round().clamp(1, limit).toInt(),
         )
       : upright;
-  var output = img.encodeJpg(resized, quality: 85);
+  var output = img.encodeJpg(resized, quality: local ? 94 : 85);
+  if (local && output.length <= 5 * 1024 * 1024) return output;
   if (output.length > 3 * 1024 * 1024 - 1024) {
     output = img.encodeJpg(resized, quality: 70);
   }

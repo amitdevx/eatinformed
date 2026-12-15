@@ -2,6 +2,7 @@ package com.eatinformed.app
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.net.Uri
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -14,6 +15,28 @@ import java.io.File
 
 /** Runs bundled ML Kit once per bounded captured label; never starts on app boot. */
 object LabelVisionBridge {
+    // Preserve the original line separately. A gutter wider than two glyph
+    // heights can indicate adjacent columns on a narrow or curved packet.
+    private fun fragments(line: com.google.mlkit.vision.text.Text.Line): List<Map<String, Any>> {
+        if (line.elements.size !in 2..80) return emptyList()
+        val parts = mutableListOf<Pair<Rect, StringBuilder>>()
+        for (word in line.elements) {
+            val box = word.boundingBox ?: return emptyList()
+            val previous = parts.lastOrNull()
+            if (previous == null || box.left - previous.first.right > 2 * box.height().coerceAtLeast(1)) {
+                parts.add(Rect(box) to StringBuilder(word.text))
+            } else {
+                previous.first.union(box)
+                previous.second.append(" ").append(word.text)
+            }
+        }
+        if (parts.size < 2) return emptyList()
+        return parts.map { (box, text) ->
+            mapOf("text" to text.toString(), "left" to box.left, "top" to box.top,
+                "right" to box.right, "bottom" to box.bottom)
+        }
+    }
+
     fun attach(context: Context, channel: MethodChannel) {
         channel.setMethodCallHandler { call, result ->
             if (call.method != "read") {
@@ -24,14 +47,14 @@ object LabelVisionBridge {
             val file = rawPath?.let(::File)
             if (file == null || !file.isFile || file.parentFile?.canonicalFile != context.cacheDir.canonicalFile ||
                 !file.name.matches(Regex("food_label_[a-zA-Z0-9_-]+\\.jpg")) ||
-                file.length() !in 1L..(3 * 1024 * 1024).toLong()) {
+                file.length() !in 1L..(5 * 1024 * 1024).toLong()) {
                 result.error("invalid_label", "Choose a valid captured label photo.", null)
                 return@setMethodCallHandler
             }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, bounds)
-            if (bounds.outWidth !in 1..1600 || bounds.outHeight !in 1..1600 ||
-                bounds.outWidth.toLong() * bounds.outHeight > 2_560_000L) {
+            if (bounds.outWidth !in 1..2400 || bounds.outHeight !in 1..2400 ||
+                bounds.outWidth.toLong() * bounds.outHeight > 4_320_000L) {
                 result.error("invalid_label", "Choose a smaller readable label photo.", null)
                 return@setMethodCallHandler
             }
@@ -50,7 +73,9 @@ object LabelVisionBridge {
                             block.lines.mapIndexed { lineIndex, line ->
                                 val box = line.boundingBox
                                 mapOf(
-                                    "text" to line.text.take(300),
+                                    "text" to line.text.take(1024),
+                                    "truncated" to (line.text.length > 1024),
+                                    "fragments" to if (line.text.length <= 1024) fragments(line) else emptyList<Map<String, Any>>(),
                                     "block" to blockIndex,
                                     "line" to lineIndex,
                                     "left" to box?.left,

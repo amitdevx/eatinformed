@@ -5,10 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'food_scan_service.dart' show normalizeLabelPhoto;
+import 'food_scan_service.dart' show prepareVisionPhoto;
 
 class ObservedLabelLine {
-  const ObservedLabelLine(this.text, this.block, this.line, this.left, this.top, this.right, this.bottom);
+  const ObservedLabelLine(this.text, this.block, this.line, this.left, this.top, this.right, this.bottom, {this.fragments = const [], this.truncated = false});
+
+  final List<ObservedLabelLine> fragments;
+  final bool truncated;
 
   final String text;
   final int block;
@@ -45,7 +48,7 @@ class LabelVision {
       throw const FormatException('Choose a smaller label photo.');
     }
     final bytes = await photo.readAsBytes();
-    final jpeg = await compute(normalizeLabelPhoto, bytes);
+    final jpeg = await compute(prepareVisionPhoto, bytes);
     final dir = await getTemporaryDirectory();
     final random = Random.secure();
     final token = List.generate(12, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
@@ -68,6 +71,12 @@ class LabelVision {
                 (item['top'] as num?)?.toInt(),
                 (item['right'] as num?)?.toInt(),
                 (item['bottom'] as num?)?.toInt(),
+                truncated: item['truncated'] == true,
+                fragments: [
+                  for (final part in (item['fragments'] as List? ?? const []).whereType<Map>())
+                    ObservedLabelLine(part['text'] as String, item['block'] as int, item['line'] as int,
+                        part['left'] as int, part['top'] as int, part['right'] as int, part['bottom'] as int),
+                ],
               ),
         ],
         barcodes: [

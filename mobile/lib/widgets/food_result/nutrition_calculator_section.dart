@@ -211,7 +211,9 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
           const SizedBox(height: 10),
           if (tables.isEmpty && widget.result.nutrition.isEmpty)
             Text(
-              t.foodNutritionMissing,
+              widget.details.coverage['nutrition'] == 'unreadable'
+                  ? 'Include the nutrition heading, serving size, units and values in one clear photo.'
+                  : t.foodNutritionMissing,
               style: AppTheme.body(13.5, color: gc.textSecondary),
             )
           else if (tables.isEmpty)
@@ -293,12 +295,12 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
                         c.basis == LabelColumnBasis.pack))
                 .firstOrNull ??
             table.columns.where((c) => c.kind == LabelColumnKind.amount).firstOrNull);
-    if (amountColForArc != null) {
+    if (amountColForArc != null && amountColForArc.basis == LabelColumnBasis.per100g) {
       var colorIdx = 0;
       for (final r in table.rows) {
         if (!const {'protein', 'carbohydrates', 'total_fat', 'dietary_fiber'}.contains(r.canonicalId)) continue;
         final cell = r.cells[amountColForArc.id];
-        if (cell?.value != null && cell?.unit == 'g' && cell!.qualifier == LabelValueQualifier.exact) {
+        if (cell?.value != null && cell?.unit == 'g' && cell!.qualifier == LabelValueQualifier.exact && !cell.ambiguousNumber && cell.value! <= 100) {
           macroPreview.add((label: r.name, grams: cell.value!, color: palette.colorAt(colorIdx++)));
         }
       }
@@ -607,7 +609,7 @@ class _NutritionCalculatorSectionState extends State<NutritionCalculatorSection>
     if (_mode == _ServingMode.printedColumn) {
       final cell = row.cells[selectedCol.id];
       if (cell != null && cell.qualifier != LabelValueQualifier.unknown) {
-        if (_showKjEnergy && row.canonicalId == 'energy' && cell.unit == 'kcal' && cell.value != null) {
+        if (_showKjEnergy && row.canonicalId == 'energy' && cell.unit == 'kcal' && cell.value != null && !cell.ambiguousNumber && cell.qualifier == LabelValueQualifier.exact) {
           final kj = LabelIntelligenceEngine.roundClean(cell.value! * 4.184, 1);
           displayValue = '${LabelIntelligenceEngine.formatCleanNumber(kj)} kJ';
           provenanceTag = 'Calculated from kcal';

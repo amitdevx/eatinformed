@@ -274,6 +274,7 @@ class EvidenceAndActionsSection extends StatefulWidget {
 
 class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
   bool _showEvidencePhoto = false;
+  bool _showOcr = false;
   List<({String id, String label, String path})> _availablePhotos = const [];
   String? _selectedPhotoId;
 
@@ -355,6 +356,9 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
     final sameAccount = FoodRepository.instance.account.uid == widget.ownerUid;
     final isAlreadySaved = FoodRepository.instance.scans.any((s) => s.scanId == result.scanId);
     final annotation = FoodRepository.instance.annotationFor(result.scanId);
+    final local = result.labelDetails?['localObservedEvidence'];
+    final evidence = local is Map ? local : result.labelDetails;
+    final lines = evidence?['ocrLines'];
     final hasLocalPhoto = sameAccount && _availablePhotos.isNotEmpty;
     final activePhoto = hasLocalPhoto
         ? (_availablePhotos.where((p) => p.id == _selectedPhotoId).firstOrNull ?? _availablePhotos.first)
@@ -393,6 +397,27 @@ class _EvidenceAndActionsSectionState extends State<EvidenceAndActionsSection> {
                 ],
               ),
               const SizedBox(height: 10),
+              if (sameAccount && evidence?['catalogReferenceOnly'] == true)
+                Text(evidence?['catalogReviewRequired'] == true
+                    ? 'Catalog reference requires review. Check the package.'
+                    : 'Barcode matched a catalog reference. Verify the name on the package.',
+                  style: AppTheme.body(13, color: gc.textSecondary)),
+              if (sameAccount && lines is List && lines.isNotEmpty) ...[
+                Pressable(
+                  onTap: () => setState(() => _showOcr = !_showOcr),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Text(_showOcr ? 'Hide original OCR' : 'Review original OCR',
+                        style: AppTheme.label(14, color: gc.accent)),
+                  ),
+                ),
+                if (_showOcr)
+                  SelectableText(
+                    ['Unverified text from this photo', for (final line in lines.whereType<Map>())
+                      if (line['text'] is String) line['text'] as String].join('\n'),
+                    style: AppTheme.body(13, color: gc.textSecondary),
+                  ),
+              ],
               if (details.coverage.isNotEmpty)
                 Wrap(
                   spacing: 6,

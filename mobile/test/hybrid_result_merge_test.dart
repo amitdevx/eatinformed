@@ -68,6 +68,10 @@ void main() {
     expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
       'ocrLines': [{'text': 'Ingredients: Milk'}],
       'coverage': {'ingredients': 'partial', 'nutrition': 'not_assessed', 'allergens': 'not_assessed'},
+    })), isFalse);
+    expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
+      'ocrLines': [{'text': 'Nutrition information'}, {'text': 'Protein ??'}],
+      'coverage': {'ingredients': 'partial', 'nutrition': 'unreadable'},
     })), isTrue);
     expect(hasUsefulHybridGap(local.copyWith(labelDetails: const {
       'coverage': {'ingredients': 'complete', 'nutrition': 'complete', 'allergens': 'complete'},
@@ -94,5 +98,17 @@ void main() {
     expect(result.nutrition, photographed.nutrition);
     expect(result.labelDetails?['hybridStatus'], 'conflict_review');
     expect(result.remoteScanId, conflicting.scanId);
+  });
+
+  test('conflicting serving sizes cannot share nutrition', () {
+    Map<String, dynamic> serving(String size) => {
+      'servingDefinitions': [{'id': 's1', 'metricRaw': size}],
+      'nutritionTables': [{'columns': [{'basis': 'serving', 'servingId': 's1'}]}],
+    };
+    final cloud = FoodScanResult(scanId: 'b' * 64,
+        productName: local.productName, scannedAt: time, labelDetails: serving('50 g'));
+    final result = mergeHybridResult(local.copyWith(labelDetails: serving('25 g')), cloud);
+    expect(result.labelDetails?['hybridStatus'], 'conflict_review');
+    expect(result.labelDetails?['servingDefinitions'][0]['metricRaw'], '25 g');
   });
 }

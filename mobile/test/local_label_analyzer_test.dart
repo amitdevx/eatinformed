@@ -230,4 +230,35 @@ void main() {
     expect(provenance['n1'], {'c1': 'observed_label', 'c2': 'observed_label'});
     expect(result.nutrition, isEmpty); // The shared calculator interprets the structured V2 table.
   });
+
+  test('split OCR columns preserve the unedited source and separate claims', () {
+    const original = 'Ingredients: Spices (35.6%) (Cumin, World Trade Centre';
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine(original, 0, 0, 0, 0, 500, 18, fragments: [
+          ObservedLabelLine('Ingredients: Spices (35.6%) (Cumin,', 0, 0, 0, 0, 260, 18),
+          ObservedLabelLine('World Trade Centre', 0, 0, 330, 0, 500, 18),
+        ]),
+        ObservedLabelLine('Coriander), Thickener (508). May contain Wheat,', 0, 1, 0, 20, 260, 38),
+        ObservedLabelLine('Milk, Mustard and Soy. Spice content above 25%', 0, 2, 0, 40, 260, 58),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision);
+    expect(result.ingredients, ['Spices (35.6%) (Cumin, Coriander)', 'Thickener (508)']);
+    expect(result.additives, ['508']);
+    expect(result.mayContainStatements, ['Wheat', 'Milk', 'Mustard and Soy']);
+    expect(result.labelDetails?['ocrLines'][0]['text'], original);
+    final tree = ParsedLabelDetails.fromResult(result).ingredientTree;
+    expect(tree.nodes.first.children.map((node) => node.name), ['Cumin', 'Coriander']);
+    expect(tree.donutEligible, isFalse);
+  });
+
+  test('cloud ingredient text keeps raw claims out of the structured composition', () {
+    const raw = 'Spices (35.6%), Salt. May Contain Wheat, Milk. Spice content above 25%, Salt content above 5%';
+    final tree = LabelIntelligenceEngine.buildIngredientTree(ingredientsRaw: raw, basisHint: 'product');
+    expect(tree.nodes.map((n) => n.name), ['Spices', 'Salt']);
+    expect(tree.donutEligible, isFalse);
+    expect(tree.rawText, raw);
+  });
 }

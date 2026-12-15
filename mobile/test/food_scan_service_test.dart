@@ -191,6 +191,16 @@ void main() {
     expect(result.scanId, 'c' * 64);
   });
 
+  test('vision keeps bounded original JPEG bytes and shrinks larger frames once', () {
+    final small = img.Image(width: 40, height: 24);
+    small.exif.imageIfd.orientation = 6;
+    final original = img.encodeJpg(small);
+    expect(prepareVisionPhoto(original), same(original));
+    final large = img.encodeJpg(img.Image(width: 2560, height: 160));
+    final frame = img.decodeJpg(prepareVisionPhoto(large))!;
+    expect((frame.width, frame.height), (2048, 128));
+  });
+
   test('normalizes plain and EXIF-rotated label images with the expected dimensions', () async {
     for (final orientation in [null, 6]) {
       final image = img.Image(width: 40, height: 24);
