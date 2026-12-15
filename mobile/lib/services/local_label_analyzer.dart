@@ -138,7 +138,9 @@ class LocalLabelAnalyzer {
       if (line.left != null && previous.right != null && line.left! >= previous.right!) continue;
       if (line.right != null && previous.left != null && line.right! <= previous.left!) continue;
       if (value.isEmpty || _sectionBoundary.hasMatch(value) ||
-          _mixedMetadata.hasMatch(value)) break;
+          _mixedMetadata.hasMatch(value)) {
+        break;
+      }
       if (!_continuesIngredientColumn(previous, line, previous.text.trim())) break;
       if (parts.join(' ').length + value.length > 4000) break;
       final ingredient = _beforeDeclaration(value);
@@ -212,7 +214,9 @@ class LocalLabelAnalyzer {
       final line = lines[i];
       if (RegExp(r'^\s*allergens?\b', caseSensitive: false).hasMatch(line.text)) declarationObserved = true;
       if (_mixedMetadata.hasMatch(line.text) ||
-          RegExp(r'^\s*(every|each|per)\s*100', caseSensitive: false).hasMatch(line.text)) continue;
+          RegExp(r'^\s*(every|each|per)\s*100', caseSensitive: false).hasMatch(line.text)) {
+        continue;
+      }
       final matches = _declaration.allMatches(line.text).toList();
       for (var k = 0; k < matches.length; k++) {
         final match = matches[k];
@@ -224,7 +228,9 @@ class LocalLabelAnalyzer {
           final next = lines[j];
           if (text.isNotEmpty && !RegExp(r'(?:[,;]|\band)$', caseSensitive: false).hasMatch(text)) break;
           if (_sectionBoundary.hasMatch(next.text) || _mixedMetadata.hasMatch(next.text) ||
-              !_continuesIngredientColumn(lines[j - 1], next, lines[j - 1].text.trim())) break;
+              !_continuesIngredientColumn(lines[j - 1], next, lines[j - 1].text.trim())) {
+            break;
+          }
           text = '$text ${next.text}'.trim();
         }
         final declaration = text.split(_claim).first.split(RegExp(r'\.\s+')).first

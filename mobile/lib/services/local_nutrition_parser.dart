@@ -53,7 +53,9 @@ class LocalNutritionParser {
     final headers = <({String raw, String basis})>[];
     for (final match in _basis.allMatches(rawHeader)) {
       if (RegExp(r'(?:%|rda|dv|daily value|ri)\s*$', caseSensitive: false)
-          .hasMatch(rawHeader.substring(0, match.start))) continue;
+          .hasMatch(rawHeader.substring(0, match.start))) {
+        continue;
+      }
       final raw = match.group(0)!.trim();
       final folded = raw.toLowerCase().replaceAll(RegExp(r'\s+'), '');
       final basis = folded.contains('100g') ? 'per100g' :
@@ -82,7 +84,9 @@ class LocalNutritionParser {
       final row = firstNutrient < 0 ? group : group.sublist(firstNutrient);
       final raw = join(row);
       if (_basis.hasMatch(raw) ||
-          RegExp(r'^(?:ingredients?|manufactur\w*|mfg|net\s+quantity|mrp|storage|directions|allergens?|may contain|contains)\b', caseSensitive: false).hasMatch(raw)) break;
+          RegExp(r'^(?:ingredients?|manufactur\w*|mfg|net\s+quantity|mrp|storage|directions|allergens?|may contain|contains)\b', caseSensitive: false).hasMatch(raw)) {
+        break;
+      }
       final m = _nutrient.firstMatch(raw);
       if (m == null) continue;
       previous = group.first;
@@ -107,7 +111,9 @@ class LocalNutritionParser {
         final printed = cell.group(2);
         final unit = printed ?? rowUnit;
         if (unit == null || (rowUnit != null && unit.toLowerCase() != rowUnit.toLowerCase()) ||
-            energy != const {'kcal', 'kj'}.contains(unit.toLowerCase())) break;
+            energy != const {'kcal', 'kj'}.contains(unit.toLowerCase())) {
+          break;
+        }
         final amount = double.tryParse(cell.group(1)!.replaceAll(RegExp(r'[^\d.,]'), '').replaceAll(',', '.'));
         if (amount == null || !amount.isFinite) break;
         if (headers[i].basis == 'per100g' && !energy) {

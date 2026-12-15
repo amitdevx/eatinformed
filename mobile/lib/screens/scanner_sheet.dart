@@ -551,10 +551,12 @@ class _ScannerSheetState extends State<ScannerSheet> with WidgetsBindingObserver
             if (!cloudCapabilities.canOfferHybridEnhancement) {
                 final current = FoodRepository.instance.scans.where((scan) => scan.scanId == result.scanId).firstOrNull;
                 if (current == null) return;
+                final throttle = quota.attemptThrottle;
+                final limit = throttle != null && throttle['blocked'] == true
+                    ? throttle : quota.customerQuota;
+                final reset = limit['nextAvailableAt'];
                 final status = withHybridStatus(current, 'quota_unavailable',
-                  nextAvailableAt: ((quota.attemptThrottle?['blocked'] == true
-                      ? quota.attemptThrottle?['nextAvailableAt']
-                      : quota.customerQuota['nextAvailableAt']) as num?)?.toInt());
+                    nextAvailableAt: reset is num ? reset.toInt() : null);
                 if (!await FoodRepository.instance.commitLocalScan(status,
                     expectedUid: effectiveUid, expectedGeneration: effectiveGen)) {
                   return;
