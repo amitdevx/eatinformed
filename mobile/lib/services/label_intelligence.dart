@@ -1172,7 +1172,8 @@ class ParsedLabelDetails {
     final footnotesResolvedHint = treeJson is Map && treeJson['footnotesResolved'] == true;
     final basisVerifiedHint = treeJson is Map && treeJson['basisVerified'] == true;
     final tree = LabelIntelligenceEngine.buildIngredientTree(
-      ingredientsRaw: details['ingredientsRaw']?.toString(),
+      ingredientsRaw: details['ingredientTreeFromObservedList'] == true
+          ? null : details['ingredientsRaw']?.toString(),
       ingredientsList: result.ingredients,
       basisHint: basisHint,
       basisText: basisVerifiedHint ? 'by final product mass' : null,

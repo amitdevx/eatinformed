@@ -201,9 +201,10 @@ class AllergenAndNotesSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: gc.accentSoft,
+              // No detected warning is not evidence of allergy safety.
+              color: gc.bgRaised,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: gc.accent.withValues(alpha: 0.4), width: 1.2),
+              border: Border.all(color: gc.border, width: 1.2),
             ),
             child: Row(
               children: [

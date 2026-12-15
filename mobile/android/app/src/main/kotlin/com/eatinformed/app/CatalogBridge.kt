@@ -85,19 +85,7 @@ object CatalogBridge {
                             main.post { channel.invokeMethod("progress", mapOf("stage" to stage, "current" to current, "total" to total)) }
                         }
                     } else if (method == "ready") {
-                        if (!catalog.isFile || CatalogInstaller.installedRelease(catalog.parentFile!!) == null ||
-                            !File(catalog.parentFile, "active.attribution").isFile) false else try {
-                            SQLiteDatabase.openDatabase(
-                                catalog.path, null,
-                                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
-                            ).use { db ->
-                                listOf("products", "ingredient_aliases", "barcode_gtin14").all { table ->
-                                    db.rawQuery("SELECT 1 FROM $table LIMIT 1", null).use { it.moveToFirst() }
-                                }
-                            }
-                        } catch (_: SQLiteException) {
-                            false
-                        }
+                        CatalogInstaller.isReadableRelease(catalog.parentFile!!)
                     } else {
                         if (!catalog.isFile) throw IllegalStateException("Catalog is not installed.")
                         SQLiteDatabase.openDatabase(

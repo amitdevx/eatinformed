@@ -257,10 +257,13 @@ class CatalogSyncJob : JobService() {
         val active = File(noBackupFilesDir, "eatinformed_catalog/active.db")
         CatalogInstaller.recover(active.parentFile!!)
         val installed = CatalogInstaller.installedRelease(active.parentFile!!)
-        if (installed?.get("version") == version) return "unchanged"
-        if (installed != null) check(published > installed["publishedAtMillis"] as Long) { "Catalog release is older." }
         val archiveBytes = manifest.getLong("archiveBytes")
         val databaseBytes = manifest.getLong("databaseBytes")
+        if (installed?.get("version") == version &&
+            CatalogInstaller.isReadableRelease(active.parentFile!!, databaseBytes)) return "unchanged"
+        if (installed != null && installed["version"] != version) {
+            check(published > installed["publishedAtMillis"] as Long) { "Catalog release is older." }
+        }
         val productCount = manifest.getLong("productCount")
         val aliasCount = manifest.getLong("aliasCount")
         val hash = manifest.getString("sha256")

@@ -1,4 +1,5 @@
 import 'package:eatinformed/services/label_vision.dart';
+import 'package:eatinformed/services/label_intelligence.dart';
 import 'package:eatinformed/services/local_label_analyzer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,6 +105,84 @@ void main() {
     expect(() => LocalLabelAnalyzer.fromEvidence(vision,
       matchedBarcode: '0000000000000', catalog: {'productName': 'Wrong product'}),
       throwsArgumentError);
+  });
+
+  test('ingredient extraction stops before an adjacent address column', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Oats, Milk', 0, 0, 0, 0, 150, 18),
+        ObservedLabelLine('World Trade Centre, New Delhi - 110 001', 1, 0, 200, 20, 400, 38),
+        ObservedLabelLine('Manufacturer Address', 1, 1, 200, 40, 400, 58),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision);
+    expect(result.ingredients, ['Oats', 'Milk']);
+    expect(result.labelDetails?['ingredientsRaw'], 'Oats, Milk');
+    expect(result.labelDetails?['ocrLines'], hasLength(3));
+  });
+
+  test('mixed-column ingredients cannot become percentages or allergen evidence', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Mixed spices (35.6%), World Trade Centre, New Delhi - 110 001', 0, 0, 0, 0, 400, 18),
+        ObservedLabelLine('Contains: Milk', 1, 0, 0, 40, 150, 58),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision);
+    expect(result.ingredients, isEmpty);
+    expect(result.labelDetails?['coverage']['ingredients'], 'unreadable');
+    expect(result.containsStatements, ['Milk']);
+    expect(result.labelDetails?['ocrLines'], hasLength(2));
+  });
+
+  test('nearby unrelated columns and by-line metadata are not ingredients', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Oats, Milk,', 0, 0, 0, 0, 150, 18),
+        ObservedLabelLine('Cocoa', 0, 1, 0, 20, 90, 38),
+        ObservedLabelLine('Customer information', 1, 0, 200, 40, 400, 58),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    expect(LocalLabelAnalyzer.fromEvidence(vision).ingredients, ['Oats', 'Milk', 'Cocoa']);
+    const byLine = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Salt', 0, 0, null, null, null, null),
+        ObservedLabelLine('by: Manufacturer', 0, 1, null, null, null, null),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    expect(LocalLabelAnalyzer.fromEvidence(byLine).ingredients, ['Salt']);
+  });
+
+  test('incomplete brackets must not suppress observed allergen text', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Contains: Milk (whey, casein', 0, 0, null, null, null, null),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision, allergies: const ['Milk']);
+    expect(result.containsStatements, ['Milk (whey, casein']);
+    expect(result.warnings, isNotEmpty);
+  });
+
+  test('an unfinished nested ingredient is retained only as raw evidence', () {
+    const vision = LabelVisionResult(
+      lines: [
+        ObservedLabelLine('Ingredients: Salt, filling (Milk, Cocoa', 0, 0, null, null, null, null),
+        ObservedLabelLine('Manufacturer Address', 0, 1, null, null, null, null),
+      ],
+      barcodes: [], ocrAvailable: true, barcodeAvailable: true,
+    );
+    final result = LocalLabelAnalyzer.fromEvidence(vision);
+    expect(result.ingredients, ['Salt']);
+    expect(result.labelDetails?['ingredientsRaw'], 'Salt, filling (Milk, Cocoa');
+    expect(result.labelDetails?['ingredientTreeFromObservedList'], isTrue);
+    final parsed = ParsedLabelDetails.fromResult(result);
+    expect(parsed.ingredientTree.nodes, hasLength(1));
   });
 
   test('printed allergen statements remain partial observations', () {

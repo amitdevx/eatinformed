@@ -62,6 +62,43 @@ class LocalLabelAnalyzer {
         matchedBarcode: matchedBarcode, aliasCandidates: aliases, allergies: allergies);
   }
 
+  // Keep section boundaries conservative. OCR sometimes interleaves the
+  // ingredients column with manufacturer, price and address information.
+  static final _sectionBoundary = RegExp(
+    r'^\s*(?:contains|may\s+contain|nutrition(?:al)?|allergens?|serving\s+size|per\s+100|net\s+(?:weight|wt|quantity)|mrp|batch|lot|best\s+before|use\s+by|expiry|storage|directions|customer\s+care|manufactur(?:ed|er|ing)|marketed\s+by|packed\s+by|imported\s+by|distributed\s+by|barcode|by)\b',
+    caseSensitive: false,
+  );
+
+  static final _mixedMetadata = RegExp(
+    r'\b(?:manufactur(?:er|ing)\s+address|manufactured\s+by|marketed\s+by|packed\s+by|imported\s+by|distributed\s+by|customer\s+care|world\s+trade\s+cent(?:re|er)|(?:new\s+delhi|mumbai|pune|kolkata|chennai|bengaluru)\s*[-–]?\s*\d{3}\s*\d{3}|refer\s+(?:to\s+)?(?:the\s+)?(?:barcode|label)\s+(?:for|and)|for\s+manufacturer\s+address)\b',
+    caseSensitive: false,
+  );
+
+  static bool _continuesIngredientColumn(
+      ObservedLabelLine previous, ObservedLabelLine line, String previousText) {
+    final sameBlock = line.block == previous.block && line.line == previous.line + 1;
+    if (previous.left == null || previous.right == null ||
+        previous.top == null || previous.bottom == null ||
+        line.left == null || line.right == null || line.top == null || line.bottom == null) {
+      return sameBlock;
+    }
+    final height = max(1, previous.bottom! - previous.top!);
+    final gap = line.top! - previous.bottom!;
+    // Same-row text is not a continuation. Scale the vertical limit to the
+    // observed line height and require overlap of the text columns.
+    if (line.top! <= previous.top! || gap < -height / 3 || gap > height * 2) {
+      return false;
+    }
+    final overlap = min(previous.right!, line.right!) - max(previous.left!, line.left!);
+    final narrower = min(previous.right! - previous.left!, line.right! - line.left!);
+    final aligned = (previous.left! - line.left!).abs() <= height * 2;
+    if (!aligned && (narrower <= 0 || overlap < narrower * 0.5)) return false;
+    if (sameBlock) return true;
+    // Crossing ML Kit blocks needs stronger evidence than nearby Y position.
+    return aligned && overlap > 0 &&
+        (previousText.endsWith(',') || previousText.endsWith(';'));
+  }
+
   static String? _observedIngredientsRaw(List<ObservedLabelLine> lines) {
     final start = lines.indexWhere((line) =>
         RegExp(r'^\s*ingredients\b\s*:?', caseSensitive: false).hasMatch(line.text));
@@ -70,25 +107,18 @@ class LocalLabelAnalyzer {
     final first = lines[start].text.replaceFirst(
       RegExp(r'^\s*ingredients\b\s*:?\s*', caseSensitive: false), '',
     ).trim();
-    if (first.isNotEmpty) {
-      parts.add(first);
-    }
+    // Do not promote a mixed-column OCR line (including its percentages)
+    // to structured ingredients. The original OCR lines remain as evidence.
+    if (_mixedMetadata.hasMatch(first)) return null;
+    if (first.isNotEmpty) parts.add(first);
     var previous = lines[start];
-    for (var i = start + 1; i < lines.length && i <= start + 5; i++) {
+    for (var i = start + 1; i < lines.length && i <= start + 20; i++) {
       final line = lines[i];
-      if (RegExp(r'^\s*(contains|may contain|nutrition|allergens?|serving size|per\s+100)\b',
-          caseSensitive: false).hasMatch(line.text)) {
-        break;
-      }
-      final nearby = previous.top != null && previous.bottom != null && line.top != null &&
-          line.top! >= previous.top! && line.top! - previous.bottom! <= 40;
-      if (!nearby && (line.block != previous.block || line.line <= previous.line)) {
-        break;
-      }
       final value = line.text.trim();
-      if (value.isEmpty) {
-        break;
-      }
+      if (value.isEmpty || _sectionBoundary.hasMatch(value) ||
+          _mixedMetadata.hasMatch(value)) break;
+      if (!_continuesIngredientColumn(previous, line, previous.text.trim())) break;
+      if (parts.join(' ').length + value.length > 4000) break;
       parts.add(value);
       previous = line;
     }
@@ -98,12 +128,12 @@ class LocalLabelAnalyzer {
 
   static List<String> _observedIngredients(List<ObservedLabelLine> lines) {
     final raw = _observedIngredientsRaw(lines);
-    return raw == null ? <String>[] : _splitTopLevel(raw)
+    return raw == null ? <String>[] : _splitTopLevel(raw, omitIncompleteGroup: true)
         .map((part) => part.trim()).where((part) => part.isNotEmpty).take(100).toList();
   }
 
   /// Commas inside an ingredient group are part of that printed group.
-  static List<String> _splitTopLevel(String raw) {
+  static List<String> _splitTopLevel(String raw, {bool omitIncompleteGroup = false}) {
     final parts = <String>[];
     final current = StringBuffer();
     final closing = <String>[];
@@ -121,7 +151,9 @@ class LocalLabelAnalyzer {
       }
       current.write(character);
     }
-    parts.add(current.toString());
+    // An unfinished ingredient group is not a reliable structured ingredient.
+    // Do not drop explicit allergen declarations even when brackets are incomplete.
+    if (closing.isEmpty || !omitIncompleteGroup) parts.add(current.toString());
     return parts;
   }
 
@@ -135,6 +167,8 @@ class LocalLabelAnalyzer {
     final observedBarcode = matchedBarcode ?? (vision.barcodes.isEmpty ? null : vision.barcodes.first.value);
     final ingredientsRaw = _observedIngredientsRaw(vision.lines);
     final ingredients = _observedIngredients(vision.lines);
+    final ingredientHeadingObserved = vision.lines.any((line) =>
+        RegExp(r'^\s*ingredients\b', caseSensitive: false).hasMatch(line.text));
     final additives = FoodScanService.inspectAdditives(ingredients);
     final contains = <String>[];
     final mayContain = <String>[];
@@ -179,7 +213,8 @@ class LocalLabelAnalyzer {
         'version': 2,
         'revision': 1,
         'coverage': {
-          'ingredients': ingredients.isEmpty ? 'not_assessed' : 'partial',
+          'ingredients': ingredients.isEmpty
+              ? (ingredientHeadingObserved ? 'unreadable' : 'not_assessed') : 'partial',
           'nutrition': nutrition == null ? 'not_assessed' : 'partial',
           'allergens': contains.isNotEmpty || mayContain.isNotEmpty ? 'partial' : 'not_assessed',
         },
@@ -187,6 +222,8 @@ class LocalLabelAnalyzer {
           {'panelId': 'primary', 'panelType': 'primary', 'revision': 1, 'imageStorage': 'local_only',
             'capturedAt': now.toIso8601String()},
         ],
+        // Composition must use the vetted ingredient list, not raw OCR text.
+        'ingredientTreeFromObservedList': true,
         if (ingredientsRaw != null && ingredientsRaw.isNotEmpty) 'ingredientsRaw': ingredientsRaw,
         if (aliasCandidates.isNotEmpty) 'ingredientAliasCandidates': aliasCandidates,
         if (preferenceMatches.isNotEmpty)

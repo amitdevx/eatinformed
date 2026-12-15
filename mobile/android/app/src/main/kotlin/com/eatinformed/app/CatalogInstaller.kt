@@ -29,6 +29,27 @@ object CatalogInstaller {
         return mapOf("version" to version, "publishedAtMillis" to (lines.getOrNull(1)?.toLongOrNull() ?: 0L))
     }
 
+    /** Cheap readiness probe, not a substitute for full install validation. */
+    @Synchronized fun isReadableRelease(dir: File, expectedBytes: Long? = null): Boolean {
+        return try {
+            val active = File(dir, "active.db")
+            if (installedRelease(dir) == null ||
+                (expectedBytes != null && active.length() != expectedBytes)) return false
+            SQLiteDatabase.openDatabase(
+                active.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+            ).use { db ->
+                val probes = listOf(
+                    "SELECT code, product_name, brands, ingredients_text, allergens_tags, traces_tags, additives_tags, nova_group, nutriscore_grade, requires_review, quality_status FROM products LIMIT 1",
+                    "SELECT code, gtin14 FROM barcode_gtin14 LIMIT 1",
+                    "SELECT alias_norm, ingredient_id, ingredient_name, match_status, source FROM ingredient_aliases LIMIT 1",
+                )
+                probes.all { query -> db.rawQuery(query, null).use { it.moveToFirst() } }
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     @Synchronized fun recover(dir: File) {
         val active = File(dir, "active.db")
         val previous = File(dir, "previous.db")
@@ -144,7 +165,7 @@ object CatalogInstaller {
         check(dir.isDirectory || dir.mkdirs()) { "Catalog storage is unavailable." }
         recover(dir)
         val installed = installedRelease(dir)
-        if (installed?.get("version") == version) {
+        if (installed?.get("version") == version && isReadableRelease(dir, databaseBytes)) {
             archive.delete()
             return mapOf("version" to version, "databaseBytes" to active.length(), "unchanged" to true)
         }

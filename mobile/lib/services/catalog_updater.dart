@@ -88,14 +88,17 @@ class CatalogUpdater {
       final manifest = CatalogManifest.parse(manifestBytes, manifestUrl: manifestUrl,
           appVersion: await CatalogLookup.instance.appVersion);
       final installed = await CatalogLookup.instance.installedRelease;
-      if (installed?.version == manifest.version) {
+      final space = await CatalogLookup.instance.space();
+      if (installed?.version == manifest.version &&
+          space.installedBytes == manifest.databaseBytes &&
+          await CatalogLookup.instance.ready) {
         _emit(const CatalogProgress('unchanged', 0, 0));
         return CatalogCheckOutcome.unchanged;
       }
-      if (installed != null && !manifest.publishedAt.isAfter(installed.publishedAt)) {
+      if (installed != null && installed.version != manifest.version &&
+          !manifest.publishedAt.isAfter(installed.publishedAt)) {
         throw const CatalogUpdateException('The available catalog is older than the installed catalog.');
       }
-      final space = await CatalogLookup.instance.space();
       // Available bytes already exclude the currently installed DB; its size is retained during update.
       final requiredFree = manifest.archiveBytes + manifest.databaseBytes + _marginBytes;
       if (space.availableBytes < requiredFree) {
@@ -119,13 +122,15 @@ class CatalogUpdater {
         'schemaVersion': manifest.schemaVersion,
         'publishedAtMillis': manifest.publishedAt.millisecondsSinceEpoch,
       });
+      // Do not advertise a catalog as ready until the actual SQLite reader opens it.
+      if (!await CatalogLookup.instance.ready) {
+        throw const CatalogUpdateException('The catalog could not be opened. Retry catalog download.');
+      }
       // Native activation has completed; a late Cancel tap cannot undo the new version.
       if (install?['unchanged'] == true) {
-        CatalogLookup.instance.installed.value = true;
         _emit(const CatalogProgress('unchanged', 0, 0));
         return CatalogCheckOutcome.unchanged;
       }
-      CatalogLookup.instance.installed.value = true;
       _emit(const CatalogProgress('done', 0, 0));
       return CatalogCheckOutcome.updated;
     } catch (error) {
