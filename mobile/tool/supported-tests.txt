@@ -11,6 +11,7 @@ test/food_dec09_recheck_regression_test.dart
 test/food_result_evidence_test.dart
 test/food_result_intelligence_v2_test.dart
 test/food_scan_service_test.dart
+test/public_product_lookup_test.dart
 test/food_ui_audit_geometry_test.dart
 test/legacy_session_startup_test.dart
 test/food_identity_storage_and_ui_regression_test.dart

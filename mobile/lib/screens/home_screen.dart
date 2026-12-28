@@ -13,6 +13,7 @@ import '../models/food_contracts.dart';
 import '../widgets/scroll_away.dart';
 import '../widgets/ui_kit.dart';
 import 'scanner_sheet.dart';
+import 'barcode_lookup_sheet.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -327,6 +328,14 @@ class HomeScreen extends StatelessWidget {
                     iconData: PhosphorIconsBold.scan,
                     height: AppSpacing.buttonMinHeight,
                     onTap: () => showScannerSheet(context),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => showBarcodeLookup(context),
+                      icon: const Icon(PhosphorIconsRegular.barcode, size: 17),
+                      label: const Text('Look up a barcode'),
+                    ),
                   ),
                 ],
               ),

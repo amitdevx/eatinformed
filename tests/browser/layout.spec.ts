@@ -4,7 +4,7 @@ for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    for (const route of ['/', '/check', '/guide', '/support', '/login']) {
+    for (const route of ['/', '/check', '/lookup', '/guide', '/support', '/login']) {
       if (route === '/guide') continue;
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('body')).toBeVisible();

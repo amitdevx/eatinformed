@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ScanLine, ArrowRight, Layers, ShieldCheck, Zap } from 'lucide-react';
+import { ScanLine, ArrowRight, Layers, ShieldCheck, Zap, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AuthForm } from '@/components/features/AuthForm';
 import { useAuth } from '@/context/AuthContext';
@@ -42,7 +42,7 @@ export default function HomePage() {
           </h1>
 
           <p className="max-w-xl text-muted-foreground text-base md:text-lg font-normal leading-relaxed">
-            Instantly decode food packaging. Scan ingredients, nutrition facts, and processing classifications direct from your camera or photo library.
+            Check a public barcode reference or scan the ingredients and nutrition on the package in front of you.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 pt-3">
@@ -78,6 +78,9 @@ export default function HomePage() {
               <Link href="#pillars">
                 Explore Standards
               </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="rounded-full border-border px-6">
+              <Link href="/lookup"><Search className="mr-2 h-4 w-4" />Look up a barcode</Link>
             </Button>
           </div>
         </motion.div>
@@ -141,7 +144,7 @@ export default function HomePage() {
             Clear standards for every scan.
           </h2>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            EatInformed extracts label information and offers AI estimates of food processing.
+            Label analysis starts with package evidence. Optional public references and AI-assisted extraction are shown with their sources and limits.
           </p>
         </div>
 

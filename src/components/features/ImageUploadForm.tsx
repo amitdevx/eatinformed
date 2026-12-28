@@ -40,6 +40,7 @@ export function CheckPageClient() {
   const { user } = useAuth();
 
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [aiUploadConsent, setAiUploadConsent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -528,6 +529,10 @@ export function CheckPageClient() {
   };
 
   const handleScan = useCallback(async (photoDataUri: string) => {
+    if (!aiUploadConsent) {
+      setError('Please confirm that this selected label photo can be sent for AI analysis.');
+      return;
+    }
     // Restrict scanning to authenticated or guest sessions
     if (!user) {
       pendingScanAfterAuth.current = photoDataUri;
@@ -729,7 +734,11 @@ export function CheckPageClient() {
       });
     }
     setIsLoading(false);
-  }, [user, toast, saveToHistory, stopCameraStream, setAnalysisData]);
+  }, [user, aiUploadConsent, toast, saveToHistory, stopCameraStream, setAnalysisData]);
+
+  useEffect(() => {
+    setAiUploadConsent(false);
+  }, [imagePreviewUrl]);
 
   // ponytail: resume a pending scan only after React commits the authenticated user state
   useEffect(() => {
@@ -1133,12 +1142,22 @@ export function CheckPageClient() {
                 <p className="text-sm text-muted-foreground text-center px-4">
                   A clear photo of the ingredients list & nutrition facts provides the most accurate results.
                 </p>
+                <label htmlFor="ai-photo-consent" className="flex w-full max-w-xl cursor-pointer items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4 text-left text-sm leading-5">
+                  <input
+                    id="ai-photo-consent"
+                    type="checkbox"
+                    checked={aiUploadConsent}
+                    onChange={event => setAiUploadConsent(event.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-primary"
+                  />
+                  <span>I agree to send this photo to EatInformed’s server and AI provider for label extraction. The result is saved under my signed-in or guest account.</span>
+                </label>
                 <div className="flex w-full justify-center space-x-4 pt-4">
                   <Button variant="outline" onClick={handleReset} className="rounded-full border-border bg-card hover:bg-muted text-foreground text-xs font-semibold px-5 py-2">
                     <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                     Try Again
                   </Button>
-                  <Button onClick={() => handleScan(imagePreviewUrl!)} className="rounded-full bg-foreground hover:bg-foreground/90 text-background text-xs font-semibold px-5 py-2">
+                  <Button onClick={() => handleScan(imagePreviewUrl!)} disabled={!aiUploadConsent} className="rounded-full bg-foreground hover:bg-foreground/90 text-background text-xs font-semibold px-5 py-2">
                     <ScanLine className="mr-1.5 h-3.5 w-3.5" />
                     Analyze Label
                   </Button>
